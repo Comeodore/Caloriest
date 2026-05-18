@@ -1,0 +1,44 @@
+# macOS
+.DS_Store
+
+# Xcode build artifacts
+build/
+DerivedData/
+*.xcuserstate
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Per-user Xcode state
+xcuserdata/
+*.xcuserdatad/
+
+# Swift Package Manager per-user state
+.swiftpm/xcode/xcuserdata/
+
+# Editor / shell scratch
+*.bak
+*.swp
+*~
+
+# Firebase emulator + tooling
+firebase/*.log
+firebase/.firebase/
+firebase/tests/node_modules/
+
+# Snapshot test references (generated on first run)
+CaloriestTests/__Snapshots__/
+
+# OS / IDE
+.vscode/
+.idea/
+
+.agents/
+.claude
+build
+
+docs/design_handoff/
+.swiftformat
+.swiftlint.yml

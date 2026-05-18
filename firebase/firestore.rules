@@ -1,0 +1,123 @@
+// Caloriest — Firestore Security Rules
+// Deployed via: firebase deploy --only firestore:rules
+// Reviewed on every change before deploy.
+//
+// Reserved usernames (blocked server-side AND client-side in Domain/ReservedUsernames.swift).
+// This set is deterministic and must stay in sync with the iOS client.
+// 32 entries covering: platform meta names, common impersonation targets,
+// and short words that would confuse the discovery UX (@me, @admin, etc.)
+//
+//   admin, support, help, caloriest, me, system, team,
+//   root, owner, official, staff, about, privacy, terms,
+//   app, api, www, mail, contact, info, security, test,
+//   null, undefined, true, false, moderator, bot, service,
+//   anonymous, deleted, owner_
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ────────────────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Single-doc get() to check the public shareLibrary flag on users/{uid}.
+    // Costs one extra read against quota but is the correct, safe pattern.
+    function ownerShared(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.shareLibrary == true;
+    }
+
+    // ── users/{uid} ── public-safe profile fields only ─────────────────────
+    // Readable by any signed-in user (username, displayName, shareLibrary,
+    // profileComplete, createdAt, updatedAt). These fields are safe to expose.
+    // Diary, weights, check-ins, private profile are in subcollections that
+    // are NEVER readable by strangers (see rules below).
+    match /users/{uid} {
+      allow read: if isSignedIn();
+
+      allow create: if isOwner(uid)
+                    && request.resource.data.username is string
+                    && request.resource.data.shareLibrary is bool;
+
+      // Whitelist of mutable fields. hasOnly() denies any key not in the list,
+      // so unknown-field injection (e.g. isAdmin, quotaOverride) is blocked by
+      // default. username and createdAt are intentionally absent — immutable.
+      allow update: if isOwner(uid)
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['displayName', 'shareLibrary', 'profileComplete', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ── users/{uid}/private/{doc} ── never exposed to strangers ───────────
+    // Holds the full private profile (sex, DOB, height, activity, goal, etc.).
+    match /users/{uid}/private/{doc} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // ── always-private subcollections ─────────────────────────────────────
+    // Diary, weights, check-ins are owner-only regardless of shareLibrary.
+    // A stranger can NEVER read another user's diary — this is a hard invariant.
+    match /users/{uid}/diary/{entryId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/weights/{entryId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/checkins/{date} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // ── foods / dishes ── public IF shareLibrary == true ──────────────────
+    // Owner always has full access. Any signed-in user can read only when the
+    // owner has opted in via the shareLibrary toggle (§6.7). Write is
+    // owner-only — strangers copy to their own library, never write here.
+    match /users/{uid}/foods/{foodId} {
+      allow read: if isOwner(uid) || (isSignedIn() && ownerShared(uid));
+      allow write: if isOwner(uid);
+    }
+
+    match /users/{uid}/dishes/{dishId} {
+      allow read: if isOwner(uid) || (isSignedIn() && ownerShared(uid));
+      allow write: if isOwner(uid);
+    }
+
+    // ── usernames/{username} ── uniqueness index, public read ─────────────
+    // Anyone signed-in can read (real-time availability check + discovery).
+    // Create is gated: must set uid == caller's uid, doc must not yet exist,
+    // username must match format, and must not be in the reserved set.
+    // Update and delete are permanently denied — username is immutable.
+    match /usernames/{username} {
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+                    && request.resource.data.uid == request.auth.uid
+                    && !exists(/databases/$(database)/documents/usernames/$(username))
+                    && username.matches('^[a-z][a-z0-9_]{2,19}$')
+                    && !(username in [
+                         'admin', 'support', 'help', 'caloriest', 'me',
+                         'system', 'team', 'root', 'owner', 'official',
+                         'staff', 'about', 'privacy', 'terms', 'app',
+                         'api', 'www', 'mail', 'contact', 'info',
+                         'security', 'test', 'null', 'undefined', 'true',
+                         'false', 'moderator', 'bot', 'service',
+                         'anonymous', 'deleted', 'owner_'
+                       ]);
+
+      allow update, delete: if false;
+    }
+
+    // ── Default deny ── must be last ──────────────────────────────────────
+    // Catch-all: any path not matched above is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,64 @@
+import Foundation
+
+struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendable {
+    let year: Int
+    let month: Int
+    let day: Int
+
+    var iso: String {
+        String(format: "%04d-%02d-%02d", year, month, day)
+    }
+
+    init(date: Date, timeZone: TimeZone) {
+        let calendar = AppCalendar.calendar(in: timeZone)
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        self.year  = components.year ?? 1970
+        self.month = components.month ?? 1
+        self.day   = components.day ?? 1
+    }
+
+    init?(iso: String) {
+        let parts = iso.split(separator: "-")
+        guard parts.count == 3,
+              let y = Int(parts[0]), parts[0].count == 4,
+              let m = Int(parts[1]), parts[1].count == 2, (1...12).contains(m),
+              let d = Int(parts[2]), parts[2].count == 2, (1...31).contains(d)
+        else { return nil }
+        self.year = y
+        self.month = m
+        self.day = d
+    }
+
+    init(year: Int, month: Int, day: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
+    static func today(in timeZone: TimeZone = .current) -> CalendarDay {
+        CalendarDay(date: Date(), timeZone: timeZone)
+    }
+
+    static func < (lhs: CalendarDay, rhs: CalendarDay) -> Bool {
+        if lhs.year != rhs.year { return lhs.year < rhs.year }
+        if lhs.month != rhs.month { return lhs.month < rhs.month }
+        return lhs.day < rhs.day
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let iso = try container.decode(String.self)
+        guard let parsed = CalendarDay(iso: iso) else {
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Invalid CalendarDay ISO string: \(iso)"
+            )
+        }
+        self = parsed
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(iso)
+    }
+}
