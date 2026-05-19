@@ -43,8 +43,10 @@ struct UsernameStepView: View {
                         .submitLabel(.continue)
                         .focused($isInputFocused)
                         .onSubmit(handleSubmit)
+                        .frame(maxWidth: .infinity)
 
                         OnbUsernamePill(state: vm.state)
+                            .frame(width: 130, alignment: .trailing)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 18)
