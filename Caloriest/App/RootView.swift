@@ -13,12 +13,16 @@ struct RootView: View {
             case .loading:
                 AppColor.bgBase
                     .ignoresSafeArea()
+                    .transition(.opacity)
             case .signedOut:
                 WelcomeView()
+                    .transition(.opacity)
             case .signedIn(let uid):
                 SignedInGate(uid: uid)
+                    .transition(.opacity)
             }
         }
+        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: auth.state)
         .onChange(of: auth.state) { _, newState in
             switch newState {
             case .loading:
