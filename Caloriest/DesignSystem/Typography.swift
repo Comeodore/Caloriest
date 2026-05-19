@@ -40,6 +40,8 @@ enum AppFont {
 
     static let subhead = Font.system(size: 15, weight: .regular, design: .default)
 
+    static let unitLabel = Font.system(size: 14, weight: .medium, design: .default)
+
     static let footnote = Font.system(size: 13, weight: .regular, design: .default)
 
     static let ctaBadge = Font.system(size: 13, weight: .bold, design: .default)

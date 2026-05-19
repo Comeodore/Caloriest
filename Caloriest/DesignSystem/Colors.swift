@@ -72,6 +72,10 @@ enum AppColor {
 
         static let cta = Color("onb.cta")
 
+        static let ctaShadow = Color("onb.ctaShadow")
+
+        static let elevationShadow = Color("onb.elevationShadow")
+
         static let positive = Color("onb.positive")
 
         static let negative = Color("onb.negative")
