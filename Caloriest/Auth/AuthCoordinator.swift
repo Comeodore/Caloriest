@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore
@@ -24,7 +25,10 @@ final class AuthCoordinator {
 
     nonisolated(unsafe) private var listenerHandle: AuthStateDidChangeListenerHandle?
 
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Auth")
+
     init() {
+        Self.logger.info("AuthCoordinator.init")
         attachListener()
     }
 
@@ -38,8 +42,10 @@ final class AuthCoordinator {
 
         if let user = Auth.auth().currentUser {
             self.state = .signedIn(uid: user.uid)
+            Self.logger.info("AuthCoordinator.attach initial=signedIn uid=\(user.uid, privacy: .private)")
         } else {
             self.state = .signedOut
+            Self.logger.info("AuthCoordinator.attach initial=signedOut")
         }
         self.listenerHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
 
@@ -47,8 +53,10 @@ final class AuthCoordinator {
                 guard let self else { return }
                 if let user {
                     self.state = .signedIn(uid: user.uid)
+                    Self.logger.info("AuthCoordinator.listener fire=signedIn uid=\(user.uid, privacy: .private)")
                 } else {
                     self.state = .signedOut
+                    Self.logger.info("AuthCoordinator.listener fire=signedOut")
                 }
             }
         }
@@ -58,11 +66,14 @@ final class AuthCoordinator {
         if let handle = listenerHandle {
             Auth.auth().removeStateDidChangeListener(handle)
             listenerHandle = nil
+            Self.logger.info("AuthCoordinator.detach listener removed")
         }
     }
 
     func signInWithGoogle() async throws {
+        Self.logger.info("signInWithGoogle start")
         guard let rootViewController = Self.activeRootViewController() else {
+            Self.logger.error("signInWithGoogle missing presenting scene")
             throw AuthError.missingPresentingScene
         }
 
@@ -72,12 +83,15 @@ final class AuthCoordinator {
         } catch {
             let nsError = error as NSError
             if nsError.domain == kGIDSignInErrorDomain, nsError.code == GIDSignInError.canceled.rawValue {
+                Self.logger.info("signInWithGoogle cancelled by user")
                 throw AuthError.cancelled
             }
+            Self.logger.error("signInWithGoogle GID error: \(nsError.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
         }
 
         guard let idToken = result.user.idToken?.tokenString else {
+            Self.logger.error("signInWithGoogle missing idToken")
             throw AuthError.missingIdToken
         }
         let accessToken = result.user.accessToken.tokenString
@@ -89,18 +103,20 @@ final class AuthCoordinator {
 
         do {
             _ = try await Auth.auth().signIn(with: credential)
-
+            Self.logger.notice("signInWithGoogle success")
         } catch {
+            Self.logger.error("signInWithGoogle Firebase signIn failed: \(error.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
         }
     }
 
     func signOut() async throws {
+        Self.logger.info("signOut start")
         detachListener()
         do {
             try Auth.auth().signOut()
         } catch {
-
+            Self.logger.error("signOut Auth.signOut failed: \(error.localizedDescription, privacy: .public)")
             attachListener()
             throw AuthError.underlying(error)
         }
@@ -112,8 +128,9 @@ final class AuthCoordinator {
         do {
             try await Firestore.firestore().terminate()
             try await Firestore.firestore().clearPersistence()
+            Self.logger.notice("signOut Firestore cleared")
         } catch {
-
+            Self.logger.error("signOut Firestore teardown failed: \(error.localizedDescription, privacy: .public)")
             attachListener()
             throw AuthError.underlying(error)
         }
