@@ -18,9 +18,8 @@ enum AuthError: Error {
     case underlying(Error)
 }
 
-@MainActor
 @Observable
-final class AuthCoordinator {
+nonisolated final class AuthCoordinator {
     private(set) var state: AuthState = .loading
 
     nonisolated(unsafe) private var listenerHandle: AuthStateDidChangeListenerHandle?
