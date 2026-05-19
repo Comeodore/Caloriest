@@ -26,6 +26,8 @@ enum AppFont {
 
     static let title2 = Font.system(size: 22, weight: .bold, design: .default)
 
+    static let usernameInput = Font.system(size: 22, weight: .semibold, design: .default)
+
     static let mealKcal = Font.system(size: 17, weight: .bold, design: .rounded).monospacedDigit()
 
     static let title3 = Font.system(size: 20, weight: .semibold, design: .default)
@@ -43,6 +45,8 @@ enum AppFont {
     static let unitLabel = Font.system(size: 14, weight: .medium, design: .default)
 
     static let footnote = Font.system(size: 13, weight: .regular, design: .default)
+
+    static let usernamePillLabel = Font.system(size: 12.5, weight: .medium, design: .default)
 
     static let ctaBadge = Font.system(size: 13, weight: .bold, design: .default)
 
