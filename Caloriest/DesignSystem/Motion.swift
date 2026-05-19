@@ -4,9 +4,21 @@ enum AppMotion {
 
     static let standard: Animation = .timingCurve(0.32, 0.72, 0, 1, duration: 0.36)
 
+    static func standard(duration: Double) -> Animation {
+        .timingCurve(0.32, 0.72, 0, 1, duration: duration)
+    }
+
     static let ease: Animation = .timingCurve(0.4, 0, 0.2, 1, duration: 0.28)
 
+    static func ease(duration: Double) -> Animation {
+        .timingCurve(0.4, 0, 0.2, 1, duration: duration)
+    }
+
     static let overshoot: Animation = .timingCurve(0.34, 1.56, 0.64, 1, duration: 0.54)
+
+    static func overshoot(duration: Double) -> Animation {
+        .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
+    }
 
     enum Duration {
 

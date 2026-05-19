@@ -42,6 +42,8 @@ enum AppFont {
 
     static let footnote = Font.system(size: 13, weight: .regular, design: .default)
 
+    static let ctaBadge = Font.system(size: 13, weight: .bold, design: .default)
+
     static let caption1 = Font.system(size: 12, weight: .regular, design: .default)
 
     static let caption2 = Font.system(size: 11, weight: .medium, design: .default)

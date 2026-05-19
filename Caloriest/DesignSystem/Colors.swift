@@ -50,6 +50,8 @@ enum AppColor {
 
     static let ringTintCalories = Color("ringTint.calories")
 
+    static let brandOlive = Color("brand.olive")
+
     enum Onb {
 
         static let bg = Color("onb.bg")

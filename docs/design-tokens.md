@@ -62,6 +62,16 @@
 |---|---|---|---|---|
 | `--scenery` | 3-stop radial: warm `#ffd4a8`, cool `#b9d6ff`, pink `#f7c0e0` | 3-stop radial: muted reds `rgba(120,40,40,0.5)`, blues `rgba(30,60,120,0.5)`, purples `rgba(80,30,80,0.4)` | `colors_and_type.css:55-58 / 85-88` | Page-level ambient wash; applied to `<body>` background |
 
+### Brand chrome — `source/screens/OnboardingScreen.jsx`
+
+Hardcoded literal hex values on decorative chrome that intentionally does NOT track the macro accents. Reserved for `--onb-*`-scoped surfaces (Welcome brand dot, future onboarding chrome). Macro accents (`accent.protein / accent.fat / accent.carbs / accent.calories`) are reserved for the macro detail row + chart lines per CLAUDE.md §11.
+
+| Token | Value (light) | Value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `brand.olive` | `#8f917c` | `#8f917c` | `OnboardingScreen.jsx:441` | Welcome brand dot (fill + outer-glow ring) |
+
+The brand dot uses a literal hex inline in `OnboardingScreen.jsx:441` — no theme variant is defined in either `colors_and_type.css` or `palette-wellness.css`, so light and dark render with the same value. Visually it coincides with the wellness palette's `--accent-carbs` (`#8f917c`) but the two are semantically distinct: macro accents drive macro UI; `brand.olive` drives onboarding chrome.
+
 ### Wellness palette overrides — `source/palette-wellness.css`
 
 This file redefines ring-specific accent tokens and is loaded after `colors_and_type.css`. It provides the `--accent-calories` / `--ring-tint-*` tokens that `MorphingRing` references.
