@@ -31,15 +31,11 @@ struct SignedInGate: View {
     var body: some View {
         Group {
             switch model.profileComplete {
-            case .none:
-                OnbBackground()
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-            case .some(false):
-                OnboardingFlowView(uid: uid)
-                    .transition(.opacity)
             case .some(true):
                 MainTabView(uid: uid)
+                    .transition(.opacity)
+            default:
+                OnboardingFlowView(uid: uid)
                     .transition(.opacity)
             }
         }
