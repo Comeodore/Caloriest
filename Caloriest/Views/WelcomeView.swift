@@ -156,35 +156,9 @@ private struct ContinueWithGooglePillStyle: ButtonStyle {
         configuration.label
             .background(continueWithGoogleSurface)
             .clipShape(Capsule())
-            .overlay(
-                Capsule()
-                    .strokeBorder(AppColor.Onb.border, lineWidth: 1)
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .black, location: 0.0),
-                                .init(color: .black, location: 0.5),
-                                .init(color: .clear, location: 0.5)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(AppColor.Onb.borderDark, lineWidth: 1)
-                    .mask(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0.5),
-                                .init(color: .black, location: 0.5),
-                                .init(color: .black, location: 1.0)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+            .directionalBevel(
+                highlight: AppColor.Onb.border,
+                shadow: AppColor.Onb.borderDark
             )
     }
 
