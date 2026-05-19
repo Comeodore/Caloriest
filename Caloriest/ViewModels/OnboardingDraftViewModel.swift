@@ -38,29 +38,34 @@ nonisolated final class OnboardingDraftViewModel {
         return TDEE.tdee(bmr: bmr, activity: activity)
     }
 
-    var deficitPct: Double {
-        guard let goal else { return 0 }
-        let magnitude = max(0.05, min(0.20, pacePerWeekKg / 5.0))
-        switch goal {
-        case .lose:     return -magnitude
-        case .gain:     return  magnitude
-        case .maintain: return 0
-        }
+    var dailyKcalRaw: Int? {
+        guard let tdee, let goal else { return nil }
+        return PaceKcal.dailyTargetRawKcal(
+            tdee: tdee,
+            goal: goal,
+            pacePerWeekKg: pacePerWeekKg
+        )
     }
 
-    var dailyKcalRaw: Double? {
-        guard let tdee else { return nil }
-        return tdee * (1.0 + deficitPct)
-    }
-
-    var dailyKcal: Double? {
-        guard let dailyKcalRaw, let sex else { return nil }
-        return max(dailyKcalRaw, KcalFloor.forSex(sex))
+    var dailyKcal: Int? {
+        guard let tdee, let goal, let sex else { return nil }
+        return PaceKcal.dailyTargetKcal(
+            tdee: tdee,
+            goal: goal,
+            pacePerWeekKg: pacePerWeekKg,
+            sex: sex
+        )
     }
 
     var floorEngaged: Bool {
-        guard let dailyKcalRaw, let sex else { return false }
-        return dailyKcalRaw < KcalFloor.forSex(sex)
+        guard let dailyKcalRaw, let sex, let tdee else { return false }
+        return dailyKcalRaw < KcalFloor.effective(for: sex, tdee: tdee)
+    }
+
+    var deficitPct: Double {
+        guard let tdee, let dailyKcal, tdee > 0, let goal else { return 0 }
+        if goal == .maintain { return 0 }
+        return (Double(dailyKcal) - tdee) / tdee
     }
 
     var macroSplit: MacroSplit { .default }
