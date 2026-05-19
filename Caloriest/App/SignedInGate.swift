@@ -8,12 +8,15 @@ nonisolated final class SignedInGateModel {
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
 
+    @MainActor
     func consume(user: AppUser?, uid: String) {
         let next = user?.profileComplete ?? false
         if profileComplete != next {
             Self.logger.info("SignedInGate.consume uid=\(uid, privacy: .private) profileComplete=\(next, privacy: .public)")
         }
-        profileComplete = next
+        withAnimation(AppMotion.standard(duration: AppMotion.Duration.onbFwd)) {
+            profileComplete = next
+        }
     }
 }
 
@@ -29,14 +32,18 @@ struct SignedInGate: View {
         Group {
             switch model.profileComplete {
             case .none:
-                AppColor.bgBase
+                OnbBackground()
                     .ignoresSafeArea()
+                    .transition(.opacity)
             case .some(false):
                 OnboardingFlowView(uid: uid)
+                    .transition(.opacity)
             case .some(true):
                 MainTabView(uid: uid)
+                    .transition(.opacity)
             }
         }
+        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: model.profileComplete)
         .task(id: uid) {
             Self.logger.info("SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
             let repo = ProfileRepository()
