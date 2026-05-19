@@ -15,7 +15,7 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            AppColor.Onb.bg
+            OnbBackground()
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
