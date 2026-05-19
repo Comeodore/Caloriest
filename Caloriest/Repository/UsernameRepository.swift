@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import FirebaseFirestore
 
 enum UsernameError: Error, Equatable, Sendable {
@@ -31,13 +32,22 @@ enum UsernameError: Error, Equatable, Sendable {
 struct UsernameRepository {
     let db: Firestore
 
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Username")
+
     init(db: Firestore = Firestore.firestore()) {
         self.db = db
     }
 
     func isTaken(_ username: String) async throws -> Bool {
-        let snap = try await db.collection("usernames").document(username).getDocument()
-        return snap.exists
+        Self.logger.info("isTaken start: username=\(username, privacy: .private)")
+        do {
+            let snap = try await db.collection("usernames").document(username).getDocument()
+            Self.logger.notice("isTaken success: username=\(username, privacy: .private) taken=\(snap.exists, privacy: .public) cached=\(snap.metadata.isFromCache, privacy: .public)")
+            return snap.exists
+        } catch {
+            Self.logger.error("isTaken failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
 
     func addClaimOperations(
@@ -46,10 +56,13 @@ struct UsernameRepository {
         uid: String,
         displayName: String?
     ) throws {
+        Self.logger.info("addClaimOperations start: uid=\(uid, privacy: .private) username=\(username, privacy: .private)")
         guard UsernameValidator.isWellFormed(username) else {
+            Self.logger.error("addClaimOperations rejected: reason=invalidFormat username=\(username, privacy: .private)")
             throw UsernameError.invalidFormat
         }
         guard !ReservedUsernames.contains(username) else {
+            Self.logger.error("addClaimOperations rejected: reason=reserved username=\(username, privacy: .private)")
             throw UsernameError.reserved
         }
 
@@ -75,5 +88,6 @@ struct UsernameRepository {
             userData["displayName"] = displayName
         }
         batch.setData(userData, forDocument: userRef)
+        Self.logger.notice("addClaimOperations appended: uid=\(uid, privacy: .private) username=\(username, privacy: .private) hasDisplayName=\(displayName?.isEmpty == false, privacy: .public)")
     }
 }

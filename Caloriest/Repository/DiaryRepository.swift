@@ -1,8 +1,11 @@
 import Foundation
+import OSLog
 import FirebaseFirestore
 
 struct DiaryRepository {
     let db: Firestore
+
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Diary")
 
     init(db: Firestore = Firestore.firestore()) {
         self.db = db
@@ -19,19 +22,40 @@ struct DiaryRepository {
             .collection("diary").document()
         var copy = entry
         copy.id = ref.documentID
-        try ref.setData(from: copy, merge: false)
+        Self.logger.info("addEntry start: uid=\(uid, privacy: .private) id=\(ref.documentID, privacy: .private) day=\(entry.day, privacy: .public) meal=\(entry.meal.rawValue, privacy: .public) grams=\(entry.grams, privacy: .public)")
+        do {
+            try ref.setData(from: copy, merge: false)
+            Self.logger.notice("addEntry success: id=\(ref.documentID, privacy: .private)")
+        } catch {
+            Self.logger.error("addEntry failed: id=\(ref.documentID, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
 
     func updateGrams(entryId: String, uid: String, grams: Double) async throws {
-        try await db.collection("users").document(uid)
-            .collection("diary").document(entryId).updateData([
-                "grams": grams,
-                "updatedAt": FieldValue.serverTimestamp()
-            ])
+        Self.logger.info("updateGrams start: uid=\(uid, privacy: .private) id=\(entryId, privacy: .private) grams=\(grams, privacy: .public)")
+        do {
+            try await db.collection("users").document(uid)
+                .collection("diary").document(entryId).updateData([
+                    "grams": grams,
+                    "updatedAt": FieldValue.serverTimestamp()
+                ])
+            Self.logger.notice("updateGrams success: id=\(entryId, privacy: .private)")
+        } catch {
+            Self.logger.error("updateGrams failed: id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
 
     func deleteEntry(id: String, uid: String) async throws {
-        try await db.collection("users").document(uid)
-            .collection("diary").document(id).delete()
+        Self.logger.info("deleteEntry start: uid=\(uid, privacy: .private) id=\(id, privacy: .private)")
+        do {
+            try await db.collection("users").document(uid)
+                .collection("diary").document(id).delete()
+            Self.logger.notice("deleteEntry success: id=\(id, privacy: .private)")
+        } catch {
+            Self.logger.error("deleteEntry failed: id=\(id, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
 }

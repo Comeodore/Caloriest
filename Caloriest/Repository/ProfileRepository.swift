@@ -1,8 +1,11 @@
 import Foundation
+import OSLog
 @preconcurrency import FirebaseFirestore
 
 struct ProfileRepository {
     let db: Firestore
+
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Profile")
 
     init(db: Firestore = Firestore.firestore()) {
         self.db = db
@@ -62,22 +65,28 @@ struct ProfileRepository {
             forDocument: weightRef
         )
 
+        Self.logger.info("commitOnboarding.batch.commit start: uid=\(uid, privacy: .private) username=\(username, privacy: .private) day=\(today.iso, privacy: .public)")
         do {
             try await batch.commit()
+            Self.logger.notice("commitOnboarding.batch.commit success: uid=\(uid, privacy: .private)")
         } catch let error as NSError {
 
             if error.domain == FirestoreErrorDomain {
                 switch error.code {
                 case FirestoreErrorCode.permissionDenied.rawValue,
                      FirestoreErrorCode.alreadyExists.rawValue:
+                    Self.logger.notice("commitOnboarding usernameTaken bounce: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)")
                     throw CommitError.usernameTaken
                 default:
+                    Self.logger.error("commitOnboarding.batch.commit failed: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)")
                     throw CommitError.networkFailure(error)
                 }
             }
+            Self.logger.error("commitOnboarding.batch.commit failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)")
             throw CommitError.networkFailure(error)
         } catch let claimError as UsernameError {
 
+            Self.logger.error("commitOnboarding claim build failed: \(String(describing: claimError), privacy: .public)")
             throw CommitError.networkFailure(claimError as NSError)
         }
     }
@@ -86,14 +95,23 @@ struct ProfileRepository {
         let ref = db.document("users/\(uid)")
         return AsyncStream { continuation in
 
-            nonisolated(unsafe) let registration = ref.addSnapshotListener { snapshot, _ in
+            Self.logger.info("observeUser.attach uid=\(uid, privacy: .private)")
+            nonisolated(unsafe) let registration = ref.addSnapshotListener { snapshot, error in
+                if let error {
+                    Self.logger.error("observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+                    continuation.yield(nil)
+                    return
+                }
                 if let snapshot, snapshot.exists {
+                    Self.logger.debug("observeUser.fire exists=true uid=\(uid, privacy: .private) cached=\(snapshot.metadata.isFromCache, privacy: .public)")
                     continuation.yield(try? snapshot.data(as: AppUser.self))
                 } else {
+                    Self.logger.debug("observeUser.fire exists=false uid=\(uid, privacy: .private)")
                     continuation.yield(nil)
                 }
             }
             continuation.onTermination = { _ in
+                Self.logger.info("observeUser.detach uid=\(uid, privacy: .private)")
                 registration.remove()
             }
         }
