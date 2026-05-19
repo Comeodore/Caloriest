@@ -11,18 +11,15 @@ struct RootView: View {
         Group {
             switch auth.state {
             case .loading:
-                AppColor.bgBase
-                    .ignoresSafeArea()
-                    .transition(.opacity)
+                AppColor.bgBase.ignoresSafeArea()
             case .signedOut:
                 WelcomeView()
-                    .transition(.opacity)
             case .signedIn(let uid):
                 SignedInGate(uid: uid)
-                    .transition(.opacity)
             }
         }
-        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: auth.state)
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: auth.state)
         .onChange(of: auth.state) { _, newState in
             switch newState {
             case .loading:

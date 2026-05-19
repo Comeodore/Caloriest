@@ -1,6 +1,6 @@
 import Foundation
 
-enum ReservedUsernames {
+nonisolated enum ReservedUsernames {
 
     static let set: Set<String> = [
         "admin", "support", "help", "caloriest", "me",

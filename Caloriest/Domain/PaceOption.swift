@@ -1,6 +1,6 @@
 import Foundation
 
-struct PaceOption: Hashable, Sendable {
+nonisolated struct PaceOption: Hashable, Sendable {
 
     let value: Double
 
@@ -9,7 +9,7 @@ struct PaceOption: Hashable, Sendable {
     let description: String
 }
 
-enum PaceOptions {
+nonisolated enum PaceOptions {
 
     static let rawLose: [PaceOption] = [
         PaceOption(

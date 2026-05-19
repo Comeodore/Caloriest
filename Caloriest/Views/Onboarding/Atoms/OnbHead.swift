@@ -24,7 +24,7 @@ struct OnbHead: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if sub != nil || subBold != nil {
-                inlineSubLine
+                Text(inlineSubLine)
                     .font(AppFont.subhead)
                     .tracking(-0.24)
                     .lineSpacing(15 * 0.45)
@@ -37,19 +37,22 @@ struct OnbHead: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var inlineSubLine: Text {
+    private var inlineSubLine: AttributedString {
         let plain = sub ?? ""
         let bold = subBold ?? ""
-        let joiner = (!plain.isEmpty && !bold.isEmpty) ? " " : ""
-        let boldText = Text(bold)
-            .fontWeight(.semibold)
-            .foregroundStyle(AppColor.Onb.text)
-        if plain.isEmpty {
-            return boldText
+        var result = AttributedString()
+        if !plain.isEmpty {
+            result.append(AttributedString(plain))
+            if !bold.isEmpty {
+                result.append(AttributedString(" "))
+            }
         }
-        if bold.isEmpty {
-            return Text(plain)
+        if !bold.isEmpty {
+            var span = AttributedString(bold)
+            span.foregroundColor = AppColor.Onb.text
+            span.inlinePresentationIntent = .stronglyEmphasized
+            result.append(span)
         }
-        return Text(plain) + Text(joiner) + boldText
+        return result
     }
 }

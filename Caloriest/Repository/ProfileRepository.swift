@@ -3,11 +3,11 @@ import OSLog
 @preconcurrency import FirebaseFirestore
 
 struct ProfileRepository {
-    let db: Firestore
+    nonisolated(unsafe) let db: Firestore
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Profile")
+    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Profile")
 
-    init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore()) {
         self.db = db
     }
 
@@ -96,7 +96,7 @@ struct ProfileRepository {
         return AsyncStream { continuation in
 
             Self.logger.info("observeUser.attach uid=\(uid, privacy: .private)")
-            nonisolated(unsafe) let registration = ref.addSnapshotListener { snapshot, error in
+            let registration = ref.addSnapshotListener { snapshot, error in
                 if let error {
                     Self.logger.error("observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
                     continuation.yield(nil)

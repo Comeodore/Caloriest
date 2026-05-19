@@ -18,13 +18,23 @@ struct OnbUsernamePill: View {
     let state: UsernamePillState
 
     var body: some View {
-        if state == .empty {
-            EmptyView()
-        } else {
-            pill
-                .id(state)
-                .transition(.onbPillFadeUp)
-                .animation(AppMotion.standard(duration: AppMotion.Duration.pillFadeUp), value: state)
+        Group {
+            if state == .empty {
+                EmptyView()
+            } else {
+                pill
+                    .id(state)
+                    .transition(.onbPillFadeUp)
+            }
+        }
+        .animation(AppMotion.standard(duration: AppMotion.Duration.pillFadeUp), value: state)
+        .sensoryFeedback(trigger: state) { _, new in
+            switch new {
+            case .available: .success
+            case .taken, .invalid: .warning
+            case .short: .selection
+            case .empty: nil
+            }
         }
     }
 
@@ -50,7 +60,7 @@ struct OnbUsernamePill: View {
                 .fill(palette.foreground)
                 .frame(width: 8, height: 8)
         }
-        .modifier(OnbPillDotPop())
+        .modifier(OnbPillDotPop(state: state))
     }
 
     private var palette: OnbUsernamePillPalette {
@@ -100,25 +110,23 @@ private struct OnbUsernamePillPalette {
 
 private struct OnbPillDotPop: ViewModifier {
 
-    @State private var triggered: Bool = false
+    let state: UsernamePillState
 
     func body(content: Content) -> some View {
-        content
-            .keyframeAnimator(initialValue: 0.7, trigger: triggered) { view, scale in
-                view.scaleEffect(scale)
-            } keyframes: { _ in
-                LinearKeyframe(
-                    1.06,
-                    duration: AppMotion.Duration.usernamePillDotPop * 0.6,
-                    timingCurve: AppMotion.standardCurve
-                )
-                LinearKeyframe(
-                    1.0,
-                    duration: AppMotion.Duration.usernamePillDotPop * 0.4,
-                    timingCurve: AppMotion.standardCurve
-                )
-            }
-            .onAppear { triggered.toggle() }
+        content.keyframeAnimator(initialValue: 0.7, trigger: state) { view, scale in
+            view.scaleEffect(scale)
+        } keyframes: { _ in
+            LinearKeyframe(
+                1.06,
+                duration: AppMotion.Duration.usernamePillDotPop * 0.6,
+                timingCurve: AppMotion.standardCurve
+            )
+            LinearKeyframe(
+                1.0,
+                duration: AppMotion.Duration.usernamePillDotPop * 0.4,
+                timingCurve: AppMotion.standardCurve
+            )
+        }
     }
 }
 

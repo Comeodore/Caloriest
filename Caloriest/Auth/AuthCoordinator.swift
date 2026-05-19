@@ -5,7 +5,7 @@ import FirebaseAuth
 import FirebaseFirestore
 import GoogleSignIn
 
-enum AuthState: Sendable, Equatable {
+nonisolated enum AuthState: Sendable, Equatable {
     case loading
     case signedOut
     case signedIn(uid: String)
@@ -22,7 +22,7 @@ enum AuthError: Error {
 nonisolated final class AuthCoordinator {
     private(set) var state: AuthState = .loading
 
-    nonisolated(unsafe) private var listenerHandle: AuthStateDidChangeListenerHandle?
+    private var listenerHandle: AuthStateDidChangeListenerHandle?
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Auth")
 
@@ -47,8 +47,7 @@ nonisolated final class AuthCoordinator {
             Self.logger.info("AuthCoordinator.attach initial=signedOut")
         }
         self.listenerHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-
-            MainActor.assumeIsolated {
+            Task { @MainActor [weak self] in
                 guard let self else { return }
                 if let user {
                     self.state = .signedIn(uid: user.uid)
@@ -71,7 +70,7 @@ nonisolated final class AuthCoordinator {
 
     func signInWithGoogle() async throws {
         Self.logger.info("signInWithGoogle start")
-        guard let rootViewController = Self.activeRootViewController() else {
+        guard let rootViewController = await Self.activeRootViewController() else {
             Self.logger.error("signInWithGoogle missing presenting scene")
             throw AuthError.missingPresentingScene
         }
@@ -112,11 +111,12 @@ nonisolated final class AuthCoordinator {
     func signOut() async throws {
         Self.logger.info("signOut start")
         detachListener()
+        defer { attachListener() }
+
         do {
             try Auth.auth().signOut()
         } catch {
             Self.logger.error("signOut Auth.signOut failed: \(error.localizedDescription, privacy: .public)")
-            attachListener()
             throw AuthError.underlying(error)
         }
         GIDSignIn.sharedInstance.signOut()
@@ -129,21 +129,14 @@ nonisolated final class AuthCoordinator {
             try await Firestore.firestore().clearPersistence()
             Self.logger.notice("signOut Firestore cleared")
         } catch {
-            Self.logger.error("signOut Firestore teardown failed: \(error.localizedDescription, privacy: .public)")
-            attachListener()
-            throw AuthError.underlying(error)
+            Self.logger.error("signOut Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)")
         }
-        attachListener()
     }
 
+    @MainActor
     private static func activeRootViewController() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes
-        let windowScene = scenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-            ?? scenes.compactMap { $0 as? UIWindowScene }.first
-        let keyWindow = windowScene?.windows.first { $0.isKeyWindow }
-            ?? windowScene?.windows.first
-        return keyWindow?.rootViewController
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let active = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        return active?.keyWindow?.rootViewController ?? active?.windows.first?.rootViewController
     }
 }

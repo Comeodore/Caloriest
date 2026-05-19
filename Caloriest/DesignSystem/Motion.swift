@@ -25,6 +25,12 @@ enum AppMotion {
         .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
     }
 
+    static let smooth: Animation = .smooth(duration: 0.5, extraBounce: 0)
+
+    static func smooth(duration: Double) -> Animation {
+        .smooth(duration: duration, extraBounce: 0)
+    }
+
     enum Duration {
 
         static let onbFwd: Double = 0.36
@@ -68,5 +74,7 @@ enum AppMotion {
         static let chevronRotate: Double = 0.28
 
         static let backButtonPress: Double = 0.14
+
+        static let authRoute: Double = 0.5
     }
 }

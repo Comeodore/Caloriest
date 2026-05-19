@@ -1,7 +1,7 @@
 import Foundation
 import OSLog
 
-enum OnboardingStep: Hashable {
+nonisolated enum OnboardingStep: Hashable {
     case username
     case about
     case body
@@ -11,7 +11,7 @@ enum OnboardingStep: Hashable {
     case reveal
 }
 
-enum OnboardingStepDirection: Hashable {
+nonisolated enum OnboardingStepDirection: Hashable {
     case forward
     case backward
 }

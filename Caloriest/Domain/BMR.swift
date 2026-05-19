@@ -1,6 +1,6 @@
 import Foundation
 
-enum BMR {
+nonisolated enum BMR {
 
     static func mifflinStJeor(sex: Sex, kg: Double, cm: Double, age: Int) -> Double {
         let base = 10.0 * kg + 6.25 * cm - 5.0 * Double(age)

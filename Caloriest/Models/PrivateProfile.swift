@@ -1,5 +1,5 @@
 import Foundation
-import FirebaseFirestore
+@preconcurrency import FirebaseFirestore
 
 struct PrivateProfile: Codable, Sendable, Equatable {
     @DocumentID var id: String?
@@ -10,11 +10,13 @@ struct PrivateProfile: Codable, Sendable, Equatable {
     var activity: ActivityLevel
     var goal: Goal
 
-    var deficitPct: Double
-
-    var macroSplit: MacroSplit
+    var pacePerWeekKg: Double?
 
     var targetKg: Double?
+
+    var deficitPct: Double?
+
+    var macroSplit: MacroSplit
 
     @ServerTimestamp var updatedAt: Timestamp?
 }

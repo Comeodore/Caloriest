@@ -35,7 +35,6 @@ struct OnbCta: View {
 
     private func handleTap() {
         Self.logger.info("Onb.cta tap title=\(title, privacy: .public)")
-        Haptics.impact(.light)
         onTap()
     }
 }
@@ -48,22 +47,18 @@ private struct OnbCtaButtonStyle: ButtonStyle {
         configuration.label
             .background(AppColor.Onb.cta, in: Capsule())
             .shadow(
-                color: shadowColor(pressed: configuration.isPressed),
+                color: disabled ? .clear : AppColor.Onb.ctaShadow,
                 radius: 20,
                 x: 0,
                 y: 10
             )
-            .opacity(opacityFor(pressed: configuration.isPressed))
+            .opacity(opacity(pressed: configuration.isPressed))
             .scaleEffect(configuration.isPressed && !disabled ? 0.98 : 1.0)
             .animation(AppMotion.ease(duration: 0.14), value: configuration.isPressed)
+            .animation(AppMotion.ease(duration: 0.22), value: disabled)
     }
 
-    private func shadowColor(pressed: Bool) -> Color {
-        if disabled { return .clear }
-        return AppColor.Onb.ctaShadow
-    }
-
-    private func opacityFor(pressed: Bool) -> Double {
+    private func opacity(pressed: Bool) -> Double {
         if disabled { return 0.45 }
         return pressed ? 0.85 : 1.0
     }

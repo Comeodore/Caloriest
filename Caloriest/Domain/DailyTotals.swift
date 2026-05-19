@@ -1,6 +1,6 @@
 import Foundation
 
-struct DailyTotals: Equatable, Sendable {
+nonisolated struct DailyTotals: Equatable, Sendable {
     var consumedKcal: Double
     var consumedProtein: Double
     var consumedFat: Double
@@ -28,7 +28,7 @@ struct DailyTotals: Equatable, Sendable {
     }
 }
 
-struct DailyMacroTotals: Equatable, Sendable {
+nonisolated struct DailyMacroTotals: Equatable, Sendable {
 
     let consumedProtein: Double?
     let consumedFat: Double?

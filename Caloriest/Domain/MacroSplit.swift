@@ -1,6 +1,6 @@
 import Foundation
 
-struct MacroSplit: Codable, Equatable, Sendable, Hashable {
+nonisolated struct MacroSplit: Codable, Equatable, Sendable, Hashable {
     var protein: Double
     var fat: Double
     var carbs: Double

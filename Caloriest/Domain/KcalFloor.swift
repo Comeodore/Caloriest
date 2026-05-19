@@ -1,6 +1,6 @@
 import Foundation
 
-enum KcalFloor {
+nonisolated enum KcalFloor {
 
     static func nhlbi(for sex: Sex) -> Int {
         switch sex {

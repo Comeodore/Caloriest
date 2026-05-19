@@ -1,6 +1,6 @@
 import Foundation
 
-enum ActivityLevel: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+nonisolated enum ActivityLevel: String, Codable, Sendable, CaseIterable {
     case sedentary
     case light
     case moderate

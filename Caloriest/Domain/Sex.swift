@@ -1,6 +1,6 @@
 import Foundation
 
-enum Sex: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+nonisolated enum Sex: String, Codable, Sendable, CaseIterable {
     case male
     case female
     case preferNotToSay

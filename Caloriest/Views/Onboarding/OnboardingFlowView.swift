@@ -23,32 +23,12 @@ struct OnboardingFlowView: View {
                 .padding(.bottom, 28)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
 
-            if showsHeader {
-                VStack(spacing: 0) {
-                    OnbHeader(
-                        stepNum: stepNum,
-                        progressIdx: stepNum,
-                        onBack: handleBack
-                    )
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 54)
-                .ignoresSafeArea(edges: .bottom)
-            }
-
-            if router.currentStep == .reveal {
-                VStack(spacing: 0) {
-                    HStack {
-                        OnbBackChevron(onTap: handleBack)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 54)
-                .ignoresSafeArea(edges: .bottom)
-            }
+            OnbHeader(
+                step: stepNum,
+                showsCounter: router.currentStep.isCounted,
+                onBack: handleBack
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .ignoresSafeArea(edges: .top)
         .onAppear { Self.logger.info("OnboardingFlow.appear uid=\(uid, privacy: .private)") }
@@ -56,13 +36,12 @@ struct OnboardingFlowView: View {
     }
 
     private var stepContainer: some View {
-        ZStack {
-            stepContent(for: router.currentStep)
-                .id(router.currentStep)
-                .transition(currentTransition)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: router.currentStep)
+        stepContent(for: router.currentStep)
+            .id(router.currentStep)
+            .transition(currentTransition)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: router.currentStep)
+            .sensoryFeedback(.selection, trigger: router.currentStep)
     }
 
     @ViewBuilder
@@ -92,16 +71,12 @@ struct OnboardingFlowView: View {
         }
     }
 
-    private var showsHeader: Bool {
-        router.currentStep.isCounted
-    }
-
     private var stepNum: Int {
         router.currentStep.counterIndex ?? 0
     }
 
     private var headerTopPadding: CGFloat {
-        showsHeader ? 118 : 54
+        router.currentStep.isCounted ? 118 : 54
     }
 
     private func handleNext(from step: OnboardingStep) {
@@ -109,7 +84,6 @@ struct OnboardingFlowView: View {
     }
 
     private func handleBack() {
-        Haptics.impact(.light)
         if router.currentStep == .username {
             Self.logger.info("Username back chevron → signOut")
             Task {
@@ -125,29 +99,15 @@ struct OnboardingFlowView: View {
     }
 }
 
-private struct OnbStepOffset: ViewModifier {
-
-    let x: CGFloat
-
-    func body(content: Content) -> some View {
-        content.offset(x: x)
-    }
-}
-
 extension AnyTransition {
 
-    static let onbStepForward: AnyTransition = makeOnbStepTransition(offset: 24)
+    static let onbStepForward: AnyTransition = .asymmetric(
+        insertion: .offset(x: 24),
+        removal: .identity
+    )
 
-    static let onbStepBackward: AnyTransition = makeOnbStepTransition(offset: -24)
-
-    private static func makeOnbStepTransition(offset: CGFloat) -> AnyTransition {
-        let slide = AnyTransition.modifier(
-            active: OnbStepOffset(x: offset),
-            identity: OnbStepOffset(x: 0)
-        )
-        return .asymmetric(
-            insertion: slide,
-            removal: .identity
-        )
-    }
+    static let onbStepBackward: AnyTransition = .asymmetric(
+        insertion: .offset(x: -24),
+        removal: .identity
+    )
 }

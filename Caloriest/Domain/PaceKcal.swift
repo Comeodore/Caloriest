@@ -1,6 +1,6 @@
 import Foundation
 
-enum PaceKcal {
+nonisolated enum PaceKcal {
 
     static let kcalPerKg: Double = 7_700.0
 

@@ -3,9 +3,9 @@ import SwiftUI
 
 struct OnbHeader: View {
 
-    let stepNum: Int
+    let step: Int
 
-    let progressIdx: Int
+    let showsCounter: Bool
 
     let onBack: () -> Void
 
@@ -18,30 +18,31 @@ struct OnbHeader: View {
 
                 Spacer(minLength: 0)
 
-                stepCounter
+                if showsCounter {
+                    stepCounter
+                }
             }
             .padding(.horizontal, 20)
             .frame(height: 38)
 
-            HStack(spacing: 4) {
-                ForEach(0..<6, id: \.self) { i in
-                    Capsule()
-                        .fill(i < progressIdx ? AppColor.Onb.accent : AppColor.Onb.tint)
-                        .frame(height: 3)
-                        .animation(
-                            AppMotion.ease(duration: 0.36),
-                            value: progressIdx
-                        )
+            if showsCounter {
+                HStack(spacing: 4) {
+                    ForEach(0..<6, id: \.self) { i in
+                        Capsule()
+                            .fill(i < step ? AppColor.Onb.accent : AppColor.Onb.tint)
+                            .frame(height: 3)
+                    }
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .animation(AppMotion.ease(duration: 0.36), value: step)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
         }
-        .padding(.top, 10)
+        .padding(.top, 64)
     }
 
     private func handleBack() {
-        Self.logger.info("Onb.header backChevron tap stepNum=\(stepNum, privacy: .public)")
+        Self.logger.info("Onb.header backChevron tap step=\(step, privacy: .public)")
         onBack()
     }
 
@@ -49,7 +50,7 @@ struct OnbHeader: View {
         HStack(spacing: 0) {
             Text("STEP ")
                 .foregroundStyle(AppColor.Onb.textSec)
-            Text("\(stepNum)")
+            Text("\(step)")
                 .foregroundStyle(AppColor.Onb.text)
                 .fontWeight(.semibold)
             Text(" OF 6")

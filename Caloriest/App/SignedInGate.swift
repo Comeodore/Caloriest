@@ -20,8 +20,8 @@ struct SignedInGate: View {
                 SignedInGatePlaceholder()
             }
         }
-        .transition(.opacity)
-        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: profileComplete)
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: profileComplete)
         .task(id: uid) {
             Self.logger.info("SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
             let repo = ProfileRepository()

@@ -1,6 +1,6 @@
 import Foundation
 
-struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendable {
+nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendable {
     let year: Int
     let month: Int
     let day: Int
@@ -24,6 +24,8 @@ struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendable {
               let m = Int(parts[1]), parts[1].count == 2, (1...12).contains(m),
               let d = Int(parts[2]), parts[2].count == 2, (1...31).contains(d)
         else { return nil }
+        let cal = AppCalendar.calendar(in: TimeZone(secondsFromGMT: 0) ?? .current)
+        guard cal.date(from: DateComponents(year: y, month: m, day: d)) != nil else { return nil }
         self.year = y
         self.month = m
         self.day = d

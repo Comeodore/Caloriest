@@ -5,8 +5,7 @@ struct WelcomeView: View {
 
     @Environment(AuthCoordinator.self) private var auth
 
-    @State private var signingIn: Bool = false
-    @State private var signInError: SignInDisplayError?
+    @State private var phase: WelcomePhase = .idle
     @State private var brandDotTriggered: Bool = false
 
     private static let lifecycleLogger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
@@ -36,12 +35,17 @@ struct WelcomeView: View {
         .onDisappear {
             Self.lifecycleLogger.info("Welcome.disappear")
         }
-        .alert(item: $signInError) { displayError in
-            Alert(
-                title: Text("Couldn't sign in"),
-                message: Text(displayError.message),
-                dismissButton: .default(Text("OK"))
-            )
+        .alert(
+            "Couldn't sign in",
+            isPresented: Binding(
+                get: { if case .failed = phase { true } else { false } },
+                set: { if !$0 { phase = .idle } }
+            ),
+            presenting: phase.errorMessage
+        ) { _ in
+            Button("OK", role: .cancel) { phase = .idle }
+        } message: { message in
+            Text(message)
         }
     }
 
@@ -116,23 +120,24 @@ struct WelcomeView: View {
             .frame(height: 56)
         }
         .buttonStyle(ContinueWithGooglePillStyle())
-        .disabled(signingIn)
+        .disabled(phase == .signingIn)
     }
 
     private func handleContinueTap() {
         Self.authLogger.info("Welcome.continueWithGoogle tap")
-        guard !signingIn else { return }
-        signingIn = true
+        guard phase != .signingIn else { return }
+        phase = .signingIn
         Task {
             do {
                 try await auth.signInWithGoogle()
+                phase = .idle
             } catch AuthError.cancelled {
                 Self.authLogger.info("Welcome.continueWithGoogle cancelled")
+                phase = .idle
             } catch {
                 Self.authLogger.error("Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")
-                signInError = SignInDisplayError(message: friendlyMessage(for: error))
+                phase = .failed(message: friendlyMessage(for: error))
             }
-            signingIn = false
         }
     }
 
@@ -150,9 +155,15 @@ struct WelcomeView: View {
     }
 }
 
-private struct SignInDisplayError: Identifiable, Equatable {
-    let id = UUID()
-    let message: String
+private enum WelcomePhase: Equatable {
+    case idle
+    case signingIn
+    case failed(message: String)
+
+    var errorMessage: String? {
+        if case let .failed(message) = self { return message }
+        return nil
+    }
 }
 
 private struct ContinueWithGooglePillStyle: ButtonStyle {

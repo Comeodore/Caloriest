@@ -1,5 +1,5 @@
 import Foundation
-import FirebaseFirestore
+@preconcurrency import FirebaseFirestore
 
 struct DiaryEntry: Codable, Identifiable, Sendable, Equatable {
     @DocumentID var id: String?
@@ -21,11 +21,10 @@ struct DiaryEntry: Codable, Identifiable, Sendable, Equatable {
 
 extension DiaryEntry {
 
-    // swiftlint:disable:next force_unwrapping
-    var calendarDay: CalendarDay { CalendarDay(iso: day)! }
+    var calendarDay: CalendarDay? { CalendarDay(iso: day) }
 }
 
-enum Meal: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
+nonisolated enum Meal: String, Codable, Sendable, CaseIterable, Identifiable {
     case breakfast
     case lunch
     case dinner
@@ -68,7 +67,7 @@ enum Meal: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
     }
 }
 
-struct CachedMacros: Codable, Sendable, Equatable {
+nonisolated struct CachedMacros: Codable, Sendable, Equatable {
 
     var kcal: Double
 

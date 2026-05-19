@@ -1,5 +1,5 @@
 import Foundation
-import FirebaseFirestore
+@preconcurrency import FirebaseFirestore
 
 struct Food: Codable, Identifiable, Sendable, Equatable {
     @DocumentID var id: String?
@@ -16,11 +16,13 @@ struct Food: Codable, Identifiable, Sendable, Equatable {
 
     var source: FoodSource
 
+    var isFavorite: Bool?
+
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
 }
 
-enum FoodSource: String, Codable, Sendable, CaseIterable, Hashable {
+nonisolated enum FoodSource: String, Codable, Sendable, CaseIterable {
     case userCreated
     case openFoodFacts
     case system

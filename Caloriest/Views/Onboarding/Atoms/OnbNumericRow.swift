@@ -87,6 +87,7 @@ struct OnbNumericRow: View {
         .padding(.vertical, 18)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
+        .sensoryFeedback(trigger: focused) { _, new in new ? .selection : nil }
         .onTapGesture { focused = true }
         .onAppear { draft = format(value) }
         .onChange(of: value) { _, newValue in

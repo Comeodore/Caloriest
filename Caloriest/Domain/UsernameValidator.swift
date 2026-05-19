@@ -1,6 +1,6 @@
 import Foundation
 
-enum UsernameValidator {
+nonisolated enum UsernameValidator {
 
     static let pattern = "^[a-z][a-z0-9_]{2,19}$"
 
@@ -15,6 +15,9 @@ enum UsernameValidator {
     }
 
     static func isWellFormed(_ s: String) -> Bool {
-        s.range(of: pattern, options: .regularExpression) != nil
+        guard let regex else { return false }
+        return (try? regex.wholeMatch(in: s)) != nil
     }
+
+    private static let regex: Regex<Substring>? = try? Regex(pattern)
 }

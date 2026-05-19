@@ -1,4 +1,3 @@
-import OSLog
 import SwiftUI
 
 struct BodyStepView: View {
@@ -7,11 +6,7 @@ struct BodyStepView: View {
 
     let onNext: () -> Void
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
     var body: some View {
-        Color.clear
-            .onAppear { Self.logger.info("Onb.body.appear") }
-            .onDisappear { Self.logger.info("Onb.body.disappear") }
+        OnbStepPlaceholder(stepName: "body")
     }
 }

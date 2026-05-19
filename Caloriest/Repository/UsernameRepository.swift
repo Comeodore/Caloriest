@@ -1,6 +1,6 @@
 import Foundation
 import OSLog
-import FirebaseFirestore
+@preconcurrency import FirebaseFirestore
 
 enum UsernameError: Error, Equatable, Sendable {
 
@@ -30,11 +30,11 @@ enum UsernameError: Error, Equatable, Sendable {
 }
 
 struct UsernameRepository {
-    let db: Firestore
+    nonisolated(unsafe) let db: Firestore
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Username")
+    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Username")
 
-    init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore()) {
         self.db = db
     }
 

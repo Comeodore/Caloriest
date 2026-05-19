@@ -1,5 +1,5 @@
 import Foundation
-import FirebaseFirestore
+@preconcurrency import FirebaseFirestore
 
 struct AppUser: Codable, Identifiable, Sendable, Equatable {
     @DocumentID var id: String?

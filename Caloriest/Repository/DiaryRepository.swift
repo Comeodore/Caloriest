@@ -1,13 +1,13 @@
 import Foundation
 import OSLog
-import FirebaseFirestore
+@preconcurrency import FirebaseFirestore
 
 struct DiaryRepository {
-    let db: Firestore
+    nonisolated(unsafe) let db: Firestore
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Diary")
+    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Diary")
 
-    init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore()) {
         self.db = db
     }
 

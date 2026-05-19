@@ -4,10 +4,10 @@ struct OnbBackChevron: View {
 
     let onTap: () -> Void
 
-    @State private var pressed: Bool = false
+    @State private var tapCount: Int = 0
 
     var body: some View {
-        Button(action: onTap) {
+        Button(action: handleTap) {
             ZStack {
                 Circle()
                     .fill(.ultraThinMaterial)
@@ -21,16 +21,25 @@ struct OnbBackChevron: View {
                 shadow: AppColor.Onb.borderDark
             )
             .shadow(color: AppColor.Onb.elevationShadow, radius: 2, x: 0, y: 1)
-            .contentShape(Rectangle().inset(by: -3))
         }
-        .buttonStyle(.plain)
-        .scaleEffect(pressed ? 0.92 : 1.0)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.backButtonPress), value: pressed)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in pressed = true }
-                .onEnded { _ in pressed = false }
-        )
+        .buttonStyle(OnbBackChevronStyle())
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(Text("Back"))
+    }
+
+    private func handleTap() {
+        tapCount += 1
+        onTap()
+    }
+}
+
+private struct OnbBackChevronStyle: ButtonStyle {
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.backButtonPress), value: configuration.isPressed)
     }
 }

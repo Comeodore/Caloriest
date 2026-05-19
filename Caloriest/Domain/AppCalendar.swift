@@ -1,10 +1,8 @@
 import Foundation
 
-enum AppCalendar {
+nonisolated enum AppCalendar {
 
-    static var shared: Calendar {
-        calendar(in: .current)
-    }
+    static var shared: Calendar { calendar(in: .current) }
 
     static func calendar(in timeZone: TimeZone) -> Calendar {
         var cal = Calendar(identifier: .gregorian)
