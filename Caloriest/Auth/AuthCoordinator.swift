@@ -19,58 +19,43 @@ enum AuthError: Error {
 }
 
 @Observable
-nonisolated final class AuthCoordinator {
-    private(set) var state: AuthState = .loading
-
-    private var listenerHandle: AuthStateDidChangeListenerHandle?
+final class AuthCoordinator {
+    private(set) var state: AuthState
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Auth")
 
     init() {
         Self.logger.info("AuthCoordinator.init")
-        attachListener()
-    }
-
-    deinit {
-        if let handle = listenerHandle {
-            Auth.auth().removeStateDidChangeListener(handle)
-        }
-    }
-
-    private func attachListener() {
-
         if let user = Auth.auth().currentUser {
-            self.state = .signedIn(uid: user.uid)
-            Self.logger.info("AuthCoordinator.attach initial=signedIn uid=\(user.uid, privacy: .private)")
+            state = .signedIn(uid: user.uid)
+            Self.logger.info("AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
         } else {
-            self.state = .signedOut
-            Self.logger.info("AuthCoordinator.attach initial=signedOut")
+            state = .signedOut
+            Self.logger.info("AuthCoordinator.init initial=signedOut")
         }
-        self.listenerHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if let user {
-                    self.state = .signedIn(uid: user.uid)
-                    Self.logger.info("AuthCoordinator.listener fire=signedIn uid=\(user.uid, privacy: .private)")
-                } else {
-                    self.state = .signedOut
-                    Self.logger.info("AuthCoordinator.listener fire=signedOut")
+    }
+
+    func observe() async {
+        Self.logger.info("AuthCoordinator.observe attach")
+        for await next in Self.authStateStream() {
+            if state != next {
+                switch next {
+                case .signedIn(let uid):
+                    Self.logger.info("AuthCoordinator.observe fire=signedIn uid=\(uid, privacy: .private)")
+                case .signedOut:
+                    Self.logger.info("AuthCoordinator.observe fire=signedOut")
+                case .loading:
+                    break
                 }
+                state = next
             }
         }
-    }
-
-    private func detachListener() {
-        if let handle = listenerHandle {
-            Auth.auth().removeStateDidChangeListener(handle)
-            listenerHandle = nil
-            Self.logger.info("AuthCoordinator.detach listener removed")
-        }
+        Self.logger.info("AuthCoordinator.observe detach")
     }
 
     func signInWithGoogle() async throws {
         Self.logger.info("signInWithGoogle start")
-        guard let rootViewController = await Self.activeRootViewController() else {
+        guard let rootViewController = Self.activeRootViewController() else {
             Self.logger.error("signInWithGoogle missing presenting scene")
             throw AuthError.missingPresentingScene
         }
@@ -110,9 +95,6 @@ nonisolated final class AuthCoordinator {
 
     func signOut() async throws {
         Self.logger.info("signOut start")
-        detachListener()
-        defer { attachListener() }
-
         do {
             try Auth.auth().signOut()
         } catch {
@@ -121,7 +103,7 @@ nonisolated final class AuthCoordinator {
         }
         GIDSignIn.sharedInstance.signOut()
 
-        self.state = .signedOut
+        state = .signedOut
         await Task.yield()
 
         do {
@@ -133,7 +115,17 @@ nonisolated final class AuthCoordinator {
         }
     }
 
-    @MainActor
+    nonisolated private static func authStateStream() -> AsyncStream<AuthState> {
+        AsyncStream { continuation in
+            let handle = Auth.auth().addStateDidChangeListener { _, user in
+                continuation.yield(user.map { .signedIn(uid: $0.uid) } ?? .signedOut)
+            }
+            continuation.onTermination = { _ in
+                Auth.auth().removeStateDidChangeListener(handle)
+            }
+        }
+    }
+
     private static func activeRootViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let active = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first

@@ -20,6 +20,7 @@ struct RootView: View {
         }
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
         .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: auth.state)
+        .task { await auth.observe() }
         .onChange(of: auth.state) { _, newState in
             switch newState {
             case .loading:
