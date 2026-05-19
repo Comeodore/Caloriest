@@ -34,8 +34,6 @@ enum AppMotion {
 
         static let pillFadeUp: Double = 0.28
 
-        static let onbPulse: Double = 0.55
-
         static let onbFadeUp: Double = 0.22
 
         static let onbSheetIn: Double = 0.32

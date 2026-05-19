@@ -73,7 +73,6 @@ nonisolated final class UsernameViewModel {
             return
         }
 
-        transition(to: .checking)
         scheduleAvailabilityCheck(for: value)
     }
 

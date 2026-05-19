@@ -4,8 +4,6 @@ nonisolated enum UsernamePillState: Equatable {
 
     case empty
 
-    case checking
-
     case short
 
     case invalid
@@ -52,7 +50,7 @@ struct OnbUsernamePill: View {
                 .fill(palette.foreground)
                 .frame(width: 8, height: 8)
         }
-        .modifier(OnbPillDotMotion(isChecking: state == .checking))
+        .modifier(OnbPillDotPop())
     }
 
     private var palette: OnbUsernamePillPalette {
@@ -74,12 +72,6 @@ struct OnbUsernamePill: View {
                 foreground: AppColor.Onb.negative,
                 ring: AppColor.Onb.negative.opacity(0.22),
                 label: "Already taken"
-            )
-        case .checking:
-            OnbUsernamePillPalette(
-                foreground: AppColor.Onb.textTer,
-                ring: AppColor.Onb.textTer.opacity(0.22),
-                label: "Checking…"
             )
         case .short:
             OnbUsernamePillPalette(
@@ -106,57 +98,18 @@ private struct OnbUsernamePillPalette {
     let label: String
 }
 
-private struct OnbPillDotMotion: ViewModifier {
+private struct OnbPillDotPop: ViewModifier {
 
-    let isChecking: Bool
-
-    @State private var pulsePhase: Bool = false
-
-    @State private var popPhase: Bool = false
+    @State private var popped: Bool = false
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(currentScale)
-            .opacity(currentOpacity)
-            .onAppear { startMotion(reset: true) }
-            .onChange(of: isChecking) { _, _ in startMotion(reset: true) }
-    }
-
-    private var currentScale: CGFloat {
-        if isChecking {
-            return pulsePhase ? 1.12 : 1.0
-        }
-        return popPhase ? 1.0 : 0.7
-    }
-
-    private var currentOpacity: Double {
-        if isChecking {
-            return pulsePhase ? 1.0 : 0.55
-        }
-        return 1.0
-    }
-
-    private func startMotion(reset: Bool) {
-        if isChecking {
-            popPhase = true
-            pulsePhase = false
-            withAnimation(
-                .easeInOut(duration: AppMotion.Duration.onbPulse)
-                    .repeatForever(autoreverses: true)
-            ) {
-                pulsePhase = true
-            }
-        } else {
-            pulsePhase = false
-            if reset {
-                popPhase = false
+            .scaleEffect(popped ? 1.0 : 0.7)
+            .onAppear {
                 withAnimation(AppMotion.standard(duration: AppMotion.Duration.usernamePillDotPop)) {
-                    popPhase = true
+                    popped = true
                 }
-            } else {
-                popPhase = true
             }
-        }
     }
 }
 
