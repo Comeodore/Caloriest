@@ -162,9 +162,12 @@ private struct OnbPillDotMotion: ViewModifier {
 
 extension AnyTransition {
 
-    static let onbPillFadeUp: AnyTransition = .modifier(
-        active: OnbPillFadeUpModifier(progress: 0),
-        identity: OnbPillFadeUpModifier(progress: 1)
+    static let onbPillFadeUp: AnyTransition = .asymmetric(
+        insertion: .modifier(
+            active: OnbPillFadeUpModifier(progress: 0),
+            identity: OnbPillFadeUpModifier(progress: 1)
+        ),
+        removal: .identity
     )
 }
 

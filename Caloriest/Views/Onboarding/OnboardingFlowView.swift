@@ -50,6 +50,7 @@ struct OnboardingFlowView: View {
                 .ignoresSafeArea(edges: .bottom)
             }
         }
+        .ignoresSafeArea(edges: .top)
         .onAppear { Self.logger.info("OnboardingFlow.appear uid=\(uid, privacy: .private)") }
         .onDisappear { Self.logger.info("OnboardingFlow.disappear") }
     }
