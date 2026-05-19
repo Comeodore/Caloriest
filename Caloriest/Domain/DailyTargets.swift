@@ -27,14 +27,15 @@ struct DailyTargets: Equatable, Sendable {
             age: ageYears
         )
         let tdee = TDEE.tdee(bmr: bmr, activity: activity)
-        let kcal = DailyTarget.dailyTarget(
+        let clamped = DailyTarget.dailyTargetKcal(
             tdee: tdee,
-            mode: .custom(percent: deficitPct * 100.0)
+            mode: .custom(percent: deficitPct * 100.0),
+            sex: sex
         )
         let macros = MacroGrams.macroGrams(
-            dailyKcal: kcal,
+            dailyKcal: clamped.kcal,
             split: split
         )
-        return DailyTargets(kcal: kcal, macros: macros)
+        return DailyTargets(kcal: clamped.kcal, macros: macros)
     }
 }

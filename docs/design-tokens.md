@@ -1,1071 +1,810 @@
-# Caloriest Design Tokens — extracted from Claude Design references
+# Caloriest Design Tokens — extracted from the design handoff
 
-> Extracted on 2026-05-18. Source: `docs/design-handoff/` (local committed bundle).
-> Files read in order: `HANDOFF.md`, `PROTOTYPE_SPEC.md`, `source/colors_and_type.css`,
-> `source/palette-wellness.css`, `source/components/Primitives.jsx`,
-> `source/components/Chrome.jsx`, `source/screens/AnalyticsScreen.jsx`,
-> `source/screens/OnboardingScreen.jsx`, `source/screens/AddFoodSheet.jsx`,
-> `source/screens/ProfileScreen.jsx`, `source/screens/DishConstructorScreen.jsx`,
-> `source/App.jsx`, `source/data.js`.
->
-> There are TWO CSS layers. `colors_and_type.css` is the primary app palette.
-> `palette-wellness.css` is a committed override that the prototype loads second —
-> it replaces every macro accent with the muted wellness palette (Penna Blue /
-> Hudson / Farmer's Market Green) and adds the `--accent-calories`,
-> `--ring-tint-*` tokens that the MorphingRing consumes. The production SwiftUI
-> asset catalog must honour the wellness overrides, not the iOS-system-color
-> values from the base CSS.
->
-> When the handoff bundle is updated, re-run the design-fetcher agent to
-> regenerate this file.
+> Generated on 2026-05-19. Source: `docs/design_handoff/` (HANDOFF.md + PROTOTYPE_SPEC.md + source/).
+> When the handoff bundle updates, re-run the design-fetcher agent.
 
 ---
 
 ## Colors
 
-Two sub-layers: (A) base app tokens from `colors_and_type.css`, (B) wellness
-overrides from `palette-wellness.css`. Overrides win wherever they overlap.
+### App tokens — `source/colors_and_type.css`
 
-### Surfaces
+#### Surfaces
 
-| Token | Hex / value (light) | Hex / value (dark) | Usage |
+| Token | Hex / value (light) | Hex / value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--bg-base` | `#F2F2F7` | `#000000` | `colors_and_type.css:19 / 63` | Page-level background (iOS grouped-list background) |
+| `--bg-elevated` | `rgba(255,255,255,0.60)` | `rgba(30,30,30,0.60)` | `colors_and_type.css:20 / 64` | Primary Liquid Glass surface (GlassCard, BentoTile, Sheet body) |
+| `--bg-overlay` | `rgba(255,255,255,0.40)` | `rgba(44,44,46,0.50)` | `colors_and_type.css:21 / 65` | Nested / deeper glass layer |
+| `--bg-tint` | `rgba(120,120,128,0.12)` | `rgba(118,118,128,0.24)` | `colors_and_type.css:22 / 66` | iOS native fill — search bars, button backgrounds |
+| `--bg-tint-strong` | `rgba(120,120,128,0.20)` | `rgba(118,118,128,0.36)` | `colors_and_type.css:23 / 67` | Pressed / focused variant of tint |
+
+#### Text
+
+| Token | Hex / value (light) | Hex / value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--text-primary` | `#1D1D1F` | `#FFFFFF` | `colors_and_type.css:26 / 69` | Body copy, headings, primary labels |
+| `--text-secondary` | `#6E6E73` | `#EBEBF5` | `colors_and_type.css:27 / 70` | Subtitles, metadata, units |
+| `--text-tertiary` | `rgba(60,60,67,0.50)` | `rgba(235,235,245,0.55)` | `colors_and_type.css:28 / 71` | Placeholder, chevrons, decorative |
+| `--text-on-accent` | `#FFFFFF` | `#FFFFFF` | `colors_and_type.css:29 / 72` | Text on filled accent surfaces |
+| `--text-link` | `#007AFF` | `#0A84FF` | `colors_and_type.css:30 / 73` | Hyperlinks, Cancel/Done nav buttons |
+
+#### Semantic accents — shared across light and dark
+
+| Token | Value (both themes) | Source line | Usage |
 |---|---|---|---|
-| `bg.base` | `#f5f4f7` (wellness) / `#F2F2F7` (base) | `#181819` (wellness) / `#000000` (base) | Page-level background, `--bg-base`. Wellness override is active. |
-| `bg.elevated` | `rgba(255,255,255,0.72)` | `rgba(46,46,49,0.62)` | Primary Liquid Glass surface: cards, sheet body, nav bar. `--bg-elevated`. |
-| `bg.overlay` | `rgba(255,255,255,0.55)` | `rgba(58,58,62,0.50)` | Nested / deeper glass overlay. `--bg-overlay`. |
-| `bg.tint` | `rgba(31,31,31,0.05)` | `rgba(255,255,255,0.07)` | iOS native fill (search field bg, pill row bgs). `--bg-tint`. |
-| `bg.tintStrong` | `rgba(31,31,31,0.10)` | `rgba(255,255,255,0.12)` | Pressed-state fill, active pill bg. `--bg-tint-strong`. |
+| `--accent-protein` | `#FF3B30` | `colors_and_type.css:33` | Protein ring/pill, sign-out row |
+| `--accent-fat` | `#FFCC00` | `colors_and_type.css:34` | Fat ring/pill |
+| `--accent-carbs` | `#34C759` | `colors_and_type.css:35` | Carbs ring/pill, toast checkmark, weight sparkline |
+| `--accent-system` | `#007AFF` | `colors_and_type.css:36` | Links, primary CTA, scan tint, selected day dot |
+| `--accent-warn` | `#FF9500` | `colors_and_type.css:37` | Quick chip, over-goal bar, warnings |
 
-Source: `palette-wellness.css:9-15`, `palette-wellness.css:49-55`.
+#### Borders / separators
 
-### Text
+| Token | Value (light) | Value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--border-glass` | `rgba(255,255,255,0.50)` | `rgba(255,255,255,0.15)` | `colors_and_type.css:40 / 75` | Top-left inset of GlassCard shadow recipe |
+| `--border-glass-dark` | `rgba(0,0,0,0.05)` | `rgba(0,0,0,0.40)` | `colors_and_type.css:41 / 76` | Bottom-right inset of GlassCard shadow recipe |
+| `--separator` | `rgba(60,60,67,0.18)` | `rgba(84,84,88,0.65)` | `colors_and_type.css:42 / 77` | 0.5 px row dividers inside cards and lists |
 
-| Token | Light | Dark | Usage |
-|---|---|---|---|
-| `text.primary` | `#1f1f1f` | `#f5f4f7` | All primary labels. `--text-primary`. |
-| `text.secondary` | `#6b6b70` | `#c9c8ce` | Metadata, subtitles, unit labels. `--text-secondary`. |
-| `text.tertiary` | `rgba(31,31,31,0.42)` | `rgba(245,244,247,0.50)` | Chevrons, placeholders, disabled states. `--text-tertiary`. |
-| `text.onAccent` | `#ffffff` | `#ffffff` | Text on any filled accent button. `--text-on-accent`. |
-| `text.link` | `#6b7a92` | `#b9c7e0` | Nav buttons, Cancel/Done, links. `--text-link`. Wellness override replaces #007AFF. |
+#### Shadow / filter recipes
 
-Source: `palette-wellness.css:17-22`, `palette-wellness.css:57-62`.
+| Token | Value (light) | Value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--shadow-float` | `0 8px 24px rgba(0,0,0,0.08)` | `0 8px 24px rgba(0,0,0,0.40)` | `colors_and_type.css:45 / 79` | Onboarding CTA pill, floating chrome |
+| `--shadow-glass` | `inset 1px 1px 0 --border-glass, inset -1px -1px 0 --border-glass-dark` | same formula with dark vars | `colors_and_type.css:46-48` | Applied to every GlassCard / BentoTile via `boxShadow` |
+| `--filter-glass` | `blur(40px) saturate(180%)` | same | `colors_and_type.css:51` | `backdropFilter` on all glass surfaces |
+| `--filter-glass-strong` | `blur(60px) saturate(200%)` | same | `colors_and_type.css:52` | Sheet body (AddFoodSheet) |
 
-### Accents (wellness palette — active overrides)
+#### Scenery
 
-| Token | Light | Dark | Usage |
-|---|---|---|---|
-| `accent.calories` | `#b08a5a` (muted amber) | `#cda87a` | Calories ring fill, kcal-only collapsed ring. `--accent-calories`. |
-| `accent.protein` | `#6f8bbf` (bright Penna Blue) | `#a8c0e8` | Protein ring fill, protein dot on macro detail row. `--accent-protein`. |
-| `accent.fat` | `#d04f8d` (vivid magenta) | `#e87aaf` | Fat ring fill, fat dot on macro detail row. `--accent-fat`. |
-| `accent.carbs` | `#8f917c` (Farmer's Market Green) | `#a8aa90` | Carbs ring fill, carbs dot on macro detail row, toast checkmark. `--accent-carbs`. |
-| `accent.system` | `#6b7a92` (Penna Blue) | `#b9c7e0` | Primary CTAs, active tab icon, scan tint, search button. `--accent-system`. |
-| `accent.cta` | `#6b7a92` | `#5e6f8c` | CTA button fill specifically (same as `accent.system` in light; deeper in dark). `--accent-cta`. |
-| `accent.warn` | `#b08a5a` | `#cda87a` | Quick-add chip tint, warnings, over-budget bar. `--accent-warn`. |
+| Token | Value (light) | Value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--scenery` | 3-stop radial: warm `#ffd4a8`, cool `#b9d6ff`, pink `#f7c0e0` | 3-stop radial: muted reds `rgba(120,40,40,0.5)`, blues `rgba(30,60,120,0.5)`, purples `rgba(80,30,80,0.4)` | `colors_and_type.css:55-58 / 85-88` | Page-level ambient wash; applied to `<body>` background |
 
-Source: `palette-wellness.css:23-29`, `palette-wellness.css:63-68`, `palette-wellness.css:79-100`.
+### Wellness palette overrides — `source/palette-wellness.css`
 
-### Ring track tints (Liquid Glass ring backgrounds)
+This file redefines ring-specific accent tokens and is loaded after `colors_and_type.css`. It provides the `--accent-calories` / `--ring-tint-*` tokens that `MorphingRing` references.
 
-| Token | Light | Dark | Usage |
-|---|---|---|---|
-| `ring.tintCalories` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | Track behind the calories ring arc. `--ring-tint-calories`. |
-| `ring.tintProtein` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | Track behind protein ring arc. `--ring-tint-protein`. |
-| `ring.tintFat` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | Track behind fat ring arc. `--ring-tint-fat`. |
-| `ring.tintCarbs` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | Track behind carbs ring arc. `--ring-tint-carbs`. |
+| Token | Value (light) | Value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--accent-calories` | `#b08a5a` (muted amber) | `#cda87a` | `palette-wellness.css:80 / 92` | Outer kcal ring fill |
+| `--accent-protein` (wellness override) | `#6f8bbf` (brighter Penna Blue) | `#a8c0e8` | `palette-wellness.css:82 / 93` | Protein ring fill (overrides `colors_and_type.css` red) |
+| `--accent-fat` (wellness override) | `#d04f8d` (vivid magenta) | `#e87aaf` | `palette-wellness.css:84 / 94` | Fat ring fill (overrides yellow) |
+| `--accent-carbs` (wellness override) | `#8f917c` (Farmer's Market Green) | `#a8aa90` | `palette-wellness.css:85 / 95` | Carbs ring fill (overrides green) |
+| `--ring-tint-protein` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | `palette-wellness.css:86 / 96` | Protein ring track background |
+| `--ring-tint-fat` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | `palette-wellness.css:87 / 97` | Fat ring track background |
+| `--ring-tint-carbs` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | `palette-wellness.css:88 / 98` | Carbs ring track background |
+| `--ring-tint-calories` | `rgba(31,31,31,0.07)` | `rgba(245,244,247,0.10)` | `palette-wellness.css:89 / 99` | Kcal ring track background |
 
-Source: `palette-wellness.css:86-99`.
+### Onboarding-scoped tokens — `source/screens/OnboardingScreen.jsx`
 
-### Onboarding-scoped tokens (`--onb-*`)
+Layered onto the onboarding root `<div>` via `ONB_TOKENS_LIGHT` / `ONB_TOKENS_DARK` objects. Descendants resolve `--onb-*` first; the app tokens still resolve underneath for shared primitives.
 
-These are layered only within `OnboardingScreen`. They do not affect the main
-app chrome. In SwiftUI, implement as a separate set of constants consumed only
-by onboarding views.
-
-| Token | Light | Dark | Usage |
-|---|---|---|---|
-| `onb.bg` | `#f5f4f7` | `#181819` | Onboarding full-screen background. |
-| `onb.elevated` | `rgba(255,255,255,0.78)` | `rgba(46,46,49,0.66)` | Bento card background. |
-| `onb.tint` | `rgba(31,31,31,0.05)` | `rgba(255,255,255,0.07)` | Row focus bg, progress strip unfilled. |
-| `onb.tintStrong` | `rgba(31,31,31,0.10)` | `rgba(255,255,255,0.12)` | Pace stops (inactive), grabber pill. |
-| `onb.text` | `#1f1f1f` | `#f5f4f7` | Primary onboarding text. |
-| `onb.textSec` | `#6b6b70` | `#c9c8ce` | Section labels, help text. |
-| `onb.textTer` | `rgba(31,31,31,0.42)` | `rgba(245,244,247,0.50)` | Multiplier labels (idle), placeholder text. |
-| `onb.accent` | `#6b7a92` (Penna Blue) | `#7B9CFF` | Active radio, progress fill, pace fill, picker Done. |
-| `onb.cta` | `#6b7a92` | `#6B89F0` | CTA button fill. |
-| `onb.positive` | `#34A853` | `#4ec56a` | Username "Available" pill (fresher green). |
-| `onb.negative` | `#c4503a` | `#d97564` | Username "Taken" / "Invalid" pill. |
-| `onb.warn` | `#b08a5a` | `#cda87a` | Username "Too short" pill. |
-| `onb.separator` | `rgba(31,31,31,0.22)` | `rgba(255,255,255,0.22)` | Bento row dividers — intentionally stronger than app default. |
-
-Source: `source/screens/OnboardingScreen.jsx:31-71`.
-
-### Borders, separators, glass recipes
-
-| Token | Light | Dark | Usage |
-|---|---|---|---|
-| `border.glass` | `rgba(255,255,255,0.55)` | `rgba(255,255,255,0.12)` | Top-left inset border of every glass surface. |
-| `border.glassDark` | `rgba(31,31,31,0.04)` | `rgba(0,0,0,0.30)` | Bottom-right inset border. |
-| `separator` | `rgba(31,31,31,0.10)` | `rgba(255,255,255,0.10)` | Hairline between list rows. `--separator`. Wellness override quieter than base. |
-| `filter.glass` | `blur(40px) saturate(180%)` | (same) | Standard glass backdrop. `--filter-glass`. |
-| `filter.glassStrong` | `blur(60px) saturate(200%)` | (same) | Sheet body (92 % sheet). `--filter-glass-strong`. |
-| `shadow.float` | `0 6px 18px rgba(31,31,31,0.05)` | — | Wellness-override card shadow (very soft). |
-| `shadow.glass` | `inset 1px 1px 0 var(--border-glass), inset -1px -1px 0 var(--border-glass-dark)` | (adapts via vars) | Every glass surface. |
-
-Source: `palette-wellness.css:32-39`, `colors_and_type.css:39-52`.
-
-### Scenery (ambient page wash)
-
-| Theme | Value |
-|---|---|
-| Light | Three radial gradients: Penna Blue `rgba(185,199,224,0.45)` at 12%/16%, Hudson `rgba(235,219,211,0.55)` at 88%/80%, Farmer's Green `rgba(143,145,124,0.18)` at 50%/50%. |
-| Dark | Two radial gradients: cool blue-grey at 12%/16% opacity 0.35, warm terracotta at 88%/80% opacity 0.30. |
-
-Source: `palette-wellness.css:41-45`, `palette-wellness.css:72-74`.
-
----
-
-## Gradients
-
-Non-flat backgrounds that can't be expressed as a single asset-catalog color.
-Authored as Swift `some View` factories in
-`Caloriest/DesignSystem/Gradients.swift` — the §10.7 carve-out permits the
-design system to use inline `Color(.sRGB, ...)`; every other module must
-read through `AppColor` / `AppGradient`.
-
-### `AppGradient.scenery`
-
-The ambient page-wash that lives behind every screen.
-
-| Source | Path | Lines |
-|---|---|---|
-| CSS (light) | `docs/design-handoff/source/palette-wellness.css` | 42-45 |
-| CSS (dark) | `docs/design-handoff/source/palette-wellness.css` | 72-74 |
-| JSX placement | `docs/design-handoff/source/App.jsx` | 158-167 |
-
-**Light mode — 3 stops** (z-order, back to front):
-
-| # | Color (sRGB) | Alpha | Center (% of host) | Ellipse (rx × ry, pt) | Falloff |
-|---|---|---|---|---|---|
-| 1 | `#b9c7e0` Penna Blue lavender | 0.45 | 12 %, 16 % | 720 × 480 | 60 % |
-| 2 | `#ebdbd3` Hudson peach | 0.55 | 88 %, 80 % | 560 × 460 | 60 % |
-| 3 | `#8f917c` Farmer's Green | 0.18 | 50 %, 50 % | 560 × 460 | 65 % |
-
-**Dark mode — 2 stops** (no centre green wash):
-
-| # | Color (sRGB) | Alpha | Center (% of host) | Ellipse (rx × ry, pt) | Falloff |
-|---|---|---|---|---|---|
-| 1 | `rgb(80, 100, 130)` cool blue | 0.35 | 12 %, 16 % | 720 × 480 | 60 % |
-| 2 | `rgb(130, 110, 95)` warm brown | 0.30 | 88 %, 80 % | 560 × 460 | 60 % |
-
-**SwiftUI implementation.** `RadialGradient` on iOS 26 is circular —
-`startRadius` / `endRadius` are scalars and there is no native elliptical
-variant. We approximate the CSS `ellipse <rx> <ry>` by drawing a *circular*
-`RadialGradient` of radius `ry × falloff` and then horizontally scaling the
-layer by `rx / ry` with `.scaleEffect(x:y:anchor:)`. The `endRadius = ry × falloff`
-literally honors the CSS `transparent N%` percentage. Each stop is laid
-down as its own `RadialGradient` inside a `ZStack`, mirroring how CSS stacks
-multi-radial backgrounds.
-
-**Application scope.** Applied once at `RootView`'s outermost `ZStack`
-(opaque `AppColor.Bg.base` underneath, gradient on top, routed content
-above). Mirrors the App.jsx contract — backs every screen in the
-signed-out flow (Welcome), every onboarding step, the signed-in
-placeholder, and (post-v1) the Diary + Profile tabs. Downstream views do
-NOT re-fill the base or re-add the gradient; their translucent cards
-compose directly on top.
-
-The view is `.allowsHitTesting(false)` — purely decorative; never
-intercepts taps. It's sized by an outer `GeometryReader` so the centre
-percentages remain screen-relative, with `.ignoresSafeArea()` so the wash
-bleeds under the home indicator and the dynamic-island region.
+| Token | Value (light) | Value (dark) | Source line | Usage |
+|---|---|---|---|---|
+| `--onb-bg` | `#f5f4f7` | `#181819` | `OnboardingScreen.jsx:32 / 52` | Onboarding root background |
+| `--onb-elevated` | `rgba(255,255,255,0.78)` | `rgba(46,46,49,0.66)` | `OnboardingScreen.jsx:33 / 53` | OnbBento card background |
+| `--onb-tint` | `rgba(31,31,31,0.05)` | `rgba(255,255,255,0.07)` | `OnboardingScreen.jsx:34 / 54` | Subtle fill for segmented track, picker highlight band |
+| `--onb-tint-strong` | `rgba(31,31,31,0.10)` | `rgba(255,255,255,0.12)` | `OnboardingScreen.jsx:35 / 55` | Pressed tint, description chip background |
+| `--onb-text` | `#1f1f1f` | `#f5f4f7` | `OnboardingScreen.jsx:36 / 56` | Primary text during onboarding |
+| `--onb-text-sec` | `#6b6b70` | `#c9c8ce` | `OnboardingScreen.jsx:37 / 57` | Secondary labels, units, footnotes |
+| `--onb-text-ter` | `rgba(31,31,31,0.42)` | `rgba(245,244,247,0.50)` | `OnboardingScreen.jsx:38 / 58` | Tertiary: multiplier labels idle, chevrons |
+| `--onb-accent` | `#6b7a92` (Penna Blue) | `#7B9CFF` | `OnboardingScreen.jsx:39 / 59` | Active radio/segmented fills, progress strip, slider fill |
+| `--onb-cta` | `#6b7a92` | `#6B89F0` | `OnboardingScreen.jsx:40 / 60` | OnbCta pill background |
+| `--onb-positive` | `#34A853` | `#4ec56a` | `OnboardingScreen.jsx:41 / 61` | "Available" pill on username step |
+| `--onb-negative` | `#c4503a` | `#d97564` | `OnboardingScreen.jsx:42 / 62` | "Taken" / "Invalid" pill |
+| `--onb-warn` | `#b08a5a` | `#cda87a` | `OnboardingScreen.jsx:43 / 63` | "Too short" pill (amber) |
+| `--onb-border` | `rgba(255,255,255,0.55)` | `rgba(255,255,255,0.12)` | `OnboardingScreen.jsx:44 / 64` | Top-left inset shadow on OnbBento |
+| `--onb-border-dark` | `rgba(31,31,31,0.04)` | `rgba(0,0,0,0.30)` | `OnboardingScreen.jsx:45 / 65` | Bottom-right inset shadow on OnbBento |
+| `--onb-separator` | `rgba(31,31,31,0.22)` | `rgba(255,255,255,0.22)` | `OnboardingScreen.jsx:46 / 66` | Hairline rows inside OnbBento (stronger than app default) |
+| `--onb-scenery` | 3-stop radial: Penna Blue `rgba(185,199,224,0.45)` + warm `rgba(235,219,211,0.55)` + olive `rgba(143,145,124,0.18)` | 2-stop: cool `rgba(80,100,130,0.35)` + warm-brown `rgba(130,110,95,0.30)` | `OnboardingScreen.jsx:47-50 / 68-70` | Onboarding ambient background wash |
 
 ---
 
 ## Typography
 
-Base families (all system-native — no web font loading):
-- `--font-display`: `"SF Pro Display"`, -apple-system fallback
-- `--font-text`: `"SF Pro Text"`, -apple-system fallback
-- `--font-rounded`: `"SF Pro Rounded"`, SF Pro Display fallback
-- `--font-mono`: `ui-monospace`, "SF Mono", Menlo, Consolas
+Source: `source/colors_and_type.css` lines 110–227. Font family variables defined at lines 111–114.
 
-Source: `colors_and_type.css:111-114`.
+### Font families
+
+| Token | Stack | Source line | Usage |
+|---|---|---|---|
+| `--font-display` | `"SF Pro Display"`, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif | `colors_and_type.css:111` | Large titles, section headings, hero headings |
+| `--font-text` | `"SF Pro Text"`, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif | `colors_and_type.css:112` | Body copy, labels, buttons, callouts, subheads, footnotes, captions |
+| `--font-rounded` | `"SF Pro Rounded"`, "SF Pro Display", -apple-system, system-ui, sans-serif | `colors_and_type.css:113` | Hero metrics, ring labels, numeric values, date strip numbers |
+| `--font-mono` | `ui-monospace, "SF Mono", Menlo, Consolas, monospace` | `colors_and_type.css:114` | Onboarding step counter ("Step 1 of 6") |
 
 ### Type scale
 
-| Token | CSS var | Size (pt) | Family | Weight | Letter spacing | Line height | Usage |
+| Token | Size (pt/px) | Weight | Line height | Letter spacing | Source line | Family | Usage |
 |---|---|---|---|---|---|---|---|
-| `display.hero` | `--t-hero` | 48 | SF Pro Rounded | 700 | -1 pt | 1.0 | `HeroMetric` value (generic). `.t-hero`, `.t-metric-hero`. Tabular nums enabled. |
-| `display.revealHero` | (inline) | 88 | SF Pro Rounded | 700 | -3 pt | 0.95 | Onboarding Reveal kcal number. |
-| `display.largeTitle` | `--t-large-title` | 34 | SF Pro Display | 700 | 0.37 pt | 1.12 | `LargeTitle` component (Profile, section headers), `h1` default. |
-| `display.title1` | `--t-title-1` | 28 | SF Pro Display | 700 | 0.36 pt | 1.21 | `h2` / `OnbHead` title (28 pt in onboarding). |
-| `display.title2` | `--t-title-2` | 22 | SF Pro Display | 700 | 0.35 pt | 1.27 | Meal section header name (`h3`). |
-| `display.title3` | `--t-title-3` | 20 | SF Pro Display | 600 | 0.38 pt | 1.25 | Sub-section heads (`h4`). |
-| `display.remainingHero` | (inline) | 36 | SF Pro Rounded | 700 | -0.6 pt | 1.1 | "Remaining" value in HeroCard. |
-| `display.dateStrip` | (inline) | 30 | SF Pro Display | 700 | 0.36 pt | 1.1 | Date strip title "Tue, 19 May". |
-| `display.dayNumber` | (inline) | 22 | SF Pro Rounded | 500 / 700 | -0.4 pt | — | Day cell number (500 idle, 700 selected). Tabular nums. |
-| `body.headline` | `--t-headline` | 17 | SF Pro Text | 600 | -0.43 pt | 1.29 | Emphasis labels, table headers. |
-| `body.body` | `--t-body` | 17 | SF Pro Text | 400 | -0.43 pt | 1.29 | Default body text, food row names, inputs. |
-| `body.callout` | `--t-callout` | 16 | SF Pro Text | 400 | -0.32 pt | 1.31 | Supporting text, identity card subhead. |
-| `body.subhead` | `--t-subhead` | 15 | SF Pro Text | 400 | -0.24 pt | 1.33 | Row detail, help text under username, sub-labels. Color: `text.secondary`. |
-| `body.footnote` | `--t-footnote` | 13 | SF Pro Text | 400 | -0.08 pt | 1.38 | Card footnotes, meta chips ("This Week"), `OnbWhy` body. Color: `text.secondary`. |
-| `body.caption1` | `--t-caption-1` | 12 | SF Pro Text | 400 | 0 | — | `MacroDetail` "of X g" secondary numeric. Color: `text.secondary`. |
-| `body.caption2` | `--t-caption-2` | 11 | SF Pro Text | 500 | 0.06 pt | — | Uppercase section labels, "REMAINING" eyebrow, "PROTEIN" macro label. `text-transform: uppercase`. Color: `text.secondary`. |
-| `numeric.metric` | (inline) | 24 | SF Pro Rounded | 700 | -0.6 pt | 1.0 | Chart aggregate (weekly avg, latest weight). Tabular nums. |
-| `numeric.macroValue` | (inline) | 17 | SF Pro Rounded | 700 | -0.4 pt | 1.1 | `MacroDetail` current grams. Tabular nums. |
-| `numeric.quickAddHero` | (inline) | 56 | SF Pro Rounded | 700 | -1.6 pt | 1.0 | Quick Add kcal big input. Tabular nums. |
-| `numeric.numericRow` | (inline) | 44 | SF Pro Rounded | 700 | -0.9 pt | 1.0 | Onboarding numeric row (height, weight, target). Tabular nums. |
-| `numeric.paceHero` | (inline) | 28 | SF Pro Rounded | 700 | -0.5 pt | — | Onboarding pace kg/week value. |
-| `mono.stepCounter` | (inline) | 11 | SF Mono | 400-600 | 0.12 em | — | "Step 1 of 6" in `OnbHeader`. Uppercase, tabular nums. |
+| `--t-hero` / `.t-hero` | 48 | 700 | 1.0 | -1 px | `colors_and_type.css:116 / 131-137` | Rounded | HeroMetric value (Calories tab remaining number) |
+| `--t-large-title` / `.t-large-title` | 34 | 700 | 1.12 | 0.37 px | `colors_and_type.css:117 / 138-142` | Display | Tab screen titles ("Profile"), LargeTitle component |
+| `--t-title-1` / `.t-title-1` | 28 | 700 | 1.21 | 0.36 px | `colors_and_type.css:118 / 143-147` | Display | OnbHead title (step headings) |
+| `--t-title-2` / `.t-title-2` | 22 | 700 | 1.27 | 0.35 px | `colors_and_type.css:119 / 148-152` | Display | Meal section names (Breakfast / Lunch etc.), date strip day numbers |
+| `--t-title-3` / `.t-title-3` | 20 | 600 | 1.25 | 0.38 px | `colors_and_type.css:120 / 153-157` | Display | Profile name |
+| `--t-headline` / `.t-headline` | 17 | 600 | 1.29 | -0.43 px | `colors_and_type.css:121 / 158-162` | Text | Section headers, food row names, sheet title |
+| `--t-body` / `.t-body` | 17 | 400 | 1.29 | -0.43 px | `colors_and_type.css:122 / 163-167` | Text | Body copy, ListRow labels, search input |
+| `--t-callout` / `.t-callout` | 16 | 400 | 1.31 | -0.32 px | `colors_and_type.css:123 / 168-172` | Text | Callout text |
+| `--t-subhead` / `.t-subhead` | 15 | 400 | 1.33 | -0.24 px | `colors_and_type.css:124 / 173-177` | Text | Subheadings (color: `--text-secondary` explicit) |
+| `--t-footnote` / `.t-footnote` | 13 | 400 | 1.38 | -0.08 px | `colors_and_type.css:125 / 178-182` | Text | Footnotes, help text, metadata |
+| `--t-caption-1` / `.t-caption-1` | 12 | 400 | — | — | `colors_and_type.css:126 / 183-187` | Text | Captions |
+| `--t-caption-2` / `.t-caption-2` | 11 | 500 | — | 0.06 px | `colors_and_type.css:127 / 188-193` | Text | Uppercase labels (ALL CAPS + `text-transform: uppercase`) |
 
-Source: `colors_and_type.css:131-203`, `source/screens/AnalyticsScreen.jsx`, `source/screens/OnboardingScreen.jsx`.
+#### Special sizes not in the scale (used inline)
 
----
-
-## Spacing Scale
-
-Base unit: **4 pt** (`--s-1 = 4px`).
-
-| Token | CSS var | Value |
-|---|---|---|
-| `space.1` | `--s-1` | 4 pt |
-| `space.2` | `--s-2` | 8 pt |
-| `space.3` | `--s-3` | 12 pt |
-| `space.4` | `--s-4` | 16 pt |
-| `space.5` | `--s-5` | 20 pt |
-| `space.6` | `--s-6` | 24 pt |
-| `space.8` | `--s-8` | 32 pt |
-| `space.12` | `--s-12` | 48 pt |
-| `space.16` | `--s-16` | 64 pt |
-
-Horizontal safe margin: `--safe-x = 16 pt` (applied as leading/trailing padding on all main-scroll content).
-
-Source: `colors_and_type.css:207-217`.
-
-**Observed usage:**
-- Screen horizontal padding: 16 pt (`--safe-x`)
-- Onboarding horizontal padding: 20 pt (slightly wider for hero-copy breathing room)
-- Card internal padding: 16 pt (standard), 20 pt (HeroCard, DishConstructorScreen hero)
-- Meal section vertical gap above each section: 20 pt
-- Section header bottom padding before card: 8 pt
-- List row min-height: 44 pt (touch target)
-- Between progress strip segments: 4 pt gap
+| Element | Size | Weight | Family | Source line | Context |
+|---|---|---|---|---|---|
+| Reveal hero kcal | 88 px | 700 | Rounded | `OnboardingScreen.jsx:1347` | The "YOUR DAILY TARGET" number on Reveal step |
+| Onboarding h1 (Welcome) | 38 px | 700 | Display | `OnboardingScreen.jsx:449` | "Track what you eat. Honestly" |
+| Date strip h1 | 30 px | 700 | Display | `AnalyticsScreen.jsx:76` | "Tue, 19 May" title row |
+| BirthYear display (About) | 48 px | 700 | Rounded | `OnboardingScreen.jsx:651` | Large year number in the tappable year card |
+| NumericRow input (Body / Pace) | 44 px | 700 | Rounded | `OnboardingScreen.jsx:973` | Height / weight / target-weight large editable value |
+| Weekly-pace big display | 28 px | 700 | Rounded | `OnboardingScreen.jsx:1214` | "{pace} kg / week" on Pace step |
+| HeroCard remaining | 36 px | 700 | Rounded | `AnalyticsScreen.jsx:324` | Remaining kcal number |
+| Weekly bar chart / sparkline avg | 24 px | 700 | Rounded | `AnalyticsScreen.jsx:609` | "1,820 kcal/day" |
+| QuickAdd kcal stepper | 56 px | 700 | Rounded | `AddFoodSheet.jsx:585` | Large kcal number in Quick Add |
 
 ---
 
-## Corner Radii
+## Spacing
 
-| Token | CSS var | Value | Usage |
+Base unit: **4 pt**. Source: `source/colors_and_type.css:207-209`.
+
+| Token | Value | Token | Value |
 |---|---|---|---|
-| `radius.input` | `--r-input` | 10 pt | Text field wrapper, search field container in AddFoodSheet. |
-| `radius.card` | `--r-card` | 20 pt | `GlassCard`, `BentoTile`, `OnbBento` — all primary cards. |
-| `radius.sheet` | `--r-sheet` | 28 pt | Bottom sheet top corners, year picker sheet. |
-| `radius.pill` | `--r-pill` | 999 pt | Buttons (primary CTA, back button), tag pills, toast, toggle thumb. |
-| `radius.listGroup` | (inline) | 14 pt | `ListGroup` GlassCard wrapper. |
-| `radius.segmentedThumb` | (inline) | 7 pt | Segmented control thumb. |
-| `radius.segmentedContainer` | (inline) | 9 pt | Segmented control outer track. |
-| `radius.leadingIcon` | (inline) | 7 pt | ListRow leading icon tile (28x28). |
-| `radius.toggle` | (inline) | 999 pt | iOS switch track + thumb. |
-| `radius.goalIcon` | (inline) | 12 pt | Goal card icon tile (40x40). |
-| `radius.actionChip` | (inline) | 14 pt | Scan / Quick action chips in AddFoodSheet. |
-| `radius.foodThumb` | (inline) | 9 pt | Food thumbnail in FoodRow (36x36 default). |
-| `radius.avatar` | (inline) | 999 pt | Profile avatar circle (64x64). |
-| `radius.weekNavContainer` | (inline) | 20 pt | WeekNav BentoTile (same as `radius.card`). |
-| `radius.wheelSelection` | (inline) | 12 pt | Year picker center selection band. |
-| `radius.macroBar` | (inline) | 999 pt | MacroDetail progress bar track and fill. |
-| `radius.paceSliderThumb` | (inline) | 999 pt | Pace step slider thumb (26x26 white). |
+| `--s-1` | 4 px | `--s-8` | 32 px |
+| `--s-2` | 8 px | `--s-12` | 48 px |
+| `--s-3` | 12 px | `--s-16` | 64 px |
+| `--s-4` | 16 px | `--safe-x` | 16 px (horizontal screen margins) |
+| `--s-5` | 20 px | | |
+| `--s-6` | 24 px | | |
 
-Source: `colors_and_type.css:211-214`, various inline styles throughout JSX.
+Note: `--s-7` (28 px), `--s-9` (36 px), `--s-10` (40 px), `--s-11` (44 px) are not defined as tokens but values of 28, 36, 40, 44 appear inline across the JSX. Screen-level horizontal padding is consistently `16 px` (`--safe-x`). Onboarding screens use `20 px` horizontal padding on the content area (`OnboardingScreen.jsx:413`).
 
 ---
 
-## Motion Specs / Named Animation Curves
+## Corner radii
 
-### Keyframes (defined globally)
+Source: `source/colors_and_type.css:211-214`.
 
-| Keyframe name | Definition | SwiftUI equivalent |
-|---|---|---|
-| `onb-fwd` | `translateX(24px to 0)` | `.transition(.move(edge: .trailing))` reversed, or custom `AnyTransition` |
-| `onb-bwd` | `translateX(-24px to 0)` | `.transition(.move(edge: .leading))` reversed |
-| `onb-rise` | `translateY(4px to 0), opacity(0.92 to 1)` | `.transition(.move(edge: .bottom).combined(with: .opacity))` |
-| `onb-pop` | `scale(0.7 to 1.06 to 1)` | `.spring(response:0.42, dampingFraction:0.52)` overshoot on `.scaleEffect` |
-| `onb-pulse` | `opacity(0.55 to 1), scale(1 to 1.12), infinite` | `.repeatForever(autoreverses:true)` with `.easeInOut(duration:1.1)` |
-| `onb-fade-up` | `opacity(0.4 to 1), translateY(8px to 0)` | `.transition(.opacity.combined(with: .move(edge: .bottom)))` |
-| `onb-sheet-in` | `translateY(20px to 0), opacity(0.6 to 1)` | `.transition(.move(edge: .bottom).combined(with: .opacity))` |
-| `onb-sheet-out` | `translateY(0 to 24px), opacity(1 to 0)` | same transition, removed |
-| `onb-backdrop-in` | `opacity(0.5 to 1)` | `.transition(.opacity)` |
-| `onb-backdrop-out` | `opacity(1 to 0)` | `.transition(.opacity)` |
-| `cal-fade-in` | `opacity(0 to 1), translateY(8px to 0)` | `.transition(.opacity.combined(with: .move(edge: .bottom)))` |
-| `cal-sheet-up` | `translateY(100% to 0)` | `.transition(.move(edge: .bottom))` |
-| `cal-sheet-down` | `translateY(0 to 100%)` | `.transition(.move(edge: .bottom))`, removed |
-| `cal-toast-in` | `opacity(0 to 1), translateY(12px to 0), scale(0.96 to 1)` | `.transition(.scale.combined(with: .opacity))` |
-| `scan-sweep` | `top: 6% to 94% to 6%`, infinite | No SwiftUI equivalent needed (replaced by real VisionKit scanner). |
-| `wknav-slide-fwd` | `opacity(0 to 1), translateX(14px to 0)` | `.transition(.asymmetric(insertion: .move(edge:.trailing).combined(with:.opacity), removal:.identity))` |
-| `wknav-slide-bwd` | `opacity(0 to 1), translateX(-14px to 0)` | Same, reversed direction. |
-
-Source: `source/screens/OnboardingScreen.jsx:96-138`, `source/components/Primitives.jsx:330-338`, `source/screens/AnalyticsScreen.jsx:243-252`.
-
-### Easing functions
-
-| CSS cubic-bezier | Character | SwiftUI mapping | Used for |
+| Token | Value | Source line | Usage |
 |---|---|---|---|
-| `cubic-bezier(0.32, 0.72, 0, 1)` | Fast-in, ease-out (Apple's default interactive spring feel) | `.spring(response: 0.36, dampingFraction: 0.72)` = **`AppMotion.pressy`** | Onboarding step transitions (360ms), sheet up/down (260-280ms), toast (280ms), pace slider fill (320ms), status pill (280ms), week nav slide (320ms), back button press (140ms scale). |
-| `cubic-bezier(0.34, 1.56, 0.64, 1)` | Overshoot spring | `.spring(response: 0.54, dampingFraction: 0.64)` | Ring `stroke-dashoffset` (540ms), macro bar fill (540ms), CompactMacroRing dashoffset (600ms). |
-| `cubic-bezier(0.4, 0, 0.2, 1)` | Smooth ease (Material-style) | `.smooth(duration: 0.36)` = **`AppMotion.snappy`** | Progress strip fill (360ms), calendar disclosure expand (360ms), meal section expand (360ms), macro detail panel expand (360ms), ring `r` and `stroke-width` (420ms), chevron rotate (280ms). |
-| `ease` (built-in) | Simple ease | `.easeInOut(duration: X)` | Year wheel item transitions (160ms), toggle (200ms), segmented control thumb (220ms), focus tint on numeric rows (220ms), backdrop (220ms). |
-| `ease-in-out` (built-in) | Symmetric ease | `.easeInOut` | Scanner sweep (1500ms, not used in SwiftUI). |
+| `--r-input` | 10 px | `colors_and_type.css:211` | Input wrappers (OnbNumericRow focus background) |
+| `--r-card` | 20 px | `colors_and_type.css:212` | GlassCard, BentoTile, OnbBento default |
+| `--r-sheet` | 28 px | `colors_and_type.css:213` | AddFoodSheet top corners, OnbYearWheel sheet body top corners |
+| `--r-pill` | 999 px | `colors_and_type.css:214` | All capsule buttons (OnbCta, Button, status pills, date/week chip dots) |
 
-**CLAUDE.md §10.4 token mapping:**
-- `AppMotion.pressy` = `.spring(response: 0.32, dampingFraction: 0.72)` — press interactions.
-- `AppMotion.transition` = `.snappy(duration: 0.25)` — screen transitions.
-- `AppMotion.snappy` = `.snappy(duration: 0.35)` — macro detail row slide-in.
+#### Additional radii used inline (not tokenised)
 
-Source: `PROTOTYPE_SPEC.md §1`, `source/screens/OnboardingScreen.jsx:219`, `source/screens/AnalyticsScreen.jsx:456-459`.
+| Value | Source | Usage |
+|---|---|---|
+| 14 px | `Primitives.jsx:225` / `AddFoodSheet.jsx:128` | ListGroup inner GlassCard, ActionChip |
+| 12 px | `OnboardingScreen.jsx:694` | OnbSexSeg segmented control outer container |
+| 9 px | `OnboardingScreen.jsx:705` | OnbSexSeg thumb |
+| 9 px | `Primitives.jsx:184` | SegmentedControl outer container |
+| 7 px | `Primitives.jsx:191` | SegmentedControl thumb |
+| 16 px | `OnboardingScreen.jsx:1363` | Reveal formula chip |
+| 12 px | `AddFoodSheet.jsx:57` | Search input row in AddFoodSheet |
+| 10 px | `OnboardingScreen.jsx:958` | OnbNumericRow focused input background |
 
 ---
 
-## Component Primitives
+## Motion curves
 
-### GlassCard (canonical container)
+Source: `source/colors_and_type.css` (referenced in §11.3 of CLAUDE.md), `PROTOTYPE_SPEC.md §1`, `source/screens/OnboardingScreen.jsx`, `source/screens/AnalyticsScreen.jsx`.
 
-- Radius: 20 pt (`--r-card`)
-- Default padding: 16 pt
-- Background: `var(--bg-elevated)` (translucent)
+| Token | CSS curve | Use | Source |
+|---|---|---|---|
+| `AppMotion.standard` | `cubic-bezier(0.32, 0.72, 0, 1)` | iOS spring-feel — onboarding step transitions (`onb-fwd` / `onb-bwd`), sheet enter (`cal-sheet-up`), segmented thumb (OnbSexSeg), weekly-strip slide (`wknav-slide-fwd/bwd`), pace slider fill/thumb, status pill (`onb-fade-up`), Reveal hero (`onb-rise`), brand dot (`onb-pop`) | `OnboardingScreen.jsx:247` / `PROTOTYPE_SPEC.md §1` |
+| `AppMotion.ease` | `cubic-bezier(0.4, 0, 0.2, 1)` | Standard ease — disclosure grid-row expand/collapse, chevron rotation, ring `r` / `stroke-width` transitions, progress strip fill, `SegmentedControl` thumb (Primitives) | `AnalyticsScreen.jsx:86` / `Primitives.jsx:196` / `PROTOTYPE_SPEC.md §1` |
+| `AppMotion.overshoot` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Spring overshoot — ring `stroke-dashoffset` (540 ms), macro detail progress bar fill (540 ms) | `AnalyticsScreen.jsx:459` / `AnalyticsScreen.jsx:409` / `PROTOTYPE_SPEC.md §1` |
+
+### Keyframe catalogue
+
+| Name | Definition | Duration | Curve | Source |
+|---|---|---|---|---|
+| `onb-fwd` | `translateX(24px → 0)` | 360 ms | `AppMotion.standard` | `OnboardingScreen.jsx:97-100` |
+| `onb-bwd` | `translateX(-24px → 0)` | 360 ms | `AppMotion.standard` | `OnboardingScreen.jsx:101-104` |
+| `onb-rise` | `opacity(0.92→1) + translateY(4px→0)` | 540 ms | `AppMotion.standard` | `OnboardingScreen.jsx:105-108` |
+| `onb-pop` | `scale(0.7 → 1.06 → 1)` | 420 ms | `AppMotion.standard` | `OnboardingScreen.jsx:109-113` |
+| `onb-pulse` | `opacity(0.55↔1) + scale(1↔1.12)` | 1100 ms ease-in-out, infinite | ease-in-out | `OnboardingScreen.jsx:114-117` |
+| `onb-fade-up` | `opacity(0.4→1) + translateY(8px→0)` | 220–280 ms | `AppMotion.standard` | `OnboardingScreen.jsx:118-121` |
+| `onb-sheet-in` | `translateY(20px→0) + opacity(0.6→1)` | 320 ms | `AppMotion.standard` | `OnboardingScreen.jsx:122-125` |
+| `onb-sheet-out` | `translateY(0→24px) + opacity(1→0)` | 280 ms | `AppMotion.standard` | `OnboardingScreen.jsx:126-129` |
+| `onb-backdrop-in` | `opacity(0.5→1)` | 220 ms | ease | `OnboardingScreen.jsx:130-133` |
+| `onb-backdrop-out` | `opacity(1→0)` | 220 ms | ease | `OnboardingScreen.jsx:134-137` |
+| `cal-fade-in` | `opacity(0→1) + translateY(8px→0)` | 200 ms | ease | `Primitives.jsx:333` |
+| `cal-sheet-up` | `translateY(100%→0)` | 280 ms | `AppMotion.standard` | `Primitives.jsx:334` / `AddFoodSheet.jsx:464` |
+| `cal-sheet-down` | `translateY(0→100%)` | 260 ms | `AppMotion.standard` | `AddFoodSheet.jsx:486` |
+| `cal-toast-in` | `opacity(0→1) + translateY(12px→0) + scale(0.96→1)` | 280 ms | `AppMotion.standard` | `Primitives.jsx:335` / `PROTOTYPE_SPEC.md §1` |
+| `scan-sweep` | top `6%→94%→6%` (sweep line) | 1500 ms ease-in-out, infinite | ease-in-out | `AddFoodSheet.jsx:299` |
+| `wknav-slide-fwd` | `opacity(0→1) + translateX(14px→0)` | 320 ms | `AppMotion.standard` | `AnalyticsScreen.jsx:244-247` |
+| `wknav-slide-bwd` | `opacity(0→1) + translateX(-14px→0)` | 320 ms | `AppMotion.standard` | `AnalyticsScreen.jsx:248-251` |
+
+---
+
+## Haptics
+
+Source: `PROTOTYPE_SPEC.md §1`. One row per discrete transition. Values follow `UIImpactFeedbackGenerator` / `UISelectionFeedbackGenerator` / `UINotificationFeedbackGenerator` vocabulary.
+
+| Trigger | Target haptic | PROTOTYPE_SPEC.md reference |
+|---|---|---|
+| Theme switch (Tweaks / Profile segmented) | `selection` | §1 Global / chrome |
+| Tab-bar press (Calories ↔ Profile) | `selection` | §1 Global / chrome |
+| Tab-bar icon color change | `selection` | §1 Global / chrome |
+| Toast appear (food added, onboarding complete, dish saved) | `notification.success` | §1 Global / chrome |
+| Next step (`goNext`) | `selection` | §1 Onboarding — step transitions |
+| Back step (`goBack`) | `selection` | §1 Onboarding — step transitions |
+| Back button press (scale 0.92) | `impact.light` | §1 Onboarding — step transitions |
+| Status pill swap — any state change | `selection` | §1 Onboarding — Username (02) |
+| Status pill — `taken` or `invalid` result | `notification.warning` | §1 Onboarding — Username (02) |
+| Status pill — `available` result | `notification.success` (once) | §1 Onboarding — Username (02) |
+| Open year picker (backdrop + sheet) | `impact.light` | §1 Onboarding — About (03) |
+| Wheel scroll — each new centered year | `selection` | §1 Onboarding — About (03) |
+| Close year picker via Done | `selection` | §1 Onboarding — About (03) |
+| Focus numeric input (Body / Pace rows) | `selection` | §1 Onboarding — Body (04) & Pace (07) |
+| Blur / Enter commit on numeric input | `impact.light` | §1 Onboarding — Body (04) & Pace (07) |
+| Tap activity row (Activity step) | `selection` | §1 Onboarding — Activity (05) |
+| Tap goal card (Goal step) | `selection` | §1 Onboarding — Goal (06) |
+| Tap pace stop dot | `selection` | §1 Onboarding — Pace (07) |
+| Reveal hero kcal number appears | `notification.success` | §1 Onboarding — Reveal (08) |
+| Back button press on Reveal | `impact.light` | §1 Onboarding — Reveal (08) |
+| Tap "Details" on HeroCard (expand/collapse MorphingRing) | `impact.light` | §1 Calories tab — Hero card |
+| Tap title row to open/close calendar disclosure | `impact.light` | §1 Calories tab — Date strip / WeekNav |
+| Tap ‹ / › week navigation arrows | `selection` | §1 Calories tab — Date strip / WeekNav |
+| Tap day chip | `selection` | §1 Calories tab — Date strip / WeekNav |
+| Tap meal header (expand/collapse) | `impact.light` | §1 Calories tab — Meal section |
+| Tap "Add" on a meal | `impact.medium` | §1 Calories tab — Meal section |
+| Tap well-being card header | `selection` | §1 Calories tab — Well-being |
+| Pick well-being state chip | `selection` | §1 Calories tab — Well-being |
+| Clear well-being state (×) | `impact.light` | §1 Calories tab — Well-being |
+| Open sheet (backdrop + body) | `impact.medium` | §1 Add-food sheet |
+| Close sheet (Cancel / backdrop / Done) | `selection` | §1 Add-food sheet |
+| Tap Search button inside sheet | `impact.light` | §1 Add-food sheet |
+| Open Scan mode | `impact.medium` | §1 Add-food sheet |
+| Barcode detected | `notification.success` | §1 Add-food sheet |
+| Open Vision mode | `impact.medium` | §1 Add-food sheet |
+| Vision result card appears | `notification.success` | §1 Add-food sheet |
+| Quick Add ±10 steppers | `selection` | §1 Add-food sheet |
+| Open dish constructor | `impact.medium` | §1 Dish constructor |
+| Open add-ingredient sub-sheet | `impact.light` | §1 Dish constructor |
+| Save dish | `notification.success` | §1 Dish constructor |
+| Theme segmented swap (Profile) | `selection` | §1 Profile |
+| Sign-out press | `impact.heavy` then `notification.warning` | §1 Profile |
+
+---
+
+## Components
+
+### `GlassCard` — `source/components/Primitives.jsx:7`
+
+Canonical Liquid Glass content container for the **main app** (non-onboarding surfaces).
+
+- Background: `var(--bg-elevated)` — `rgba(255,255,255,0.60)` light / `rgba(30,30,30,0.60)` dark
+- Backdrop filter: `blur(40px) saturate(180%)` (`--filter-glass`)
+- Box shadow: `inset 1px 1px 0 var(--border-glass), inset -1px -1px 0 var(--border-glass-dark)`
+- Default radius: 20 px (`--r-card`)
+- Default padding: 16 px
+- Text color: `var(--text-primary)`
+- Props: `radius`, `padding`, `style`, passthrough `...rest`
+
+> CLAUDE.md §11.2 constraint: `GlassCard` uses `backdropFilter` as a custom surface filter — it is NOT a `.glassEffect` material. Map to a custom SwiftUI `View` with `background(.ultraThinMaterial)` + custom blur modifier rather than `.glassEffect(_:in:)`.
+
+### `BentoTile` — `source/screens/AnalyticsScreen.jsx:138`
+
+Identical recipe to `GlassCard` but defined locally in `AnalyticsScreen`. Used for HeroCard, WeekNav card, WeightLineChart, WellbeingCard, and MealSection card bodies.
+
+- Background: `var(--bg-elevated)`
 - Backdrop filter: `blur(40px) saturate(180%)`
 - Box shadow: `inset 1px 1px 0 var(--border-glass), inset -1px -1px 0 var(--border-glass-dark)`
-- Text color: `text.primary`
-- Do NOT add drop shadows (CLAUDE.md §10.8)
+- Default radius: 20 px
+- Default padding: 16 px
+- Props: `padding`, `radius`, `style`, `onClick`
 
-Source: `source/components/Primitives.jsx:7-26`.
+### `Button` — `source/components/Primitives.jsx:31`
 
-### BentoTile (same as GlassCard, used inside AnalyticsScreen)
+Capsule button. Four variants, three sizes.
 
-Structurally identical to `GlassCard`. Used for `WeekNav`, `HeroCard`, `MealSection` body, `WeeklyBarChart`, `WeightLineChart`, `WellbeingCard`. Default padding 16 pt.
+- Radius: 999 px (pill)
+- Heights: `small` = 32 px, `regular` = 44 px, `large` = 56 px
+- Padding: `small` = `0 14px`, `regular` = `0 20px`, `large` = `0 24px`
+- Font: `--font-text`, `regular`/`large` = 17 px 600, `small` = 15 px 600, letter-spacing -0.43 px
+- Pressed: `scale(0.97)`, `opacity(0.7)`, transition `120ms ease`
+- Disabled: `opacity(0.4)`
 
-Source: `source/screens/AnalyticsScreen.jsx:138-156`.
+| Variant | Background | Color | Source line |
+|---|---|---|---|
+| `primary` | `var(--accent-system)` = `#007AFF` | `#FFFFFF` | `Primitives.jsx:40` |
+| `destructive` | `var(--accent-protein)` = `#FF3B30` | `#FFFFFF` | `Primitives.jsx:41` |
+| `secondary` | `rgba(0,122,255,0.16)` | `var(--text-link)` | `Primitives.jsx:42` |
+| `tertiary` | `var(--bg-elevated)` + blur | `var(--text-primary)` | `Primitives.jsx:43-50` |
 
-### OnbBento (onboarding-scoped card)
+### `OnbCta` — `source/screens/OnboardingScreen.jsx:385`
 
-- Radius: 20 pt
+Bottom-pinned primary CTA for onboarding screens.
+
+- Height: 52 px
+- Radius: 999 px (pill)
+- Background: `var(--onb-cta)` — `#6b7a92` light / `#6B89F0` dark
+- Color: `#ffffff`
+- Font: `--font-text`, 17 px, weight 600, letter-spacing -0.43 px
+- Box shadow (active): `0 10px 20px rgba(107,122,146,0.18)`
+- Pressed: `scale(0.98)`, `opacity(0.85)`, transition `140ms ease`
+- Disabled: `opacity(0.45)`, no shadow
+- Container padding: `6px 20px 18px` (bottom pinned)
+- Source: `OnboardingScreen.jsx:385-411`
+
+### Welcome CTA ("Continue with Google") — `source/screens/OnboardingScreen.jsx:457`
+
+Distinct from `OnbCta` — glass pill, not filled Penna Blue.
+
+- Height: 56 px
+- Radius: 999 px
+- Background: `var(--onb-elevated)` with `backdropFilter: blur(40px) saturate(180%)`
+- Box shadow: `inset 1px 1px 0 var(--onb-border), inset -1px -1px 0 var(--onb-border-dark)`
+- Color: `var(--onb-text)`
+- Font: `--font-text`, 17 px, weight 600, letter-spacing -0.43 px
+- Leading "G" badge: 22×22 px circle, `--onb-tint-strong` background, 13 px bold
+
+### `SegmentedControl` — `source/components/Primitives.jsx:177`
+
+Two-segment control used in Profile (Light / Dark).
+
+- Outer container: `--bg-tint` background, radius 9 px, padding 2 px, height 32 px
+- Thumb: `--bg-elevated` + `blur(20px) saturate(180%)` + `inset 1px 1px 0 --border-glass` + `0 3px 8px rgba(0,0,0,0.12)`, radius 7 px
+- Thumb animation: `translateX(calc(100% * idx))`, 220 ms `AppMotion.ease`
+- Label font: `--font-text`, 13 px; active = weight 600, idle = weight 500; color always `--text-primary`
+
+### `OnbSexSeg` — `source/screens/OnboardingScreen.jsx:683`
+
+Three-segment sex selector used in About step.
+
+- Outer container: `--onb-tint` background, radius 12 px, padding 3 px
+- Thumb: `--onb-elevated` + `0 3px 8px rgba(0,0,0,0.10) + inset 1px 1px 0 --onb-border`, radius 9 px
+- Thumb animation: `translateX(calc(100% * idx))`, 280 ms `AppMotion.standard`
+- Option height: 34 px
+- Label font: `--font-text`, 13.5 px; active = weight 600, color `--onb-text`; idle = weight 500, color `--onb-text-sec`; transition 220 ms ease
+- Source: `OnboardingScreen.jsx:683-719`
+
+### `OnbBento` — `source/screens/OnboardingScreen.jsx:349`
+
+Onboarding-scoped glass card. Identical recipe to `GlassCard` but uses `--onb-*` tokens.
+
 - Background: `var(--onb-elevated)`
 - Backdrop filter: `blur(40px) saturate(180%)`
 - Box shadow: `inset 1px 1px 0 var(--onb-border), inset -1px -1px 0 var(--onb-border-dark)`
-- Text color: `onb.text`
+- Radius: 20 px
+- Props: `children`, `style`, `onClick`
 
-Source: `source/screens/OnboardingScreen.jsx:321-334`.
+### `OnbHeader` — `source/screens/OnboardingScreen.jsx:259`
 
-### Button
+Back button + step counter + 6-segment progress strip. Present on steps 1–6 (Username through Pace). Absent on Welcome and Reveal.
 
-| Variant | Background | Text color | Notes |
-|---|---|---|---|
-| `primary` | `var(--accent-system)` = `#6b7a92` | `#FFFFFF` | CTAs, confirm actions. |
-| `secondary` | `rgba(0,122,255,0.16)` | `var(--text-link)` | Note: uses hardcoded rgba; in SwiftUI use `accent.system.opacity(0.16)`. |
-| `tertiary` | `var(--bg-elevated)`, glass | `text.primary` | Ghost button with glass fill. |
-| `destructive` | `var(--accent-protein)` = `#6f8bbf` (wellness) | `#FFFFFF` | Delete confirm. Note: `--accent-protein` is Penna Blue in wellness palette, not red. Red `#FF3B30` appears only as a direct color on the Sign Out row in ProfileScreen (outside this component). |
+- Position: `absolute`, `top: 54`, full-width
+- Back button: 38×38 px circle, `--onb-elevated` + glass shadow, `chevron.left` icon 17 px
+- Step counter: `--font-mono`, 11 px, uppercase, letter-spacing `0.12em`; active step bold `--onb-text`, "of 6" in `--onb-text-sec`
+- Progress strip: 6 segments, 3 px height, radius 999, `gap: 4`, padding `14px 20px 0`; filled = `--onb-accent`; unfilled = `--onb-tint`; fill transition: 360 ms `AppMotion.ease`
 
-Sizes:
-- `small`: 32 pt height, 14 pt H-padding, font 15 pt
-- `regular`: 44 pt height, 20 pt H-padding, font 17 pt
-- `large`: 56 pt height, 24 pt H-padding, font 17 pt (Note: `OnbCta` uses 52 pt height)
+### `OnbNumericRow` — `source/screens/OnboardingScreen.jsx:931`
 
-- Corner radius: 999 pt (pill)
-- Font: SF Pro Text, weight 600, letter-spacing -0.43 pt
-- Pressed state: `scale(0.97)`, `opacity 0.7` — 120ms ease
-- Disabled: `opacity 0.4`
-- Icon size: 19 pt (regular/large), 16 pt (small)
+Labelled large numeric input used in Body (height / weight) and Pace (target weight) steps.
 
-Source: `source/components/Primitives.jsx:31-82`.
+- Row padding: `18px 18px`
+- Label: 13 px, weight 500, uppercase, letter-spacing `0.04em`, color `--onb-text-sec`
+- Input wrapper (focused): background `--onb-tint`, radius 10 px, padding `4px 10px`; transition 220 ms ease
+- Input font: `--font-rounded`, 44 px, weight 700, letter-spacing -0.9 px, caret color `--onb-accent`
+- Unit label: 14 px, weight 500, color `--onb-text-sec`
 
-### OnbCta (onboarding bottom-pinned CTA)
+### `OnbUsernamePill` — `source/screens/OnboardingScreen.jsx:571`
 
-- Height: 52 pt, width: 100%, corner radius 999 pt
-- Background: `var(--onb-cta)` = `#6b7a92` (light) / `#6B89F0` (dark)
-- Text: SF Pro Text 17 pt, weight 600, `#fff`
-- Pressed: `scale(0.98)`, `opacity 0.85` — 140ms ease
-- Disabled: `opacity 0.45`, `cursor: not-allowed`
-- Shadow: `0 10px 20px rgba(107,122,146,0.18)` (light only, none when disabled)
-- Padding: `6px 20px 18px` wrapper div (accounts for home indicator)
+5-state availability indicator. Hidden when `status === 'empty'`.
 
-Source: `source/screens/OnboardingScreen.jsx:357-383`.
+- Whole pill animation: `onb-fade-up` 280 ms `AppMotion.standard`, keyed by `status` so each state remounts
+- Indicator dot: 8×8 px, radius 999, box-shadow `0 0 0 4px rgba(…, 0.22)` glow ring
+- Label font: 12.5 px, weight 500, letter-spacing -0.08 px, color matches indicator
 
-### Welcome CTA (Continue with Google)
+| State | Dot color | Label |
+|---|---|---|
+| `available` | `--onb-positive` (`#34A853` / `#4ec56a`) | "Available" |
+| `taken` | `--onb-negative` (`#c4503a` / `#d97564`) | "Already taken" |
+| `checking` | `--onb-text-ter` | "Checking…" + `onb-pulse` loop |
+| `short` | `--onb-warn` (`#b08a5a` / `#cda87a`) | "Too short" |
+| `invalid` | `--onb-negative` | "Start with a letter" |
 
-- Height: 56 pt, corner radius 999 pt
-- Background: `var(--onb-elevated)` glass (NOT a filled primary button)
-- Leading icon: 22x22 circle with `onb.tintStrong` bg, text "G" (placeholder for Google logo)
-- Font: SF Pro Text 17 pt, weight 600, color `onb.text`
-- No pressed scale animation defined; standard focus ring only
+### `OnbPaceSlider` — inline in `OnbPace`, `source/screens/OnboardingScreen.jsx:1229`
 
-Source: `source/screens/OnboardingScreen.jsx:429-452`.
+Segmented stop slider for Pace step.
 
-### SearchInput (display-only, from Primitives)
+- Track height: 3 px, radius 999, background `--onb-tint`
+- Fill bar: height 3 px, radius 999, background `--onb-accent`; `left: 9px`; width `calc((100% - 18px) * fillPct / 100)`; transition width 320 ms `AppMotion.standard`
+- Dots: 18×18 px, radius 999; active dot at `scale(1.0)`, non-active at `scale(0.55)`; filled (at or before active) = `--onb-accent`; unfilled = `--onb-tint-strong`; transition `background 220ms ease, transform 220ms ease`
+- Thumb: 26×26 px circle, `background: #fff`, `box-shadow: 0 2px 6px rgba(0,0,0,0.18), 0 0 0 0.5px rgba(0,0,0,0.06)`, `pointer-events: none`; `left: calc(9px + (100% - 18px) * fillPct / 100)`, `translate(-50%, -50%)`; transition `left 320ms AppMotion.standard`
+- Number labels: 11 px, `--onb-text-sec`; active = weight 600, `--onb-text`; transition 220 ms ease
+- Active stop label (top-right): 13 px, weight 600, `--onb-accent`; remounts with `onb-fade-up` 220 ms on change
+- Description chip: `--onb-tint` background, radius 14 px, padding `12px 14px`; 12.5 px, `--onb-text`; remounts with `onb-fade-up` 240 ms on change
+- Source: `OnboardingScreen.jsx:1229-1298`
 
-- Height: 36 pt, corner radius 10 pt
-- Background: `bg.tint` (idle) / `bg.tintStrong` (focused)
-- Font: SF Pro Text 17 pt, letter-spacing -0.43 pt
-- Leading icon: `magnifyingglass` SF Symbol, 17 pt, `text.secondary`
-- Placeholder color: `text.secondary`; typed value color: `text.primary`
+### `OnbYearWheel` — `source/screens/OnboardingScreen.jsx:726`
 
-Source: `source/components/Primitives.jsx:87-107`.
+iOS-style scroll wheel year picker modal.
 
-### AddFoodSheet search field (real input)
+- Backdrop: `rgba(10,10,15,0.36)` + `blur(8px)`; `onb-backdrop-in/out` 220 ms ease
+- Sheet body: `--onb-bg` background, `border-top-left-radius: 28, border-top-right-radius: 28`, `box-shadow: 0 -20px 60px rgba(0,0,0,0.30) + inset 1px 1px 0 --onb-border`; `onb-sheet-in/out` 280–320 ms
+- Grabber: 38×5 px, radius 999, `--onb-tint-strong`, margin `0 auto 14px`
+- Header: `[Cancel · "Year you were born" · Done]`; Cancel = `--font-text` 15 px weight 500 `--onb-text-sec`; Done = 15 px weight 600 `--onb-accent`
+- Wheel item height: 44 px (`ONB_WHEEL_ITEM_H`)
+- Visible rows: 5 (`ONB_WHEEL_VISIBLE`)
+- Center selection band: `--onb-tint` background, radius 12 px, `16px` inset each side, height 44 px
+- Fade mask: `linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%)`
+- Item font: `--font-rounded`; center = 28 px weight 700 `--onb-text` opacity 1; others = 22 px weight 500 `--onb-text-sec` opacity 0.85
+- Item transition: `font-size 160ms ease, color 160ms ease, opacity 160ms ease, font-weight 160ms ease`
+- Snap: `scroll-snap-type: y mandatory`, `scrollSnapAlign: center`; settle snap 120 ms after last scroll event via `scrollTo({behavior:'smooth'})`
+- Range: year `1940` to `currentYear - 13`
 
-- Height: 40 pt, corner radius 12 pt
-- Background: `bg.tint`
-- Leading icon: `magnifyingglass` 18 pt
-- Clear button: `xmark.circle.fill` 17 pt (appears when query non-empty)
-- Search button: pill, 13 pt weight 600, `accent.system` bg when query present, `bg.tintStrong` when empty
+### `HeroCard` — `source/screens/AnalyticsScreen.jsx:277`
 
-Source: `source/screens/AddFoodSheet.jsx:57-86`.
+Main dashboard card containing the MorphingRing and remaining kcal metric.
 
-### SegmentedControl
+- Container: `BentoTile` padding 20 px, `position: relative`
+- "Details" button: absolute `top: 12, right: 12`; `--bg-tint` idle / `--bg-tint-strong` active; radius 999; `padding: 6px 10px 6px 12px`; font 12 px weight 600; `--text-secondary`; chevron rotates 0↔180° via 280 ms `AppMotion.ease`
+- Ring + metric row: `gap: 18`, `MorphingRing` size 128 px beside remaining metric
+- "Remaining" label: 13 px weight 500 uppercase letter-spacing 0.4 px, `--text-secondary`
+- Remaining value: `--font-rounded` 36 px weight 700 letter-spacing -0.6 px, `--text-primary`; unit "kcal" 16 px weight 500 `--text-secondary` margin-left 6 px
+- Sub-line: 13 px `--text-secondary`; "N eaten of N goal"
+- Macro detail panel: grid 3 columns, gap 12, margin-top 16, border-top `0.5px solid --separator`, padding-top 14; reveal via `grid-template-rows: 0fr↔1fr` 360 ms `AppMotion.ease` + inner opacity 240 ms ease 100 ms delay + translateY 320 ms `AppMotion.ease` 80 ms delay
 
-- Height: 32 pt, corner radius: 9 pt (outer), 7 pt (thumb)
-- Background: `bg.tint`
-- Thumb: `bg.elevated` glass, shadow `0 3px 8px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.04), inset 1px 1px 0 var(--border-glass)`
-- Thumb transition: `translateX(idx * 100%)`, 220ms `cubic-bezier(0.4,0,0.2,1)` = `.smooth(duration:0.22)`
-- Label: SF Pro Text 13 pt, weight 600 (selected) / 500 (idle), `text.primary`
-- Horizontal padding: 2 pt (container), gap between cells: 0 (grid-based)
+### `MorphingRing` — `source/screens/AnalyticsScreen.jsx:425`
 
-Source: `source/components/Primitives.jsx:177-209`.
+SVG ring that morphs between collapsed (1 thick kcal ring) and expanded (4 thin concentric rings).
 
-### OnbSexSeg (3-option variant)
+See "Macro ring geometry" section below for exact numeric values.
 
-- Height: 34 pt cells, 3-column grid, corner radius 12 pt (outer), 9 pt (thumb)
-- Margin: `0 12px 8px` (inside bento)
-- Thumb transition: 280ms `cubic-bezier(0.32, 0.72, 0, 1)` (faster/springier than app segmented)
-- Label: 13.5 pt, weight 600 (selected) / 500 (idle), color transitions `onb.text` / `onb.textSec` in 220ms ease
+- Transition shorthand `tr` applied to all `<circle>` elements: `r 420ms AppMotion.ease, stroke-width 420ms AppMotion.ease, stroke-dashoffset 540ms AppMotion.overshoot, opacity 280ms ease`
+- Ring colors: outer = `--accent-calories` on `--ring-tint-calories` track; protein = `--accent-protein` on `--ring-tint-protein`; fat = `--accent-fat` on `--ring-tint-fat`; carbs (inner) = `--accent-carbs` on `--ring-tint-carbs`
+- All rings start at `-90°` rotation (`rotate(-90 cx cy)`) so the fill arc begins at 12 o'clock
+- Source: `AnalyticsScreen.jsx:425-508`
 
-Source: `source/screens/OnboardingScreen.jsx:655-692`.
+### `MacroDetail` — `source/screens/AnalyticsScreen.jsx:373`
 
-### Toggle (iOS switch)
+Per-macro label + "N of N g" text + progress bar inside the HeroCard expanded panel.
 
-- Track: 51x31 pt, corner radius 999 pt
-- Background: `accent.carbs` (on) / `bg.tintStrong` (off) — 200ms ease
-- Thumb: 27x27 pt, white, corner radius 999 pt, shadow `0 2px 4px rgba(0,0,0,0.15), 0 0 0 0.5px rgba(0,0,0,0.04)`
-- Thumb `left`: `22 pt` (on) / `2 pt` (off) — 200ms ease
+- Dot: 8×8 px circle, macro color
+- Label: 11 px weight 600 uppercase letter-spacing 0.4 px, `--text-secondary`
+- Value: `--font-rounded` 17 px weight 700 letter-spacing -0.4 px, `--text-primary`; "of N g" suffix 12 px weight 500 `--text-secondary`
+- Progress bar: height 4 px, radius 999, track `--bg-tint`, fill = macro color; fill width transition 540 ms `AppMotion.overshoot`
 
-Source: `source/components/Primitives.jsx:285-304`.
+### `MealSection` — `source/screens/AnalyticsScreen.jsx:836`
 
-### ListRow
+Collapsible meal section.
 
-- Min-height: 44 pt, padding: `10px 16px`
-- Font: SF Pro Text 17 pt, letter-spacing -0.43 pt, `text.primary`
-- Detail text: 17 pt, `text.secondary`, tabular nums
-- Leading icon tile: 28x28 pt, corner radius 7 pt, `accent.system` bg (default), white icon
-- Chevron: `chevron.right` 14 pt, `text.tertiary`
-- Separator: 0.5 pt, `separator` color, between items in `ListGroup`
+- Outer padding: `20px 16px 0`
+- Header: `BentoTile` padding 0; section name h2 = `--font-display` 22 px weight 700; chevron rotates 0↔-90° via 280 ms `AppMotion.ease`; kcal total = `--font-rounded` 17 px weight 700
+- Top row (always visible): `padding: 13px 16px`; item count = 15 px `--text-secondary`; "Add" link = `--text-link` 15 px weight 500 with `plus.circle` icon 17 px
+- Expand/collapse body: `grid-template-rows: 0fr↔1fr` 360 ms `AppMotion.ease` + inner opacity 240 ms ease 80 ms delay + translateY(-4px→0) 320 ms `AppMotion.ease` 60 ms delay
 
-Source: `source/components/Primitives.jsx:245-280`.
+### `ListGroup` — `source/components/Primitives.jsx:214`
 
-### ListGroup
+SwiftUI inset-grouped list wrapper.
 
-- Radius: 14 pt (GlassCard wrapper)
-- Header: SF Pro Text 13 pt, weight 500, letter-spacing 0.5 pt, uppercase, `text.secondary`, padding `0 16px 6px`
-- Footer: SF Pro Text 13 pt, `text.secondary`, padding `6px 16px 0`
-- Between items: 0.5 pt separator
+- Header: 13 px weight 500 letter-spacing 0.5 px uppercase, `--text-secondary`, padding `0 16px 6px`
+- Inner card: `GlassCard` padding 0, radius 14 px, `overflow: hidden`
+- Row separator: `0.5px solid --separator`
+- Footer: 13 px `--text-secondary`, padding `6px 16px 0`, line-height 1.4
 
-Source: `source/components/Primitives.jsx:214-240`.
+### `ListRow` — `source/components/Primitives.jsx:245`
 
-### FoodRow (diary / search result row)
+Single row in `ListGroup`.
 
-- Padding: `8px 12px`
-- Thumbnail: `FoodThumb` 36x36 pt, radius 9 pt, category-tinted icon background
-- Name: SF Pro Text 15 pt, weight 600, `text.primary`, single line with ellipsis
-- Secondary line: 12 pt, `text.secondary`, tabular nums (`P * F * C` format)
-- Trailing kcal: SF Pro Rounded 16 pt, weight 700, `text.primary`, tabular nums
-- Trailing "kcal" unit: 10 pt, weight 500, `text.secondary`
+- Min height: 44 px, padding `10px 16px`, gap 12
+- Leading icon badge: 28×28 px, radius 7 px, `--accent-system` or `leadingTint`, white icon 17 px
+- Label: 17 px `--text-primary`, letter-spacing -0.43 px
+- Detail: 17 px `--text-secondary`, tabular-nums
+- Chevron: `chevron.right` 14 px `--text-tertiary`
 
-Source: `source/components/Chrome.jsx:116-147`.
+### `Toggle` — `source/components/Primitives.jsx:285`
 
-### MealSection
+iOS-style switch.
 
-- Top spacing before each section: 20 pt (`padding: '20px 16px 0'`)
-- Section header: outside the BentoTile
-  - Meal name: `display.title2` (22 pt, weight 700)
-  - Total kcal: SF Pro Rounded 17 pt, weight 700, tabular nums
-  - Chevron (when has items): 14 pt `text.secondary`, rotates 0 deg to -90 deg when toggled
-- Card body (BentoTile, padding 0):
-  - Top row always visible: "N items" / "No food logged." (15 pt, `text.secondary`) + "Add" link (`text.link`, 15 pt, weight 500, plus.circle icon)
-  - Content area expand/collapse: `grid-template-rows 0fr to 1fr` 360ms `.smooth`, inner `opacity 240ms ease 80ms delay`, inner `translateY -4px to 0` 320ms `.smooth` 60ms delay
-  - Add icon: `plus.circle` SF Symbol 17 pt
+- Size: 51×31 px, radius 999
+- Track: `--accent-carbs` (on) / `--bg-tint-strong` (off); transition 200 ms ease
+- Thumb: 27×27 px circle `#FFFFFF`; `left: 22` (on) / `left: 2` (off); `box-shadow: 0 2px 4px rgba(0,0,0,0.15), 0 0 0 0.5px rgba(0,0,0,0.04)`; transition `left 200ms ease`
 
-Source: `source/screens/AnalyticsScreen.jsx:836-937`.
+### `LargeTitle` — `source/components/Primitives.jsx:309`
 
-### HeroCard
-
-- BentoTile, padding 20 pt
-- Details toggle button: top-right absolute, `bg.tint`/`bg.tintStrong`, corner radius 999 pt, padding `6px 10px 6px 12px`, font 12 pt weight 600, `text.secondary`
-- Ring + metric row: flex, gap 18 pt; ring is 128x128 pt SVG; metric column flex-1
-- "Remaining" eyebrow: 13 pt, weight 500, uppercase, letter-spacing 0.4 pt, `text.secondary`
-- Remaining value: SF Pro Rounded 36 pt, weight 700, letter-spacing -0.6 pt, `text.primary`
-- Remaining "kcal" unit: 16 pt, `text.secondary`, weight 500
-- "N eaten of N goal" subline: 13 pt, `text.secondary`, tabular nums
-
-Source: `source/screens/AnalyticsScreen.jsx:277-368`.
-
-### MacroDetail (expanded macro row)
-
-- 3-column grid, gap 12 pt, `marginTop 16 pt`, `paddingTop 14 pt`, hairline separator above
-- Color dot: 8x8 pt, corner radius 999 pt, macro accent color
-- Label: 11 pt, weight 600, uppercase, letter-spacing 0.4 pt, `text.secondary`
-- Current value: SF Pro Rounded 17 pt, weight 700, letter-spacing -0.4 pt, `text.primary`
-- "of X g" suffix: 12 pt, weight 500, `text.secondary`
-- Progress bar: height 4 pt, corner radius 999 pt, `bg.tint` track, macro color fill, `width 540ms cubic-bezier(0.34,1.56,0.64,1)` (spring overshoot)
-
-Source: `source/screens/AnalyticsScreen.jsx:373-414`.
-
-### WeekNav (day strip)
-
-- BentoTile padding 12 pt
-- Outer grid: `auto 1fr auto` with 4 pt gap
-- Arrow buttons: 32x32 pt, corner radius 999 pt, `bg.tint` background
-- DOW header row: 7 cells, 11 pt weight 600, `text.secondary`, letter-spacing 0.4 pt
-- Day cell: flex column, gap 3 pt, padding `4px 0 6px`
-  - Date number: SF Pro Rounded 22 pt, weight 500 (idle) / 700 (selected), `text.primary` (idle) / `accent.system` (selected)
-  - Today dot: 4x4 pt circle, `accent.system` (today) / transparent (other)
-- Week slide animation: 320ms `cubic-bezier(0.32,0.72,0,1)`, translateX(14px to 0 or -14px to 0)
-
-Source: `source/screens/AnalyticsScreen.jsx:162-263`.
-
-### OnbHeader (onboarding chrome)
-
-- Absolute, top 54 pt, padding-top 10 pt
-- Back button: 38x38 pt, corner radius 999 pt, `onb.elevated` glass, scale `0.92` on press (140ms)
-- Step counter: SF Mono 11 pt, letter-spacing 0.12em, uppercase, `onb.textSec`; bold number in `onb.text` weight 600
-- Progress strip: 6 segments, height 3 pt, corner radius 999 pt, gap 4 pt, padding `14px 20px 0`; filled = `onb.accent`, unfilled = `onb.tint`; transition 360ms `cubic-bezier(0.4,0,0.2,1)`
-
-Source: `source/screens/OnboardingScreen.jsx:231-290`.
-
-### OnbNumericRow
-
-- Padding: `18px 18px`
-- Label: 13 pt, weight 500, letter-spacing 0.04em, uppercase, `onb.textSec`
-- Input wrapper: inline-flex, padding `4px 10px`, corner radius 10 pt
-  - Background: `onb.tint` when focused, transparent when idle — 220ms ease
-- Number input: SF Pro Rounded 44 pt, weight 700, letter-spacing -0.9 pt, tabular nums, caret `onb.accent`
-- Unit label: 14 pt, `onb.textSec`, weight 500
-
-Source: `source/screens/OnboardingScreen.jsx:903-958`.
-
-### OnbUsernamePill
-
-- Animated on remount: `onb-fade-up` 280ms `cubic-bezier(0.32,0.72,0,1)`
-- Status dot: 8x8 pt, corner radius 999 pt; pulsing animation when `checking`
-- Ring glow: `box-shadow: 0 0 0 4px rgba(r,g,b,0.22)` where rgb matches fg color
-- Label: 12.5 pt, weight 500, letter-spacing -0.08 pt, `palette.fg`
-- Colors by state: `available` = `onb.positive`, `taken`/`invalid` = `onb.negative`, `checking` = `onb.textTer`, `short` = `onb.warn`
-
-Source: `source/screens/OnboardingScreen.jsx:543-575`.
-
-### Sheet (bottom sheet wrapper)
-
-- Height: 92% default (94% for DishConstructor)
-- Corner radius: 28 pt top corners only
-- Background: `bg.elevated`, backdrop `blur(60px) saturate(200%)` (strong)
-- Grab handle: 36x5 pt, corner radius 999 pt, `text.tertiary`, centered top with 6 pt padding
-- Backdrop: `rgba(0,0,0,0.25)`, fade-in 200ms ease
-- Enter animation: `cal-sheet-up` 280ms `cubic-bezier(0.32,0.72,0,1)`
-- Exit animation: `cal-sheet-down` 260ms `cubic-bezier(0.32,0.72,0,1)`
-- Exit delay: 260ms before unmount
-
-Source: `source/screens/AddFoodSheet.jsx:433-488`.
-
-### SheetHeader
-
-- Height: 44 pt, padding `0 8px`
-- Cancel: SF Pro Text 17 pt, weight 400, `text.link`
-- Done: SF Pro Text 17 pt, weight 600, `text.link`
-- Title: centered absolutely, SF Pro Text 17 pt, weight 600, letter-spacing -0.43 pt, `text.primary`
-
-Source: `source/screens/AddFoodSheet.jsx:403-427`.
-
-### ActionChip (Scan / Quick in AddFoodSheet)
-
-- GlassCard, radius 14 pt
-- Button 100% width, padding `12px 8px`, flex column, gap 6 pt
-- Icon container: 36x36 pt, radius 10 pt, `tint20` background, icon 22 pt at full tint
-- Label: SF Pro Text 13 pt, weight 500, `text.primary`
-
-Source: `source/screens/AddFoodSheet.jsx:126-147`.
-
-### Toast
-
-- Position: `bottom: 110 pt` (above tab bar), centered, `z-index: 200`
-- Background: `rgba(28,28,30,0.92)`, corner radius 999 pt
-- Backdrop filter: `blur(20px)`
-- Shadow: `0 8px 24px rgba(0,0,0,0.2)`
-- Content: `checkmark.circle.fill` 17 pt `accent.carbs` + message text
-- Text: 14 pt, weight 600, `#fff`
-- Padding: `10px 16px`
-- Enter animation: `cal-toast-in` 280ms `cubic-bezier(0.32,0.72,0,1)`
-- Duration: 2200ms then removed
-
-Source: `source/App.jsx:194-213`.
-
-### CaloriestTabBar
-
-- Position: `bottom: 38 pt` (accounts for home indicator), `left/right: 12 pt`
-- Height: 56 pt, corner radius 28 pt (pill shape)
-- Background: `bg.elevated` glass, backdrop `blur(40px) saturate(180%)`
-- Shadow: `inset 1px 1px 0 var(--border-glass), inset -1px -1px 0 var(--border-glass-dark), 0 8px 24px rgba(0,0,0,0.08)`
-- Grid: 2 equal columns, padding `0 4px`
-- Tab item: flex column, gap 2 pt, padding `6px 0`
-  - Icon: 24 pt SF Symbol; active = filled variant (`flame.fill`), inactive = outline
-  - Label: SF Pro Text 10 pt, weight 500, letter-spacing 0.06 pt
-  - Color: `accent.system` (active) / `text.secondary` (idle)
-
-Source: `source/App.jsx:264-295`.
-
-### LargeTitle
+Section title row.
 
 - Padding: `6px 16px 8px`
-- Font: SF Pro Display 34 pt, weight 700, letter-spacing 0.37 pt, line-height 1.1, `text.primary`
+- h1: `--font-display` 34 px weight 700 letter-spacing 0.37 px line-height 1.1, `--text-primary`
+- Optional trailing `right` slot
 
-Source: `source/components/Primitives.jsx:309-324`.
+### `Sheet` (AddFoodSheet) — `source/screens/AddFoodSheet.jsx:433`
 
-### NavBar
+Bottom sheet modal.
 
-- Sticky, `z-index: 10`
-- Background: `bg.elevated`, backdrop `blur(40px) saturate(180%)`
-- Height: 44 pt, padding `0 8px`
-- Inline title: SF Pro Text 17 pt, weight 600, letter-spacing -0.43 pt, `text.primary`, centered absolutely
-- NavButton: SF Pro Text 17 pt, weight 400, `text.link`
+- Backdrop: `rgba(0,0,0,0.25)`, `cal-fade-in` 200 ms ease; exit: `opacity→0` 240 ms ease
+- Sheet body: height 92%, `border-radius: 28px 28px 0 0`; background `--bg-elevated`; `backdropFilter: blur(60px) saturate(200%)` (`--filter-glass-strong`); enter: `cal-sheet-up` 280 ms `AppMotion.standard`; exit: `cal-sheet-down` 260 ms `AppMotion.standard`
+- Grabber: 36×5 px radius 999, `--text-tertiary`; padding `6px 0 0`
 
-Source: `source/components/Chrome.jsx:4-45`.
+### `SheetHeader` — `source/screens/AddFoodSheet.jsx:402`
 
-### Profile identity card
+`[Cancel · title · Done]` row inside sheets.
 
-- GlassCard, padding 20 pt
-- Avatar: 64x64 pt circle, gradient `linear-gradient(135deg, rgba(185,199,224,0.92), rgba(235,219,211,0.92))`
-- Initials: SF Pro Display 22 pt, weight 700, letter-spacing -0.4 pt, `text.primary`
-- Name: SF Pro Display 20 pt, weight 700, letter-spacing -0.3 pt, `text.primary`
-- Username: 14 pt, `text.secondary`, letter-spacing -0.08 pt, margin-top 2 pt
+- Height: 44 px, padding `0 8px`
+- Cancel: `--text-link` 17 px weight 400
+- Title: centered, `--font-text` 17 px weight 600 letter-spacing -0.43 px, `--text-primary`
+- Done: `--text-link` 17 px weight 600
 
-Source: `source/screens/ProfileScreen.jsx:12-34`.
+### `ActionChip` — `source/screens/AddFoodSheet.jsx:125`
 
-### WellbeingCard
+Scan / Quick chips in AddFoodSheet.
 
-- BentoTile, padding 0 (collapsed) or 16 pt (with state)
-- Collapsed header: padding `14px 16px`, icon tile 40x40 pt radius 10 pt `bg.tint`, icon `face.smiling` 22 pt `accent.system`
-- Title: 16 pt, weight 600, `text.primary`, letter-spacing -0.32 pt
-- Subtitle: 13 pt, `text.secondary`
-- State chips: 3-column grid, gap 8 pt, padding `0 12px 14px`; each chip BentoTile-style `bg.tint` radius 12 pt, padding `12px 6px`
-- Insight state: `accent.system` icon 28x28 pt circle, "CALORIEST INSIGHT" 10 pt uppercase `accent.system`, tip text 13-14 pt
+- Container: `GlassCard` radius 14 px, padding 0
+- Button padding: `12px 8px`
+- Icon container: 36×36 px, radius 10, tinted background `{tint}20`
+- Icon: 22 px, tinted color
+- Label: `--font-text` 13 px weight 500, `--text-primary`
 
-Source: `source/screens/AnalyticsScreen.jsx:746-831`.
+### `WellbeingCard` — `source/screens/AnalyticsScreen.jsx:746`
+
+Daily well-being selector.
+
+- Container: `BentoTile` padding 0
+- Idle header: icon-tile 40×40 px radius 10, `face.smiling` 22 px `--accent-system`; title 16 px weight 600 letter-spacing -0.32 px; subtitle 13 px `--text-secondary`
+- Chip grid: `repeat(3,1fr)` gap 8, padding `0 12px 14px`; each chip: `--bg-tint` radius 12, padding `12px 6px`
 
 ---
 
-## Macro Ring Geometry
+## Macro ring geometry
 
-The `MorphingRing` in `AnalyticsScreen.jsx` is the primary ring. Measurements below are for `size = 128 pt` (the value used in `HeroCard`).
+Source: `source/screens/AnalyticsScreen.jsx:425-508`. The `MorphingRing` component at `size = 128` (the value passed from `HeroCard`). `cx = cy = 64`.
 
-### Collapsed state (kcal-only single ring)
+### Collapsed state (single kcal-only ring)
 
-| Property | Computed value (size=128) | Token name |
+| Token | Value | Derivation | Source line |
+|---|---|---|---|
+| `ring.stroke.kcalOnly` | 22 px | `tCol = 22` | `AnalyticsScreen.jsx:437` |
+| `ring.radius.kcalOnly` | ~53 px | `r0_col = cx - tCol/2 - 2 = 64 - 11 - 2 = 51` | `AnalyticsScreen.jsx:438` |
+| `ring.radius.proteinCollapsed` | ~31.6 px | `r0_col * 0.62 ≈ 31.6` | `AnalyticsScreen.jsx:439` |
+| `ring.radius.fatCollapsed` | ~21.4 px | `r0_col * 0.42 ≈ 21.4` | `AnalyticsScreen.jsx:440` |
+| `ring.radius.carbsCollapsed` | ~11.2 px | `r0_col * 0.22 ≈ 11.2` | `AnalyticsScreen.jsx:441` |
+| `ring.stroke.macroCollapsed` | 0 px | `t1 = t2 = t3 = 0` when collapsed | `AnalyticsScreen.jsx:445-447` |
+
+### Expanded state (4 thin concentric rings)
+
+| Token | Value | Derivation | Source line |
+|---|---|---|---|
+| `ring.stroke.expanded` | 8 px each | `tEx = 8` | `AnalyticsScreen.jsx:429` |
+| `ring.gap` | 3 px | `gap = 3` (between ring edges) | `AnalyticsScreen.jsx:430` |
+| `ring.radius.kcalExpanded` | ~54 px | `r0_ex = cx - tEx/2 - 2 = 64 - 4 - 2 = 58`; centre of stroke = 58 | `AnalyticsScreen.jsx:431` |
+| `ring.radius.proteinExpanded` | ~47 px | `r1_ex = r0_ex - tEx - gap = 58 - 8 - 3 = 47` | `AnalyticsScreen.jsx:432` |
+| `ring.radius.fatExpanded` | ~36 px | `r2_ex = r1_ex - tEx - gap = 47 - 8 - 3 = 36` | `AnalyticsScreen.jsx:433` |
+| `ring.radius.carbsExpanded` | ~25 px | `r3_ex = r2_ex - tEx - gap = 36 - 8 - 3 = 25` | `AnalyticsScreen.jsx:434` |
+
+### Centre label safe zone
+
+The innermost ring in expanded mode has `r3_ex = 25` and `tEx = 8`, meaning the inner edge of the carbs ring sits at `25 - 4 = 21 px` from the centre. The current `MorphingRing` does not render a centre label — only the side "Remaining" metric is shown. If a centre label is added, restrict it to `< 42 px` diameter (i.e., `< 21 px` radius from centre).
+
+### Per-macro ring opacity densities
+
+Macro rings (protein, fat, carbs) have `opacity: expanded ? 1 : 0` applied via the SVG `style` attribute — fully hidden in collapsed state, fully visible in expanded state. The kcal ring is always opacity 1 in both states. Opacity transition: 280 ms ease.
+
+### `CompactMacroRing` geometry (for other surfaces)
+
+Source: `AnalyticsScreen.jsx:517-553`. Uses 3 rings (protein/fat/carbs only, no kcal outer ring).
+
+| Token | Value | Source line |
 |---|---|---|
-| Outer SVG size | 128x128 pt | — |
-| Center (cx, cy) | 64, 64 | — |
-| Outer stroke width (`tCol`) | 22 pt | `ring.stroke.kcalOnly` |
-| Outer ring radius | `64 - 22/2 - 2 = 51 pt` | `ring.radius.kcalOuter` |
-| Inner rings radius | collapsed toward center (0.62x51, 0.42x51, 0.22x51) — invisible | — |
-| Inner ring stroke width | 0 pt (collapsed) | — |
-| Center label safe zone | `51 - 22/2 = 40 pt` inner clear radius | Computed: `cx - r0_col - tCol/2` |
-| Fill color | `var(--accent-calories)` = `#b08a5a` / `#cda87a` | `accent.calories` |
-| Track color | `var(--ring-tint-calories)` | `ring.tintCalories` |
+| `ring.stroke.compact` | 11 px (`thickness`) | `AnalyticsScreen.jsx:518` |
+| `ring.gap.compact` | 4 px (`ringGap`) | `AnalyticsScreen.jsx:519` |
+| `ring.radius.outerCompact` | `cx - 11/2 - 2 = 52.5` at size 120 | `AnalyticsScreen.jsx:521` |
+| `ring.radius.middleCompact` | `outerR - 11 - 4 = 37.5` | `AnalyticsScreen.jsx:522` |
+| `ring.radius.innerCompact` | `middleR - 11 - 4 = 22.5` | `AnalyticsScreen.jsx:523` |
+| `ring.stroke.compact.dashoffset transition` | 600 ms `AppMotion.overshoot` | `AnalyticsScreen.jsx:547` |
 
-### Expanded state (4 concentric rings)
+### `MacroRing` (Primitives) geometry
 
-| Property | Computed value (size=128) | Token name |
+Source: `Primitives.jsx:112-143`. Three rings (P/F/C), `size = 120`, `thickness = 11`.
+
+| Ring | Radius | Tint |
 |---|---|---|
-| Outer SVG size | 128x128 pt | — |
-| Per-ring stroke width (`tEx`) | 8 pt | `ring.stroke.expanded` |
-| Gap between rings | 3 pt | `ring.gap` |
-| Calories ring radius (r0) | `64 - 8/2 - 2 = 58 pt` | — |
-| Protein ring radius (r1) | `58 - 8 - 3 = 47 pt` | — |
-| Fat ring radius (r2) | `47 - 8 - 3 = 36 pt` | — |
-| Carbs ring radius (r3) | `36 - 8 - 3 = 25 pt` | — |
-| Inner safe zone (inside Carbs) | `25 - 8/2 = 21 pt` radius | `ring.innerMargin` for center label |
-| Calories fill | `var(--accent-calories)` | `accent.calories` |
-| Protein fill | `var(--accent-protein)` | `accent.protein` |
-| Fat fill | `var(--accent-fat)` | `accent.fat` |
-| Carbs fill | `var(--accent-carbs)` | `accent.carbs` |
-| All tracks | `var(--ring-tint-*)` = `rgba(31,31,31,0.07)` light | `ring.tint*` |
+| Protein (outer) | `cx - 11/2 - 4 = 52` | `rgba(255,59,48,0.22)` |
+| Fat (middle) | `cx - 11*1.5 - 8 = 41.5` | `rgba(255,204,0,0.25)` |
+| Carbs (inner) | `cx - 11*2.5 - 12 = 31` | `rgba(52,199,89,0.25)` |
 
-### Opacity densities
-
-The CLAUDE.md §10.3 spec calls for "P 0.85 / F 0.55 / C 0.30" opacity density for single-hue density coding. The prototype instead uses **distinct hues per macro** (per wellness palette) with `opacity: expanded ? 1 : 0` on non-calories rings. The full-opacity distinct-hue approach is the implemented reference. The CLAUDE.md §10.7 hybrid rule governs:
-- **Ring itself**: use the per-macro distinct hues from `palette-wellness.css`. The prototype uses distinct hues — this is the implemented reference.
-- **Macro detail row dots**: always use the four named `accent.*` hues (`accent.protein`, `accent.fat`, `accent.carbs`, `accent.calories`).
-
-### Morph animation
-
-Driven by CSS `transition` on SVG attributes (in SwiftUI: use `.matchedGeometryEffect` for the outer ring and `withAnimation` for inner ring appearances):
-
-```
-r:                  420ms cubic-bezier(0.4,0,0.2,1)      → .smooth(duration: 0.42)
-stroke-width:       420ms cubic-bezier(0.4,0,0.2,1)      → .smooth(duration: 0.42)
-stroke-dashoffset:  540ms cubic-bezier(0.34,1.56,0.64,1) → spring overshoot
-opacity:            280ms ease                             → .easeInOut(duration: 0.28)
-```
-
-Source: `source/screens/AnalyticsScreen.jsx:425-509`.
-
-The `CompactMacroRing` (3-ring P/F/C only, no calories outer) uses `size=128`, `thickness=11`, `ringGap=4`:
-- Outer radius: `64 - 11/2 - 2 = 56.5 pt`
-- Middle radius: `56.5 - 11 - 4 = 41.5 pt`
-- Inner radius: `41.5 - 11 - 4 = 26.5 pt`
-
-Source: `source/screens/AnalyticsScreen.jsx:517-553`.
+Note: `MacroRing` in `Primitives.jsx` uses the raw iOS system accent colors for tints (hardcoded rgba, not `--ring-tint-*` tokens). The `CompactMacroRing` and `MorphingRing` in `AnalyticsScreen.jsx` use `--ring-tint-*` tokens from `palette-wellness.css`.
 
 ---
 
-## Screen Anatomies
+## Screen anatomies
 
-### 1. Welcome (Onboarding step 01)
+### Welcome — `OnboardingScreen.jsx` `OnbWelcome` (line 425)
 
-- No header chrome, no progress bar.
-- Full screen: `onb.bg` background + scenery wash.
-- Content area bottom-anchored:
-  - Eyebrow: `Caloriest` in `onb.textSec`, SF Mono 11 pt uppercase, with 7x7 pt brand dot (`#8f917c`, `onb-pop` on mount).
-  - H1: "Track what you eat. Honestly" — 38 pt, weight 700, letter-spacing -0.8 pt, `onb.text`.
-  - Subtitle: 17 pt, `onb.textSec`, letter-spacing -0.24 pt.
-- CTA: Welcome glass pill (NOT filled primary) — "Continue with Google".
+No `OnbHeader` (no back button, no progress strip). Full-height flex column.
 
-Source: `source/screens/OnboardingScreen.jsx:397-453`.
+1. **Eyebrow row** — brand dot (7×7 px, color `#8f917c` / olive-grey, glow `0 0 0 3px rgba(143,145,124,0.18)`, `onb-pop` 420 ms) + "Caloriest" text (`--font-mono` 11 px uppercase letter-spacing `0.16em`, `--onb-text-sec`)
+2. **h1** — "Track what you eat. Honestly" — `--font-display` 38 px weight 700 letter-spacing -0.8 px line-height 1.08, `--onb-text`; `max-width: balance`
+3. **Subhead** — "A calm space for your daily numbers" — 17 px line-height 1.4, `--onb-text-sec`, letter-spacing -0.24 px, `max-width: 28ch`
+4. **CTA** — "Continue with Google" — glass pill 56 px, `--onb-elevated` + blur, `inset` border shadows; leading "G" badge 22 px circle
 
-### 2. Username (Onboarding step 02)
+### Username — `OnboardingScreen.jsx` `OnbUsername` (line 487)
 
-- `OnbHeader`: back chip + "Step 1 of 6" + 6-segment progress (1 filled).
-- `OnbHead`: title "Pick a username", subtitle about sharing meals.
-- `OnbBento` card: bare text input (SF Pro Display 22 pt, weight 600) + `OnbUsernamePill` trailing.
-- Help text: 12 pt, `onb.textSec`.
-- `OnbWhy` privacy note.
-- `OnbCta`: disabled until `status === 'available'`.
+`OnbHeader` (step 1 of 6, progress 1/6 filled).
 
-Constraints: input strips to `[a-z0-9_]`, max 20 chars, lowercased; debounce 380ms.
+1. **OnbHead** — "Pick a username" (title 28 px) + "This is how friends find you when they share meals" (sub 15 px)
+2. **OnbBento** — username text input (22 px weight 600 `--font-display`, placeholder "username") + `OnbUsernamePill` (right-aligned)
+3. **Help text** — "3–20 chars · lowercase letters, digits, underscore" (12 px `--onb-text-sec`) + "Can be changed later" (bold `--onb-text`)
+4. **OnbWhy** — privacy info note
+5. **OnbCta** — "Continue" (disabled unless `status === 'available'`)
 
-Source: `source/screens/OnboardingScreen.jsx:459-575`.
+### About — `OnboardingScreen.jsx` `OnbAbout` (line 608)
 
-### 3. About (Onboarding step 03)
+`OnbHeader` (step 2 of 6, progress 2/6 filled).
 
-- `OnbHeader`: "Step 2 of 6", 2 segments filled.
-- `OnbHead`: title "A little about you".
-- `OnbBento` sex card: section label "SEX" (11 pt uppercase) + `OnbSexSeg` (3-option: Male / Female / Other).
-- `OnbBento` year card (tappable): label row with "Tap to pick" affordance + chevron; body shows birth year in 48 pt Rounded + "age N" right-aligned.
-- `OnbWhy`.
-- `OnbCta`.
-- Sub-modal `OnbYearWheel`: backdrop + bottom sheet (radius 28 pt), grabber, Cancel/Done header, 5-visible-row scroll wheel, center selection band (radius 12 pt, `onb.tint` bg), top+bottom fade masks.
+1. **OnbHead** — "A little about you" (title) + "Two numbers that anchor your baseline" (sub)
+2. **OnbBento Sex** — label row "SEX" (11 px uppercase) + `OnbSexSeg` [Male | Female | Other] with sliding thumb
+3. **OnbBento Year** — "YEAR YOU WERE BORN" label row + "Tap to pick" affordance with `chevron.down`; year display 48 px `--font-rounded`; age computed aside ("age {N}")
+4. **OnbWhy** — footnote about BMR tuning
+5. **OnbCta** — "Continue"
+6. **(modal) OnbYearWheel** — backdrop + sheet; range 1940 to `currentYear - 13`; 44 px rows; 5 visible; fade mask; center selection band
 
-Source: `source/screens/OnboardingScreen.jsx:580-863`.
+### Body — `OnboardingScreen.jsx` `OnbBody` (line 896)
 
-### 4. Body (Onboarding step 04)
+`OnbHeader` (step 3 of 6, progress 3/6 filled).
 
-- `OnbHeader`: "Step 3 of 6", 3 segments filled.
-- `OnbHead`: title "Height and current weight".
-- `OnbBento` combined card: `OnbNumericRow` Height (cm, min 120, max 220) + hairline separator (0.5 pt `onb.separator`) + `OnbNumericRow` Weight today (kg, min 30, max 220, precision 1).
-- `OnbWhy`.
-- `OnbCta`.
+1. **OnbHead** — "Height and current weight" + "Both feed your baseline — today's weight is your first log"
+2. **OnbBento** — two `OnbNumericRow` instances separated by `0.5px` hairline:
+   - Height (cm) — range 120–220, step 1, precision 0
+   - Weight today (kg) — range 30–220, step 0.1, precision 1
+3. **OnbWhy** — note about updating values later
+4. **OnbCta** — "Continue"
 
-Source: `source/screens/OnboardingScreen.jsx:868-901`.
+### Activity — `OnboardingScreen.jsx` `OnbActivity` (line 999)
 
-### 5. Activity (Onboarding step 05)
+`OnbHeader` (step 4 of 6, progress 4/6 filled).
 
-- `OnbHeader`: "Step 4 of 6", 4 segments filled.
-- `OnbHead`: title "How active is a normal day?"
-- `OnbBento` radio list (5 rows, hairline separators):
-  - Each row: 22x22 pt radio circle (filled `onb.accent` when selected, white inner dot 8x8 pt) + name (15.5 pt weight 600) + example sentence (12.5 pt `onb.textSec`) + multiplier (12.5 pt SF Pro Rounded tabular).
-  - Active state: circle filled, label + multiplier recolor to `onb.accent` — 200-220ms ease.
-- `OnbWhy`.
-- `OnbCta`.
+1. **OnbHead** — "How active is a normal day?" + "Pick the line that fits more days than not"
+2. **OnbBento** — 5 radio rows separated by `0.5px` hairlines:
+   - Sedentary · "Office job, mostly sitting" · ×1.2
+   - Light · "Standing or walking part of the day" · ×1.375
+   - Moderate · "Walks daily, 2–3 workouts a week" · ×1.55 (default)
+   - Active · "Manual work or 4–5 workouts a week" · ×1.725
+   - Very active · "Heavy training or athletic job" · ×1.9
+   - Each row: 22×22 px radio circle (border 1.5 px; filled accent when active); name 15.5 px weight 600; description 12.5 px `--onb-text-sec`; multiplier `--font-rounded` 12.5 px weight 600
+3. **OnbWhy** — TDEE multiplier footnote
+4. **OnbCta** — "Continue"
 
-Source: `source/screens/OnboardingScreen.jsx:964-1030`.
+### Goal — `OnboardingScreen.jsx` `OnbGoal` (line 1068)
 
-### 6. Goal (Onboarding step 06)
+`OnbHeader` (step 5 of 6, progress 5/6 filled).
 
-- `OnbHeader`: "Step 5 of 6", 5 segments filled.
-- `OnbHead`: title "What are you here for?"
-- 3 separate `OnbBento` cards with 10 pt gap:
-  - Each card: 40x40 pt icon tile (radius 12 pt) + name (17 pt weight 600) + example sentence (13 pt `onb.textSec`) + chevron trailing.
-  - Active: icon tile fills `onb.accent`, title recolors to `onb.accent` — 220ms ease.
-  - Icons: `arrow.down` (Lose) / `minus` (Maintain) / `arrow.up` (Gain).
-- `OnbCta`.
+1. **OnbHead** — "What are you here for?" + "Pick the direction — we'll keep it gentle"
+2. **Three OnbBento goal cards** (`gap: 10`, `marginTop: 14`):
+   - Lose weight (icon `arrow.down`) — "A small daily deficit. We'll show pace next"
+   - Maintain (icon `minus`) — "Eat to your baseline. Skip the pace step" — tapping this causes the forward skip to Reveal
+   - Gain weight (icon `arrow.up`) — "A small daily surplus. We'll show pace next"
+   - Icon tile: 40×40 px radius 12; active = `--onb-accent` bg, white icon; idle = `--onb-tint` bg, `--onb-text-sec` icon; transition 220 ms ease
+   - Name: 17 px weight 600; description: 13 px `--onb-text-sec`; trailing `chevron.right` 14 px
+3. **OnbWhy** — "Maintain skips the next step"
+4. **OnbCta** — "Continue"
 
-Routing: tapping Continue when `goal === 'maintain'` skips Pace and goes to Reveal.
+### Pace — `OnboardingScreen.jsx` `OnbPace` (line 1151)
 
-Source: `source/screens/OnboardingScreen.jsx:1035-1091`.
+`OnbHeader` (step 6 of 6, progress 6/6 filled). Scale selected from `data.goal`.
 
-### 7. Pace + Target (Onboarding step 07)
+**PACE_OPTIONS_GAIN current stops (as of this regeneration — 3 stops, max 0.30 kg/wk):**
 
-- `OnbHeader`: "Step 6 of 6", 6 segments filled.
-- `OnbHead`: title "Where to, and how fast?"
-- `OnbBento` target weight: `OnbNumericRow` Target weight (kg) + delta chip (right-aligned, 12.5 pt `onb.accent` weight 600, tabular nums).
-- `OnbBento` pace slider:
-  - Header: "Weekly pace" label (11 pt uppercase) + pace value (SF Pro Rounded 28 pt weight 700, tabular nums) + "kg / week" unit.
-  - Track: 3 pt height, radius 999 pt, `onb.tint`; fill: `onb.accent`, `width 320ms cubic-bezier(0.32,0.72,0,1)`.
-  - 4 stop dots: 18x18 pt each, filled `onb.accent` up to active, `onb.tintStrong` beyond; scale `1.0` (active) / `0.55` (inactive) — 220ms ease.
-  - White thumb: 26x26 pt, corner radius 999 pt, shadow `0 2px 6px rgba(0,0,0,0.18)`, moves `left 320ms cubic-bezier(0.32,0.72,0,1)`.
-  - Stop labels: 11 pt tabular, `onb.text` weight 600 (active) / `onb.textSec` weight 400 (idle) — 220ms ease.
-  - Summary chip: `borderRadius 12 pt`, `onb.tint` bg, 13 pt, shows "About N weeks at this pace / ~+/-N kcal/day".
-- `OnbCta`.
+| v | Label | Description |
+|---|---|---|
+| 0.15 | Lean Bulk | "Prioritises muscle growth while minimising fat gain." |
+| 0.25 | Steady | "Recommended pace for consistent muscle and weight gain." |
+| 0.30 | Faster — more fat gain | "Approaching the ceiling for natural lifters. Expect noticeable fat gain alongside muscle." |
 
-Source: `source/screens/OnboardingScreen.jsx:1096-1215`.
+Source: `OnboardingScreen.jsx:1145-1149`. Gain ceiling is 0.30 kg/wk per the Iraki 2019 / Aragon / Helms / McDonald / Ribeiro 2023 comment at lines 1126-1137. Any reference to 0.50 as a gain stop is stale and must be treated as a defect.
 
-### 8. Reveal (Onboarding step 08)
+**PACE_OPTIONS_LOSE stops (4 stops):**
 
-- No header, no progress bar.
-- Full-screen vertically centered content:
-  - Eyebrow: "YOUR DAILY TARGET" 11 pt, weight 600, letter-spacing 0.10em, uppercase, `onb.textSec`.
-  - Hero number: SF Pro Rounded 88 pt, weight 700, letter-spacing -3 pt, `onb.text`, `onb-rise` animation (540ms).
-  - "kcal" unit: 22 pt, weight 500, `onb.textSec`.
-  - Sub-line: 15 pt, `onb.textSec`; goal phrase bolded in `onb.text`.
-  - Formula chip: `borderRadius 16 pt`, `onb.tint` bg, 13 pt, with formula-icon "f" in 26x26 circle.
-  - Macro line: "Protein Ng / Fat Ng / Carbs Ng" in 13 pt, values bolded in `onb.text`.
-- `OnbCta` "Start tracking".
+| v | Label | Description |
+|---|---|---|
+| 0.25 | Gentle | "A comfortable pace with minimal restrictions. Preserves muscle well." |
+| 0.50 | Optimal | "The golden standard — steady progress without severe hunger." |
+| 0.75 | Intensive | "Noticeable restrictions. Best for higher starting weights." |
+| 1.00 | Aggressive | "A challenging pace. Not for long-term use or low body fat." |
 
-Source: `source/screens/OnboardingScreen.jsx:1220-1291`.
+Source: `OnboardingScreen.jsx:1139-1143`.
 
-### 9. Diary / Calories tab (AnalyticsScreen)
+**Screen regions (top to bottom):**
 
-- **Top-bar:** no separate NavBar component. `paddingTop: 54 pt` from scroll host. Date title inline.
-- **Date title row** (tappable): SF Pro Display 30 pt, weight 700, letter-spacing 0.36 pt, `text.primary`; trailing 28x28 pt chevron pill (`bg.tint`/`bg.tintStrong`, rotates 180 deg when open — 280ms smooth).
-- **Week strip disclosure** (collapsed by default): `grid-template-rows 0fr to 1fr` 360ms smooth; inner opacity 220ms/60ms delay; inner translateY -6px to 0 280ms/40ms delay.
-  - `WeekNav` inside: BentoTile, DOW header, 7 day cells, prev/next arrow buttons. Day selection: bolder weight + `accent.system` color only. Today dot: 4 pt `accent.system` circle.
-- **HeroCard**: padded `4px 16px 0`. See HeroCard primitive above.
-- **Meal sections** (x4: Breakfast / Lunch / Dinner / Snacks): padded `20px 16px 0`. See MealSection primitive above.
-- **Tab bar** at bottom (see CaloriestTabBar primitive).
-- **Loading/empty state**: no spinner (offline-first, CLAUDE.md §10.5). Empty meal shows "No food logged."
-- **No floating FAB.** Add is always via in-meal "Add" affordance.
+1. **OnbHead** — "Where to, and how fast?" + "Both honest — and adjustable later"
+2. **OnbBento target weight** — `OnbNumericRow` "Target weight" (kg, 30–220, step 0.1, precision 1) + delta chip "{±}{Δ} kg from today" (12.5 px `--onb-accent` weight 600)
+3. **OnbBento pace slider** —
+   - Header row: "WEEKLY PACE" eyebrow (11 px uppercase) + big pace value (28 px `--font-rounded` weight 700) + active stop label top-right (13 px weight 600 `--onb-accent`, `onb-fade-up` on change)
+   - Track + fill + dots + thumb (see `OnbPaceSlider` component above)
+   - Number labels under dots (11 px; active bolded and `--onb-text`)
+   - Description chip (`--onb-tint` bg radius 14; 12.5 px; `onb-fade-up` 240 ms on change)
+   - Summary row: "About {N} weeks at this pace" + "~{±dailyKcal} kcal/day"
+4. **OnbWhy** — "Pace × 7,700 kcal/kg = the daily surplus/deficit"
+5. **OnbCta** — "Continue"
 
-Note: WeeklyBarChart, WeightLineChart, and WellbeingCard exist in the prototype source but HANDOFF.md §6.0 defers these to v1.1. They are documented here for completeness but must not be shipped in v1.
+### Reveal — `OnboardingScreen.jsx` `OnbReveal` (line 1323)
 
-Source: `source/screens/AnalyticsScreen.jsx:6-133`.
+No `OnbHeader`, no progress strip. Back chevron only (top-left, 38×38 px glass circle, `goBack()` returns to Pace or Goal if maintain).
 
-### 10. Profile tab (ProfileScreen)
+1. **Eyebrow** — "YOUR DAILY TARGET" — 11 px weight 600 letter-spacing 0.10em uppercase, `--onb-text-sec`
+2. **Hero kcal** — `--font-rounded` 88 px weight 700 letter-spacing -3 px line-height 0.95; `onb-rise` 540 ms `AppMotion.standard` on mount; paired with "kcal" unit 22 px weight 500 `--onb-text-sec`
+3. **Sub-line** — "to {lose/gain/maintain} at {activity} activity" — 15 px letter-spacing -0.24 px; pace/goal phrase in bold `--onb-text`
+4. **Formula chip** — `--onb-tint` bg radius 16; `ƒ` glyph 26×26 circle `--onb-tint-strong`; "Mifflin–St Jeor × your activity × your pace" 13 px `--onb-text-sec`
+5. **Macro line** — "Protein {P}g · Fat {F}g · Carbs {C}g" — 13 px `--onb-text-sec`; values in bold `--onb-text`; dots in `--onb-text-ter`
+6. **OnbCta** — "Start tracking" — triggers the atomic Firestore batch write (§5.4 of CLAUDE.md)
 
-- `LargeTitle` "Profile" (34 pt, SF Pro Display, weight 700).
-- `GlassCard` identity card: avatar (64 pt circle, gradient initials) + name (SF Pro Display 20 pt, weight 700) + username (14 pt, `text.secondary`). Padding: `4px 16px 16px`.
-- `ListGroup` "Appearance": `SegmentedControl` Light/Dark inside, padding `12px 16px`.
-- `ListGroup` (no header): Sign out row — 17 pt, weight 600, `#FF3B30` (hard-coded iOS-system red), centered text. Press: `opacity 0.6` 140ms ease.
+### Calories tab — `source/screens/AnalyticsScreen.jsx`
 
-Note: Sign Out uses `#FF3B30` — the iOS-system red from the BASE `colors_and_type.css`. This is correct for a destructive action indicator and is NOT the wellness `--accent-protein`.
+Scrollable content, `padding: 0 0 140px` (tab bar clearance).
 
-Source: `source/screens/ProfileScreen.jsx`.
+1. **Title row** — date h1 (`--font-display` 30 px weight 700) + `chevron.down` pill (28×28 px `--bg-tint` / `--bg-tint-strong`); tap toggles calendar disclosure; chevron rotates 0↔180° 280 ms `AppMotion.ease`; padding `6px 16px 8px`
+2. **Calendar disclosure** — `grid-template-rows: 0fr↔1fr` 360 ms `AppMotion.ease`; inner: opacity 220 ms ease 60 ms delay, translateY(-6px→0) 280 ms `AppMotion.ease` 40 ms delay
+3. **WeekNav** (inside disclosure, `BentoTile` padding 12) —
+   - Grid: `auto 1fr auto`; prev/next arrows 32×32 px `--bg-tint` circles
+   - DOW header row: Mon–Sun 3-letter labels, 11 px weight 600 `--text-secondary` letter-spacing 0.4 px
+   - Day strip: 7 columns; date number `--font-rounded` 22 px; selected = weight 700 `--accent-system`; idle = weight 500 `--text-primary`; color/weight transition 200 ms ease; today indicator: 4×4 px `--accent-system` dot below the number; animated slide `wknav-slide-fwd/bwd` 320 ms `AppMotion.standard` on week change
+4. **HeroCard** — `BentoTile` padding 20 (see HeroCard component above)
+5. **MorphingRing** — 128×128 px SVG inside HeroCard (see MorphingRing + ring geometry)
+6. **MacroDetail panel** — 3 columns, reveals below the ring when "Details" tapped (see MacroDetail)
+7. **MealSection × 4** — Breakfast / Lunch / Dinner / Snacks; each is `BentoTile` with collapsible food rows (see MealSection)
+8. **TabBar** — `CaloriestTabBar` inline in `App.jsx`; tabs: Calories (`flame` / `flame.fill`) and Profile (`person.crop.circle`)
 
-### 11. Add Food sheet (AddFoodSheet)
+Note: WeeklyBarChart, WeightLineChart, and WellbeingCard exist in the source but are described in HANDOFF.md §4 as on the Insights tab (not the current 2-tab build). They may be included in a future screen; their component anatomy is documented above.
 
-- `Sheet` wrapper: 92% height, backdrop, grab handle.
-- `SheetHeader`: Cancel (weight 400) / "Add to {Meal}" / Done (weight 600), all `text.link`.
-- Search row (40 pt, radius 12 pt, `bg.tint`): magnifyingglass icon + text input + clear x + Search pill button.
-- Action chips row: 2-column grid (Scan, Quick), each a GlassCard 14 pt radius.
-- Segmented control (Library / Recent / Favorites).
-- Results: `GlassCard` with `FoodRow` list. During search: `SearchingPlaceholder` (skeleton rows at 0.5 opacity). No results: centered 15 pt message.
-- **Scan mode** (`ScannerView`): full-bleed black. Back pill + title "Scan Barcode" + flash button at top. Viewfinder frame 270x160 pt with corner brackets (26x26 pt, 3 pt border, 8 pt radius). Scanning line sweep animation. Detected card bottom-anchored at `bottom: 110 pt`.
-- **Quick Add mode** (`QuickAddView`): Back / "Quick Add" / Save header. Hero kcal GlassCard (20 pt padding) with +/-10 stepper buttons (44x44 pt, `bg.tint`) + 56 pt SF Pro Rounded input. Macro rows section (GlassCard). Name input section (GlassCard). Primary CTA "Add to {Meal}".
+### Profile tab — `source/screens/ProfileScreen.jsx`
 
-Source: `source/screens/AddFoodSheet.jsx`.
+Scrollable, `padding: 0 0 140px`.
 
-### 12. Dish Constructor (DishConstructorScreen)
+1. **LargeTitle** — "Profile" (`--font-display` 34 px weight 700 letter-spacing 0.37 px)
+2. **Identity GlassCard** — `padding: 20px 16px 16px`
+   - Avatar: 64×64 px circle; background `linear-gradient(135deg, rgba(185,199,224,0.92), rgba(235,219,211,0.92))` (Penna Blue → French Porcelain porcelain warm); initials font `--font-display` 22 px weight 700 letter-spacing -0.4 px `--text-primary`
+   - Name: `--font-display` 20 px weight 700 letter-spacing -0.3 px `--text-primary`
+   - Username: 14 px `--text-secondary` letter-spacing -0.08 px margin-top 2 px
+3. **ListGroup "Appearance"** — single row with `SegmentedControl [Light | Dark]` (padding `12px 16px`)
+4. **ListGroup (unlabelled)** — single row "Sign out" — centered, 17 px weight 600 letter-spacing -0.43 px, color `#FF3B30`; pressed: opacity 0.6 via `onMouseDown/Up/Leave`, 140 ms ease; haptic `impact.heavy` then `notification.warning`
 
-- `Sheet` 94% height.
-- `NavBar`: Cancel (leading) / "New Dish" (title) / Save (trailing, `text.link`).
-- Hero GlassCard: gradient tint bg, "Cooked Density" eyebrow, large kcal/100g value (SF Pro Rounded 52 pt), KeyVal row (Total kcal / Raw g / Cooked g / Yield %).
-- Section 1 "Ingredients (Raw State)": numbered `SectionHeader` + GlassCard ingredient table.
-- Section 2 "Cooking loss": slider.
-- Section 3 "Density": `DensityVisual` SVG bars.
-- Save CTA.
+### AddFoodSheet — `source/screens/AddFoodSheet.jsx`
 
-**v1 note:** This screen is deferred to v1.1 (CLAUDE.md §6.0 / §15). Source documented here for reference only.
+Presented as a `Sheet` (92% height). Three sub-modes; back-navigation reverts mode.
 
-Source: `source/screens/DishConstructorScreen.jsx`.
+**Search mode (default):**
 
----
+1. **Sheet grabber** — 36×5 px `--text-tertiary` pill at top
+2. **SheetHeader** — `[Cancel · "Add to {Meal}" · Done]`
+3. **Search row** — `--bg-tint` container radius 12, height 40; `magnifyingglass` icon 18 px; text input `--font-text` 17 px; `×` clear button when query non-empty; Search button: active = `--accent-system` bg white text, disabled = `--bg-tint-strong` bg `--text-secondary` text; radius 999; **no search-as-you-type**
+4. **Action chips row** — 2-column grid, gap 10:
+   - Scan chip — `barcode.viewfinder` icon 22 px, tint `--accent-system`
+   - Quick chip — `bolt.fill` icon 22 px, tint `--accent-warn`
+5. **SegmentedControl** — `[Library | Recent | Favorites]`; padding `0 16px 12px`
+6. **Results** — `GlassCard` padding 0; `FoodRow` per result, `0.5px --separator` row dividers; empty state "No matches." 15 px centered
 
-## Animation Spec
+**Scan mode (`ScannerView`):**
 
-One row per user-perceivable transition. All haptics are native spec (web prototype is silent).
+1. Full-bleed black `#000` with `cal-fade-in` 200 ms
+2. Top chrome: Back pill (`chevron.left` + "Back") + "Scan Barcode" title + torch `bolt.fill` button; all `rgba(255,255,255,0.18)` + `blur(20px)` glass
+3. Viewfinder frame: 270×160 px, centered at 38% top; `ScannerCorners` (26×26 px corner brackets, 3 px white, radius 8)
+4. Sweep line: 1 px height, `--accent-system` gradient glow, `scan-sweep` 1500 ms ease-in-out infinite (loops top↔bottom)
+5. On detect: result card bottom `110px`; `cal-fade-in` 220 ms; `GlassCard` `rgba(40,40,42,0.85)` dark; food thumb + name + macros + `[Cancel | Log to Diary]` buttons
 
-| # | Trigger | Element | Type | Duration | Curve / Spring params | Direction | Haptic |
-|---|---|---|---|---|---|---|---|
-| 1 | App theme switch | All `var(--)` consumers | CSS variable swap | instant | — | bidirectional | `.selection` (light) |
-| 2 | Tab bar press | Tab icon color | CSS `color` transition | 200ms | ease | bidirectional | `.selection` |
-| 3 | Toast appear | Bottom pill | `cal-toast-in` (translateY 12px to 0 + scale 0.96 to 1 + opacity) | 280ms | `cubic-bezier(0.32,0.72,0,1)` = `AppMotion.pressy` | up-in | `.notificationSuccess` |
-| 4 | Toast auto-dismiss | Toast pill | opacity fade-out | 200ms (after 2200ms hold) | ease | out | none |
-| 5 | Onboarding next step | Step container | `onb-fwd` (translateX 24px to 0 + opacity) | 360ms | `cubic-bezier(0.32,0.72,0,1)` = `AppMotion.pressy` | left to right | `.selection` |
-| 6 | Onboarding back step | Step container | `onb-bwd` (translateX -24px to 0) | 360ms | `cubic-bezier(0.32,0.72,0,1)` = `AppMotion.pressy` | right to left | `.selection` |
-| 7 | Progress strip advance | Segment background | `background` transition | 360ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | left-to-right | none |
-| 8 | Back button press | Button scale | `transform: scale(0.92)` | 140ms | ease | bidirectional | `.impactLight` |
-| 9 | Welcome brand dot mount | Dot | `onb-pop` (scale 0.7 to 1.06 to 1) | 420ms | `cubic-bezier(0.32,0.72,0,1)` | in (on mount) | none |
-| 10 | Username status change | `OnbUsernamePill` remount | `onb-fade-up` (translateY 8px to 0, opacity 0.4 to 1) | 280ms | `cubic-bezier(0.32,0.72,0,1)` | up-in | `.selection` on change; `.notificationWarning` for taken/invalid; `.notificationSuccess` once on available |
-| 11 | Username checking state | Status dot | `onb-pulse` (opacity 0.55 to 1, scale 1 to 1.12) | 1100ms | ease-in-out, infinite | loop | none |
-| 12 | Username dot (non-checking) | Status dot | `onb-pop` | 320ms | `cubic-bezier(0.32,0.72,0,1)` | in | none |
-| 13 | Sex segmented thumb | Thumb `translateX` | CSS transform transition | 280ms | `cubic-bezier(0.32,0.72,0,1)` | horizontal | `.selection` |
-| 14 | Sex label active/idle | Label color + weight | CSS color/font-weight | 220ms | ease | bidirectional | none |
-| 15 | Open year picker — backdrop | Backdrop opacity | `onb-backdrop-in` | 220ms | ease | in | `.impactLight` (combined) |
-| 16 | Open year picker — sheet | Sheet body | `onb-sheet-in` (translateY 20px to 0, opacity 0.6 to 1) | 320ms | `cubic-bezier(0.32,0.72,0,1)` | up-in | (combined) |
-| 17 | Year wheel scroll | Year button sizes/colors | per-item CSS transitions | 160ms | ease | bidirectional | `.selection` on each new center year |
-| 18 | Year wheel snap | Wheel scroll position | `scrollTo({behavior:'smooth'})` 120ms after scroll-end | ~300ms | browser smooth scroll | toward snap | none |
-| 19 | Close year picker — backdrop | Backdrop | `onb-backdrop-out` | 220ms | ease | out | none |
-| 20 | Close year picker — sheet | Sheet body | `onb-sheet-out` (translateY 0 to 24px, opacity 1 to 0) | 280ms | `cubic-bezier(0.32,0.72,0,1)` | down-out | `.selection` on Done |
-| 21 | Focus numeric input | Input wrapper background | `bg.tint` tint | 220ms | ease | in | `.selection` |
-| 22 | Blur/commit numeric input | Input wrapper background | back to transparent | 220ms | ease | out | `.impactLight` |
-| 23 | Tap activity row | Radio circle, label, multiplier | `background` + `border-color` + `color` | 200-220ms | ease | bidirectional | `.selection` |
-| 24 | Tap goal card | Icon tile bg + title color | `background` + `color` | 220ms | ease | bidirectional | `.selection` |
-| 25 | Tap pace stop dot | Fill bar width + thumb `left` | CSS `width`/`left` transition | 320ms | `cubic-bezier(0.32,0.72,0,1)` | horizontal | `.selection` |
-| 26 | Pace stop active/idle | Dot scale | `transform: scale(0.55 to 1.0)` | 220ms | ease | bidirectional | (covered by stop tap) |
-| 27 | Reveal hero number mount | 88 pt kcal value | `onb-rise` (translateY 4px to 0, opacity 0.92 to 1) | 540ms | `cubic-bezier(0.32,0.72,0,1)` | up-in | `.notificationSuccess` |
-| 28 | Tap "Details" in HeroCard | Ring radii + stroke widths | SVG `r` + `stroke-width` transition | 420ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | bidirectional | `.impactLight` |
-| 29 | Tap "Details" | Ring stroke-dashoffset | SVG `stroke-dashoffset` transition | 540ms | `cubic-bezier(0.34,1.56,0.64,1)` = spring overshoot | bidirectional | (covered by #28) |
-| 30 | Tap "Details" | Secondary ring opacity | `opacity` transition | 280ms | ease | bidirectional | (covered by #28) |
-| 31 | Details chevron | Chevron rotate 0 to 180 deg | `transform: rotate` | 280ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | bidirectional | (covered by #28) |
-| 32 | Details panel expand | Macro detail wrapper | `grid-template-rows 0fr to 1fr` | 360ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | expand/collapse | none |
-| 33 | Details panel reveal | Inner opacity + translateY | opacity 240ms/100ms delay + translateY 320ms/80ms delay | 240-320ms | ease / smooth | in | none |
-| 34 | Macro detail bar fill | Bar inner `width` | CSS width | 540ms | `cubic-bezier(0.34,1.56,0.64,1)` = spring overshoot | grows left to right | none |
-| 35 | Tap date title row | Calendar disclosure | `grid-template-rows 0fr to 1fr` + inner opacity/translateY | 360ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | expand/collapse | `.impactLight` |
-| 36 | Date title chevron | Chevron rotate 0 to 180 deg | `transform: rotate` | 280ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | bidirectional | (covered by #35) |
-| 37 | Tap prev/next week nav | 7-day strip | `wknav-slide-fwd`/`bwd` (translateX 14px to 0 or -14px to 0) | 320ms | `cubic-bezier(0.32,0.72,0,1)` = `AppMotion.pressy` | horizontal | `.selection` |
-| 38 | Day chip select | Date number color + weight | CSS color/font-weight | 200ms | ease | bidirectional | `.selection` |
-| 39 | Tap meal header (with items) | Chevron rotate 0 to -90 deg | `transform: rotate` | 280ms | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | bidirectional | `.impactLight` |
-| 40 | Meal section expand/collapse | Body `grid-template-rows` + inner opacity/translateY | 360ms / 240ms 80ms delay / 320ms 60ms delay | — | `cubic-bezier(0.4,0,0.2,1)` = `.smooth` | expand/collapse | none |
-| 41 | Tap "Add" on meal | Open AddFoodSheet | see #43 | — | — | — | `.impactMedium` |
-| 42 | Well-being chip select | Chip bg color | CSS only | 140ms | instant | instant select | `.selection` |
-| 43 | Open AddFoodSheet — backdrop | Backdrop opacity | `cal-fade-in` | 200ms | ease | in | `.impactMedium` (combined) |
-| 44 | Open AddFoodSheet — sheet | Sheet body | `cal-sheet-up` (translateY 100% to 0) | 280ms | `cubic-bezier(0.32,0.72,0,1)` = `AppMotion.pressy` | up-in | (combined) |
-| 45 | Close AddFoodSheet — sheet | Sheet body | `cal-sheet-down` | 260ms | `cubic-bezier(0.32,0.72,0,1)` = `AppMotion.pressy` | down-out | `.selection` |
-| 46 | Close AddFoodSheet — backdrop | Backdrop | opacity 1 to 0 | 240ms | ease | out | (combined) |
-| 47 | Tap Search in AddFoodSheet | Results region | instant React swap | 0ms | — | — | `.impactLight` |
-| 48 | Tap Scan chip | ScannerView mount | `cal-fade-in` | 200ms | ease | in | `.impactMedium` |
-| 49 | Scan sweep line | Line top position | `scan-sweep` loop | 1500ms | ease-in-out, infinite | top to bottom | none |
-| 50 | Barcode detected | Result card | `cal-fade-in` | 220ms | ease | in | `.notificationSuccess` |
-| 51 | Tap Quick chip | QuickAddView mount | `cal-fade-in` | 200ms | ease | in | `.impactMedium` |
-| 52 | Quick Add stepper | Kcal number | instant | — | — | — | `.selection` |
-| 53 | Open DishConstructor | Modal sheet | `cal-sheet-up` + backdrop `cal-fade-in` | 260ms + 200ms | `cubic-bezier(0.32,0.72,0,1)` | up-in | `.impactMedium` |
-| 54 | Add ingredient (sub-sheet) | Secondary sheet | `cal-sheet-up` + `cal-fade-in` | 260ms + 200ms | `cubic-bezier(0.32,0.72,0,1)` | up-in | `.impactLight` |
-| 55 | Save dish | Close modal + toast | — | — | — | — | `.notificationSuccess` |
-| 56 | Profile theme segmented | Thumb `translateX` | Same as segmented control | 280ms | `cubic-bezier(0.32,0.72,0,1)` | bidirectional | `.selection` |
-| 57 | Sign out press | Row opacity | `opacity 1 to 0.6` | 140ms | ease | bidirectional | `.impactHeavy` then `.notificationWarning` |
+**Quick Add mode (`QuickAddView`):**
+
+1. **Header** — `[Back · "Quick Add" · Save]`; Save disabled until `kcal > 0 && name.trim().length > 0`
+2. **Calorie card** — `GlassCard` padding 20; label "{Meal} · Calories" (11 px uppercase); kcal stepper: minus (44×44 `--bg-tint`) + `--font-rounded` 56 px input + plus; "kcal" label 12 px `--text-tertiary`
+3. **Macros optional** — label "MACROS · OPTIONAL" (11 px uppercase); `GlassCard` with 3 `QAMacroRow`: Protein / Fat / Carbs; each row: colored dot 8 px, label 15 px, input 64 px wide `--bg-tint` radius 8 `--font-rounded` 15 px weight 600, "g" unit 13 px `--text-secondary`
+4. **Name** — label "NAME"; `GlassCard` input row; `pencil` icon 17 px; text input 17 px `--font-text`
+5. **CTA** — `Button` variant primary, size large, full-width; `checkmark` leading icon; "Add to {Meal}"
 
 ---
 
-## Onboarding Flow Graph
+## Conflicts to resolve with user
 
-```
-graph TD (Mermaid)
+No genuine handoff-vs-§11 conflicts were found during this extraction.
 
-BOOT[Boot — read localStorage]
-  |-- false / unset --> WELCOME
-  |-- true --> DIARY
+The following observation is noted for transparency (not a conflict — it is explicitly addressed in §11.2 of CLAUDE.md):
 
-WELCOME[01 · Welcome
-  No header / no progress
-  hero + "Continue with Google"]
-  | tap Continue
-  v
-USERNAME[02 · Username — Step 1 of 6
-  live validation · debounce 380ms
-  5-state pill: empty/checking/short/invalid/taken/available]
-  | status = available
-  v
-ABOUT[03 · About — Step 2 of 6
-  Sex segmented + birth year wheel picker (sub-modal)]
-  | Continue
-  v
-BODY[04 · Body — Step 3 of 6
-  Height (cm) + Weight today (kg)]
-  | Continue
-  v
-ACTIVITY[05 · Activity — Step 4 of 6
-  5-row radio list (x1.2 – x1.9)]
-  | Continue
-  v
-GOAL[06 · Goal — Step 5 of 6
-  Lose / Maintain / Gain cards]
-  |-- goal = lose or gain --> PACE
-  |-- goal = maintain (SKIP Pace) --> REVEAL
-
-PACE[07 · Pace + Target — Step 6 of 6
-  Target weight (kg) + 4-stop slider (0.25 / 0.50 / 0.75 / 1.00 kg/week)]
-  | Continue
-  v
-REVEAL[08 · Reveal — no progress bar
-  88 pt kcal hero + macro split
-  formula chip]
-  | "Start tracking"
-  v
-COMPLETE[completeOnboarding()
-  write localStorage
-  tab = calories
-  fire toast "Daily target set to N kcal"]
-  v
-DIARY[Calories tab — AnalyticsScreen]
-  |-- tab bar --> PROFILE
-
-PROFILE[Profile tab — ProfileScreen]
-  |-- Sign out --> SIGNOUT
-  |-- tab bar --> DIARY
-
-SIGNOUT[signOut()
-  toast "Signed out"
-  clear localStorage
-  onboarded = false]
-  v
-WELCOME (back to start)
-```
-
-**Key routing rules:**
-
-1. `Welcome to Username` — "Continue with Google" always succeeds (mocked; wire real OAuth in production).
-2. `Username to About` — gated on `status === 'available'`. Continue button disabled otherwise.
-3. `Goal to Pace` — only when `goal in {lose, gain}`.
-4. `Goal to Reveal` (skip Pace) — when `goal === 'maintain'`.
-5. Back from Reveal when `goal === 'maintain'` returns to Goal (not Pace).
-6. `About` opens `OnbYearWheel` as a sub-modal (not a navigation destination); Cancel/Done/backdrop dismiss it.
-7. `completeOnboarding` atomically writes localStorage + maps draft data to profile + fires toast + sets tab = calories.
-8. Sign Out: `signOut()` fires toast "Signed out" then `restartOnboarding()` clears localStorage, `onboarded = false`, re-renders to Welcome.
-
----
-
-## Deviations from CLAUDE.md §10.1–§10.8
-
-### ALIGNED (not deviations — documenting for clarity)
-
-1. **Penna Blue primary accent.** The prototype uses `#6b7a92` (light) as `--accent-system` and all onboarding accents. CLAUDE.md §10.7 has been updated to Penna Blue as the primary. Fully aligned.
-
-2. **Week nav date selection — no filled pills.** `WeekNav` uses bolder weight + `accent.system` color only (no filled background), with a 4 pt dot below today. This matches CLAUDE.md §10.2 exactly. Aligned.
-
-3. **WellbeingCard insight accent.** Uses `accent.system` (Penna Blue) for the system sparkle icon and label — a primary action/system color, not decorative hue. Aligned with §10.7.
-
-4. **Distinct macro hues on ring.** The wellness palette assigns distinct hues per ring (Penna Blue / magenta / Farmer's Green). CLAUDE.md §10.3 explicitly names the "hybrid macro color rule" that allows this for ring fills sourced from `design-tokens.md`. Aligned.
-
-### DEVIATIONS (prototype shows something forbidden by §10.1–§10.8)
-
-**DEV-1 — Glass on content-surface cards (§10.1)**
-The prototype applies `backdropFilter: 'blur(40px) saturate(180%)'` on `GlassCard`, `BentoTile`, and `OnbBento` — all content-level cards. CLAUDE.md §10.1 states glass applies only to the navigation/control layer (top bar, tab bar, sheet headers, toast). Content cards must not use `backdropFilter`.
-**Caloriest-correct alternative:** Use `bg.elevated` as a plain fill (`rgba(255,255,255,0.72)`) with the `--shadow-glass` inset border only, NO `backdropFilter`. In SwiftUI, `GlassCard` becomes a plain `.background(.thinMaterial)` or a flat `Color(uiColor: .secondarySystemGroupedBackground)`. Apply `.glassEffect(.regular)` only on NavBar, CaloriestTabBar, Sheet header, and Toast.
-
-**DEV-2 — Drop-shadow gradient overlay on DishConstructor hero card (§10.8)**
-`DishConstructorScreen` applies a decorative gradient tint (`linear-gradient(135deg, rgba(0,122,255,0.10), rgba(255,149,0,0.08))`) over the GlassCard hero. CLAUDE.md §10.8 forbids drop shadows and decorative treatments on cards.
-**Caloriest-correct alternative:** Remove the gradient. Use a standard `bg.elevated` card with `--shadow-glass` inset border. Visual hierarchy comes from `bg.base` vs `bg.elevated` contrast.
-
-**DEV-3 — Toggle uses `accent.carbs` for "on" state (§10.7)**
-`Toggle` in `Primitives.jsx` fills the track with `accent.carbs` (Farmer's Market Green) when on. CLAUDE.md §10.7 restricts hue differentiation to semantic-meaning contexts (macros, positive/negative validation). A generic toggle on-state has no macro meaning.
-**Caloriest-correct alternative:** Use `accent.system` (Penna Blue `#6b7a92`) for toggle-on state, matching all other active/CTA indicators.
-
-**DEV-4 — WeightLineChart uses `accent.carbs` for weight trend (§10.7)**
-`WeightLineChart` renders the sparkline in `accent.carbs` (Farmer's Market Green). This chart is deferred (v1.1), but when it ships, `accent.carbs` must not be reused outside macro identification.
-**Caloriest-correct alternative:** Use `accent.system` (Penna Blue) for the weight trend line. Do not use `accent.carbs`.
-
-**DEV-5 — WeeklyBarChart uses `accent.protein` for non-today bars (§10.7)**
-Past-day bars render in `accent.protein` (bright Penna Blue variant) at 0.85 opacity, which is a macro-semantic color. Non-macro bar fills should avoid hues associated with macros.
-**Caloriest-correct alternative:** Use `accent.system` for all bars (full opacity today, 0.70 opacity past days). `accent.warn` (amber) stays for over-budget bars as a warning signal — this is semantically correct.
-
-**DEV-6 — WellbeingCard, WeeklyBarChart, WeightLineChart in v1 Calories tab (CLAUDE.md §6.0)**
-The prototype includes WellbeingCard, WeeklyBarChart, and WeightLineChart rendered directly in `AnalyticsScreen`. CLAUDE.md §6.0 explicitly defers the Insights tab (charts, wellbeing, streak) to v1.1. The v1 Calories tab ships only: date strip, HeroCard (ring + remaining metric), and 4 meal sections.
-**Caloriest-correct alternative:** Do not render these components in v1. Remove from `AnalyticsScreen` layout. Keep the model/repository code in place for v1.1.
-
-**DEV-7 — DishConstructorScreen in v1 (CLAUDE.md §6.0)**
-`DishConstructorScreen.jsx` exists and is wired in `App.jsx`. CLAUDE.md §6.0 defers the Recipe Builder UI to v1.1.
-**Caloriest-correct alternative:** Do not ship this screen in v1. The `Domain/Dish` model and `DishRepository` stay in the codebase.
-
-**Summary: 5 functional deviations (DEV-1 through DEV-5) + 2 scope violations (DEV-6, DEV-7). 3 items assessed as aligned (Penna Blue accent, week-nav day selection, WellbeingCard insight accent).**
+`GlassCard` in `Primitives.jsx:7` uses `backdropFilter: blur(40px) saturate(180%)` as a CSS filter applied directly to the content card element. CLAUDE.md §11.2 documents this explicitly: "GlassCard in the bundle is a `var(--bg-elevated)` surface with `blur(40px) saturate(180%)` as a filter on the surface itself, not a Liquid Glass material; map it to a custom SwiftUI surface, not `.glassEffect`." This is already resolved by spec — the ios-engineer should implement `GlassCard` as a custom SwiftUI `View` with background + blur modifier, not `.glassEffect(_:in:)`. No user action required; documented here for traceability.

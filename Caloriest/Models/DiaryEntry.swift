@@ -21,6 +21,7 @@ struct DiaryEntry: Codable, Identifiable, Sendable, Equatable {
 
 extension DiaryEntry {
 
+    // swiftlint:disable:next force_unwrapping
     var calendarDay: CalendarDay { CalendarDay(iso: day)! }
 }
 
