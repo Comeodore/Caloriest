@@ -14,9 +14,7 @@ nonisolated final class SignedInGateModel {
         if profileComplete != next {
             Self.logger.info("SignedInGate.consume uid=\(uid, privacy: .private) profileComplete=\(next, privacy: .public)")
         }
-        withAnimation(AppMotion.standard(duration: AppMotion.Duration.onbFwd)) {
-            profileComplete = next
-        }
+        profileComplete = next
     }
 }
 
