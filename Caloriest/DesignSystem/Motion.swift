@@ -8,6 +8,11 @@ enum AppMotion {
         .timingCurve(0.32, 0.72, 0, 1, duration: duration)
     }
 
+    static let standardCurve: UnitCurve = .bezier(
+        startControlPoint: UnitPoint(x: 0.32, y: 0.72),
+        endControlPoint: UnitPoint(x: 0, y: 1)
+    )
+
     static let ease: Animation = .timingCurve(0.4, 0, 0.2, 1, duration: 0.28)
 
     static func ease(duration: Double) -> Animation {

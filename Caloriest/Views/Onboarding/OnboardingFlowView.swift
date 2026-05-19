@@ -146,7 +146,7 @@ extension AnyTransition {
             identity: OnbStepOffset(x: 0)
         )
         return .asymmetric(
-            insertion: slide.combined(with: .opacity),
+            insertion: slide,
             removal: .identity
         )
     }

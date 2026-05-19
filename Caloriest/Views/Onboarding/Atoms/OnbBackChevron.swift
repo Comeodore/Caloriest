@@ -21,6 +21,7 @@ struct OnbBackChevron: View {
                 shadow: AppColor.Onb.borderDark
             )
             .shadow(color: AppColor.Onb.elevationShadow, radius: 2, x: 0, y: 1)
+            .contentShape(Rectangle().inset(by: -3))
         }
         .buttonStyle(.plain)
         .scaleEffect(pressed ? 0.92 : 1.0)

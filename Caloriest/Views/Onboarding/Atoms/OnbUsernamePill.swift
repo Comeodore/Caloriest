@@ -100,16 +100,25 @@ private struct OnbUsernamePillPalette {
 
 private struct OnbPillDotPop: ViewModifier {
 
-    @State private var popped: Bool = false
+    @State private var triggered: Bool = false
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(popped ? 1.0 : 0.7)
-            .onAppear {
-                withAnimation(AppMotion.standard(duration: AppMotion.Duration.usernamePillDotPop)) {
-                    popped = true
-                }
+            .keyframeAnimator(initialValue: 0.7, trigger: triggered) { view, scale in
+                view.scaleEffect(scale)
+            } keyframes: { _ in
+                LinearKeyframe(
+                    1.06,
+                    duration: AppMotion.Duration.usernamePillDotPop * 0.6,
+                    timingCurve: AppMotion.standardCurve
+                )
+                LinearKeyframe(
+                    1.0,
+                    duration: AppMotion.Duration.usernamePillDotPop * 0.4,
+                    timingCurve: AppMotion.standardCurve
+                )
             }
+            .onAppear { triggered.toggle() }
     }
 }
 

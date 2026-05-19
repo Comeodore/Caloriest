@@ -7,7 +7,7 @@ struct WelcomeView: View {
 
     @State private var signingIn: Bool = false
     @State private var signInError: SignInDisplayError?
-    @State private var brandDotScale: CGFloat = 0.7
+    @State private var brandDotTriggered: Bool = false
 
     private static let lifecycleLogger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
@@ -31,15 +31,7 @@ struct WelcomeView: View {
         }
         .onAppear {
             Self.lifecycleLogger.info("Welcome.appear")
-            withAnimation(AppMotion.standard(duration: 0.252)) {
-                brandDotScale = 1.06
-            }
-            Task {
-                try? await Task.sleep(for: .seconds(0.252))
-                withAnimation(AppMotion.standard(duration: 0.168)) {
-                    brandDotScale = 1.0
-                }
-            }
+            brandDotTriggered.toggle()
         }
         .onDisappear {
             Self.lifecycleLogger.info("Welcome.disappear")
@@ -65,7 +57,20 @@ struct WelcomeView: View {
                         .frame(width: 7, height: 7)
                 }
                 .frame(width: 13, height: 13)
-                .scaleEffect(brandDotScale)
+                .keyframeAnimator(initialValue: 0.7, trigger: brandDotTriggered) { view, scale in
+                    view.scaleEffect(scale)
+                } keyframes: { _ in
+                    LinearKeyframe(
+                        1.06,
+                        duration: AppMotion.Duration.onbPop * 0.6,
+                        timingCurve: AppMotion.standardCurve
+                    )
+                    LinearKeyframe(
+                        1.0,
+                        duration: AppMotion.Duration.onbPop * 0.4,
+                        timingCurve: AppMotion.standardCurve
+                    )
+                }
 
                 Text("Caloriest")
                     .font(AppFont.caption2.monospaced())

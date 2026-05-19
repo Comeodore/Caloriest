@@ -99,9 +99,6 @@ struct UsernameStepView: View {
             vm.forceTaken()
             draft.usernameClaimError = false
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
-            isInputFocused = true
-        }
     }
 
     private func handleContinue() {
