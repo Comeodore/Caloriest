@@ -71,6 +71,8 @@ enum AppMotion {
 
         static let segmentedThumb: Double = 0.22
 
+        static let onbSexSegThumb: Double = 0.28
+
         static let chevronRotate: Double = 0.28
 
         static let backButtonPress: Double = 0.14

@@ -87,5 +87,11 @@ enum AppColor {
         static let borderDark = Color("onb.borderDark")
 
         static let separator = Color("onb.separator")
+
+        static let yearWheelBackdropDim = Color(
+            red: 10.0 / 255.0,
+            green: 10.0 / 255.0,
+            blue: 15.0 / 255.0
+        ).opacity(0.36)
     }
 }
