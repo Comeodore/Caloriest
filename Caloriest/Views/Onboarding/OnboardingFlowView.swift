@@ -11,25 +11,49 @@ struct OnboardingFlowView: View {
 
     @State private var router = OnboardingRouter()
 
+    @State private var yearWheelOpen: Bool = false
+
+    @State private var yearWheelWorkingYear: Int = OnboardingFlowView.defaultBirthYear()
+
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+
+    private static let minYearWheelYear: Int = 1940
+
+    private var yearWheelRange: ClosedRange<Int> {
+        let currentYear = AppCalendar.shared.component(.year, from: Date())
+        return Self.minYearWheelYear...(currentYear - 13)
+    }
 
     var body: some View {
         ZStack {
-            OnbBackground()
-                .ignoresSafeArea()
+            ZStack {
+                OnbBackground()
+                    .ignoresSafeArea()
 
-            stepContainer
-                .padding(.top, headerTopPadding)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
+                stepContainer
+                    .padding(.top, headerTopPadding)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
 
-            OnbHeader(
-                step: stepNum,
-                showsCounter: router.currentStep.isCounted,
-                onBack: handleBack
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                OnbHeader(
+                    step: stepNum,
+                    showsCounter: router.currentStep.isCounted,
+                    onBack: handleBack
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .ignoresSafeArea(edges: .top)
+
+            if yearWheelOpen {
+                OnbYearWheel(
+                    value: $yearWheelWorkingYear,
+                    range: yearWheelRange,
+                    onClose: handleYearWheelClose,
+                    onDone: handleYearWheelDone
+                )
+            }
         }
         .ignoresSafeArea(edges: .top)
+        .animation(nil, value: yearWheelOpen)
         .onAppear { Self.logger.info("OnboardingFlow.appear uid=\(uid, privacy: .private)") }
         .onDisappear { Self.logger.info("OnboardingFlow.disappear") }
     }
@@ -49,7 +73,11 @@ struct OnboardingFlowView: View {
         case .username:
             UsernameStepView(draft: draft) { handleNext(from: .username) }
         case .about:
-            AboutStepView(draft: draft) { handleNext(from: .about) }
+            AboutStepView(
+                draft: draft,
+                onNext: { handleNext(from: .about) },
+                onYearTap: handleYearWheelOpen
+            )
         case .body:
             BodyStepView(draft: draft) { handleNext(from: .body) }
         case .activity:
@@ -95,6 +123,37 @@ struct OnboardingFlowView: View {
             return
         }
         _ = router.goBack(currentGoal: draft.goal)
+    }
+
+    private func handleYearWheelOpen() {
+        let seed = currentDraftYear() ?? Self.defaultBirthYear()
+        yearWheelWorkingYear = seed
+        Self.logger.info("Onb.about.yearTap opens initial=\(seed, privacy: .public)")
+        yearWheelOpen = true
+    }
+
+    private func handleYearWheelClose() {
+        Self.logger.info("Onb.about.yearWheel.close kept=\(currentDraftYear() ?? -1, privacy: .public)")
+        yearWheelOpen = false
+    }
+
+    private func handleYearWheelDone() {
+        Self.logger.info("Onb.about.yearWheel.done picked=\(yearWheelWorkingYear, privacy: .public)")
+        let components = DateComponents(year: yearWheelWorkingYear, month: 1, day: 1)
+        if let date = AppCalendar.shared.date(from: components) {
+            draft.dateOfBirth = date
+        }
+        yearWheelOpen = false
+    }
+
+    private func currentDraftYear() -> Int? {
+        guard let dob = draft.dateOfBirth else { return nil }
+        return AppCalendar.shared.component(.year, from: dob)
+    }
+
+    private static func defaultBirthYear() -> Int {
+        let currentYear = AppCalendar.shared.component(.year, from: Date())
+        return currentYear - 30
     }
 }
 

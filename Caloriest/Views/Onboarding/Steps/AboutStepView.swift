@@ -7,22 +7,9 @@ struct AboutStepView: View {
 
     let onNext: () -> Void
 
-    @State private var pickerOpen: Bool = false
-
-    @State private var workingYear: Int = AboutStepView.defaultBirthYear()
+    let onYearTap: () -> Void
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
-    private static let minYear: Int = 1940
-
-    private var maxYear: Int {
-        let currentYear = AppCalendar.shared.component(.year, from: Date())
-        return currentYear - 13
-    }
-
-    private var yearRange: ClosedRange<Int> {
-        Self.minYear...maxYear
-    }
 
     private var selectedYear: Int? {
         guard let dob = draft.dateOfBirth else { return nil }
@@ -62,20 +49,6 @@ struct AboutStepView: View {
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("Onb.about.disappear") }
-        .fullScreenCover(isPresented: $pickerOpen) {
-            OnbYearWheel(
-                value: $workingYear,
-                range: yearRange,
-                onClose: handlePickerClose,
-                onDone: handlePickerDone
-            )
-            .presentationBackground(.clear)
-        }
-        .transaction { transaction in
-            if pickerOpen {
-                transaction.disablesAnimations = true
-            }
-        }
     }
 
     private var sexBento: some View {
@@ -181,27 +154,10 @@ struct AboutStepView: View {
             .info(
                 "Onb.about.appear hasSex=\(draft.sex != nil, privacy: .public) hasDob=\(draft.dateOfBirth != nil, privacy: .public)"
             )
-        workingYear = selectedYear ?? Self.defaultBirthYear()
     }
 
     private func handleYearTap() {
-        workingYear = selectedYear ?? Self.defaultBirthYear()
-        Self.logger.info("Onb.about.yearTap opens initial=\(workingYear, privacy: .public)")
-        pickerOpen = true
-    }
-
-    private func handlePickerClose() {
-        Self.logger.info("Onb.about.yearWheel.close kept=\(selectedYear ?? -1, privacy: .public)")
-        pickerOpen = false
-    }
-
-    private func handlePickerDone() {
-        Self.logger.info("Onb.about.yearWheel.done picked=\(workingYear, privacy: .public)")
-        let components = DateComponents(year: workingYear, month: 1, day: 1)
-        if let date = AppCalendar.shared.date(from: components) {
-            draft.dateOfBirth = date
-        }
-        pickerOpen = false
+        onYearTap()
     }
 
     private func handleContinue() {
@@ -210,11 +166,6 @@ struct AboutStepView: View {
                 "Onb.about.continue tap sex=\(draft.sex?.rawValue ?? "nil", privacy: .public) year=\(selectedYear ?? -1, privacy: .public)"
             )
         onNext()
-    }
-
-    private static func defaultBirthYear() -> Int {
-        let currentYear = AppCalendar.shared.component(.year, from: Date())
-        return currentYear - 30
     }
 }
 
