@@ -39,40 +39,43 @@ struct AboutStepView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                OnbContent {
-                    OnbHead(
-                        title: "A little about you",
-                        sub: "Two numbers that anchor",
-                        subBold: "your baseline"
-                    )
-
-                    sexBento
-                        .padding(.top, 14)
-
-                    yearBento
-                        .padding(.top, 12)
-
-                    Spacer(minLength: 0)
-
-                    OnbWhy("Sex and age tune your resting metabolic rate. Tap the year card to change it")
-                }
-
-                OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
-            }
-
-            if pickerOpen {
-                OnbYearWheel(
-                    value: $workingYear,
-                    range: yearRange,
-                    onClose: handlePickerClose,
-                    onDone: handlePickerDone
+        VStack(spacing: 0) {
+            OnbContent {
+                OnbHead(
+                    title: "A little about you",
+                    sub: "Two numbers that anchor",
+                    subBold: "your baseline"
                 )
+
+                sexBento
+                    .padding(.top, 14)
+
+                yearBento
+                    .padding(.top, 12)
+
+                Spacer(minLength: 0)
+
+                OnbWhy("Sex and age tune your resting metabolic rate. Tap the year card to change it")
             }
+
+            OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("Onb.about.disappear") }
+        .fullScreenCover(isPresented: $pickerOpen) {
+            OnbYearWheel(
+                value: $workingYear,
+                range: yearRange,
+                onClose: handlePickerClose,
+                onDone: handlePickerDone
+            )
+            .presentationBackground(.clear)
+        }
+        .transaction { transaction in
+            if pickerOpen {
+                transaction.disablesAnimations = true
+            }
+        }
     }
 
     private var sexBento: some View {
