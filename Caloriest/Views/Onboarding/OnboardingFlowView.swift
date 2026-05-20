@@ -20,7 +20,6 @@ struct OnboardingFlowView: View {
 
             stepContainer
                 .padding(.top, headerTopPadding)
-                .padding(.bottom, 28)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
 
             OnbHeader(
