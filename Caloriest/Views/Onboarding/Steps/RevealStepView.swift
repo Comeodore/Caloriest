@@ -22,7 +22,6 @@ struct RevealStepView: View {
 
     @Environment(AuthCoordinator.self) private var auth
 
-    @State private var didAppearOnce: Bool = false
     @State private var showsFloorToast: Bool = false
     @State private var floorToastShownThisVisit: Bool = false
     @State private var startTrackingTaps: Int = 0
@@ -176,7 +175,6 @@ struct RevealStepView: View {
         }
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
-        .sensoryFeedback(.success, trigger: didAppearOnce)
         .sensoryFeedback(.warning, trigger: showsFloorToast)
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
         .onAppear(perform: handleAppear)
@@ -554,12 +552,6 @@ struct RevealStepView: View {
         floorToastShownThisVisit = false
         reclampIfNeeded()
         maybeShowFloorToast()
-        if !didAppearOnce {
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(420))
-                didAppearOnce = true
-            }
-        }
     }
 
     private func handleDisappear() {

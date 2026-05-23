@@ -47,7 +47,6 @@ struct AppearanceSegmented: View {
             )
         }
         .frame(height: Self.height)
-        .sensoryFeedback(.selection, trigger: value)
     }
 
     private var selectedIndex: Int {
