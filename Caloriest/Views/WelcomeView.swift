@@ -3,8 +3,7 @@ import SwiftUI
 
 struct WelcomeView: View {
 
-    private static let lifecycleLogger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-    private static let authLogger = Logger(subsystem: "com.caloriest.app", category: "Auth")
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
     @Environment(AuthCoordinator.self) private var auth
 
@@ -28,11 +27,11 @@ struct WelcomeView: View {
             .padding(.bottom, 14)
         }
         .onAppear {
-            Self.lifecycleLogger.info("[Onb] Welcome.appear")
+            Self.logger.info("[Onb] Welcome.appear")
             brandDotTriggered.toggle()
         }
         .onDisappear {
-            Self.lifecycleLogger.info("[Onb] Welcome.disappear")
+            Self.logger.info("[Onb] Welcome.disappear")
         }
         .alert(
             "Couldn't sign in",
@@ -123,7 +122,7 @@ struct WelcomeView: View {
     }
 
     private func handleContinueTap() {
-        Self.authLogger.info("[Auth] Welcome.continueWithGoogle tap")
+        Self.logger.info("[Onb] Welcome.continueWithGoogle tap")
         guard phase != .signingIn else { return }
         phase = .signingIn
         Task {
@@ -131,10 +130,10 @@ struct WelcomeView: View {
                 try await auth.signInWithGoogle()
                 phase = .idle
             } catch AuthError.cancelled {
-                Self.authLogger.info("[Auth] Welcome.continueWithGoogle cancelled")
+                Self.logger.info("[Onb] Welcome.continueWithGoogle cancelled")
                 phase = .idle
             } catch {
-                Self.authLogger.error("[Auth] Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("[Onb] Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")
                 phase = .failed(message: friendlyMessage(for: error))
             }
         }
