@@ -109,7 +109,6 @@ nonisolated final class AuthCoordinator {
         GIDSignIn.sharedInstance.signOut()
 
         await flipToSignedOutAwaitingTransition()
-        await Task.yield()
 
         do {
             try await Firestore.firestore().terminate()

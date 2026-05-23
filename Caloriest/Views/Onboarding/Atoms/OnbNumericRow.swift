@@ -1,6 +1,10 @@
 import OSLog
 import SwiftUI
 
+private enum OnbNumericRowLog {
+    static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+}
+
 private struct OnbNumericRowPillWidthPreferenceKey: PreferenceKey {
 
     static let defaultValue: CGFloat = 0
@@ -74,10 +78,6 @@ struct OnbNumericRow<Accessory: View>: View {
     @FocusState private var focused: Bool
 
     @Environment(\.onbNumericRowPillWidth) private var groupPillWidth: CGFloat
-
-    private static var logger: Logger {
-        Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-    }
 
     private static var invalidPulseDuration: Double { 0.55 }
 
@@ -337,7 +337,7 @@ extension OnbNumericRow {
             if isInvalid { isInvalid = false }
             return
         }
-        Self.logger.info(
+        OnbNumericRowLog.logger.info(
             "OnbNumericRow.invalid label=\(label, privacy: .public) typed=\(draft, privacy: .public)"
         )
         invalidPulseCount &+= 1
