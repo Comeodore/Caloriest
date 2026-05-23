@@ -25,19 +25,20 @@ extension PrivateProfile {
         let activity = draft.activity ?? .moderate
         let goal = draft.goal ?? .maintain
 
-        let pacePerWeekKg: Double? = (goal == .maintain) ? nil : draft.pacePerWeekKg
         let targetKg: Double? = (goal == .maintain) ? nil : draft.targetKg
 
+        let pacePerWeekKg: Double?
         let deficitPct: Double?
         switch goal {
         case .maintain:
+            pacePerWeekKg = nil
             deficitPct = nil
         case .lose, .gain:
-            if let pace = pacePerWeekKg, let tdee = draft.tdee, tdee > 0 {
-                let dailyDelta = pace * PaceKcal.kcalPerKg / 7.0
-                let signed = goal == .lose ? -dailyDelta : dailyDelta
-                deficitPct = signed / tdee
+            if let tdee = draft.tdee, tdee > 0 {
+                pacePerWeekKg = PaceKcal.pacePerWeekKg(fraction: draft.paceFraction, tdee: tdee)
+                deficitPct = goal == .lose ? -draft.paceFraction : draft.paceFraction
             } else {
+                pacePerWeekKg = nil
                 deficitPct = nil
             }
         }

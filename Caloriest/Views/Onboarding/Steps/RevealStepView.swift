@@ -48,7 +48,7 @@ struct RevealStepView: View {
 
     private var safeIndex: Int {
         guard !stops.isEmpty else { return 0 }
-        if let idx = stops.firstIndex(where: { abs($0.value - draft.pacePerWeekKg) < 0.001 }) {
+        if let idx = stops.firstIndex(where: { abs($0.fraction - draft.paceFraction) < 0.0001 }) {
             return idx
         }
         return 0
@@ -72,9 +72,22 @@ struct RevealStepView: View {
     }
 
     private var paceString: String {
-        let v = draft.pacePerWeekKg
-        let formatted = String(format: "%.2f", v)
+        let kgPerWeek = draft.pacePerWeekKgDerived ?? 0
+        let formatted = String(format: "%.2f", kgPerWeek)
         return formatted.hasPrefix("0.") ? String(formatted.dropFirst()) : formatted
+    }
+
+    private var paceFractionPercentString: String {
+        let percent = Int((draft.paceFraction * 100.0).rounded())
+        return "\(percent)%"
+    }
+
+    private var paceCardHeader: String {
+        switch goal {
+        case .gain: "CALORIE SURPLUS"
+        case .lose: "CALORIE DEFICIT"
+        case .maintain, .none: ""
+        }
     }
 
     private var activityLabel: String {
@@ -120,13 +133,13 @@ struct RevealStepView: View {
     private var weeks: Int {
         guard let current = draft.currentKg, let target = draft.targetKg else { return 1 }
         let delta = abs(current - target)
-        let pace = draft.pacePerWeekKg
-        guard pace > 0 else { return 1 }
+        guard let pace = draft.pacePerWeekKgDerived, pace > 0 else { return 1 }
         return max(1, Int((delta / pace).rounded()))
     }
 
     private var summaryDailyKcal: Int {
-        Int((draft.pacePerWeekKg * PaceKcal.kcalPerKg / 7.0).rounded())
+        guard let tdee = draft.tdee else { return 0 }
+        return abs(displayedKcal - Int(tdee.rounded()))
     }
 
     private var floorKcal: Int {
@@ -163,14 +176,14 @@ struct RevealStepView: View {
         }
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
-        .sensoryFeedback(.selection, trigger: draft.pacePerWeekKg)
+        .sensoryFeedback(.selection, trigger: draft.paceFraction)
         .sensoryFeedback(.success, trigger: didAppearOnce)
         .sensoryFeedback(.warning, trigger: showsFloorToast)
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
         .onAppear(perform: handleAppear)
         .onDisappear(perform: handleDisappear)
         .onChange(of: reclampInput) { _, _ in handleReclamp(reason: "input") }
-        .onChange(of: draft.pacePerWeekKg) { oldValue, newValue in
+        .onChange(of: draft.paceFraction) { oldValue, newValue in
             Self.logger.info(
                 "[Onb] Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
             )
@@ -293,19 +306,20 @@ struct RevealStepView: View {
     private var paceHeader: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("WEEKLY PACE")
+                Text(paceCardHeader)
                     .font(.system(size: 11, weight: .medium))
                     .tracking(0.66)
                     .textCase(.uppercase)
                     .foregroundStyle(AppColor.Onb.textSec)
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(String(format: "%.2f", draft.pacePerWeekKg))
+                    Text(paceFractionPercentString)
                         .font(AppFont.paceBig)
                         .tracking(-0.5)
                         .foregroundStyle(AppColor.Onb.text)
+                        .contentTransition(.numericText())
 
-                    Text("kg / week")
+                    Text("of TDEE")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(AppColor.Onb.textSec)
                 }
@@ -346,11 +360,11 @@ struct RevealStepView: View {
                     .offset(x: dotInset)
 
                 HStack(spacing: 0) {
-                    ForEach(Array(stops.enumerated()), id: \.element.value) { idx, stop in
+                    ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, stop in
                         Circle()
                             .fill(idx <= safeIndex ? AppColor.Onb.accent : AppColor.Onb.tintStrong)
                             .frame(width: 10, height: 10)
-                            .accessibilityLabel(Text("\(stop.value) kg per week, \(stop.label)"))
+                            .accessibilityLabel(Text("\(Int((stop.fraction * 100).rounded())) percent, \(stop.label)"))
 
                         if idx < stops.count - 1 {
                             Spacer(minLength: 0)
@@ -398,8 +412,8 @@ struct RevealStepView: View {
 
     private var paceDotLabels: some View {
         HStack(spacing: 0) {
-            ForEach(Array(stops.enumerated()), id: \.element.value) { idx, stop in
-                Text(String(format: "%.2f", stop.value))
+            ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, stop in
+                Text("\(Int((stop.fraction * 100).rounded()))%")
                     .font(.system(size: 11, weight: idx == safeIndex ? .semibold : .regular))
                     .tracking(0.44)
                     .foregroundStyle(idx == safeIndex ? AppColor.Onb.text : AppColor.Onb.textSec)
@@ -425,7 +439,7 @@ struct RevealStepView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                     .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .id(active.value)
+                    .id(active.fraction)
                     .transition(.opacity)
             }
         }
@@ -523,20 +537,20 @@ struct RevealStepView: View {
 
     private func selectStop(at index: Int) {
         guard stops.indices.contains(index) else { return }
-        let target = stops[index].value
-        guard abs(target - draft.pacePerWeekKg) > 0.0001 else { return }
+        let target = stops[index].fraction
+        guard abs(target - draft.paceFraction) > 0.0001 else { return }
         Self.logger.info(
-            "[Onb] Onb.reveal.pace.tap index=\(index, privacy: .public) value=\(target, privacy: .public)"
+            "[Onb] Onb.reveal.pace.tap index=\(index, privacy: .public) fraction=\(target, privacy: .public)"
         )
         withAnimation(AppMotion.standard(duration: 0.32)) {
-            draft.pacePerWeekKg = target
+            draft.paceFraction = target
         }
     }
 
     private func handleAppear() {
-        let visibleValues = stops.map(\.value)
+        let visibleFractions = stops.map(\.fraction)
         Self.logger.info(
-            "[Onb] Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleValues.description, privacy: .public)"
+            "[Onb] Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleFractions.description, privacy: .public)"
         )
         floorToastShownThisVisit = false
         reclampIfNeeded()
@@ -556,9 +570,9 @@ struct RevealStepView: View {
     }
 
     private func handleReclamp(reason: String) {
-        let before = draft.pacePerWeekKg
+        let before = draft.paceFraction
         reclampIfNeeded()
-        let after = draft.pacePerWeekKg
+        let after = draft.paceFraction
         if abs(before - after) > 0.0001 {
             Self.logger.info(
                 "[Onb] Onb.reveal.reclamp reason=\(reason, privacy: .public) before=\(before, privacy: .public) after=\(after, privacy: .public)"
@@ -569,8 +583,8 @@ struct RevealStepView: View {
     private func reclampIfNeeded() {
         guard let goal, let sex = draft.sex, let tdee = draft.tdee else { return }
         guard goal != .maintain else { return }
-        draft.pacePerWeekKg = PaceOptions.clamp(
-            draft.pacePerWeekKg,
+        draft.paceFraction = PaceOptions.clamp(
+            draft.paceFraction,
             to: goal,
             tdee: tdee,
             sex: sex

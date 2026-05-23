@@ -7,13 +7,13 @@ nonisolated enum PaceKcal {
     static func dailyTargetKcal(
         tdee: Double,
         goal: Goal,
-        pacePerWeekKg: Double,
+        paceFraction: Double,
         sex: Sex
     ) -> Int {
         let raw = dailyTargetRawKcal(
             tdee: tdee,
             goal: goal,
-            pacePerWeekKg: pacePerWeekKg
+            paceFraction: paceFraction
         )
         let floor = KcalFloor.effective(for: sex, tdee: tdee)
         return max(raw, floor)
@@ -22,14 +22,17 @@ nonisolated enum PaceKcal {
     static func dailyTargetRawKcal(
         tdee: Double,
         goal: Goal,
-        pacePerWeekKg: Double
+        paceFraction: Double
     ) -> Int {
-        let dailyDelta: Double = switch goal {
-        case .maintain: 0
-        case .lose: -kcalPerKg * pacePerWeekKg / 7.0
-        case .gain: kcalPerKg * pacePerWeekKg / 7.0
+        let raw: Double = switch goal {
+        case .maintain: tdee
+        case .lose: tdee * (1.0 - paceFraction)
+        case .gain: tdee * (1.0 + paceFraction)
         }
-        let raw = tdee + dailyDelta
         return Int((raw / 10.0).rounded()) * 10
+    }
+
+    static func pacePerWeekKg(fraction: Double, tdee: Double) -> Double {
+        fraction * tdee * 7.0 / kcalPerKg
     }
 }

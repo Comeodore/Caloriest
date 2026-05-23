@@ -8,9 +8,9 @@ final nonisolated class OnboardingDraftViewModel {
     var dateOfBirth: Date?
     var heightCm: Double?
     var currentKg: Double?
-    var activity: ActivityLevel? = .moderate
+    var activity: ActivityLevel?
     var goal: Goal?
-    var pacePerWeekKg: Double = 0.5
+    var paceFraction: Double = 0.10
     var targetKg: Double?
     var usernameClaimError: Bool = false
 
@@ -34,7 +34,7 @@ final nonisolated class OnboardingDraftViewModel {
         return PaceKcal.dailyTargetRawKcal(
             tdee: tdee,
             goal: goal,
-            pacePerWeekKg: pacePerWeekKg
+            paceFraction: paceFraction
         )
     }
 
@@ -43,9 +43,14 @@ final nonisolated class OnboardingDraftViewModel {
         return PaceKcal.dailyTargetKcal(
             tdee: tdee,
             goal: goal,
-            pacePerWeekKg: pacePerWeekKg,
+            paceFraction: paceFraction,
             sex: sex
         )
+    }
+
+    var pacePerWeekKgDerived: Double? {
+        guard let tdee, let goal, goal != .maintain else { return nil }
+        return PaceKcal.pacePerWeekKg(fraction: paceFraction, tdee: tdee)
     }
 
     var floorEngaged: Bool {
@@ -54,9 +59,8 @@ final nonisolated class OnboardingDraftViewModel {
     }
 
     var deficitPct: Double {
-        guard let tdee, let dailyKcal, tdee > 0, let goal else { return 0 }
-        if goal == .maintain { return 0 }
-        return (Double(dailyKcal) - tdee) / tdee
+        guard let goal, goal != .maintain else { return 0 }
+        return goal == .lose ? -paceFraction : paceFraction
     }
 
     var macroSplit: MacroSplit {
