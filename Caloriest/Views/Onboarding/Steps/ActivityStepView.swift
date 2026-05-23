@@ -60,7 +60,6 @@ struct ActivityStepView: View {
             }
             .padding(.vertical, 4)
         }
-        .sensoryFeedback(.selection, trigger: draft.activity)
     }
 
     private var rowSeparator: some View {

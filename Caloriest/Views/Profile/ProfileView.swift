@@ -40,10 +40,8 @@ struct ProfileView: View {
                 }
                 Self.logger.info("[Profile] task.detach observeUser uid=\(uid, privacy: .private)")
             }
-            .sensoryFeedback(.impact(weight: .heavy), trigger: signOutTapCount)
-            .sensoryFeedback(.warning, trigger: signOutTapCount)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: deleteAccountTapCount)
-            .sensoryFeedback(.warning, trigger: deleteAccountTapCount)
+            .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
+            .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
             .modifier(profileAlerts)
     }
 

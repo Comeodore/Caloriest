@@ -53,7 +53,6 @@ struct GoalStepView: View {
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
-        .sensoryFeedback(.selection, trigger: draft.goal)
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.goal.disappear") }
     }

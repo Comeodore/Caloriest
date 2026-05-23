@@ -176,7 +176,6 @@ struct RevealStepView: View {
         }
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
-        .sensoryFeedback(.selection, trigger: draft.paceFraction)
         .sensoryFeedback(.success, trigger: didAppearOnce)
         .sensoryFeedback(.warning, trigger: showsFloorToast)
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)

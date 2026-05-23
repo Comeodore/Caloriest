@@ -63,7 +63,6 @@ struct OnboardingFlowView: View {
             .transition(currentTransition)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: router.currentStep)
-            .sensoryFeedback(.selection, trigger: router.currentStep)
     }
 
     @ViewBuilder

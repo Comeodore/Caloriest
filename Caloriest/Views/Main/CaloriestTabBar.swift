@@ -58,7 +58,6 @@ struct CaloriestTabBar: View {
             }
         }
         .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 8)
-        .sensoryFeedback(.selection, trigger: selected)
     }
 
     private var barRow: some View {

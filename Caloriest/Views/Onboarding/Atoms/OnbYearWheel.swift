@@ -15,7 +15,6 @@ struct OnbYearWheel: View {
     @State private var hovered: Int
     @State private var scrollPosition: Int?
     @State private var sheetVisible: Bool = false
-    @State private var clickEnabled: Bool = false
 
     init(
         value: Binding<Int>,
@@ -51,7 +50,6 @@ struct OnbYearWheel: View {
         .ignoresSafeArea()
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.yearWheel.disappear final=\(hovered, privacy: .public)") }
-        .sensoryFeedback(trigger: hovered) { _, _ in clickEnabled ? .selection : nil }
     }
 
     private var backdrop: some View {
@@ -170,8 +168,6 @@ struct OnbYearWheel: View {
                 .task {
                     try? await Task.sleep(for: .milliseconds(50))
                     proxy.scrollTo(value, anchor: .center)
-                    try? await Task.sleep(for: .milliseconds(450))
-                    clickEnabled = true
                 }
                 .onChange(of: scrollPosition) { _, newValue in
                     if let newValue, newValue != hovered {

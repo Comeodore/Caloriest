@@ -105,7 +105,6 @@ extension OnbNumericRow {
         .padding(.vertical, 14)
         .frame(minHeight: 60)
         .contentShape(Rectangle())
-        .sensoryFeedback(trigger: focused) { _, new in new ? .selection : nil }
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onTapGesture { focused = true }
         .onAppear {

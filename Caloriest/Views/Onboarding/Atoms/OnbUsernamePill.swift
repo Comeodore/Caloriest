@@ -27,8 +27,7 @@ struct OnbUsernamePill: View {
             switch new {
             case .available: .success
             case .taken, .invalid: .warning
-            case .short: .selection
-            case .empty: nil
+            case .short, .empty: nil
             }
         }
     }

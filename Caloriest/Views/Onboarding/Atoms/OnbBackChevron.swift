@@ -5,10 +5,8 @@ struct OnbBackChevron: View {
     let onTap: () -> Void
     var disabled: Bool = false
 
-    @State private var tapCount: Int = 0
-
     var body: some View {
-        Button(action: handleTap) {
+        Button(action: onTap) {
             ZStack {
                 Circle()
                     .fill(.ultraThinMaterial)
@@ -28,13 +26,7 @@ struct OnbBackChevron: View {
         .disabled(disabled)
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(Text("Back"))
-    }
-
-    private func handleTap() {
-        tapCount += 1
-        onTap()
     }
 }
 
