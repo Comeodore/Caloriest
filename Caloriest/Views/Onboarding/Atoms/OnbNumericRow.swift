@@ -5,40 +5,6 @@ private enum OnbNumericRowLog {
     static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 }
 
-private struct OnbNumericRowPillWidthPreferenceKey: PreferenceKey {
-
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-extension EnvironmentValues {
-
-    @Entry fileprivate var onbNumericRowPillWidth: CGFloat = 0
-}
-
-extension View {
-
-    func onbNumericRowGroup() -> some View {
-        modifier(OnbNumericRowGroupModifier())
-    }
-}
-
-private struct OnbNumericRowGroupModifier: ViewModifier {
-
-    @State private var maxPillWidth: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.onbNumericRowPillWidth, maxPillWidth)
-            .onPreferenceChange(OnbNumericRowPillWidthPreferenceKey.self) { newValue in
-                if newValue > maxPillWidth { maxPillWidth = newValue }
-            }
-    }
-}
-
 struct OnbNumericRow<Accessory: View>: View {
 
     private static var invalidPulseDuration: Double {
@@ -55,7 +21,6 @@ struct OnbNumericRow<Accessory: View>: View {
     let accessory: Accessory
     @Binding var value: Double?
     @FocusState.Binding var focused: Bool
-    @Environment(\.onbNumericRowPillWidth) private var groupPillWidth: CGFloat
 
     @State private var draft: String = ""
     @State private var isInvalid: Bool = false
@@ -133,17 +98,8 @@ extension OnbNumericRow {
                     pill(usingPlaceholder: true)
                         .hidden()
                         .accessibilityHidden(true)
-                        .background(
-                            GeometryReader { geo in
-                                Color.clear.preference(
-                                    key: OnbNumericRowPillWidthPreferenceKey.self,
-                                    value: geo.size.width
-                                )
-                            }
-                        )
 
                     pill(usingPlaceholder: false)
-                        .frame(minWidth: groupPillWidth, alignment: .trailing)
                         .background(
                             RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
                                 .fill(backgroundFill)
