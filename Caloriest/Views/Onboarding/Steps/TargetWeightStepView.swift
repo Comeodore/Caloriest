@@ -13,6 +13,8 @@ struct TargetWeightStepView: View {
 
     private static let targetMaxKg: Double = 220
 
+    @FocusState private var targetFocused: Bool
+
     private var directionSign: String {
         draft.goal == .gain ? "+" : "−"
     }
@@ -70,6 +72,7 @@ struct TargetWeightStepView: View {
             OnbNumericRow(
                 label: "Target weight",
                 value: targetKgBinding,
+                focused: $targetFocused,
                 unit: "kg",
                 minimum: Self.targetMinKg,
                 maximum: Self.targetMaxKg,
@@ -104,12 +107,7 @@ struct TargetWeightStepView: View {
         Self.logger.info(
             "Onb.targetWeight.continue tap target=\(draft.targetKg ?? -1, privacy: .public)"
         )
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
+        targetFocused = false
         onNext()
     }
 }

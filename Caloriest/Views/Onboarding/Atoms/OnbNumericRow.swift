@@ -75,7 +75,7 @@ struct OnbNumericRow<Accessory: View>: View {
 
     @State private var pulseTask: Task<Void, Never>?
 
-    @FocusState private var focused: Bool
+    @FocusState.Binding var focused: Bool
 
     @Environment(\.onbNumericRowPillWidth) private var groupPillWidth: CGFloat
 
@@ -84,6 +84,7 @@ struct OnbNumericRow<Accessory: View>: View {
     init(
         label: String,
         value: Binding<Double?>,
+        focused: FocusState<Bool>.Binding,
         unit: String,
         minimum: Double,
         maximum: Double,
@@ -94,6 +95,7 @@ struct OnbNumericRow<Accessory: View>: View {
     ) {
         self.label = label
         self._value = value
+        self._focused = focused
         self.unit = unit
         self.minimum = minimum
         self.maximum = maximum
@@ -109,6 +111,7 @@ extension OnbNumericRow where Accessory == EmptyView {
     init(
         label: String,
         value: Binding<Double?>,
+        focused: FocusState<Bool>.Binding,
         unit: String,
         minimum: Double,
         maximum: Double,
@@ -119,6 +122,7 @@ extension OnbNumericRow where Accessory == EmptyView {
         self.init(
             label: label,
             value: value,
+            focused: focused,
             unit: unit,
             minimum: minimum,
             maximum: maximum,
@@ -262,6 +266,7 @@ extension OnbNumericRow {
                 .tracking(-0.08)
                 .foregroundStyle(AppColor.Onb.textSec)
                 .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 26, alignment: .leading)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)

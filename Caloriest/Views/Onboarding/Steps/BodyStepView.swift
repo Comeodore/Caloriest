@@ -17,6 +17,10 @@ struct BodyStepView: View {
 
     private static let weightMaxKg: Double = 220
 
+    @FocusState private var heightFocused: Bool
+
+    @FocusState private var weightFocused: Bool
+
     private var canContinue: Bool {
         draft.heightCm != nil && draft.currentKg != nil
     }
@@ -71,6 +75,7 @@ struct BodyStepView: View {
         OnbNumericRow(
             label: "Height",
             value: heightCmBinding,
+            focused: $heightFocused,
             unit: "cm",
             minimum: Self.heightMinCm,
             maximum: Self.heightMaxCm,
@@ -83,6 +88,7 @@ struct BodyStepView: View {
         OnbNumericRow(
             label: "Weight today",
             value: currentKgBinding,
+            focused: $weightFocused,
             unit: "kg",
             minimum: Self.weightMinKg,
             maximum: Self.weightMaxKg,
@@ -127,6 +133,8 @@ struct BodyStepView: View {
             .info(
                 "Onb.body.continue tap cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
             )
+        heightFocused = false
+        weightFocused = false
         onNext()
     }
 }
