@@ -18,6 +18,8 @@ struct OnbNumericRow<Accessory: View>: View {
     let step: Double
     let precision: Int
     let customHint: String?
+    let hintIsError: Bool
+    let hintAsSubtitle: Bool
     let accessory: Accessory
     @Binding var value: Double?
     @FocusState.Binding var focused: Bool
@@ -37,6 +39,8 @@ struct OnbNumericRow<Accessory: View>: View {
         step: Double = 1,
         precision: Int = 0,
         hint: String? = nil,
+        hintIsError: Bool = false,
+        hintAsSubtitle: Bool = false,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.label = label
@@ -48,6 +52,8 @@ struct OnbNumericRow<Accessory: View>: View {
         self.step = step
         self.precision = precision
         self.customHint = hint
+        self.hintIsError = hintIsError
+        self.hintAsSubtitle = hintAsSubtitle
         self.accessory = accessory()
     }
 }
@@ -63,7 +69,9 @@ extension OnbNumericRow where Accessory == EmptyView {
         maximum: Double,
         step: Double = 1,
         precision: Int = 0,
-        hint: String? = nil
+        hint: String? = nil,
+        hintIsError: Bool = false,
+        hintAsSubtitle: Bool = false
     ) {
         self.init(
             label: label,
@@ -75,55 +83,22 @@ extension OnbNumericRow where Accessory == EmptyView {
             step: step,
             precision: precision,
             hint: hint,
-            accessory: { EmptyView() }
-        )
+            hintIsError: hintIsError,
+            hintAsSubtitle: hintAsSubtitle
+        ) {
+            EmptyView()
+        }
     }
 }
 
 extension OnbNumericRow {
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center) {
-                Text(label)
-                    .font(AppFont.footnote)
-                    .fontWeight(.medium)
-                    .tracking(0.52)
-                    .textCase(.uppercase)
-                    .foregroundStyle(AppColor.Onb.textSec)
-
-                Spacer(minLength: 0)
-
-                ZStack(alignment: .trailing) {
-                    pill(usingPlaceholder: true)
-                        .hidden()
-                        .accessibilityHidden(true)
-
-                    pill(usingPlaceholder: false)
-                        .background(
-                            RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
-                                .fill(backgroundFill)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
-                                .strokeBorder(borderColor, lineWidth: 1)
-                        )
-                        .animation(AppMotion.ease(duration: 0.32), value: isInvalid)
-                        .animation(AppMotion.ease(duration: 0.22), value: focused)
-                }
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(hintText)
-                    .font(.system(size: 11.5, weight: .regular))
-                    .tracking(-0.05)
-                    .foregroundStyle(hintColor)
-                    .animation(AppMotion.ease(duration: 0.22), value: isInvalid)
-                    .lineLimit(1)
-
-                Spacer(minLength: 0)
-
-                accessory
+        Group {
+            if hintAsSubtitle {
+                subtitleLayout
+            } else {
+                stackedLayout
             }
         }
         .padding(.horizontal, 18)
@@ -147,8 +122,75 @@ extension OnbNumericRow {
         }
     }
 
+    private var subtitleLayout: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                labelText
+                hintTextView
+            }
+
+            Spacer(minLength: 0)
+
+            chromedPill
+        }
+    }
+
+    private var stackedLayout: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                labelText
+
+                Spacer(minLength: 0)
+
+                chromedPill
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                hintTextView
+
+                Spacer(minLength: 0)
+
+                accessory
+            }
+        }
+    }
+
+    private var labelText: some View {
+        Text(label)
+            .font(AppFont.footnote)
+            .fontWeight(.medium)
+            .tracking(0.52)
+            .textCase(.uppercase)
+            .foregroundStyle(AppColor.Onb.textSec)
+    }
+
+    private var hintTextView: some View {
+        Text(hintText)
+            .font(.system(size: 11.5, weight: .regular))
+            .tracking(-0.05)
+            .foregroundStyle(hintColor)
+            .animation(AppMotion.ease(duration: 0.22), value: isInvalid)
+            .animation(AppMotion.ease(duration: 0.22), value: hintIsError)
+            .lineLimit(1)
+    }
+
+    private var chromedPill: some View {
+        pill(usingPlaceholder: false)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
+                    .fill(backgroundFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: 1)
+            )
+            .animation(AppMotion.ease(duration: 0.32), value: isInvalid)
+            .animation(AppMotion.ease(duration: 0.32), value: hintIsError)
+            .animation(AppMotion.ease(duration: 0.22), value: focused)
+    }
+
     private var backgroundFill: Color {
-        if isInvalid {
+        if isInvalid || hintIsError {
             return AppColor.Onb.negative.opacity(0.14)
         }
         if focused {
@@ -158,11 +200,11 @@ extension OnbNumericRow {
     }
 
     private var borderColor: Color {
-        isInvalid ? AppColor.Onb.negative.opacity(0.55) : .clear
+        (isInvalid || hintIsError) ? AppColor.Onb.negative.opacity(0.55) : .clear
     }
 
     private var hintColor: Color {
-        isInvalid ? AppColor.Onb.negative : AppColor.Onb.textTer
+        (isInvalid || hintIsError) ? AppColor.Onb.negative : AppColor.Onb.textTer
     }
 
     private var hintText: String {

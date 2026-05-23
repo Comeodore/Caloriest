@@ -12,18 +12,40 @@ struct TargetWeightStepView: View {
 
     @FocusState private var targetFocused: Bool
 
-    private var directionSign: String {
-        draft.goal == .gain ? "+" : "−"
+    private var signedDeltaKg: Double? {
+        guard let current = draft.currentKg, let target = draft.targetKg else { return nil }
+        return target - current
+    }
+
+    private var directionMatchesGoal: Bool {
+        guard let delta = signedDeltaKg, let goal = draft.goal else { return true }
+        switch goal {
+        case .gain: return delta > 0
+        case .lose: return delta < 0
+        case .maintain: return true
+        }
     }
 
     private var deltaChipText: String? {
-        guard let current = draft.currentKg, let target = draft.targetKg else { return nil }
-        let value = String(format: "%.1f", abs(current - target))
-        return "\(directionSign)\(value) kg from today"
+        guard let delta = signedDeltaKg, directionMatchesGoal else { return nil }
+        let value = String(format: "%.1f", abs(delta))
+        let sign = delta > 0 ? "+" : "−"
+        return "\(sign)\(value) kg from today"
+    }
+
+    private var directionHint: String? {
+        guard let current = draft.currentKg, let goal = draft.goal,
+              signedDeltaKg != nil, !directionMatchesGoal else { return nil }
+        let formattedCurrent = String(format: "%.1f", current)
+        switch goal {
+        case .gain: return "Target must be above \(formattedCurrent) kg to gain weight"
+        case .lose: return "Target must be below \(formattedCurrent) kg to lose weight"
+        case .maintain: return nil
+        }
     }
 
     private var canContinue: Bool {
-        draft.targetKg != nil
+        draft.targetKg != nil && directionMatchesGoal
     }
 
     private var targetKgBinding: Binding<Double?> {
@@ -74,7 +96,9 @@ struct TargetWeightStepView: View {
                 minimum: Self.targetMinKg,
                 maximum: Self.targetMaxKg,
                 step: 0.1,
-                precision: 1
+                precision: 1,
+                hint: directionHint,
+                hintIsError: directionHint != nil
             ) {
                 ZStack(alignment: .trailing) {
                     if let deltaChipText {

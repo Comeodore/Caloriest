@@ -73,7 +73,8 @@ struct BodyStepView: View {
             minimum: Self.heightMinCm,
             maximum: Self.heightMaxCm,
             step: 1,
-            precision: 0
+            precision: 0,
+            hintAsSubtitle: true
         )
     }
 
@@ -86,7 +87,8 @@ struct BodyStepView: View {
             minimum: Self.weightMinKg,
             maximum: Self.weightMaxKg,
             step: 0.1,
-            precision: 1
+            precision: 1,
+            hintAsSubtitle: true
         )
     }
 
