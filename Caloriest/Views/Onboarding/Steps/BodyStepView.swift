@@ -56,6 +56,7 @@ struct BodyStepView: View {
                 weightRow
             }
             .padding(.vertical, 4)
+            .onbNumericRowGroup()
         }
     }
 

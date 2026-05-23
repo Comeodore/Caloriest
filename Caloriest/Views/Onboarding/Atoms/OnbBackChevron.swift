@@ -4,6 +4,8 @@ struct OnbBackChevron: View {
 
     let onTap: () -> Void
 
+    var disabled: Bool = false
+
     @State private var tapCount: Int = 0
 
     var body: some View {
@@ -21,8 +23,10 @@ struct OnbBackChevron: View {
                 shadow: AppColor.Onb.borderDark
             )
             .shadow(color: AppColor.Onb.elevationShadow, radius: 2, x: 0, y: 1)
+            .opacity(disabled ? 0.45 : 1.0)
         }
         .buttonStyle(OnbBackChevronStyle())
+        .disabled(disabled)
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
         .sensoryFeedback(.impact(weight: .light), trigger: tapCount)

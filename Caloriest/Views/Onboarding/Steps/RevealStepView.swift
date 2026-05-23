@@ -172,17 +172,31 @@ struct RevealStepView: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
         .onAppear(perform: handleAppear)
         .onDisappear(perform: handleDisappear)
-        .onChange(of: draft.goal) { _, _ in handleReclamp(reason: "goal") }
-        .onChange(of: draft.sex) { _, _ in handleReclamp(reason: "sex") }
-        .onChange(of: draft.currentKg) { _, _ in handleReclamp(reason: "currentKg") }
-        .onChange(of: draft.heightCm) { _, _ in handleReclamp(reason: "heightCm") }
-        .onChange(of: draft.activity) { _, _ in handleReclamp(reason: "activity") }
+        .onChange(of: reclampInput) { _, _ in handleReclamp(reason: "input") }
         .onChange(of: draft.pacePerWeekKg) { oldValue, newValue in
             Self.logger.info(
                 "Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
             )
             maybeShowFloorToast()
         }
+    }
+
+    private struct ReclampInput: Hashable {
+        let goal: Goal?
+        let sex: Sex?
+        let currentKg: Double?
+        let heightCm: Double?
+        let activity: ActivityLevel?
+    }
+
+    private var reclampInput: ReclampInput {
+        ReclampInput(
+            goal: draft.goal,
+            sex: draft.sex,
+            currentKg: draft.currentKg,
+            heightCm: draft.heightCm,
+            activity: draft.activity
+        )
     }
 
     private var heroBlock: some View {

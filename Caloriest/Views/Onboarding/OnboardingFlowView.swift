@@ -17,6 +17,8 @@ struct OnboardingFlowView: View {
 
     @State private var yearWheelWorkingYear: Int = OnboardingFlowView.defaultBirthYear()
 
+    @State private var isSigningOut: Bool = false
+
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
     private static let minYearWheelYear: Int = 1940
@@ -38,7 +40,8 @@ struct OnboardingFlowView: View {
                 OnbHeader(
                     step: stepNum,
                     showsCounter: router.currentStep.isCounted,
-                    onBack: handleBack
+                    onBack: handleBack,
+                    backDisabled: isSigningOut
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
@@ -120,8 +123,14 @@ struct OnboardingFlowView: View {
 
     private func handleBack() {
         if router.currentStep == .username {
+            guard !isSigningOut else {
+                Self.logger.info("Username back chevron tap ignored, signOut in flight")
+                return
+            }
+            isSigningOut = true
             Self.logger.info("Username back chevron → signOut")
             Task {
+                defer { isSigningOut = false }
                 do {
                     try await auth.signOut()
                 } catch {

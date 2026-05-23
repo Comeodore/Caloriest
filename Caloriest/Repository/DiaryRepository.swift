@@ -14,7 +14,14 @@ struct DiaryRepository {
     func entriesQuery(uid: String, day: CalendarDay) -> Query {
         db.collection("users").document(uid).collection("diary")
             .whereField("day", isEqualTo: day.iso)
-            .order(by: "meal")
+            .order(by: "createdAt")
+    }
+
+    func groupedByMeal(_ entries: [DiaryEntry]) -> [(meal: Meal, entries: [DiaryEntry])] {
+        let buckets = Dictionary(grouping: entries, by: \.meal)
+        return Meal.allCases
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .map { meal in (meal: meal, entries: buckets[meal] ?? []) }
     }
 
     func addEntry(_ entry: DiaryEntry, uid: String) async throws {

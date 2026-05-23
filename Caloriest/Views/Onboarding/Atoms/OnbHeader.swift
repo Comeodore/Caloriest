@@ -9,12 +9,16 @@ struct OnbHeader: View {
 
     let onBack: () -> Void
 
+    var backDisabled: Bool = false
+
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+
+    private static let totalCountedSteps: Int = OnboardingStep.countedStepCount
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
-                OnbBackChevron(onTap: handleBack)
+                OnbBackChevron(onTap: handleBack, disabled: backDisabled)
 
                 Spacer(minLength: 0)
 
@@ -27,7 +31,7 @@ struct OnbHeader: View {
 
             if showsCounter {
                 HStack(spacing: 4) {
-                    ForEach(0..<6, id: \.self) { i in
+                    ForEach(0..<Self.totalCountedSteps, id: \.self) { i in
                         Capsule()
                             .fill(i < step ? AppColor.Onb.accent : AppColor.Onb.tint)
                             .frame(height: 3)
@@ -53,7 +57,7 @@ struct OnbHeader: View {
             Text("\(step)")
                 .foregroundStyle(AppColor.Onb.text)
                 .fontWeight(.semibold)
-            Text(" OF 6")
+            Text(" OF \(Self.totalCountedSteps)")
                 .foregroundStyle(AppColor.Onb.textSec)
         }
         .font(AppFont.stepCounter)

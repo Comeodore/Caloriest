@@ -1,7 +1,7 @@
 import Foundation
 import OSLog
 
-nonisolated enum OnboardingStep: Hashable {
+nonisolated enum OnboardingStep: Hashable, CaseIterable {
     case username
     case about
     case body
@@ -33,6 +33,8 @@ extension OnboardingStep {
     var isCounted: Bool {
         counterIndex != nil
     }
+
+    static let countedStepCount: Int = OnboardingStep.allCases.filter(\.isCounted).count
 }
 
 @Observable
