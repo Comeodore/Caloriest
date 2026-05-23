@@ -43,18 +43,16 @@ final nonisolated class AuthCoordinator {
 
     func observe() async {
         Self.logger.info("[Auth] AuthCoordinator.observe attach")
-        for await next in Self.authStateStream() {
-            if state != next {
-                switch next {
-                case let .signedIn(uid):
-                    Self.logger.info("[Auth] AuthCoordinator.observe fire=signedIn uid=\(uid, privacy: .private)")
-                case .signedOut:
-                    Self.logger.info("[Auth] AuthCoordinator.observe fire=signedOut")
-                case .loading:
-                    break
-                }
-                state = next
+        for await next in Self.authStateStream() where state != next {
+            switch next {
+            case let .signedIn(uid):
+                Self.logger.info("[Auth] AuthCoordinator.observe fire=signedIn uid=\(uid, privacy: .private)")
+            case .signedOut:
+                Self.logger.info("[Auth] AuthCoordinator.observe fire=signedOut")
+            case .loading:
+                break
             }
+            state = next
         }
         Self.logger.info("[Auth] AuthCoordinator.observe detach")
     }

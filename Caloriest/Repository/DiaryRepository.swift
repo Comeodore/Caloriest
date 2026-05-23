@@ -39,14 +39,18 @@ struct DiaryRepository {
             Self.logger.notice("[Diary] addEntry success: id=\(ref.documentID, privacy: .private)")
         } catch {
             Self.logger
-                .error("[Diary] addEntry failed: id=\(ref.documentID, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+                .error(
+                    "[Diary] addEntry failed: id=\(ref.documentID, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
             throw error
         }
     }
 
     func updateGrams(entryId: String, uid: String, grams: Double) async throws {
         Self.logger
-            .info("[Diary] updateGrams start: uid=\(uid, privacy: .private) id=\(entryId, privacy: .private) grams=\(grams, privacy: .public)")
+            .info(
+                "[Diary] updateGrams start: uid=\(uid, privacy: .private) id=\(entryId, privacy: .private) grams=\(grams, privacy: .public)"
+            )
         do {
             try await db.collection("users").document(uid)
                 .collection("diary").document(entryId).updateData([
@@ -55,7 +59,8 @@ struct DiaryRepository {
                 ])
             Self.logger.notice("[Diary] updateGrams success: id=\(entryId, privacy: .private)")
         } catch {
-            Self.logger.error("[Diary] updateGrams failed: id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            Self.logger
+                .error("[Diary] updateGrams failed: id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
             throw error
         }
     }

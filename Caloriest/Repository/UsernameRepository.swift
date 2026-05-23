@@ -44,7 +44,10 @@ struct UsernameRepository {
                 )
             return snap.exists
         } catch {
-            Self.logger.error("[Username] isTaken failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            Self.logger
+                .error(
+                    "[Username] isTaken failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
             throw error
         }
     }

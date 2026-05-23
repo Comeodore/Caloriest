@@ -52,7 +52,9 @@ final nonisolated class OnboardingRouter {
     func goNext(from current: OnboardingStep, goal: Goal?) {
         let next = nextStep(from: current, goal: goal)
         Self.logger
-            .info("[Onb] router goNext from=\(String(describing: current), privacy: .public) to=\(String(describing: next), privacy: .public)")
+            .info(
+                "[Onb] router goNext from=\(String(describing: current), privacy: .public) to=\(String(describing: next), privacy: .public)"
+            )
         lastDirection = .forward
         path.append(next)
     }

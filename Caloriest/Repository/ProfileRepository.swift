@@ -162,7 +162,9 @@ struct ProfileRepository {
             let registration = ref.addSnapshotListener { snapshot, error in
                 if let error {
                     Self.logger
-                        .error("[Profile] observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+                        .error(
+                            "[Profile] observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                        )
                     continuation.yield(nil)
                     return
                 }
