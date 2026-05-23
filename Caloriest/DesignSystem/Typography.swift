@@ -29,4 +29,5 @@ enum AppFont {
     static let caption1 = Font.system(size: 12, weight: .regular, design: .default)
     static let caption2 = Font.system(size: 11, weight: .medium, design: .default)
     static let stepCounter = Font.system(size: 11, weight: .medium, design: .monospaced)
+    static let tabBarLabel = Font.system(size: 10, weight: .medium, design: .default)
 }

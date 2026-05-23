@@ -28,6 +28,24 @@ enum AppColor {
     static let ringTintCalories = Color("ringTint.calories")
     static let brandOlive = Color("brand.olive")
 
+    static let destructive = Color(
+        red: 255.0 / 255.0,
+        green: 59.0 / 255.0,
+        blue: 48.0 / 255.0
+    )
+
+    static let avatarGradientStart = Color(
+        red: 185.0 / 255.0,
+        green: 199.0 / 255.0,
+        blue: 224.0 / 255.0
+    ).opacity(0.92)
+
+    static let avatarGradientEnd = Color(
+        red: 235.0 / 255.0,
+        green: 219.0 / 255.0,
+        blue: 211.0 / 255.0
+    ).opacity(0.92)
+
     enum Onb {
 
         static let bg = Color("onb.bg")
