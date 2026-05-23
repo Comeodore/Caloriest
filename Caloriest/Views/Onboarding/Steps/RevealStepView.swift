@@ -164,9 +164,6 @@ struct RevealStepView: View {
                     )
             }
         }
-        .transaction { tx in
-            if !didAppearOnce { tx.disablesAnimations = true }
-        }
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
         .sensoryFeedback(.selection, trigger: draft.pacePerWeekKg)
@@ -324,7 +321,6 @@ struct RevealStepView: View {
                     .transition(.opacity)
             }
         }
-        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFadeUp), value: activeStop?.label)
     }
 
     private var paceSlider: some View {
@@ -345,10 +341,6 @@ struct RevealStepView: View {
                     .fill(AppColor.Onb.accent)
                     .frame(width: usableWidth * fillFraction, height: 3)
                     .offset(x: dotInset)
-                    .animation(
-                        AppMotion.standard(duration: 0.32),
-                        value: fillFraction
-                    )
 
                 HStack(spacing: 0) {
                     ForEach(Array(stops.enumerated()), id: \.element.value) { idx, stop in
@@ -364,7 +356,6 @@ struct RevealStepView: View {
                 }
                 .frame(width: geo.size.width)
                 .allowsHitTesting(false)
-                .transaction { $0.animation = nil }
 
                 Circle()
                     .fill(Color.white)
@@ -372,10 +363,6 @@ struct RevealStepView: View {
                     .shadow(color: Color.black.opacity(0.18), radius: 3, x: 0, y: 2)
                     .offset(x: dotInset + usableWidth * fillFraction - 13)
                     .allowsHitTesting(false)
-                    .animation(
-                        AppMotion.standard(duration: 0.32),
-                        value: fillFraction
-                    )
             }
             .frame(height: 30, alignment: .center)
             .contentShape(Rectangle())
@@ -413,7 +400,6 @@ struct RevealStepView: View {
                     .font(.system(size: 11, weight: idx == safeIndex ? .semibold : .regular))
                     .tracking(0.44)
                     .foregroundStyle(idx == safeIndex ? AppColor.Onb.text : AppColor.Onb.textSec)
-                    .animation(AppMotion.ease(duration: 0.22), value: safeIndex)
 
                 if idx < stops.count - 1 {
                     Spacer(minLength: 0)
@@ -440,7 +426,6 @@ struct RevealStepView: View {
                     .transition(.opacity)
             }
         }
-        .animation(AppMotion.standard(duration: 0.24), value: activeStop?.value)
     }
 
     private var summaryRow: some View {
@@ -540,7 +525,9 @@ struct RevealStepView: View {
         Self.logger.info(
             "Onb.reveal.pace.tap index=\(index, privacy: .public) value=\(target, privacy: .public)"
         )
-        draft.pacePerWeekKg = target
+        withAnimation(AppMotion.standard(duration: 0.32)) {
+            draft.pacePerWeekKg = target
+        }
     }
 
     private func handleAppear() {
