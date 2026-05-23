@@ -64,6 +64,11 @@ struct UsernameStepView: View {
             OnbCta("Continue", disabled: vm.state != .available, onTap: handleContinue)
         }
         .onAppear(perform: handleAppear)
+        .task {
+            try? await Task.sleep(for: .milliseconds(50))
+            isInputFocused = true
+            Self.logger.info("Onb.username.autoFocus")
+        }
         .onDisappear {
             Self.logger
                 .info(

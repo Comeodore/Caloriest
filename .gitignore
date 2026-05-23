@@ -39,8 +39,6 @@ CaloriestTests/__Snapshots__/
 .claude
 build
 
-docs/design_handoff/
+docs/
 .swiftformat
 .swiftlint.yml
-
-implementation-prompts.md

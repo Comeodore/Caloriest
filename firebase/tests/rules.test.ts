@@ -11,6 +11,8 @@
  *  - Signed-in user creates usernames/{username} (valid, not reserved, not taken)
  *  - Owner creates users/{uid} with required fields
  *  - Owner updates users/{uid} without changing username
+ *  - Owner deletes their own users/{uid} doc (GDPR right to erasure / debug reset)
+ *  - Owner deletes a usernames/{username} doc they claimed (debug reset)
  *
  * DENY paths:
  *  - Unauthenticated user denied everything
@@ -20,9 +22,11 @@
  *  - Username cannot be claimed twice (second create fails)
  *  - Username cannot be changed via users/{uid} update (immutable)
  *  - Reserved usernames are denied on create
- *  - users/{uid} delete denied
- *  - usernames/{x} update denied
- *  - usernames/{x} delete denied
+ *  - Stranger cannot delete another user's users/{uid} doc
+ *  - Unauthenticated caller cannot delete a users/{uid} doc
+ *  - usernames/{x} update denied (always — immutable)
+ *  - Stranger cannot delete a usernames/{x} doc they do not own
+ *  - Unauthenticated caller cannot delete a usernames/{x} doc
  *  - Default deny: unknown top-level collection is denied
  *  - Stranger cannot write to another user's subcollections
  *  - Owner cannot create username doc pointing to another uid
@@ -181,13 +185,13 @@ describe('users/{uid} — public profile', () => {
     );
   });
 
-  it('user doc delete is denied', async () => {
+  it('owner can delete their own user doc', async () => {
     await seedData('users', OWNER_UID, {
       username: 'alice',
       shareLibrary: false,
     });
     const db = ownerCtx().firestore();
-    await assertFails(deleteDoc(doc(db, 'users', OWNER_UID)));
+    await assertSucceeds(deleteDoc(doc(db, 'users', OWNER_UID)));
   });
 
   it('unauthenticated user cannot create a user doc', async () => {
@@ -741,10 +745,10 @@ describe('usernames — uniqueness index', () => {
     );
   });
 
-  it('username delete is denied', async () => {
+  it('owner can delete a username doc they claimed', async () => {
     await seedData('usernames', 'alice', { uid: OWNER_UID });
     const db = ownerCtx().firestore();
-    await assertFails(deleteDoc(doc(db, 'usernames', 'alice')));
+    await assertSucceeds(deleteDoc(doc(db, 'usernames', 'alice')));
   });
 
   it('unauthenticated user cannot create a username doc', async () => {
@@ -874,6 +878,70 @@ describe('users/{uid} update — hasOnly whitelist', () => {
     const db = strangerCtx().firestore();
     await assertFails(
       updateDoc(doc(db, 'users', OWNER_UID), { displayName: 'Hacker' })
+    );
+  });
+});
+
+// ── Owner-delete coverage ───────────────────────────────────────────────────
+// Verifies the two owner-delete paths added for the debug "Reset onboarding"
+// affordance: users/{uid} and usernames/{username}.
+
+describe('owner-delete — users/{uid}', () => {
+  it('owner can delete their own user doc', async () => {
+    await seedData('users', OWNER_UID, {
+      username: 'alice',
+      shareLibrary: false,
+      profileComplete: true,
+    });
+    const db = ownerCtx().firestore();
+    await assertSucceeds(deleteDoc(doc(db, 'users', OWNER_UID)));
+  });
+
+  it('stranger cannot delete another user doc', async () => {
+    await seedData('users', OWNER_UID, {
+      username: 'alice',
+      shareLibrary: false,
+      profileComplete: true,
+    });
+    const db = strangerCtx().firestore();
+    await assertFails(deleteDoc(doc(db, 'users', OWNER_UID)));
+  });
+
+  it('unauthenticated caller cannot delete a user doc', async () => {
+    await seedData('users', OWNER_UID, {
+      username: 'alice',
+      shareLibrary: false,
+      profileComplete: true,
+    });
+    const db = anonCtx().firestore();
+    await assertFails(deleteDoc(doc(db, 'users', OWNER_UID)));
+  });
+});
+
+describe('owner-delete — usernames/{username}', () => {
+  it('owner can delete a username doc they claimed', async () => {
+    await seedData('usernames', 'alice', { uid: OWNER_UID });
+    const db = ownerCtx().firestore();
+    await assertSucceeds(deleteDoc(doc(db, 'usernames', 'alice')));
+  });
+
+  it('stranger cannot delete a username doc they do not own', async () => {
+    await seedData('usernames', 'alice', { uid: OWNER_UID });
+    const db = strangerCtx().firestore();
+    await assertFails(deleteDoc(doc(db, 'usernames', 'alice')));
+  });
+
+  it('unauthenticated caller cannot delete a username doc', async () => {
+    await seedData('usernames', 'alice', { uid: OWNER_UID });
+    const db = anonCtx().firestore();
+    await assertFails(deleteDoc(doc(db, 'usernames', 'alice')));
+  });
+
+  it('username update remains denied even when owner requests it', async () => {
+    await seedData('usernames', 'alice', { uid: OWNER_UID });
+    const db = ownerCtx().firestore();
+    await assertFails(
+      updateDoc(doc(db, 'usernames', 'alice'), { uid: OWNER_UID })
     );
   });
 });

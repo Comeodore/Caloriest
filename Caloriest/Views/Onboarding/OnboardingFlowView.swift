@@ -11,6 +11,8 @@ struct OnboardingFlowView: View {
 
     @State private var router = OnboardingRouter()
 
+    private let profileRepo = ProfileRepository()
+
     @State private var yearWheelOpen: Bool = false
 
     @State private var yearWheelWorkingYear: Int = OnboardingFlowView.defaultBirthYear()
@@ -32,7 +34,6 @@ struct OnboardingFlowView: View {
 
                 stepContainer
                     .padding(.top, headerTopPadding)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
 
                 OnbHeader(
                     step: stepNum,
@@ -84,10 +85,17 @@ struct OnboardingFlowView: View {
             ActivityStepView(draft: draft) { handleNext(from: .activity) }
         case .goal:
             GoalStepView(draft: draft) { handleNext(from: .goal) }
-        case .pace:
-            PaceStepView(draft: draft) { handleNext(from: .pace) }
+        case .targetWeight:
+            TargetWeightStepView(draft: draft) { handleNext(from: .targetWeight) }
         case .reveal:
-            RevealStepView(draft: draft, uid: uid) { Self.logger.info("Reveal onFinished") }
+            RevealStepView(
+                draft: draft,
+                router: router,
+                uid: uid,
+                profileRepo: profileRepo
+            ) {
+                Self.logger.info("Reveal onFinished")
+            }
         }
     }
 

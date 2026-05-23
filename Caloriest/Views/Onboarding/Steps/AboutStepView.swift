@@ -99,20 +99,14 @@ struct AboutStepView: View {
                     .padding(.bottom, 8)
 
                     HStack(alignment: .firstTextBaseline) {
-                        Text(yearDisplay)
-                            .font(.system(size: 48, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .tracking(-1)
-                            .foregroundStyle(AppColor.Onb.text)
+                        yearTextView
 
                         Spacer()
 
                         HStack(spacing: 4) {
                             Text("age")
                                 .foregroundStyle(AppColor.Onb.textSec)
-                            Text(ageDisplay)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppColor.Onb.text)
+                            ageTextView
                         }
                         .font(.system(size: 13, weight: .regular))
                         .monospacedDigit()
@@ -128,14 +122,40 @@ struct AboutStepView: View {
         .buttonStyle(.plain)
     }
 
-    private var yearDisplay: String {
-        if let year = selectedYear { return String(year) }
-        return "—"
+    private var yearTextView: some View {
+        Group {
+            if let year = selectedYear {
+                Text(String(year))
+                    .transition(
+                        .opacity.combined(with: .offset(y: 8))
+                    )
+            } else {
+                Text("—")
+                    .transition(.opacity)
+            }
+        }
+        .font(.system(size: 48, weight: .bold, design: .rounded))
+        .monospacedDigit()
+        .tracking(-1)
+        .foregroundStyle(AppColor.Onb.text)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.onbFadeUp), value: selectedYear)
     }
 
-    private var ageDisplay: String {
-        if let age { return String(age) }
-        return "—"
+    private var ageTextView: some View {
+        Group {
+            if let age {
+                Text(String(age))
+                    .transition(
+                        .opacity.combined(with: .offset(y: 4))
+                    )
+            } else {
+                Text("—")
+                    .transition(.opacity)
+            }
+        }
+        .fontWeight(.semibold)
+        .foregroundStyle(AppColor.Onb.text)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.onbFadeUp), value: age)
     }
 
     private func sectionLabel(_ text: String) -> some View {

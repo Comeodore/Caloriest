@@ -13,7 +13,7 @@ nonisolated final class OnboardingDraftViewModel {
 
     var currentKg: Double?
 
-    var activity: ActivityLevel?
+    var activity: ActivityLevel? = .moderate
 
     var goal: Goal?
 

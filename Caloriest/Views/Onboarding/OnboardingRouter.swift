@@ -7,7 +7,7 @@ nonisolated enum OnboardingStep: Hashable {
     case body
     case activity
     case goal
-    case pace
+    case targetWeight
     case reveal
 }
 
@@ -25,7 +25,7 @@ extension OnboardingStep {
         case .body: 3
         case .activity: 4
         case .goal: 5
-        case .pace: 6
+        case .targetWeight: 6
         case .reveal: nil
         }
     }
@@ -62,7 +62,7 @@ nonisolated final class OnboardingRouter {
             return false
         }
         if currentStep == .reveal && currentGoal == .maintain {
-            Self.logger.info("router goBack reveal→goal (maintain skipped Pace)")
+            Self.logger.info("router goBack reveal→goal (maintain skipped TargetWeight)")
             lastDirection = .backward
             while path.last != .goal && !path.isEmpty {
                 path.removeLast()
@@ -96,8 +96,8 @@ nonisolated final class OnboardingRouter {
         case .about: .body
         case .body: .activity
         case .activity: .goal
-        case .goal: goal == .maintain ? .reveal : .pace
-        case .pace: .reveal
+        case .goal: goal == .maintain ? .reveal : .targetWeight
+        case .targetWeight: .reveal
         case .reveal: .reveal
         }
     }

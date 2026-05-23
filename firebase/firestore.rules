@@ -37,6 +37,8 @@ service cloud.firestore {
     // profileComplete, createdAt, updatedAt). These fields are safe to expose.
     // Diary, weights, check-ins, private profile are in subcollections that
     // are NEVER readable by strangers (see rules below).
+    // Delete is owner-only (GDPR-aligned right to erasure; also used by the
+    // debug "Reset onboarding" flow to wipe and re-test the onboarding path).
     match /users/{uid} {
       allow read: if isSignedIn();
 
@@ -51,7 +53,7 @@ service cloud.firestore {
                     && request.resource.data.diff(resource.data).affectedKeys()
                          .hasOnly(['displayName', 'shareLibrary', 'profileComplete', 'updatedAt']);
 
-      allow delete: if false;
+      allow delete: if isOwner(uid);
     }
 
     // ── users/{uid}/private/{doc} ── never exposed to strangers ───────────
@@ -93,7 +95,10 @@ service cloud.firestore {
     // Anyone signed-in can read (real-time availability check + discovery).
     // Create is gated: must set uid == caller's uid, doc must not yet exist,
     // username must match format, and must not be in the reserved set.
-    // Update and delete are permanently denied — username is immutable.
+    // Update is permanently denied — the username claim is immutable.
+    // Delete is allowed only by the user who originally claimed the name
+    // (resource.data.uid == request.auth.uid), enabling the debug "Reset
+    // onboarding" flow to release the username before wiping the user doc.
     match /usernames/{username} {
       allow read: if isSignedIn();
 
@@ -111,7 +116,8 @@ service cloud.firestore {
                          'anonymous', 'deleted', 'owner_'
                        ]);
 
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
     // ── Default deny ── must be last ──────────────────────────────────────

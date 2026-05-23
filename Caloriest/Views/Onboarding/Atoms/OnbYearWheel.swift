@@ -17,6 +17,8 @@ struct OnbYearWheel: View {
 
     @State private var sheetVisible: Bool = false
 
+    @State private var clickEnabled: Bool = false
+
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
     private static let rowHeight: CGFloat = 44
@@ -57,7 +59,7 @@ struct OnbYearWheel: View {
         .ignoresSafeArea()
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("Onb.yearWheel.disappear final=\(hovered, privacy: .public)") }
-        .sensoryFeedback(.selection, trigger: hovered)
+        .sensoryFeedback(trigger: hovered) { _, _ in clickEnabled ? .selection : nil }
     }
 
     private var backdrop: some View {
@@ -162,7 +164,7 @@ struct OnbYearWheel: View {
                                 isCenter: year == hovered,
                                 rowHeight: Self.rowHeight
                             ) {
-                                setHovered(year, scrollTo: true, proxy: proxy)
+                                handleRowTap(year)
                             }
                             .id(year)
                         }
@@ -176,6 +178,8 @@ struct OnbYearWheel: View {
                 .task {
                     try? await Task.sleep(for: .milliseconds(50))
                     proxy.scrollTo(value, anchor: .center)
+                    try? await Task.sleep(for: .milliseconds(450))
+                    clickEnabled = true
                 }
                 .onChange(of: scrollPosition) { _, newValue in
                     if let newValue, newValue != hovered {
@@ -226,12 +230,14 @@ struct OnbYearWheel: View {
         }
     }
 
-    private func setHovered(_ year: Int, scrollTo: Bool, proxy: ScrollViewProxy) {
+    private func handleRowTap(_ year: Int) {
+        Self.logger.info("Onb.yearWheel.rowTap year=\(year, privacy: .public)")
         hovered = year
-        if scrollTo {
-            withAnimation(AppMotion.ease(duration: 0.32)) {
-                proxy.scrollTo(year, anchor: .center)
-            }
+        value = year
+        sheetVisible = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(240))
+            onDone()
         }
     }
 }
