@@ -23,16 +23,16 @@ struct SignedInGate: View {
         .transition(.opacity)
         .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: profileComplete)
         .task(id: uid) {
-            Self.logger.info("SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
+            Self.logger.info("[App] SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
             let repo = ProfileRepository()
             for await user in repo.observeUser(uid: uid) {
                 let next = user?.profileComplete ?? false
                 if profileComplete != next {
-                    Self.logger.info("SignedInGate.consume uid=\(uid, privacy: .private) profileComplete=\(next, privacy: .public)")
+                    Self.logger.info("[App] SignedInGate.consume uid=\(uid, privacy: .private) profileComplete=\(next, privacy: .public)")
                     profileComplete = next
                 }
             }
-            Self.logger.info("SignedInGate.task detach observeUser uid=\(uid, privacy: .private)")
+            Self.logger.info("[App] SignedInGate.task detach observeUser uid=\(uid, privacy: .private)")
         }
     }
 }

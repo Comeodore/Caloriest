@@ -41,7 +41,7 @@ struct BodyStepView: View {
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
         .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("Onb.body.disappear") }
+        .onDisappear { Self.logger.info("[Onb] Onb.body.disappear") }
     }
 
     private var bodyBento: some View {
@@ -96,7 +96,7 @@ struct BodyStepView: View {
             set: { newValue in
                 draft.heightCm = newValue
                 Self.logger.info(
-                    "Onb.body.height cm=\(newValue ?? -1, privacy: .public)"
+                    "[Onb] Onb.body.height cm=\(newValue ?? -1, privacy: .public)"
                 )
             }
         )
@@ -108,7 +108,7 @@ struct BodyStepView: View {
             set: { newValue in
                 draft.currentKg = newValue
                 Self.logger.info(
-                    "Onb.body.weight kg=\(newValue ?? -1, privacy: .public)"
+                    "[Onb] Onb.body.weight kg=\(newValue ?? -1, privacy: .public)"
                 )
             }
         )
@@ -117,14 +117,14 @@ struct BodyStepView: View {
     private func handleAppear() {
         Self.logger
             .info(
-                "Onb.body.appear cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
+                "[Onb] Onb.body.appear cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
             )
     }
 
     private func handleContinue() {
         Self.logger
             .info(
-                "Onb.body.continue tap cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
+                "[Onb] Onb.body.continue tap cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
             )
         heightFocused = false
         weightFocused = false

@@ -34,7 +34,7 @@ struct TargetWeightStepView: View {
                 draft.targetKg = newValue
                 if previous != newValue {
                     Self.logger.info(
-                        "Onb.targetWeight.value kg=\(newValue ?? -1, privacy: .public)"
+                        "[Onb] Onb.targetWeight.value kg=\(newValue ?? -1, privacy: .public)"
                     )
                 }
             }
@@ -61,7 +61,7 @@ struct TargetWeightStepView: View {
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
         .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("Onb.targetWeight.disappear") }
+        .onDisappear { Self.logger.info("[Onb] Onb.targetWeight.disappear") }
     }
 
     private var targetWeightBento: some View {
@@ -96,13 +96,13 @@ struct TargetWeightStepView: View {
 
     private func handleAppear() {
         Self.logger.info(
-            "Onb.targetWeight.appear goal=\(draft.goal?.rawValue ?? "nil", privacy: .public) current=\(draft.currentKg ?? -1, privacy: .public) target=\(draft.targetKg ?? -1, privacy: .public)"
+            "[Onb] Onb.targetWeight.appear goal=\(draft.goal?.rawValue ?? "nil", privacy: .public) current=\(draft.currentKg ?? -1, privacy: .public) target=\(draft.targetKg ?? -1, privacy: .public)"
         )
     }
 
     private func handleContinue() {
         Self.logger.info(
-            "Onb.targetWeight.continue tap target=\(draft.targetKg ?? -1, privacy: .public)"
+            "[Onb] Onb.targetWeight.continue tap target=\(draft.targetKg ?? -1, privacy: .public)"
         )
         targetFocused = false
         onNext()

@@ -32,7 +32,7 @@ struct OnbCta: View {
     }
 
     private func handleTap() {
-        Self.logger.info("Onb.cta tap title=\(title, privacy: .public)")
+        Self.logger.info("[Onb] Onb.cta tap title=\(title, privacy: .public)")
         onTap()
     }
 }

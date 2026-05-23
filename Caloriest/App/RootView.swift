@@ -24,11 +24,11 @@ struct RootView: View {
         .onChange(of: auth.state) { _, newState in
             switch newState {
             case .loading:
-                Self.logger.info("RootView route: loading")
+                Self.logger.info("[App] RootView route: loading")
             case .signedOut:
-                Self.logger.info("RootView route: signedOut")
+                Self.logger.info("[App] RootView route: signedOut")
             case let .signedIn(uid):
-                Self.logger.info("RootView route: signedIn uid=\(uid, privacy: .private)")
+                Self.logger.info("[App] RootView route: signedIn uid=\(uid, privacy: .private)")
             }
         }
     }

@@ -42,7 +42,7 @@ struct ActivityStepView: View {
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
         .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("Onb.activity.disappear") }
+        .onDisappear { Self.logger.info("[Onb] Onb.activity.disappear") }
     }
 
     private var activityBento: some View {
@@ -73,18 +73,18 @@ struct ActivityStepView: View {
     private func select(_ level: ActivityLevel) {
         guard draft.activity != level else { return }
         draft.activity = level
-        Self.logger.info("Onb.activity.select \(level.rawValue, privacy: .public)")
+        Self.logger.info("[Onb] Onb.activity.select \(level.rawValue, privacy: .public)")
     }
 
     private func handleAppear() {
         Self.logger.info(
-            "Onb.activity.appear value=\(draft.activity?.rawValue ?? "nil", privacy: .public)"
+            "[Onb] Onb.activity.appear value=\(draft.activity?.rawValue ?? "nil", privacy: .public)"
         )
     }
 
     private func handleContinue() {
         Self.logger.info(
-            "Onb.activity.continue tap value=\(draft.activity?.rawValue ?? "nil", privacy: .public)"
+            "[Onb] Onb.activity.continue tap value=\(draft.activity?.rawValue ?? "nil", privacy: .public)"
         )
         onNext()
     }

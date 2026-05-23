@@ -22,7 +22,7 @@ final nonisolated class UsernameViewModel {
         debounceTask?.cancel()
         debounceTask = nil
         state = .taken
-        Self.logger.notice("Onb.username.state forced=taken (bounce-back from Reveal)")
+        Self.logger.notice("[Onb] Onb.username.state forced=taken (bounce-back from Reveal)")
     }
 
     func seed(_ value: String) {
@@ -66,7 +66,7 @@ final nonisolated class UsernameViewModel {
         }
 
         if ReservedUsernames.contains(value) {
-            Self.logger.info("Onb.username.reserved candidate=\(value, privacy: .private)")
+            Self.logger.info("[Onb] Onb.username.reserved candidate=\(value, privacy: .private)")
             transition(to: .taken)
             return
         }
@@ -89,20 +89,20 @@ final nonisolated class UsernameViewModel {
     }
 
     private func runAvailabilityCheck(for value: String) async {
-        Self.logger.info("Onb.username.checkAvailability start typed=\(value, privacy: .private)")
+        Self.logger.info("[Onb] Onb.username.checkAvailability start typed=\(value, privacy: .private)")
         do {
             let taken = try await repo.isTaken(value)
             if Task.isCancelled { return }
             if typed != value { return }
             let next: UsernamePillState = taken ? .taken : .available
-            Self.logger.notice("Onb.username.state \(String(describing: next), privacy: .public)")
+            Self.logger.notice("[Onb] Onb.username.state \(String(describing: next), privacy: .public)")
             transition(to: next)
         } catch is CancellationError {
             return
         } catch {
             if Task.isCancelled { return }
             if typed != value { return }
-            Self.logger.error("Onb.username.checkAvailability failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("[Onb] Onb.username.checkAvailability failed: \(error.localizedDescription, privacy: .public)")
             transition(to: .invalid)
         }
     }

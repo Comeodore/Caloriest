@@ -56,8 +56,8 @@ struct MainTabView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 32)
         }
-        .onAppear { Self.logger.info("MainTab.appear uid=\(uid, privacy: .private)") }
-        .onDisappear { Self.logger.info("MainTab.disappear") }
+        .onAppear { Self.logger.info("[App] MainTab.appear uid=\(uid, privacy: .private)") }
+        .onDisappear { Self.logger.info("[App] MainTab.disappear") }
     }
 
     private var buttonsDisabled: Bool {
@@ -71,13 +71,13 @@ struct MainTabView: View {
     private func handleSignOutTap() {
         guard !buttonsDisabled else { return }
         isSigningOut = true
-        Self.logger.info("MainTab.signOut tap uid=\(uid, privacy: .private)")
+        Self.logger.info("[App] MainTab.signOut tap uid=\(uid, privacy: .private)")
         Task {
             do {
                 try await auth.signOut()
-                Self.logger.notice("MainTab.signOut success")
+                Self.logger.notice("[App] MainTab.signOut success")
             } catch {
-                Self.logger.error("MainTab.signOut failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("[App] MainTab.signOut failed: \(error.localizedDescription, privacy: .public)")
                 isSigningOut = false
             }
         }
@@ -87,15 +87,15 @@ struct MainTabView: View {
     private func handleResetTap() {
         guard !buttonsDisabled else { return }
         isResetting = true
-        Self.logger.info("MainTab.reset tap uid=\(uid, privacy: .private)")
+        Self.logger.info("[App] MainTab.reset tap uid=\(uid, privacy: .private)")
         Task {
             do {
                 try await profileRepo.resetUserData(uid: uid)
-                Self.logger.notice("MainTab.reset purge success — signing out")
+                Self.logger.notice("[App] MainTab.reset purge success — signing out")
                 try await auth.signOut()
-                Self.logger.notice("MainTab.reset full flow success")
+                Self.logger.notice("[App] MainTab.reset full flow success")
             } catch {
-                Self.logger.error("MainTab.reset failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("[App] MainTab.reset failed: \(error.localizedDescription, privacy: .public)")
                 isResetting = false
             }
         }

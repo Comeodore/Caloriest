@@ -50,7 +50,7 @@ struct OnbYearWheel: View {
         }
         .ignoresSafeArea()
         .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("Onb.yearWheel.disappear final=\(hovered, privacy: .public)") }
+        .onDisappear { Self.logger.info("[Onb] Onb.yearWheel.disappear final=\(hovered, privacy: .public)") }
         .sensoryFeedback(trigger: hovered) { _, _ in clickEnabled ? .selection : nil }
     }
 
@@ -198,13 +198,13 @@ struct OnbYearWheel: View {
     }
 
     private func handleAppear() {
-        Self.logger.info("Onb.yearWheel.appear initial=\(value, privacy: .public)")
+        Self.logger.info("[Onb] Onb.yearWheel.appear initial=\(value, privacy: .public)")
         hovered = value
         withAnimation { sheetVisible = true }
     }
 
     private func handleCancel() {
-        Self.logger.info("Onb.yearWheel.cancel hovered=\(hovered, privacy: .public)")
+        Self.logger.info("[Onb] Onb.yearWheel.cancel hovered=\(hovered, privacy: .public)")
         sheetVisible = false
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(240))
@@ -213,7 +213,7 @@ struct OnbYearWheel: View {
     }
 
     private func handleDone() {
-        Self.logger.info("Onb.yearWheel.done selected=\(hovered, privacy: .public)")
+        Self.logger.info("[Onb] Onb.yearWheel.done selected=\(hovered, privacy: .public)")
         value = hovered
         sheetVisible = false
         Task { @MainActor in
@@ -223,7 +223,7 @@ struct OnbYearWheel: View {
     }
 
     private func handleRowTap(_ year: Int) {
-        Self.logger.info("Onb.yearWheel.rowTap year=\(year, privacy: .public)")
+        Self.logger.info("[Onb] Onb.yearWheel.rowTap year=\(year, privacy: .public)")
         hovered = year
         value = year
         sheetVisible = false

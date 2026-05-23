@@ -172,7 +172,7 @@ struct RevealStepView: View {
         .onChange(of: reclampInput) { _, _ in handleReclamp(reason: "input") }
         .onChange(of: draft.pacePerWeekKg) { oldValue, newValue in
             Self.logger.info(
-                "Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
+                "[Onb] Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
             )
             maybeShowFloorToast()
         }
@@ -526,7 +526,7 @@ struct RevealStepView: View {
         let target = stops[index].value
         guard abs(target - draft.pacePerWeekKg) > 0.0001 else { return }
         Self.logger.info(
-            "Onb.reveal.pace.tap index=\(index, privacy: .public) value=\(target, privacy: .public)"
+            "[Onb] Onb.reveal.pace.tap index=\(index, privacy: .public) value=\(target, privacy: .public)"
         )
         withAnimation(AppMotion.standard(duration: 0.32)) {
             draft.pacePerWeekKg = target
@@ -536,7 +536,7 @@ struct RevealStepView: View {
     private func handleAppear() {
         let visibleValues = stops.map(\.value)
         Self.logger.info(
-            "Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleValues.description, privacy: .public)"
+            "[Onb] Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleValues.description, privacy: .public)"
         )
         floorToastShownThisVisit = false
         reclampIfNeeded()
@@ -550,7 +550,7 @@ struct RevealStepView: View {
     }
 
     private func handleDisappear() {
-        Self.logger.info("Onb.reveal.disappear")
+        Self.logger.info("[Onb] Onb.reveal.disappear")
         showsFloorToast = false
         showsRetryToast = false
     }
@@ -561,7 +561,7 @@ struct RevealStepView: View {
         let after = draft.pacePerWeekKg
         if abs(before - after) > 0.0001 {
             Self.logger.info(
-                "Onb.reveal.reclamp reason=\(reason, privacy: .public) before=\(before, privacy: .public) after=\(after, privacy: .public)"
+                "[Onb] Onb.reveal.reclamp reason=\(reason, privacy: .public) before=\(before, privacy: .public) after=\(after, privacy: .public)"
             )
         }
     }
@@ -583,12 +583,12 @@ struct RevealStepView: View {
         floorToastShownThisVisit = true
         showsFloorToast = true
         Self.logger.info(
-            "Onb.reveal.floorToast.show kcal=\(displayedKcal, privacy: .public) floor=\(floorKcal, privacy: .public)"
+            "[Onb] Onb.reveal.floorToast.show kcal=\(displayedKcal, privacy: .public) floor=\(floorKcal, privacy: .public)"
         )
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(Self.floorToastDuration))
             showsFloorToast = false
-            Self.logger.info("Onb.reveal.floorToast.dismiss")
+            Self.logger.info("[Onb] Onb.reveal.floorToast.dismiss")
         }
     }
 
@@ -597,7 +597,7 @@ struct RevealStepView: View {
         startTrackingTaps &+= 1
         isCommitting = true
         Self.logger.info(
-            "Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public)"
+            "[Onb] Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public)"
         )
 
         let username = draft.username
@@ -617,16 +617,16 @@ struct RevealStepView: View {
                     today: today
                 )
                 Self.logger.notice(
-                    "Onb.reveal.commit success uid=\(uid, privacy: .private)"
+                    "[Onb] Onb.reveal.commit success uid=\(uid, privacy: .private)"
                 )
                 onFinished()
             } catch ProfileRepository.CommitError.usernameTaken {
-                Self.logger.warning("Onb.reveal.commit usernameTaken — bounce to Username")
+                Self.logger.warning("[Onb] Onb.reveal.commit usernameTaken — bounce to Username")
                 draft.usernameClaimError = true
                 router.popToUsername()
             } catch {
                 Self.logger.error(
-                    "Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public)"
+                    "[Onb] Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public)"
                 )
                 showRetryToast()
             }

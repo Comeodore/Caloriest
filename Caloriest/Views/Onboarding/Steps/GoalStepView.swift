@@ -55,7 +55,7 @@ struct GoalStepView: View {
         }
         .sensoryFeedback(.selection, trigger: draft.goal)
         .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("Onb.goal.disappear") }
+        .onDisappear { Self.logger.info("[Onb] Onb.goal.disappear") }
     }
 
     private var goalList: some View {
@@ -74,18 +74,18 @@ struct GoalStepView: View {
     private func select(_ goal: Goal) {
         guard draft.goal != goal else { return }
         draft.goal = goal
-        Self.logger.info("Onb.goal.select \(goal.rawValue, privacy: .public)")
+        Self.logger.info("[Onb] Onb.goal.select \(goal.rawValue, privacy: .public)")
     }
 
     private func handleAppear() {
         Self.logger.info(
-            "Onb.goal.appear value=\(draft.goal?.rawValue ?? "nil", privacy: .public)"
+            "[Onb] Onb.goal.appear value=\(draft.goal?.rawValue ?? "nil", privacy: .public)"
         )
     }
 
     private func handleContinue() {
         Self.logger.info(
-            "Onb.goal.continue tap value=\(draft.goal?.rawValue ?? "nil", privacy: .public)"
+            "[Onb] Onb.goal.continue tap value=\(draft.goal?.rawValue ?? "nil", privacy: .public)"
         )
         onNext()
     }

@@ -280,7 +280,7 @@ extension OnbNumericRow {
             return
         }
         OnbNumericRowLog.logger.info(
-            "OnbNumericRow.invalid label=\(label, privacy: .public) typed=\(draft, privacy: .public)"
+            "[Onb] OnbNumericRow.invalid label=\(label, privacy: .public) typed=\(draft, privacy: .public)"
         )
         invalidPulseCount &+= 1
         pulseTask?.cancel()

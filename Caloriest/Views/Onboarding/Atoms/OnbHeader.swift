@@ -56,7 +56,7 @@ struct OnbHeader: View {
     }
 
     private func handleBack() {
-        Self.logger.info("Onb.header backChevron tap step=\(step, privacy: .public)")
+        Self.logger.info("[Onb] Onb.header backChevron tap step=\(step, privacy: .public)")
         onBack()
     }
 }

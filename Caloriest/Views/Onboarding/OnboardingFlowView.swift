@@ -53,8 +53,8 @@ struct OnboardingFlowView: View {
         }
         .ignoresSafeArea(edges: .top)
         .animation(nil, value: yearWheelOpen)
-        .onAppear { Self.logger.info("OnboardingFlow.appear uid=\(uid, privacy: .private)") }
-        .onDisappear { Self.logger.info("OnboardingFlow.disappear") }
+        .onAppear { Self.logger.info("[Onb] OnboardingFlow.appear uid=\(uid, privacy: .private)") }
+        .onDisappear { Self.logger.info("[Onb] OnboardingFlow.disappear") }
     }
 
     private var stepContainer: some View {
@@ -92,7 +92,7 @@ struct OnboardingFlowView: View {
                 uid: uid,
                 profileRepo: profileRepo
             ) {
-                Self.logger.info("Reveal onFinished")
+                Self.logger.info("[Onb] Reveal onFinished")
             }
         }
     }
@@ -119,17 +119,17 @@ struct OnboardingFlowView: View {
     private func handleBack() {
         if router.currentStep == .username {
             guard !isSigningOut else {
-                Self.logger.info("Username back chevron tap ignored, signOut in flight")
+                Self.logger.info("[Onb] Username back chevron tap ignored, signOut in flight")
                 return
             }
             isSigningOut = true
-            Self.logger.info("Username back chevron → signOut")
+            Self.logger.info("[Onb] Username back chevron → signOut")
             Task {
                 defer { isSigningOut = false }
                 do {
                     try await auth.signOut()
                 } catch {
-                    Self.logger.error("Username back signOut failed: \(error.localizedDescription, privacy: .public)")
+                    Self.logger.error("[Onb] Username back signOut failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
             return
@@ -140,17 +140,17 @@ struct OnboardingFlowView: View {
     private func handleYearWheelOpen() {
         let seed = currentDraftYear() ?? Self.defaultBirthYear()
         yearWheelWorkingYear = seed
-        Self.logger.info("Onb.about.yearTap opens initial=\(seed, privacy: .public)")
+        Self.logger.info("[Onb] Onb.about.yearTap opens initial=\(seed, privacy: .public)")
         yearWheelOpen = true
     }
 
     private func handleYearWheelClose() {
-        Self.logger.info("Onb.about.yearWheel.close kept=\(currentDraftYear() ?? -1, privacy: .public)")
+        Self.logger.info("[Onb] Onb.about.yearWheel.close kept=\(currentDraftYear() ?? -1, privacy: .public)")
         yearWheelOpen = false
     }
 
     private func handleYearWheelDone() {
-        Self.logger.info("Onb.about.yearWheel.done picked=\(yearWheelWorkingYear, privacy: .public)")
+        Self.logger.info("[Onb] Onb.about.yearWheel.done picked=\(yearWheelWorkingYear, privacy: .public)")
         let components = DateComponents(year: yearWheelWorkingYear, month: 1, day: 1)
         if let date = AppCalendar.shared.date(from: components) {
             draft.dateOfBirth = date

@@ -65,12 +65,12 @@ struct UsernameStepView: View {
         .task {
             try? await Task.sleep(for: .milliseconds(50))
             isInputFocused = true
-            Self.logger.info("Onb.username.autoFocus")
+            Self.logger.info("[Onb] Onb.username.autoFocus")
         }
         .onDisappear {
             Self.logger
                 .info(
-                    "Onb.username.disappear typedLength=\(vm.typed.count, privacy: .public) state=\(String(describing: vm.state), privacy: .public)"
+                    "[Onb] Onb.username.disappear typedLength=\(vm.typed.count, privacy: .public) state=\(String(describing: vm.state), privacy: .public)"
                 )
         }
     }
@@ -93,7 +93,7 @@ struct UsernameStepView: View {
     private func handleAppear() {
         Self.logger
             .info(
-                "Onb.username.appear hasDraftUsername=\(!draft.username.isEmpty, privacy: .public) bounceBack=\(draft.usernameClaimError, privacy: .public)"
+                "[Onb] Onb.username.appear hasDraftUsername=\(!draft.username.isEmpty, privacy: .public) bounceBack=\(draft.usernameClaimError, privacy: .public)"
             )
         if !draft.username.isEmpty {
             vm.seed(draft.username)
@@ -106,17 +106,17 @@ struct UsernameStepView: View {
 
     private func handleContinue() {
         guard vm.state == .available else {
-            Self.logger.notice("Onb.username.continue blocked state=\(String(describing: vm.state), privacy: .public)")
+            Self.logger.notice("[Onb] Onb.username.continue blocked state=\(String(describing: vm.state), privacy: .public)")
             return
         }
-        Self.logger.info("Onb.username.continue tap typed=\(vm.typed, privacy: .private)")
+        Self.logger.info("[Onb] Onb.username.continue tap typed=\(vm.typed, privacy: .private)")
         draft.username = vm.typed
         isInputFocused = false
         onNext()
     }
 
     private func handleSubmit() {
-        Self.logger.info("Onb.username.submit state=\(String(describing: vm.state), privacy: .public)")
+        Self.logger.info("[Onb] Onb.username.submit state=\(String(describing: vm.state), privacy: .public)")
         if vm.state == .available {
             handleContinue()
         }

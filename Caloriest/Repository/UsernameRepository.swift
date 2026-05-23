@@ -35,16 +35,16 @@ struct UsernameRepository {
     }
 
     func isTaken(_ username: String) async throws -> Bool {
-        Self.logger.info("isTaken start: username=\(username, privacy: .private)")
+        Self.logger.info("[Username] isTaken start: username=\(username, privacy: .private)")
         do {
             let snap = try await db.collection("usernames").document(username).getDocument()
             Self.logger
                 .notice(
-                    "isTaken success: username=\(username, privacy: .private) taken=\(snap.exists, privacy: .public) cached=\(snap.metadata.isFromCache, privacy: .public)"
+                    "[Username] isTaken success: username=\(username, privacy: .private) taken=\(snap.exists, privacy: .public) cached=\(snap.metadata.isFromCache, privacy: .public)"
                 )
             return snap.exists
         } catch {
-            Self.logger.error("isTaken failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            Self.logger.error("[Username] isTaken failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
             throw error
         }
     }
@@ -55,13 +55,13 @@ struct UsernameRepository {
         uid: String,
         displayName: String?
     ) throws {
-        Self.logger.info("addClaimOperations start: uid=\(uid, privacy: .private) username=\(username, privacy: .private)")
+        Self.logger.info("[Username] addClaimOperations start: uid=\(uid, privacy: .private) username=\(username, privacy: .private)")
         guard UsernameValidator.isWellFormed(username) else {
-            Self.logger.error("addClaimOperations rejected: reason=invalidFormat username=\(username, privacy: .private)")
+            Self.logger.error("[Username] addClaimOperations rejected: reason=invalidFormat username=\(username, privacy: .private)")
             throw UsernameError.invalidFormat
         }
         guard !ReservedUsernames.contains(username) else {
-            Self.logger.error("addClaimOperations rejected: reason=reserved username=\(username, privacy: .private)")
+            Self.logger.error("[Username] addClaimOperations rejected: reason=reserved username=\(username, privacy: .private)")
             throw UsernameError.reserved
         }
 
@@ -89,7 +89,7 @@ struct UsernameRepository {
         batch.setData(userData, forDocument: userRef)
         Self.logger
             .notice(
-                "addClaimOperations appended: uid=\(uid, privacy: .private) username=\(username, privacy: .private) hasDisplayName=\(displayName?.isEmpty == false, privacy: .public)"
+                "[Username] addClaimOperations appended: uid=\(uid, privacy: .private) username=\(username, privacy: .private) hasDisplayName=\(displayName?.isEmpty == false, privacy: .public)"
             )
     }
 }

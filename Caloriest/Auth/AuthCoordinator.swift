@@ -27,13 +27,13 @@ final nonisolated class AuthCoordinator {
     private(set) var state: AuthState
 
     init() {
-        Self.logger.info("AuthCoordinator.init")
+        Self.logger.info("[Auth] AuthCoordinator.init")
         if let user = Auth.auth().currentUser {
             state = .signedIn(uid: user.uid)
-            Self.logger.info("AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
+            Self.logger.info("[Auth] AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
         } else {
             state = .signedOut
-            Self.logger.info("AuthCoordinator.init initial=signedOut")
+            Self.logger.info("[Auth] AuthCoordinator.init initial=signedOut")
         }
     }
 
@@ -42,27 +42,27 @@ final nonisolated class AuthCoordinator {
     }
 
     func observe() async {
-        Self.logger.info("AuthCoordinator.observe attach")
+        Self.logger.info("[Auth] AuthCoordinator.observe attach")
         for await next in Self.authStateStream() {
             if state != next {
                 switch next {
                 case let .signedIn(uid):
-                    Self.logger.info("AuthCoordinator.observe fire=signedIn uid=\(uid, privacy: .private)")
+                    Self.logger.info("[Auth] AuthCoordinator.observe fire=signedIn uid=\(uid, privacy: .private)")
                 case .signedOut:
-                    Self.logger.info("AuthCoordinator.observe fire=signedOut")
+                    Self.logger.info("[Auth] AuthCoordinator.observe fire=signedOut")
                 case .loading:
                     break
                 }
                 state = next
             }
         }
-        Self.logger.info("AuthCoordinator.observe detach")
+        Self.logger.info("[Auth] AuthCoordinator.observe detach")
     }
 
     func signInWithGoogle() async throws {
-        Self.logger.info("signInWithGoogle start")
+        Self.logger.info("[Auth] signInWithGoogle start")
         guard let rootViewController = await Self.activeRootViewController() else {
-            Self.logger.error("signInWithGoogle missing presenting scene")
+            Self.logger.error("[Auth] signInWithGoogle missing presenting scene")
             throw AuthError.missingPresentingScene
         }
 
@@ -72,15 +72,15 @@ final nonisolated class AuthCoordinator {
         } catch {
             let nsError = error as NSError
             if nsError.domain == kGIDSignInErrorDomain, nsError.code == GIDSignInError.canceled.rawValue {
-                Self.logger.info("signInWithGoogle cancelled by user")
+                Self.logger.info("[Auth] signInWithGoogle cancelled by user")
                 throw AuthError.cancelled
             }
-            Self.logger.error("signInWithGoogle GID error: \(nsError.localizedDescription, privacy: .public)")
+            Self.logger.error("[Auth] signInWithGoogle GID error: \(nsError.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
         }
 
         guard let idToken = result.user.idToken?.tokenString else {
-            Self.logger.error("signInWithGoogle missing idToken")
+            Self.logger.error("[Auth] signInWithGoogle missing idToken")
             throw AuthError.missingIdToken
         }
         let accessToken = result.user.accessToken.tokenString
@@ -92,19 +92,19 @@ final nonisolated class AuthCoordinator {
 
         do {
             _ = try await Auth.auth().signIn(with: credential)
-            Self.logger.notice("signInWithGoogle success")
+            Self.logger.notice("[Auth] signInWithGoogle success")
         } catch {
-            Self.logger.error("signInWithGoogle Firebase signIn failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("[Auth] signInWithGoogle Firebase signIn failed: \(error.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
         }
     }
 
     func signOut() async throws {
-        Self.logger.info("signOut start")
+        Self.logger.info("[Auth] signOut start")
         do {
             try Auth.auth().signOut()
         } catch {
-            Self.logger.error("signOut Auth.signOut failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("[Auth] signOut Auth.signOut failed: \(error.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
         }
         GIDSignIn.sharedInstance.signOut()
@@ -114,23 +114,23 @@ final nonisolated class AuthCoordinator {
         do {
             try await Firestore.firestore().terminate()
             try await Firestore.firestore().clearPersistence()
-            Self.logger.notice("signOut Firestore cleared")
+            Self.logger.notice("[Auth] signOut Firestore cleared")
         } catch {
             Self.logger
                 .error(
-                    "signOut Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
+                    "[Auth] signOut Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
                 )
         }
     }
 
     private func flipToSignedOutAwaitingTransition() async {
-        Self.logger.info("signOut flip state=.signedOut, awaiting transition completion")
+        Self.logger.info("[Auth] signOut flip state=.signedOut, awaiting transition completion")
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             Task { @MainActor in
                 withAnimation(AppMotion.smooth(duration: AppMotion.Duration.authRoute)) {
                     self.state = .signedOut
                 } completion: {
-                    Self.logger.info("signOut transition completed")
+                    Self.logger.info("[Auth] signOut transition completed")
                     continuation.resume()
                 }
             }

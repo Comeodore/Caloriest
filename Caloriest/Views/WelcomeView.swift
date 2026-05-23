@@ -28,11 +28,11 @@ struct WelcomeView: View {
             .padding(.bottom, 14)
         }
         .onAppear {
-            Self.lifecycleLogger.info("Welcome.appear")
+            Self.lifecycleLogger.info("[Onb] Welcome.appear")
             brandDotTriggered.toggle()
         }
         .onDisappear {
-            Self.lifecycleLogger.info("Welcome.disappear")
+            Self.lifecycleLogger.info("[Onb] Welcome.disappear")
         }
         .alert(
             "Couldn't sign in",
@@ -123,7 +123,7 @@ struct WelcomeView: View {
     }
 
     private func handleContinueTap() {
-        Self.authLogger.info("Welcome.continueWithGoogle tap")
+        Self.authLogger.info("[Auth] Welcome.continueWithGoogle tap")
         guard phase != .signingIn else { return }
         phase = .signingIn
         Task {
@@ -131,10 +131,10 @@ struct WelcomeView: View {
                 try await auth.signInWithGoogle()
                 phase = .idle
             } catch AuthError.cancelled {
-                Self.authLogger.info("Welcome.continueWithGoogle cancelled")
+                Self.authLogger.info("[Auth] Welcome.continueWithGoogle cancelled")
                 phase = .idle
             } catch {
-                Self.authLogger.error("Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")
+                Self.authLogger.error("[Auth] Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")
                 phase = .failed(message: friendlyMessage(for: error))
             }
         }

@@ -68,11 +68,11 @@ struct ProfileRepository {
 
         Self.logger
             .info(
-                "commitOnboarding.batch.commit start: uid=\(uid, privacy: .private) username=\(username, privacy: .private) day=\(today.iso, privacy: .public)"
+                "[Profile] commitOnboarding.batch.commit start: uid=\(uid, privacy: .private) username=\(username, privacy: .private) day=\(today.iso, privacy: .public)"
             )
         do {
             try await batch.commit()
-            Self.logger.notice("commitOnboarding.batch.commit success: uid=\(uid, privacy: .private)")
+            Self.logger.notice("[Profile] commitOnboarding.batch.commit success: uid=\(uid, privacy: .private)")
         } catch let error as NSError {
 
             if error.domain == FirestoreErrorDomain {
@@ -81,31 +81,31 @@ struct ProfileRepository {
                      FirestoreErrorCode.alreadyExists.rawValue:
                     Self.logger
                         .notice(
-                            "commitOnboarding usernameTaken bounce: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                            "[Profile] commitOnboarding usernameTaken bounce: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                         )
                     throw CommitError.usernameTaken
                 default:
                     Self.logger
                         .error(
-                            "commitOnboarding.batch.commit failed: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                            "[Profile] commitOnboarding.batch.commit failed: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                         )
                     throw CommitError.networkFailure(error)
                 }
             }
             Self.logger
                 .error(
-                    "commitOnboarding.batch.commit failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                    "[Profile] commitOnboarding.batch.commit failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                 )
             throw CommitError.networkFailure(error)
         } catch let claimError as UsernameError {
-            Self.logger.error("commitOnboarding claim build failed: \(String(describing: claimError), privacy: .public)")
+            Self.logger.error("[Profile] commitOnboarding claim build failed: \(String(describing: claimError), privacy: .public)")
             throw CommitError.invalidClaim(claimError)
         }
     }
 
     #if DEBUG
     func resetUserData(uid: String) async throws {
-        Self.logger.info("resetUserData start uid=\(uid, privacy: .private)")
+        Self.logger.info("[Profile] resetUserData start uid=\(uid, privacy: .private)")
         let userRef = db.collection("users").document(uid)
 
         let username: String?
@@ -113,7 +113,7 @@ struct ProfileRepository {
             let userSnap = try await userRef.getDocument()
             username = userSnap.data()?["username"] as? String
         } catch {
-            Self.logger.error("resetUserData read user doc failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("[Profile] resetUserData read user doc failed: \(error.localizedDescription, privacy: .public)")
             throw error
         }
 
@@ -123,13 +123,13 @@ struct ProfileRepository {
         }
 
         try await userRef.delete()
-        Self.logger.notice("resetUserData users/{uid} deleted uid=\(uid, privacy: .private)")
+        Self.logger.notice("[Profile] resetUserData users/{uid} deleted uid=\(uid, privacy: .private)")
 
         if let username, !username.isEmpty {
             try await db.collection("usernames").document(username).delete()
-            Self.logger.notice("resetUserData usernames/{name} deleted username=\(username, privacy: .private)")
+            Self.logger.notice("[Profile] resetUserData usernames/{name} deleted username=\(username, privacy: .private)")
         } else {
-            Self.logger.notice("resetUserData no username on user doc; skipped usernames delete")
+            Self.logger.notice("[Profile] resetUserData no username on user doc; skipped usernames delete")
         }
     }
 
@@ -149,7 +149,7 @@ struct ProfileRepository {
         }
         Self.logger
             .info(
-                "resetUserData purged subcollection=\(label, privacy: .public) count=\(totalDeleted, privacy: .public) uid=\(uid, privacy: .private)"
+                "[Profile] resetUserData purged subcollection=\(label, privacy: .public) count=\(totalDeleted, privacy: .public) uid=\(uid, privacy: .private)"
             )
     }
     #endif
@@ -158,27 +158,27 @@ struct ProfileRepository {
         let ref = db.document("users/\(uid)")
         return AsyncStream { continuation in
 
-            Self.logger.info("observeUser.attach uid=\(uid, privacy: .private)")
+            Self.logger.info("[Profile] observeUser.attach uid=\(uid, privacy: .private)")
             let registration = ref.addSnapshotListener { snapshot, error in
                 if let error {
                     Self.logger
-                        .error("observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+                        .error("[Profile] observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
                     continuation.yield(nil)
                     return
                 }
                 if let snapshot, snapshot.exists {
                     Self.logger
                         .debug(
-                            "observeUser.fire exists=true uid=\(uid, privacy: .private) cached=\(snapshot.metadata.isFromCache, privacy: .public)"
+                            "[Profile] observeUser.fire exists=true uid=\(uid, privacy: .private) cached=\(snapshot.metadata.isFromCache, privacy: .public)"
                         )
                     continuation.yield(try? snapshot.data(as: AppUser.self))
                 } else {
-                    Self.logger.debug("observeUser.fire exists=false uid=\(uid, privacy: .private)")
+                    Self.logger.debug("[Profile] observeUser.fire exists=false uid=\(uid, privacy: .private)")
                     continuation.yield(nil)
                 }
             }
             continuation.onTermination = { _ in
-                Self.logger.info("observeUser.detach uid=\(uid, privacy: .private)")
+                Self.logger.info("[Profile] observeUser.detach uid=\(uid, privacy: .private)")
                 registration.remove()
             }
         }

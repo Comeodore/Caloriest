@@ -52,18 +52,18 @@ final nonisolated class OnboardingRouter {
     func goNext(from current: OnboardingStep, goal: Goal?) {
         let next = nextStep(from: current, goal: goal)
         Self.logger
-            .info("router goNext from=\(String(describing: current), privacy: .public) to=\(String(describing: next), privacy: .public)")
+            .info("[Onb] router goNext from=\(String(describing: current), privacy: .public) to=\(String(describing: next), privacy: .public)")
         lastDirection = .forward
         path.append(next)
     }
 
     func goBack(currentGoal: Goal?) -> Bool {
         guard path.count > 1 else {
-            Self.logger.info("router goBack root (Username) — caller must sign out")
+            Self.logger.info("[Onb] router goBack root (Username) — caller must sign out")
             return false
         }
         if currentStep == .reveal && currentGoal == .maintain {
-            Self.logger.info("router goBack reveal→goal (maintain skipped TargetWeight)")
+            Self.logger.info("[Onb] router goBack reveal→goal (maintain skipped TargetWeight)")
             lastDirection = .backward
             while path.last != .goal && !path.isEmpty {
                 path.removeLast()
@@ -74,19 +74,19 @@ final nonisolated class OnboardingRouter {
         let removed = path.removeLast()
         Self.logger
             .info(
-                "router goBack pop=\(String(describing: removed), privacy: .public) now=\(String(describing: self.currentStep), privacy: .public)"
+                "[Onb] router goBack pop=\(String(describing: removed), privacy: .public) now=\(String(describing: self.currentStep), privacy: .public)"
             )
         return true
     }
 
     func reset() {
-        Self.logger.info("router reset")
+        Self.logger.info("[Onb] router reset")
         lastDirection = .backward
         path = [.username]
     }
 
     func popToUsername() {
-        Self.logger.info("router popToUsername")
+        Self.logger.info("[Onb] router popToUsername")
         lastDirection = .backward
         path = [.username]
     }
