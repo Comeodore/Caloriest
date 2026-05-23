@@ -16,6 +16,7 @@ enum AuthError: Error {
     case cancelled
     case missingIdToken
     case missingPresentingScene
+    case notAuthenticated
     case underlying(Error)
 }
 
@@ -118,6 +119,100 @@ final nonisolated class AuthCoordinator {
                 .error(
                     "[Auth] signOut Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
                 )
+        }
+    }
+
+    func deleteAccount() async throws {
+        Self.logger.info("[Auth] deleteAccount start")
+
+        guard let user = Auth.auth().currentUser else {
+            Self.logger.error("[Auth] deleteAccount no currentUser")
+            throw AuthError.notAuthenticated
+        }
+        let uid = user.uid
+
+        do {
+            try await ProfileRepository().purgeUserData(uid: uid)
+            Self.logger.notice("[Auth] deleteAccount Firestore purge success uid=\(uid, privacy: .private)")
+        } catch {
+            Self.logger
+                .error("[Auth] deleteAccount Firestore purge failed: \(error.localizedDescription, privacy: .public)")
+            throw AuthError.underlying(error)
+        }
+
+        do {
+            try await user.delete()
+            Self.logger.notice("[Auth] deleteAccount Auth user deleted uid=\(uid, privacy: .private)")
+        } catch let nsError as NSError where nsError.code == AuthErrorCode.requiresRecentLogin.rawValue {
+            Self.logger.info("[Auth] deleteAccount requires recent login — re-authenticating")
+            try await reauthenticateWithGoogle(user: user)
+            do {
+                try await user.delete()
+                Self.logger.notice("[Auth] deleteAccount Auth user deleted after re-auth uid=\(uid, privacy: .private)")
+            } catch {
+                Self.logger
+                    .error(
+                        "[Auth] deleteAccount Auth.user.delete after re-auth failed: \(error.localizedDescription, privacy: .public)"
+                    )
+                throw AuthError.underlying(error)
+            }
+        } catch {
+            Self.logger
+                .error("[Auth] deleteAccount Auth.user.delete failed: \(error.localizedDescription, privacy: .public)")
+            throw AuthError.underlying(error)
+        }
+
+        GIDSignIn.sharedInstance.signOut()
+
+        await flipToSignedOutAwaitingTransition()
+
+        do {
+            try await Firestore.firestore().terminate()
+            try await Firestore.firestore().clearPersistence()
+            Self.logger.notice("[Auth] deleteAccount Firestore cleared")
+        } catch {
+            Self.logger
+                .error(
+                    "[Auth] deleteAccount Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
+                )
+        }
+    }
+
+    private func reauthenticateWithGoogle(user: User) async throws {
+        guard let rootViewController = await Self.activeRootViewController() else {
+            Self.logger.error("[Auth] reauthenticateWithGoogle missing presenting scene")
+            throw AuthError.missingPresentingScene
+        }
+
+        let result: GIDSignInResult
+        do {
+            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController)
+        } catch {
+            let nsError = error as NSError
+            if nsError.domain == kGIDSignInErrorDomain, nsError.code == GIDSignInError.canceled.rawValue {
+                Self.logger.info("[Auth] reauthenticateWithGoogle cancelled by user")
+                throw AuthError.cancelled
+            }
+            Self.logger.error("[Auth] reauthenticateWithGoogle GID error: \(nsError.localizedDescription, privacy: .public)")
+            throw AuthError.underlying(error)
+        }
+
+        guard let idToken = result.user.idToken?.tokenString else {
+            Self.logger.error("[Auth] reauthenticateWithGoogle missing idToken")
+            throw AuthError.missingIdToken
+        }
+        let credential = GoogleAuthProvider.credential(
+            withIDToken: idToken,
+            accessToken: result.user.accessToken.tokenString
+        )
+
+        do {
+            _ = try await user.reauthenticate(with: credential)
+            Self.logger.notice("[Auth] reauthenticateWithGoogle success")
+        } catch {
+            Self.logger
+                .error("[Auth] reauthenticateWithGoogle reauthenticate failed: \(error.localizedDescription, privacy: .public)")
+            throw AuthError.underlying(error)
         }
     }
 

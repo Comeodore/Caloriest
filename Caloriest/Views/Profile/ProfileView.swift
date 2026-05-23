@@ -14,13 +14,40 @@ struct ProfileView: View {
     @State private var phase: SignOutPhase = .idle
     @State private var showSignOutConfirm: Bool = false
     @State private var signOutTapCount: Int = 0
-    #if DEBUG
-    @State private var isResetting: Bool = false
-    #endif
+    @State private var deletePhase: DeleteAccountPhase = .idle
+    @State private var showDeleteConfirm: Bool = false
+    @State private var deleteAccountTapCount: Int = 0
 
     private let profileRepo = ProfileRepository()
 
     var body: some View {
+        scrollContent
+            .scrollIndicators(.hidden)
+            .onAppear {
+                Self.logger.info("[Profile] appear uid=\(uid, privacy: .private)")
+            }
+            .onDisappear {
+                Self.logger.info("[Profile] disappear")
+            }
+            .onChange(of: appearance) { _, newValue in
+                Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
+            }
+            .task(id: uid) {
+                Self.logger.info("[Profile] task.attach observeUser uid=\(uid, privacy: .private)")
+                for await next in profileRepo.observeUser(uid: uid) {
+                    guard deletePhase != .deleting else { continue }
+                    user = next
+                }
+                Self.logger.info("[Profile] task.detach observeUser uid=\(uid, privacy: .private)")
+            }
+            .sensoryFeedback(.impact(weight: .heavy), trigger: signOutTapCount)
+            .sensoryFeedback(.warning, trigger: signOutTapCount)
+            .sensoryFeedback(.impact(weight: .heavy), trigger: deleteAccountTapCount)
+            .sensoryFeedback(.warning, trigger: deleteAccountTapCount)
+            .modifier(profileAlerts)
+    }
+
+    private var scrollContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 largeTitle
@@ -38,55 +65,29 @@ struct ProfileView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 16)
 
-                #if DEBUG
-                debugGroup
+                deleteAccountGroup
                     .padding(.horizontal, 16)
                     .padding(.bottom, 16)
-                #endif
             }
             .padding(.bottom, 46)
         }
-        .scrollIndicators(.hidden)
-        .onAppear {
-            Self.logger.info("[Profile] appear uid=\(uid, privacy: .private)")
-        }
-        .onDisappear {
-            Self.logger.info("[Profile] disappear")
-        }
-        .onChange(of: appearance) { _, newValue in
-            Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
-        }
-        .task(id: uid) {
-            Self.logger.info("[Profile] task.attach observeUser uid=\(uid, privacy: .private)")
-            for await next in profileRepo.observeUser(uid: uid) {
-                user = next
-            }
-            Self.logger.info("[Profile] task.detach observeUser uid=\(uid, privacy: .private)")
-        }
-        .sensoryFeedback(.impact(weight: .heavy), trigger: signOutTapCount)
-        .sensoryFeedback(.warning, trigger: signOutTapCount)
-        .confirmationDialog(
-            "Sign out of Caloriest?",
-            isPresented: $showSignOutConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Sign out", role: .destructive, action: confirmSignOut)
-            Button("Cancel", role: .cancel) {
+    }
+
+    private var profileAlerts: ProfileAlertsModifier {
+        ProfileAlertsModifier(
+            showSignOutConfirm: $showSignOutConfirm,
+            showDeleteConfirm: $showDeleteConfirm,
+            phase: $phase,
+            deletePhase: $deletePhase,
+            confirmSignOut: confirmSignOut,
+            confirmDeleteAccount: confirmDeleteAccount,
+            logSignOutCancel: {
                 Self.logger.info("[Profile] signOut cancelled by user")
+            },
+            logDeleteCancel: {
+                Self.logger.info("[Profile] deleteAccount cancelled at confirmation")
             }
-        }
-        .alert(
-            "Couldn't sign out",
-            isPresented: Binding(
-                get: { if case .failed = phase { true } else { false } },
-                set: { if !$0 { phase = .idle } }
-            ),
-            presenting: phase.errorMessage
-        ) { _ in
-            Button("OK", role: .cancel) { phase = .idle }
-        } message: { message in
-            Text(message)
-        }
+        )
     }
 
     private var largeTitle: some View {
@@ -173,28 +174,23 @@ struct ProfileView: View {
         }
     }
 
-    #if DEBUG
-    private var debugGroup: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("DEBUG")
-            glassCard(padding: 0, radius: Radius.listGroupCard) {
-                Button(action: handleResetTap) {
-                    Text(isResetting ? "Resetting…" : "Reset onboarding")
-                        .font(.system(size: 17, weight: .regular, design: .default))
-                        .kerning(-0.43)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, 16)
-                        .contentShape(Rectangle())
-                        .opacity(buttonsDisabled ? 0.5 : 1.0)
-                }
-                .buttonStyle(.plain)
-                .disabled(buttonsDisabled)
+    private var deleteAccountGroup: some View {
+        glassCard(padding: 0, radius: Radius.listGroupCard) {
+            Button(action: handleDeleteAccountTap) {
+                Text(deletePhase == .deleting ? "Deleting…" : "Delete account")
+                    .font(.system(size: 17, weight: .semibold, design: .default))
+                    .kerning(-0.43)
+                    .foregroundStyle(AppColor.destructive)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 16)
+                    .contentShape(Rectangle())
+                    .opacity(buttonsDisabled ? 0.5 : 1.0)
             }
+            .buttonStyle(SignOutRowPressStyle())
+            .disabled(buttonsDisabled)
         }
     }
-    #endif
 
     private func sectionHeader(_ text: String) -> some View {
         Text(text)
@@ -234,11 +230,7 @@ struct ProfileView: View {
     }
 
     private var buttonsDisabled: Bool {
-        #if DEBUG
-        return phase == .signingOut || isResetting
-        #else
-        return phase == .signingOut
-        #endif
+        phase == .signingOut || deletePhase == .deleting
     }
 
     private var displayName: String {
@@ -290,25 +282,32 @@ struct ProfileView: View {
         }
     }
 
-    #if DEBUG
-    private func handleResetTap() {
+    private func handleDeleteAccountTap() {
         guard !buttonsDisabled else { return }
-        isResetting = true
-        Self.logger.info("[Profile] reset onboarding tap uid=\(uid, privacy: .private)")
+        Self.logger.info("[Profile] deleteAccount tap uid=\(uid, privacy: .private)")
+        deleteAccountTapCount &+= 1
+        showDeleteConfirm = true
+    }
+
+    private func confirmDeleteAccount() {
+        Self.logger.info("[Profile] deleteAccount confirmed uid=\(uid, privacy: .private)")
+        deletePhase = .deleting
         Task {
             do {
-                try await profileRepo.resetUserData(uid: uid)
-                Self.logger.notice("[Profile] reset purge success — signing out")
-                try await auth.signOut()
-                Self.logger.notice("[Profile] reset full flow success")
+                try await auth.deleteAccount()
+                Self.logger.notice("[Profile] deleteAccount success uid=\(uid, privacy: .private)")
+            } catch AuthError.cancelled {
+                Self.logger.info("[Profile] deleteAccount cancelled during re-auth")
+                deletePhase = .idle
             } catch {
                 Self.logger
-                    .error("[Profile] reset failed: \(error.localizedDescription, privacy: .public)")
-                isResetting = false
+                    .error(
+                        "[Profile] deleteAccount failed: \(error.localizedDescription, privacy: .public)"
+                    )
+                deletePhase = .failed(message: friendlyMessage(for: error))
             }
         }
     }
-    #endif
 
     private func friendlyMessage(for error: Error) -> String {
         if case let AuthError.underlying(underlying) = error {
@@ -330,6 +329,18 @@ private enum SignOutPhase: Equatable {
     }
 }
 
+private enum DeleteAccountPhase: Equatable {
+
+    case idle
+    case deleting
+    case failed(message: String)
+
+    var errorMessage: String? {
+        if case let .failed(message) = self { return message }
+        return nil
+    }
+}
+
 private struct SignOutRowPressStyle: ButtonStyle {
 
     private static let pressDuration: Double = 0.14
@@ -339,5 +350,63 @@ private struct SignOutRowPressStyle: ButtonStyle {
         configuration.label
             .opacity(configuration.isPressed ? Self.pressedOpacity : 1.0)
             .animation(AppMotion.ease(duration: Self.pressDuration), value: configuration.isPressed)
+    }
+}
+
+private struct ProfileAlertsModifier: ViewModifier {
+
+    @Binding var showSignOutConfirm: Bool
+    @Binding var showDeleteConfirm: Bool
+    @Binding var phase: SignOutPhase
+    @Binding var deletePhase: DeleteAccountPhase
+
+    let confirmSignOut: () -> Void
+    let confirmDeleteAccount: () -> Void
+    let logSignOutCancel: () -> Void
+    let logDeleteCancel: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                "Sign out of Caloriest?",
+                isPresented: $showSignOutConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Sign out", role: .destructive, action: confirmSignOut)
+                Button("Cancel", role: .cancel, action: logSignOutCancel)
+            }
+            .alert(
+                "Delete account?",
+                isPresented: $showDeleteConfirm
+            ) {
+                Button("Delete account", role: .destructive, action: confirmDeleteAccount)
+                Button("Cancel", role: .cancel, action: logDeleteCancel)
+            } message: {
+                Text("This permanently deletes your account and all your data. This action cannot be undone.")
+            }
+            .alert(
+                "Couldn't sign out",
+                isPresented: Binding(
+                    get: { if case .failed = phase { true } else { false } },
+                    set: { if !$0 { phase = .idle } }
+                ),
+                presenting: phase.errorMessage
+            ) { _ in
+                Button("OK", role: .cancel) { phase = .idle }
+            } message: { message in
+                Text(message)
+            }
+            .alert(
+                "Couldn't delete account",
+                isPresented: Binding(
+                    get: { if case .failed = deletePhase { true } else { false } },
+                    set: { if !$0 { deletePhase = .idle } }
+                ),
+                presenting: deletePhase.errorMessage
+            ) { _ in
+                Button("OK", role: .cancel) { deletePhase = .idle }
+            } message: { message in
+                Text(message)
+            }
     }
 }

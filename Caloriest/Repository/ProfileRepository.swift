@@ -103,9 +103,8 @@ struct ProfileRepository {
         }
     }
 
-    #if DEBUG
-    func resetUserData(uid: String) async throws {
-        Self.logger.info("[Profile] resetUserData start uid=\(uid, privacy: .private)")
+    func purgeUserData(uid: String) async throws {
+        Self.logger.info("[Profile] purgeUserData start uid=\(uid, privacy: .private)")
         let userRef = db.collection("users").document(uid)
 
         let username: String?
@@ -113,7 +112,8 @@ struct ProfileRepository {
             let userSnap = try await userRef.getDocument()
             username = userSnap.data()?["username"] as? String
         } catch {
-            Self.logger.error("[Profile] resetUserData read user doc failed: \(error.localizedDescription, privacy: .public)")
+            Self.logger
+                .error("[Profile] purgeUserData read user doc failed: \(error.localizedDescription, privacy: .public)")
             throw error
         }
 
@@ -123,13 +123,16 @@ struct ProfileRepository {
         }
 
         try await userRef.delete()
-        Self.logger.notice("[Profile] resetUserData users/{uid} deleted uid=\(uid, privacy: .private)")
+        Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")
 
         if let username, !username.isEmpty {
             try await db.collection("usernames").document(username).delete()
-            Self.logger.notice("[Profile] resetUserData usernames/{name} deleted username=\(username, privacy: .private)")
+            Self.logger
+                .notice(
+                    "[Profile] purgeUserData usernames/{name} deleted username=\(username, privacy: .private)"
+                )
         } else {
-            Self.logger.notice("[Profile] resetUserData no username on user doc; skipped usernames delete")
+            Self.logger.notice("[Profile] purgeUserData no username on user doc; skipped usernames delete")
         }
     }
 
@@ -149,10 +152,9 @@ struct ProfileRepository {
         }
         Self.logger
             .info(
-                "[Profile] resetUserData purged subcollection=\(label, privacy: .public) count=\(totalDeleted, privacy: .public) uid=\(uid, privacy: .private)"
+                "[Profile] purgeUserData purged subcollection=\(label, privacy: .public) count=\(totalDeleted, privacy: .public) uid=\(uid, privacy: .private)"
             )
     }
-    #endif
 
     func observeUser(uid: String) -> AsyncStream<AppUser?> {
         let ref = db.document("users/\(uid)")
