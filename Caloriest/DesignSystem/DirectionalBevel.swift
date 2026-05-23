@@ -3,11 +3,8 @@ import SwiftUI
 struct DirectionalBevel: ViewModifier {
 
     let cornerRadius: CGFloat?
-
     let highlight: Color
-
     let shadow: Color
-
     let lineWidth: CGFloat
 
     func body(content: Content) -> some View {
@@ -29,7 +26,7 @@ struct DirectionalBevel: ViewModifier {
         AngularGradient(
             gradient: Gradient(stops: [
                 .init(color: highlight, location: 0.0),
-                .init(color: shadow,    location: 0.5),
+                .init(color: shadow, location: 0.5),
                 .init(color: highlight, location: 1.0)
             ]),
             center: .center,

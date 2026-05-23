@@ -2,11 +2,15 @@ import SwiftUI
 
 struct OnbSexSeg: View {
 
-    @Binding var value: Sex?
+    private struct Option {
+        let sex: Sex
+        let label: String
+    }
 
     private static let segmentHeight: CGFloat = 34
-
     private static let innerPadding: CGFloat = 3
+
+    @Binding var value: Sex?
 
     private let options: [Option] = [
         Option(sex: .male, label: "Male"),
@@ -66,19 +70,12 @@ struct OnbSexSeg: View {
             )
             .shadow(color: AppColor.Onb.elevationShadow, radius: 4, x: 0, y: 3)
     }
-
-    private struct Option {
-        let sex: Sex
-        let label: String
-    }
 }
 
 private struct OnbSexSegButton: View {
 
     let label: String
-
     let isSelected: Bool
-
     let onTap: () -> Void
 
     var body: some View {

@@ -20,14 +20,11 @@ enum AuthError: Error {
 }
 
 @Observable
-nonisolated final class AuthCoordinator {
-    private(set) var state: AuthState
-
-    var displayName: String? {
-        Auth.auth().currentUser?.displayName
-    }
+final nonisolated class AuthCoordinator {
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Auth")
+
+    private(set) var state: AuthState
 
     init() {
         Self.logger.info("AuthCoordinator.init")
@@ -38,6 +35,10 @@ nonisolated final class AuthCoordinator {
             state = .signedOut
             Self.logger.info("AuthCoordinator.init initial=signedOut")
         }
+    }
+
+    var displayName: String? {
+        Auth.auth().currentUser?.displayName
     }
 
     func observe() async {

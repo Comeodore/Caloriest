@@ -1,26 +1,17 @@
 import Foundation
 
 @Observable
-nonisolated final class OnboardingDraftViewModel {
+final nonisolated class OnboardingDraftViewModel {
 
     var username: String = ""
-
     var sex: Sex?
-
     var dateOfBirth: Date?
-
     var heightCm: Double?
-
     var currentKg: Double?
-
     var activity: ActivityLevel? = .moderate
-
     var goal: Goal?
-
     var pacePerWeekKg: Double = 0.5
-
     var targetKg: Double?
-
     var usernameClaimError: Bool = false
 
     var ageYears: Int? {
@@ -68,5 +59,7 @@ nonisolated final class OnboardingDraftViewModel {
         return (Double(dailyKcal) - tdee) / tdee
     }
 
-    var macroSplit: MacroSplit { .default }
+    var macroSplit: MacroSplit {
+        .default
+    }
 }

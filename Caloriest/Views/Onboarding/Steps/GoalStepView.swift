@@ -3,12 +3,7 @@ import SwiftUI
 
 struct GoalStepView: View {
 
-    let draft: OnboardingDraftViewModel
-
-    let onNext: () -> Void
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
     private static let rows: [GoalRowSpec] = [
         GoalRowSpec(
             goal: .lose,
@@ -29,6 +24,9 @@ struct GoalStepView: View {
             icon: .gain
         )
     ]
+
+    let draft: OnboardingDraftViewModel
+    let onNext: () -> Void
 
     private var canContinue: Bool {
         draft.goal != nil
@@ -94,6 +92,7 @@ struct GoalStepView: View {
 }
 
 private struct GoalRowSpec {
+
     let goal: Goal
     let name: String
     let example: String
@@ -109,9 +108,7 @@ private enum GoalIconKind {
 private struct GoalCard: View {
 
     let spec: GoalRowSpec
-
     let isOn: Bool
-
     let onTap: () -> Void
 
     var body: some View {

@@ -3,14 +3,7 @@ import SwiftUI
 
 struct ActivityStepView: View {
 
-    let draft: OnboardingDraftViewModel
-
-    let onNext: () -> Void
-
-    @Environment(\.displayScale) private var displayScale
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
     private static let rows: [ActivityRowSpec] = [
         ActivityRowSpec(level: .sedentary, name: "Sedentary", example: "Office job, mostly sitting"),
         ActivityRowSpec(level: .light, name: "Light", example: "Standing or walking part of the day"),
@@ -18,6 +11,11 @@ struct ActivityStepView: View {
         ActivityRowSpec(level: .active, name: "Active", example: "Manual work or 4–5 workouts a week"),
         ActivityRowSpec(level: .veryActive, name: "Very active", example: "Heavy training or athletic job")
     ]
+
+    let draft: OnboardingDraftViewModel
+    let onNext: () -> Void
+
+    @Environment(\.displayScale) private var displayScale
 
     private var canContinue: Bool {
         draft.activity != nil
@@ -93,6 +91,7 @@ struct ActivityStepView: View {
 }
 
 private struct ActivityRowSpec {
+
     let level: ActivityLevel
     let name: String
     let example: String
@@ -101,9 +100,7 @@ private struct ActivityRowSpec {
 private struct ActivityRow: View {
 
     let spec: ActivityRowSpec
-
     let isOn: Bool
-
     let onTap: () -> Void
 
     var body: some View {

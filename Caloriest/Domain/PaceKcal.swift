@@ -2,7 +2,7 @@ import Foundation
 
 nonisolated enum PaceKcal {
 
-    static let kcalPerKg: Double = 7_700.0
+    static let kcalPerKg: Double = 7700.0
 
     static func dailyTargetKcal(
         tdee: Double,
@@ -24,11 +24,10 @@ nonisolated enum PaceKcal {
         goal: Goal,
         pacePerWeekKg: Double
     ) -> Int {
-        let dailyDelta: Double
-        switch goal {
-        case .maintain: dailyDelta = 0
-        case .lose:     dailyDelta = -kcalPerKg * pacePerWeekKg / 7.0
-        case .gain:     dailyDelta = kcalPerKg * pacePerWeekKg / 7.0
+        let dailyDelta: Double = switch goal {
+        case .maintain: 0
+        case .lose: -kcalPerKg * pacePerWeekKg / 7.0
+        case .gain: kcalPerKg * pacePerWeekKg / 7.0
         }
         let raw = tdee + dailyDelta
         return Int((raw / 10.0).rounded()) * 10

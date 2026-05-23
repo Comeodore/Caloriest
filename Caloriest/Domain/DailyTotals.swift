@@ -1,10 +1,6 @@
 import Foundation
 
-nonisolated struct DailyTotals: Equatable, Sendable {
-    var consumedKcal: Double
-    var consumedProtein: Double
-    var consumedFat: Double
-    var consumedCarbs: Double
+nonisolated struct DailyTotals: Equatable {
 
     static let zero = DailyTotals(
         consumedKcal: 0,
@@ -12,6 +8,11 @@ nonisolated struct DailyTotals: Equatable, Sendable {
         consumedFat: 0,
         consumedCarbs: 0
     )
+
+    var consumedKcal: Double
+    var consumedProtein: Double
+    var consumedFat: Double
+    var consumedCarbs: Double
 
     static func from(entries: [DiaryEntry]) -> DailyTotals {
         let sum = entries.reduce(CachedMacros.zero) { $0 + $1.cachedMacros }
@@ -28,17 +29,17 @@ nonisolated struct DailyTotals: Equatable, Sendable {
     }
 }
 
-nonisolated struct DailyMacroTotals: Equatable, Sendable {
-
-    let consumedProtein: Double?
-    let consumedFat: Double?
-    let consumedCarbs: Double?
+nonisolated struct DailyMacroTotals: Equatable {
 
     static let allNil = DailyMacroTotals(
         consumedProtein: nil,
         consumedFat: nil,
         consumedCarbs: nil
     )
+
+    let consumedProtein: Double?
+    let consumedFat: Double?
+    let consumedCarbs: Double?
 
     static func from(entries: [DiaryEntry]) -> DailyMacroTotals {
 

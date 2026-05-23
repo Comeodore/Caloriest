@@ -3,13 +3,11 @@ import SwiftUI
 
 struct OnbCta: View {
 
-    let title: String
-
-    let disabled: Bool
-
-    let onTap: () -> Void
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+
+    let title: String
+    let disabled: Bool
+    let onTap: () -> Void
 
     init(_ title: String, disabled: Bool = false, onTap: @escaping () -> Void) {
         self.title = title

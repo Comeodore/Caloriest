@@ -19,7 +19,7 @@ struct OnbBackground: View {
     private func sceneryLayers(for scheme: ColorScheme) -> [SceneryLayerSpec] {
         switch scheme {
         case .dark:
-            return [
+            [
                 SceneryLayerSpec(
                     id: 0,
                     width: 1440,
@@ -40,7 +40,7 @@ struct OnbBackground: View {
                 )
             ]
         default:
-            return [
+            [
                 SceneryLayerSpec(
                     id: 0,
                     width: 1440,
@@ -74,6 +74,7 @@ struct OnbBackground: View {
 }
 
 private struct SceneryLayerSpec: Identifiable, Equatable {
+
     let id: Int
     let width: CGFloat
     let height: CGFloat
@@ -84,6 +85,7 @@ private struct SceneryLayerSpec: Identifiable, Equatable {
 }
 
 private struct SceneryLayer: View {
+
     let layer: SceneryLayerSpec
     let containerSize: CGSize
 

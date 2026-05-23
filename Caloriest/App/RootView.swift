@@ -1,11 +1,11 @@
-import SwiftUI
 import OSLog
+import SwiftUI
 
 struct RootView: View {
 
-    @Environment(AuthCoordinator.self) private var auth
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+
+    @Environment(AuthCoordinator.self) private var auth
 
     var body: some View {
         Group {
@@ -14,7 +14,7 @@ struct RootView: View {
                 AppColor.bgBase.ignoresSafeArea()
             case .signedOut:
                 WelcomeView()
-            case .signedIn(let uid):
+            case let .signedIn(uid):
                 SignedInGate(uid: uid)
             }
         }
@@ -27,7 +27,7 @@ struct RootView: View {
                 Self.logger.info("RootView route: loading")
             case .signedOut:
                 Self.logger.info("RootView route: signedOut")
-            case .signedIn(let uid):
+            case let .signedIn(uid):
                 Self.logger.info("RootView route: signedIn uid=\(uid, privacy: .private)")
             }
         }

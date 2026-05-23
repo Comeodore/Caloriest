@@ -2,81 +2,55 @@ import SwiftUI
 
 enum AppMotion {
 
+    enum Duration {
+
+        static let onbFwd: Double = 0.36
+        static let onbBwd: Double = 0.36
+        static let onbRise: Double = 0.54
+        static let onbPop: Double = 0.42
+        static let usernamePillDotPop: Double = 0.32
+        static let pillFadeUp: Double = 0.28
+        static let onbFadeUp: Double = 0.22
+        static let onbSheetIn: Double = 0.32
+        static let onbSheetOut: Double = 0.28
+        static let backdropFade: Double = 0.22
+        static let sheetUp: Double = 0.28
+        static let sheetDown: Double = 0.26
+        static let toastIn: Double = 0.28
+        static let ringRadius: Double = 0.42
+        static let ringDashoffset: Double = 0.54
+        static let macroBarFill: Double = 0.54
+        static let weekStripSlide: Double = 0.32
+        static let disclosureGrid: Double = 0.36
+        static let segmentedThumb: Double = 0.22
+        static let onbSexSegThumb: Double = 0.28
+        static let chevronRotate: Double = 0.28
+        static let backButtonPress: Double = 0.14
+        static let authRoute: Double = 0.5
+    }
+
     static let standard: Animation = .timingCurve(0.32, 0.72, 0, 1, duration: 0.36)
+    static let standardCurve: UnitCurve = .bezier(
+        startControlPoint: UnitPoint(x: 0.32, y: 0.72),
+        endControlPoint: UnitPoint(x: 0, y: 1)
+    )
+    static let ease: Animation = .timingCurve(0.4, 0, 0.2, 1, duration: 0.28)
+    static let overshoot: Animation = .timingCurve(0.34, 1.56, 0.64, 1, duration: 0.54)
+    static let smooth: Animation = .smooth(duration: 0.5, extraBounce: 0)
 
     static func standard(duration: Double) -> Animation {
         .timingCurve(0.32, 0.72, 0, 1, duration: duration)
     }
 
-    static let standardCurve: UnitCurve = .bezier(
-        startControlPoint: UnitPoint(x: 0.32, y: 0.72),
-        endControlPoint: UnitPoint(x: 0, y: 1)
-    )
-
-    static let ease: Animation = .timingCurve(0.4, 0, 0.2, 1, duration: 0.28)
-
     static func ease(duration: Double) -> Animation {
         .timingCurve(0.4, 0, 0.2, 1, duration: duration)
     }
-
-    static let overshoot: Animation = .timingCurve(0.34, 1.56, 0.64, 1, duration: 0.54)
 
     static func overshoot(duration: Double) -> Animation {
         .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
     }
 
-    static let smooth: Animation = .smooth(duration: 0.5, extraBounce: 0)
-
     static func smooth(duration: Double) -> Animation {
         .smooth(duration: duration, extraBounce: 0)
-    }
-
-    enum Duration {
-
-        static let onbFwd: Double = 0.36
-
-        static let onbBwd: Double = 0.36
-
-        static let onbRise: Double = 0.54
-
-        static let onbPop: Double = 0.42
-
-        static let usernamePillDotPop: Double = 0.32
-
-        static let pillFadeUp: Double = 0.28
-
-        static let onbFadeUp: Double = 0.22
-
-        static let onbSheetIn: Double = 0.32
-
-        static let onbSheetOut: Double = 0.28
-
-        static let backdropFade: Double = 0.22
-
-        static let sheetUp: Double = 0.28
-
-        static let sheetDown: Double = 0.26
-
-        static let toastIn: Double = 0.28
-
-        static let ringRadius: Double = 0.42
-
-        static let ringDashoffset: Double = 0.54
-
-        static let macroBarFill: Double = 0.54
-
-        static let weekStripSlide: Double = 0.32
-
-        static let disclosureGrid: Double = 0.36
-
-        static let segmentedThumb: Double = 0.22
-
-        static let onbSexSegThumb: Double = 0.28
-
-        static let chevronRotate: Double = 0.28
-
-        static let backButtonPress: Double = 0.14
-
-        static let authRoute: Double = 0.5
     }
 }

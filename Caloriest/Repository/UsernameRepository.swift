@@ -1,17 +1,12 @@
+@preconcurrency import FirebaseFirestore
 import Foundation
 import OSLog
-@preconcurrency import FirebaseFirestore
 
-enum UsernameError: Error, Equatable, Sendable {
-
+enum UsernameError: Error, Equatable {
     case taken
-
     case reserved
-
     case invalidFormat
-
     case permissionDenied
-
     case underlying(NSError)
 
     static func == (lhs: UsernameError, rhs: UsernameError) -> Bool {
@@ -20,19 +15,20 @@ enum UsernameError: Error, Equatable, Sendable {
              (.reserved, .reserved),
              (.invalidFormat, .invalidFormat),
              (.permissionDenied, .permissionDenied):
-            return true
-        case (.underlying(let a), .underlying(let b)):
-            return a.domain == b.domain && a.code == b.code
+            true
+        case let (.underlying(a), .underlying(b)):
+            a.domain == b.domain && a.code == b.code
         default:
-            return false
+            false
         }
     }
 }
 
 struct UsernameRepository {
-    nonisolated(unsafe) let db: Firestore
 
     nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Username")
+
+    nonisolated(unsafe) let db: Firestore
 
     nonisolated init(db: Firestore = Firestore.firestore()) {
         self.db = db
@@ -42,7 +38,10 @@ struct UsernameRepository {
         Self.logger.info("isTaken start: username=\(username, privacy: .private)")
         do {
             let snap = try await db.collection("usernames").document(username).getDocument()
-            Self.logger.notice("isTaken success: username=\(username, privacy: .private) taken=\(snap.exists, privacy: .public) cached=\(snap.metadata.isFromCache, privacy: .public)")
+            Self.logger
+                .notice(
+                    "isTaken success: username=\(username, privacy: .private) taken=\(snap.exists, privacy: .public) cached=\(snap.metadata.isFromCache, privacy: .public)"
+                )
             return snap.exists
         } catch {
             Self.logger.error("isTaken failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
@@ -88,6 +87,9 @@ struct UsernameRepository {
             userData["displayName"] = displayName
         }
         batch.setData(userData, forDocument: userRef)
-        Self.logger.notice("addClaimOperations appended: uid=\(uid, privacy: .private) username=\(username, privacy: .private) hasDisplayName=\(displayName?.isEmpty == false, privacy: .public)")
+        Self.logger
+            .notice(
+                "addClaimOperations appended: uid=\(uid, privacy: .private) username=\(username, privacy: .private) hasDisplayName=\(displayName?.isEmpty == false, privacy: .public)"
+            )
     }
 }

@@ -1,18 +1,17 @@
-import SwiftUI
-import OSLog
-import FirebaseCore
 import FirebaseAppCheck
+import FirebaseCore
 import GoogleSignIn
+import OSLog
+import SwiftUI
 
 @main
 struct CaloriestApp: App {
 
-    @State private var authCoordinator: AuthCoordinator
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
 
-    init() {
+    @State private var authCoordinator: AuthCoordinator
 
+    init() {
         Self.logger.info("CaloriestApp.init starting")
 
         #if DEBUG

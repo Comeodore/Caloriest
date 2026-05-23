@@ -1,11 +1,9 @@
 import Foundation
 
-nonisolated struct PaceOption: Hashable, Sendable {
+nonisolated struct PaceOption: Hashable {
 
     let value: Double
-
     let label: String
-
     let description: String
 }
 

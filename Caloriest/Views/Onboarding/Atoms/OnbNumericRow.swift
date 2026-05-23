@@ -14,17 +14,9 @@ private struct OnbNumericRowPillWidthPreferenceKey: PreferenceKey {
     }
 }
 
-private struct OnbNumericRowPillWidthEnvironmentKey: EnvironmentKey {
-
-    static let defaultValue: CGFloat = 0
-}
-
 extension EnvironmentValues {
 
-    fileprivate var onbNumericRowPillWidth: CGFloat {
-        get { self[OnbNumericRowPillWidthEnvironmentKey.self] }
-        set { self[OnbNumericRowPillWidthEnvironmentKey.self] = newValue }
-    }
+    @Entry fileprivate var onbNumericRowPillWidth: CGFloat = 0
 }
 
 extension View {
@@ -49,37 +41,26 @@ private struct OnbNumericRowGroupModifier: ViewModifier {
 
 struct OnbNumericRow<Accessory: View>: View {
 
+    private static var invalidPulseDuration: Double {
+        0.55
+    }
+
     let label: String
-
     let unit: String
-
     let minimum: Double
-
     let maximum: Double
-
     let step: Double
-
     let precision: Int
-
     let customHint: String?
-
     let accessory: Accessory
-
     @Binding var value: Double?
-
-    @State private var draft: String = ""
-
-    @State private var isInvalid: Bool = false
-
-    @State private var invalidPulseCount: Int = 0
-
-    @State private var pulseTask: Task<Void, Never>?
-
     @FocusState.Binding var focused: Bool
-
     @Environment(\.onbNumericRowPillWidth) private var groupPillWidth: CGFloat
 
-    private static var invalidPulseDuration: Double { 0.55 }
+    @State private var draft: String = ""
+    @State private var isInvalid: Bool = false
+    @State private var invalidPulseCount: Int = 0
+    @State private var pulseTask: Task<Void, Never>?
 
     init(
         label: String,
@@ -246,19 +227,19 @@ extension OnbNumericRow {
                     text: $draft,
                     prompt: Text("\u{2014}").foregroundColor(AppColor.Onb.textTer)
                 )
-                    .font(AppFont.numericInput)
-                    .tracking(-0.9)
-                    .multilineTextAlignment(.trailing)
-                    .keyboardType(precision == 0 ? .numberPad : .decimalPad)
-                    .focused($focused)
-                    .tint(AppColor.Onb.accent)
-                    .foregroundStyle(AppColor.Onb.text)
-                    .fixedSize()
-                    .onChange(of: draft) { _, _ in evaluateLive() }
-                    .onChange(of: focused) { _, isFocused in
-                        if !isFocused { commit() }
-                    }
-                    .onSubmit { commit() }
+                .font(AppFont.numericInput)
+                .tracking(-0.9)
+                .multilineTextAlignment(.trailing)
+                .keyboardType(precision == 0 ? .numberPad : .decimalPad)
+                .focused($focused)
+                .tint(AppColor.Onb.accent)
+                .foregroundStyle(AppColor.Onb.text)
+                .fixedSize()
+                .onChange(of: draft) { _, _ in evaluateLive() }
+                .onChange(of: focused) { _, isFocused in
+                    if !isFocused { commit() }
+                }
+                .onSubmit { commit() }
             }
 
             Text(unit)

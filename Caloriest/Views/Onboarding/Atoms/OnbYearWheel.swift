@@ -3,27 +3,19 @@ import SwiftUI
 
 struct OnbYearWheel: View {
 
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let rowHeight: CGFloat = 44
+    private static let visibleRows: Int = 5
+
     @Binding var value: Int
-
     let range: ClosedRange<Int>
-
     let onClose: () -> Void
-
     let onDone: () -> Void
 
     @State private var hovered: Int
-
     @State private var scrollPosition: Int?
-
     @State private var sheetVisible: Bool = false
-
     @State private var clickEnabled: Bool = false
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
-    private static let rowHeight: CGFloat = 44
-
-    private static let visibleRows: Int = 5
 
     init(
         value: Binding<Int>,

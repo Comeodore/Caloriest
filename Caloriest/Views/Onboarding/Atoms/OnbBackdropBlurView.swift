@@ -4,7 +4,6 @@ import UIKit
 struct OnbBackdropBlurView: UIViewRepresentable {
 
     var fractionComplete: CGFloat
-
     var style: UIBlurEffect.Style = .systemUltraThinMaterial
 
     func makeUIView(context: Context) -> Container {
@@ -18,7 +17,6 @@ struct OnbBackdropBlurView: UIViewRepresentable {
     final class Container: UIView {
 
         private let effectView = UIVisualEffectView(effect: nil)
-
         private var animator: UIViewPropertyAnimator?
 
         override init(frame: CGRect) {

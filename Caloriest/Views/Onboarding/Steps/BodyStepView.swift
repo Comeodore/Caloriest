@@ -3,22 +3,16 @@ import SwiftUI
 
 struct BodyStepView: View {
 
-    let draft: OnboardingDraftViewModel
-
-    let onNext: () -> Void
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
     private static let heightMinCm: Double = 120
-
     private static let heightMaxCm: Double = 220
-
     private static let weightMinKg: Double = 30
-
     private static let weightMaxKg: Double = 220
 
-    @FocusState private var heightFocused: Bool
+    let draft: OnboardingDraftViewModel
+    let onNext: () -> Void
 
+    @FocusState private var heightFocused: Bool
     @FocusState private var weightFocused: Bool
 
     private var canContinue: Bool {

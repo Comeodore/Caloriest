@@ -3,11 +3,11 @@ import SwiftUI
 
 struct SignedInGate: View {
 
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+
     let uid: String
 
     @State private var profileComplete: Bool?
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
 
     var body: some View {
         Group {

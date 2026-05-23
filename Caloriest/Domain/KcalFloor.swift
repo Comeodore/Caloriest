@@ -4,9 +4,9 @@ nonisolated enum KcalFloor {
 
     static func nhlbi(for sex: Sex) -> Int {
         switch sex {
-        case .male:           return 1_500
-        case .female:         return 1_200
-        case .preferNotToSay: return 1_200
+        case .male: 1500
+        case .female: 1200
+        case .preferNotToSay: 1200
         }
     }
 

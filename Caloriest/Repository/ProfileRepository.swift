@@ -3,22 +3,11 @@ import Foundation
 import OSLog
 
 struct ProfileRepository {
-    nonisolated(unsafe) let db: Firestore
-
-    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Profile")
-
-    nonisolated init(db: Firestore = Firestore.firestore()) {
-        self.db = db
-    }
 
     enum CommitError: Error, Equatable {
-
         case usernameTaken
-
         case usernamePermissionDenied
-
         case invalidClaim(UsernameError)
-
         case networkFailure(NSError)
 
         static func == (lhs: CommitError, rhs: CommitError) -> Bool {
@@ -34,6 +23,14 @@ struct ProfileRepository {
                 false
             }
         }
+    }
+
+    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Profile")
+
+    nonisolated(unsafe) let db: Firestore
+
+    nonisolated init(db: Firestore = Firestore.firestore()) {
+        self.db = db
     }
 
     func commitOnboarding(

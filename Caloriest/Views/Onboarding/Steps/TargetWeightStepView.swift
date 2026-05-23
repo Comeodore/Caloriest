@@ -3,15 +3,12 @@ import SwiftUI
 
 struct TargetWeightStepView: View {
 
-    let draft: OnboardingDraftViewModel
-
-    let onNext: () -> Void
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
     private static let targetMinKg: Double = 30
-
     private static let targetMaxKg: Double = 220
+
+    let draft: OnboardingDraftViewModel
+    let onNext: () -> Void
 
     @FocusState private var targetFocused: Bool
 

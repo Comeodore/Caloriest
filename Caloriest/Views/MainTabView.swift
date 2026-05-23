@@ -3,19 +3,18 @@ import SwiftUI
 
 struct MainTabView: View {
 
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+
     let uid: String
 
     @Environment(AuthCoordinator.self) private var auth
 
     @State private var isSigningOut: Bool = false
-
     #if DEBUG
     @State private var isResetting: Bool = false
     #endif
 
     private let profileRepo = ProfileRepository()
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
 
     var body: some View {
         ZStack {

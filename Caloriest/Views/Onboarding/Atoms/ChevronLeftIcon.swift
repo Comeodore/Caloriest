@@ -3,7 +3,6 @@ import SwiftUI
 struct ChevronLeftIcon: View {
 
     let size: CGFloat
-
     let color: Color
 
     init(size: CGFloat = 17, color: Color) {

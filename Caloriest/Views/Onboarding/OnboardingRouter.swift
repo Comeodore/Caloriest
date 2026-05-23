@@ -18,6 +18,8 @@ nonisolated enum OnboardingStepDirection: Hashable {
 
 extension OnboardingStep {
 
+    static let countedStepCount: Int = OnboardingStep.allCases.filter(\.isCounted).count
+
     var counterIndex: Int? {
         switch self {
         case .username: 1
@@ -33,18 +35,15 @@ extension OnboardingStep {
     var isCounted: Bool {
         counterIndex != nil
     }
-
-    static let countedStepCount: Int = OnboardingStep.allCases.filter(\.isCounted).count
 }
 
 @Observable
-nonisolated final class OnboardingRouter {
-
-    var path: [OnboardingStep] = [.username]
-
-    var lastDirection: OnboardingStepDirection = .forward
+final nonisolated class OnboardingRouter {
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+
+    var path: [OnboardingStep] = [.username]
+    var lastDirection: OnboardingStepDirection = .forward
 
     var currentStep: OnboardingStep {
         path.last ?? .username

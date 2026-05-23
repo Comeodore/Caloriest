@@ -2,19 +2,17 @@ import Foundation
 import OSLog
 
 @Observable
-nonisolated final class UsernameViewModel {
+final nonisolated class UsernameViewModel {
+
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
     var typed: String = "" {
         didSet { handleInputChange(previous: oldValue) }
     }
 
     private(set) var state: UsernamePillState = .empty
-
     private let repo: UsernameRepository
-
     private var debounceTask: Task<Void, Never>?
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
     init(repo: UsernameRepository = UsernameRepository()) {
         self.repo = repo

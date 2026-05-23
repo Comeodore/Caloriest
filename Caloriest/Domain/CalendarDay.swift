@@ -1,6 +1,7 @@
 import Foundation
 
-nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendable {
+nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable {
+
     let year: Int
     let month: Int
     let day: Int
@@ -12,9 +13,9 @@ nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendab
     init(date: Date, timeZone: TimeZone) {
         let calendar = AppCalendar.calendar(in: timeZone)
         let components = calendar.dateComponents([.year, .month, .day], from: date)
-        self.year  = components.year ?? 1970
+        self.year = components.year ?? 1970
         self.month = components.month ?? 1
-        self.day   = components.day ?? 1
+        self.day = components.day ?? 1
     }
 
     init?(iso: String) {
@@ -22,8 +23,7 @@ nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable, Sendab
         guard parts.count == 3,
               let y = Int(parts[0]), parts[0].count == 4,
               let m = Int(parts[1]), parts[1].count == 2, (1...12).contains(m),
-              let d = Int(parts[2]), parts[2].count == 2, (1...31).contains(d)
-        else { return nil }
+              let d = Int(parts[2]), parts[2].count == 2, (1...31).contains(d) else { return nil }
         let cal = AppCalendar.calendar(in: TimeZone(secondsFromGMT: 0) ?? .current)
         guard cal.date(from: DateComponents(year: y, month: m, day: d)) != nil else { return nil }
         self.year = y

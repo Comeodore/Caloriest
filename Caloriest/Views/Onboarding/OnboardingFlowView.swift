@@ -3,25 +3,20 @@ import SwiftUI
 
 struct OnboardingFlowView: View {
 
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let minYearWheelYear: Int = 1940
+
     let uid: String
 
     @Environment(AuthCoordinator.self) private var auth
 
     @State private var draft = OnboardingDraftViewModel()
-
     @State private var router = OnboardingRouter()
-
-    private let profileRepo = ProfileRepository()
-
     @State private var yearWheelOpen: Bool = false
-
     @State private var yearWheelWorkingYear: Int = OnboardingFlowView.defaultBirthYear()
-
     @State private var isSigningOut: Bool = false
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
-    private static let minYearWheelYear: Int = 1940
+    private let profileRepo = ProfileRepository()
 
     private var yearWheelRange: ClosedRange<Int> {
         let currentYear = AppCalendar.shared.component(.year, from: Date())
@@ -180,7 +175,6 @@ extension AnyTransition {
         insertion: .offset(x: 24),
         removal: .identity
     )
-
     static let onbStepBackward: AnyTransition = .asymmetric(
         insertion: .offset(x: -24),
         removal: .identity

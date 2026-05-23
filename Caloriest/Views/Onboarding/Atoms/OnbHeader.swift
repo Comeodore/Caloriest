@@ -3,17 +3,13 @@ import SwiftUI
 
 struct OnbHeader: View {
 
-    let step: Int
-
-    let showsCounter: Bool
-
-    let onBack: () -> Void
-
-    var backDisabled: Bool = false
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
     private static let totalCountedSteps: Int = OnboardingStep.countedStepCount
+
+    let step: Int
+    let showsCounter: Bool
+    let onBack: () -> Void
+    var backDisabled: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,11 +41,6 @@ struct OnbHeader: View {
         .padding(.top, 64)
     }
 
-    private func handleBack() {
-        Self.logger.info("Onb.header backChevron tap step=\(step, privacy: .public)")
-        onBack()
-    }
-
     private var stepCounter: some View {
         HStack(spacing: 0) {
             Text("STEP ")
@@ -62,5 +53,10 @@ struct OnbHeader: View {
         }
         .font(AppFont.stepCounter)
         .tracking(1.32)
+    }
+
+    private func handleBack() {
+        Self.logger.info("Onb.header backChevron tap step=\(step, privacy: .public)")
+        onBack()
     }
 }

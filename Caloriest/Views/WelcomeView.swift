@@ -3,14 +3,13 @@ import SwiftUI
 
 struct WelcomeView: View {
 
+    private static let lifecycleLogger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let authLogger = Logger(subsystem: "com.caloriest.app", category: "Auth")
+
     @Environment(AuthCoordinator.self) private var auth
 
     @State private var phase: WelcomePhase = .idle
     @State private var brandDotTriggered: Bool = false
-
-    private static let lifecycleLogger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
-    private static let authLogger = Logger(subsystem: "com.caloriest.app", category: "Auth")
 
     var body: some View {
         ZStack {

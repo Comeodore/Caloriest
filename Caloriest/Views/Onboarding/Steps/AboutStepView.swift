@@ -3,13 +3,11 @@ import SwiftUI
 
 struct AboutStepView: View {
 
-    let draft: OnboardingDraftViewModel
-
-    let onNext: () -> Void
-
-    let onYearTap: () -> Void
-
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+
+    let draft: OnboardingDraftViewModel
+    let onNext: () -> Void
+    let onYearTap: () -> Void
 
     private var selectedYear: Int? {
         guard let dob = draft.dateOfBirth else { return nil }
@@ -192,7 +190,6 @@ struct AboutStepView: View {
 private struct ChevronDownIcon: View {
 
     let size: CGFloat
-
     let color: Color
 
     var body: some View {

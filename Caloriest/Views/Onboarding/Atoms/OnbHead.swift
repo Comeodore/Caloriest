@@ -3,9 +3,7 @@ import SwiftUI
 struct OnbHead: View {
 
     let title: String
-
     let sub: String?
-
     let subBold: String?
 
     init(title: String, sub: String? = nil, subBold: String? = nil) {

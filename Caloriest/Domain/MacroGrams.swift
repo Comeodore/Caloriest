@@ -1,6 +1,7 @@
 import Foundation
 
-nonisolated struct MacroGrams: Equatable, Sendable {
+nonisolated struct MacroGrams: Equatable {
+
     let protein: Double
     let fat: Double
     let carbs: Double

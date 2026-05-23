@@ -1,15 +1,10 @@
 import SwiftUI
 
 nonisolated enum UsernamePillState: Equatable {
-
     case empty
-
     case short
-
     case invalid
-
     case available
-
     case taken
 }
 
@@ -102,9 +97,7 @@ struct OnbUsernamePill: View {
 private struct OnbUsernamePillPalette {
 
     let foreground: Color
-
     let ring: Color
-
     let label: String
 }
 

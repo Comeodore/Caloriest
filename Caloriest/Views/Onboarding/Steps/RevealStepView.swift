@@ -3,35 +3,32 @@ import SwiftUI
 
 struct RevealStepView: View {
 
+    private struct ReclampInput: Hashable {
+        let goal: Goal?
+        let sex: Sex?
+        let currentKg: Double?
+        let heightCm: Double?
+        let activity: ActivityLevel?
+    }
+
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let floorToastDuration: Double = 2.2
+
     let draft: OnboardingDraftViewModel
-
     let router: OnboardingRouter
-
     let uid: String
-
     let profileRepo: ProfileRepository
-
     let onFinished: () -> Void
 
     @Environment(AuthCoordinator.self) private var auth
 
     @State private var didAppearOnce: Bool = false
-
     @State private var showsFloorToast: Bool = false
-
     @State private var floorToastShownThisVisit: Bool = false
-
     @State private var startTrackingTaps: Int = 0
-
     @State private var retryToastTaps: Int = 0
-
     @State private var isCommitting: Bool = false
-
     @State private var showsRetryToast: Bool = false
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
-
-    private static let floorToastDuration: Double = 2.2
 
     private var goal: Goal? {
         draft.goal
@@ -179,14 +176,6 @@ struct RevealStepView: View {
             )
             maybeShowFloorToast()
         }
-    }
-
-    private struct ReclampInput: Hashable {
-        let goal: Goal?
-        let sex: Sex?
-        let currentKg: Double?
-        let heightCm: Double?
-        let activity: ActivityLevel?
     }
 
     private var reclampInput: ReclampInput {

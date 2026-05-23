@@ -3,15 +3,13 @@ import SwiftUI
 
 struct UsernameStepView: View {
 
-    let draft: OnboardingDraftViewModel
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
+    let draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
     @State private var vm = UsernameViewModel()
-
     @FocusState private var isInputFocused: Bool
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
 
     var body: some View {
         VStack(spacing: 0) {
