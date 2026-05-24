@@ -6,7 +6,7 @@ struct RootView: View {
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
 
     @Environment(AuthCoordinator.self) private var auth
-    @AppStorage("appearance") private var appearance: String = "light"
+    @AppStorage("appearance") private var appearance: String = "system"
 
     var body: some View {
         Group {

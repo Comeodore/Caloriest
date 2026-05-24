@@ -8,6 +8,7 @@ struct AppearanceSegmented: View {
     @Binding var value: String
 
     private let options: [Option] = [
+        Option(value: "system", label: "Automatic"),
         Option(value: "light", label: "Light"),
         Option(value: "dark", label: "Dark")
     ]

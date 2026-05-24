@@ -8,7 +8,7 @@ struct ProfileView: View {
     let uid: String
 
     @Environment(AuthCoordinator.self) private var auth
-    @AppStorage("appearance") private var appearance: String = "light"
+    @AppStorage("appearance") private var appearance: String = "system"
 
     @State private var user: AppUser?
     @State private var phase: SignOutPhase = .idle
