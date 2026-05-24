@@ -1,5 +1,6 @@
 import OSLog
 import SwiftUI
+import UIKit
 
 struct OnboardingFlowView: View {
 
@@ -112,6 +113,7 @@ struct OnboardingFlowView: View {
     }
 
     private func handleNext(from step: OnboardingStep) {
+        dismissKeyboard()
         router.goNext(from: step, goal: draft.goal)
     }
 
@@ -133,7 +135,17 @@ struct OnboardingFlowView: View {
             }
             return
         }
+        dismissKeyboard()
         _ = router.goBack(currentGoal: draft.goal)
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil,
+            from: nil,
+            for: nil
+        )
     }
 
     private func handleYearWheelOpen() {
