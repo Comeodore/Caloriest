@@ -12,7 +12,6 @@ struct ProfileView: View {
 
     @State private var user: AppUser?
     @State private var phase: SignOutPhase = .idle
-    @State private var showSignOutConfirm: Bool = false
     @State private var signOutTapCount: Int = 0
     @State private var deletePhase: DeleteAccountPhase = .idle
     @State private var showDeleteConfirm: Bool = false
@@ -73,19 +72,13 @@ struct ProfileView: View {
 
     private var profileAlerts: ProfileAlertsModifier {
         ProfileAlertsModifier(
-            showSignOutConfirm: $showSignOutConfirm,
             showDeleteConfirm: $showDeleteConfirm,
             phase: $phase,
             deletePhase: $deletePhase,
-            confirmSignOut: confirmSignOut,
-            confirmDeleteAccount: confirmDeleteAccount,
-            logSignOutCancel: {
-                Self.logger.info("[Profile] signOut cancelled by user")
-            },
-            logDeleteCancel: {
-                Self.logger.info("[Profile] deleteAccount cancelled at confirmation")
-            }
-        )
+            confirmDeleteAccount: confirmDeleteAccount
+        ) {
+            Self.logger.info("[Profile] deleteAccount cancelled at confirmation")
+        }
     }
 
     private var largeTitle: some View {
@@ -260,11 +253,6 @@ struct ProfileView: View {
         guard !buttonsDisabled else { return }
         Self.logger.info("[Profile] signOut tap uid=\(uid, privacy: .private)")
         signOutTapCount &+= 1
-        showSignOutConfirm = true
-    }
-
-    private func confirmSignOut() {
-        Self.logger.info("[Profile] signOut confirmed uid=\(uid, privacy: .private)")
         phase = .signingOut
         Task {
             do {
@@ -353,26 +341,15 @@ private struct SignOutRowPressStyle: ButtonStyle {
 
 private struct ProfileAlertsModifier: ViewModifier {
 
-    @Binding var showSignOutConfirm: Bool
     @Binding var showDeleteConfirm: Bool
     @Binding var phase: SignOutPhase
     @Binding var deletePhase: DeleteAccountPhase
 
-    let confirmSignOut: () -> Void
     let confirmDeleteAccount: () -> Void
-    let logSignOutCancel: () -> Void
     let logDeleteCancel: () -> Void
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
-                "Sign out of Caloriest?",
-                isPresented: $showSignOutConfirm,
-                titleVisibility: .visible
-            ) {
-                Button("Sign out", role: .destructive, action: confirmSignOut)
-                Button("Cancel", role: .cancel, action: logSignOutCancel)
-            }
             .alert(
                 "Delete account?",
                 isPresented: $showDeleteConfirm
