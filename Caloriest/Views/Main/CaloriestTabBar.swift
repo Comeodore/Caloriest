@@ -73,9 +73,7 @@ struct CaloriestTabBar: View {
         let isActive = selected == tab
         return Button {
             if selected != tab {
-                withAnimation(AppMotion.ease(duration: Self.colorSwapDuration)) {
-                    selected = tab
-                }
+                selected = tab
             }
         } label: {
             VStack(spacing: Self.labelTopGap) {
@@ -92,6 +90,7 @@ struct CaloriestTabBar: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Self.buttonVerticalPadding)
             .contentShape(Rectangle())
+            .animation(AppMotion.ease(duration: Self.colorSwapDuration), value: isActive)
         }
         .buttonStyle(.plain)
     }

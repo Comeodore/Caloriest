@@ -33,15 +33,13 @@ struct MainTabView: View {
         }
     }
 
+    @ViewBuilder
     private var content: some View {
-        Group {
-            switch selected {
-            case .calories:
-                CaloriesView(uid: uid)
-            case .profile:
-                ProfileView(uid: uid)
-            }
+        switch selected {
+        case .calories:
+            CaloriesView(uid: uid)
+        case .profile:
+            ProfileView(uid: uid)
         }
-        .animation(nil, value: selected)
     }
 }
