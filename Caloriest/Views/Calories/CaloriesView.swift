@@ -35,7 +35,7 @@ struct CaloriesView: View {
                     onPrev: { shiftWeek(by: -1) },
                     onNext: { shiftWeek(by: 1) }
                 )
-                heroPlaceholder
+                HeroCardLoader(uid: uid, day: selectedDay)
                     .id(selectedDay.iso)
                 DiaryMealsView(
                     uid: uid,
@@ -60,16 +60,6 @@ struct CaloriesView: View {
         .onDisappear {
             Self.logger.info("[Diary] CaloriesView.disappear")
         }
-    }
-
-    private var heroPlaceholder: some View {
-        CaloriesCardSurface(padding: 20) {
-            Text("Hero — P16")
-                .font(AppFont.heroRemaining)
-                .foregroundStyle(AppColor.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 168, alignment: .center)
-        }
-        .padding(.horizontal, 16)
     }
 
     private var titleRow: some View {

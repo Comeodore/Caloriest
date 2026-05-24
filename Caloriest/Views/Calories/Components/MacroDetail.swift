@@ -1,0 +1,72 @@
+import SwiftUI
+
+struct MacroDetail: View {
+
+    let label: String
+    let color: Color
+    let consumed: Double?
+    let goalGrams: Double
+
+    private var displayConsumed: String {
+        guard let consumed else { return "—" }
+        return "\(Int(consumed.rounded()))"
+    }
+
+    private var fillFraction: Double {
+        guard let consumed, goalGrams > 0 else { return 0 }
+        return min(max(consumed / goalGrams, 0), 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            dotLabelRow
+            valueRow
+                .padding(.top, 4)
+            progressBar
+                .padding(.top, 7)
+        }
+    }
+
+    private var dotLabelRow: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+            Text(label.uppercased())
+                .font(.system(size: 11, weight: .semibold, design: .default))
+                .kerning(0.4)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+    }
+
+    private var valueRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(displayConsumed)
+                .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
+                .kerning(-0.4)
+                .foregroundStyle(AppColor.textPrimary)
+            Text("of \(Int(goalGrams.rounded())) g")
+                .font(.system(size: 12, weight: .medium, design: .default))
+                .kerning(-0.08)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .lineLimit(1)
+    }
+
+    private var progressBar: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(AppColor.bgTint)
+                Capsule()
+                    .fill(color)
+                    .frame(width: proxy.size.width * fillFraction)
+                    .animation(
+                        AppMotion.overshoot(duration: AppMotion.Duration.macroBarFill),
+                        value: fillFraction
+                    )
+            }
+        }
+        .frame(height: 4)
+    }
+}
