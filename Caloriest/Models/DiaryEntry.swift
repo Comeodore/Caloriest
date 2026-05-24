@@ -53,7 +53,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case .breakfast: "Breakfast"
         case .lunch: "Lunch"
         case .dinner: "Dinner"
-        case .other: "Other"
+        case .other: "Snacks"
         }
     }
 

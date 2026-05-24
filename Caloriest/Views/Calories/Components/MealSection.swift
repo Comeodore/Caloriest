@@ -1,0 +1,179 @@
+import OSLog
+import SwiftUI
+
+struct MealSection: View {
+
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+
+    let meal: Meal
+    let entries: [DiaryEntry]
+    let onAdd: () -> Void
+
+    @State private var open: Bool = true
+    @State private var entriesMeasuredHeight: CGFloat = 0
+
+    private var hasItems: Bool {
+        !entries.isEmpty
+    }
+
+    private var totalKcal: Int {
+        Int(entries.reduce(0.0) { $0 + $1.cachedMacros.kcal }.rounded())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, 4)
+                .padding(.bottom, 8)
+            CaloriesCardSurface(padding: 0) {
+                cardBody
+            }
+        }
+        .padding(.top, 20)
+        .padding(.horizontal, 16)
+        .sensoryFeedback(.impact(weight: .light), trigger: open)
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 0) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(meal.displayName)
+                    .font(.system(size: 22, weight: .bold, design: .default))
+                    .kerning(0.35)
+                    .foregroundStyle(AppColor.textPrimary)
+                if hasItems {
+                    ChevronDownIcon(size: 14, color: AppColor.textSecondary)
+                        .rotationEffect(.degrees(open ? 0 : -90))
+                        .animation(
+                            AppMotion.ease(duration: AppMotion.Duration.chevronRotate),
+                            value: open
+                        )
+                }
+            }
+            Spacer(minLength: 0)
+            kcalTotal
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard hasItems else { return }
+            Self.logger
+                .info("[Diary] MealSection.toggle meal=\(meal.rawValue, privacy: .public) willOpen=\(!open, privacy: .public)")
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                open.toggle()
+            }
+        }
+    }
+
+    private var kcalTotal: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text("\(totalKcal)")
+                .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(AppColor.textPrimary)
+            Text("kcal")
+                .font(.system(size: 12, weight: .medium, design: .default))
+                .foregroundStyle(AppColor.textSecondary)
+        }
+    }
+
+    private var cardBody: some View {
+        VStack(spacing: 0) {
+            topAddRow
+            entriesBody
+        }
+    }
+
+    private var topAddRow: some View {
+        HStack(alignment: .center, spacing: 0) {
+            Text(itemCountOrEmpty)
+                .font(.system(size: 15, weight: .regular, design: .default).monospacedDigit())
+                .foregroundStyle(AppColor.textSecondary)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard hasItems else { return }
+                    Self.logger
+                        .info("[Diary] MealSection.itemCount tap → toggle meal=\(meal.rawValue, privacy: .public)")
+                    withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                        open.toggle()
+                    }
+                }
+            Spacer(minLength: 0)
+            Button {
+                Self.logger
+                    .info("[Diary] MealSection.add tap meal=\(meal.rawValue, privacy: .public)")
+                onAdd()
+            } label: {
+                HStack(spacing: 4) {
+                    PlusCircleIcon(size: 17, color: AppColor.textLink)
+                    Text("Add")
+                        .font(.system(size: 15, weight: .medium, design: .default))
+                        .foregroundStyle(AppColor.textLink)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .overlay(alignment: .bottom) {
+            if hasItems && open {
+                Rectangle()
+                    .fill(AppColor.separator)
+                    .frame(height: 0.5)
+            }
+        }
+    }
+
+    private var itemCountOrEmpty: String {
+        if !hasItems { return "No food logged." }
+        return entries.count == 1 ? "1 item" : "\(entries.count) items"
+    }
+
+    private var entriesBody: some View {
+        let expanded = hasItems && open
+        return entryRows
+            .background(entriesHeightProbe)
+            .opacity(expanded ? 1 : 0)
+            .offset(y: expanded ? 0 : -4)
+            .frame(height: (entriesMeasuredHeight > 0 && expanded) ? entriesMeasuredHeight : 0, alignment: .top)
+            .frame(maxWidth: .infinity)
+            .clipped()
+    }
+
+    private var entryRows: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                MealRow(entry: entry)
+                    .overlay(alignment: .bottom) {
+                        if index < entries.count - 1 {
+                            Rectangle()
+                                .fill(AppColor.separator)
+                                .frame(height: 0.5)
+                        }
+                    }
+            }
+        }
+    }
+
+    private var entriesHeightProbe: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .preference(key: MealSectionEntriesHeightKey.self, value: proxy.size.height)
+        }
+        .onPreferenceChange(MealSectionEntriesHeightKey.self) { value in
+            Task { @MainActor in
+                if value > 0, abs(entriesMeasuredHeight - value) > 0.5 {
+                    entriesMeasuredHeight = value
+                }
+            }
+        }
+    }
+}
+
+private struct MealSectionEntriesHeightKey: PreferenceKey {
+
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
