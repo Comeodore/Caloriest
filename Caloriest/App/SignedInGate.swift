@@ -7,6 +7,7 @@ struct SignedInGate: View {
 
     let uid: String
 
+    @Environment(AuthCoordinator.self) private var auth
     @State private var profileComplete: Bool?
 
     var body: some View {
@@ -26,6 +27,10 @@ struct SignedInGate: View {
             Self.logger.info("[App] SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
             let repo = ProfileRepository()
             for await user in repo.observeUser(uid: uid) {
+                guard !auth.isDeletingAccount else {
+                    Self.logger.debug("[App] SignedInGate.consume suppressed (deleteAccount in flight) uid=\(uid, privacy: .private)")
+                    continue
+                }
                 let next = user?.profileComplete ?? false
                 if profileComplete != next {
                     Self.logger.info("[App] SignedInGate.consume uid=\(uid, privacy: .private) profileComplete=\(next, privacy: .public)")

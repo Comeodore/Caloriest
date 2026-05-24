@@ -26,6 +26,7 @@ final nonisolated class AuthCoordinator {
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Auth")
 
     private(set) var state: AuthState
+    private(set) var isDeletingAccount: Bool = false
 
     init() {
         Self.logger.info("[Auth] AuthCoordinator.init")
@@ -124,6 +125,8 @@ final nonisolated class AuthCoordinator {
 
     func deleteAccount() async throws {
         Self.logger.info("[Auth] deleteAccount start")
+        isDeletingAccount = true
+        defer { isDeletingAccount = false }
 
         guard let user = Auth.auth().currentUser else {
             Self.logger.error("[Auth] deleteAccount no currentUser")
