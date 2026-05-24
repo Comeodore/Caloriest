@@ -4,6 +4,8 @@ struct AppearanceSegmented: View {
 
     private static let height: CGFloat = 32
     private static let innerPadding: CGFloat = 2
+    private static let dividerHeight: CGFloat = 18
+    private static let dividerWidth: CGFloat = 1
 
     @Binding var value: String
 
@@ -20,6 +22,8 @@ struct AppearanceSegmented: View {
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: Radius.segmentedOuter, style: .continuous)
                     .fill(AppColor.bgTint)
+
+                dividers(segmentWidth: segmentWidth, trackHeight: proxy.size.height)
 
                 thumb(width: segmentWidth)
                     .offset(x: Self.innerPadding + segmentWidth * CGFloat(selectedIndex))
@@ -52,6 +56,27 @@ struct AppearanceSegmented: View {
 
     private var selectedIndex: Int {
         options.firstIndex { $0.value == value } ?? 0
+    }
+
+    private func dividers(segmentWidth: CGFloat, trackHeight: CGFloat) -> some View {
+        ForEach(0..<(options.count - 1), id: \.self) { gap in
+            divider(gap: gap, segmentWidth: segmentWidth, trackHeight: trackHeight)
+        }
+    }
+
+    private func divider(gap: Int, segmentWidth: CGFloat, trackHeight: CGFloat) -> some View {
+        let boundaryX = Self.innerPadding + segmentWidth * CGFloat(gap + 1)
+        let neighbourSelected = selectedIndex == gap || selectedIndex == gap + 1
+        return Capsule(style: .continuous)
+            .fill(AppColor.separator)
+            .frame(width: Self.dividerWidth, height: Self.dividerHeight)
+            .opacity(neighbourSelected ? 0 : 0.9)
+            .position(x: boundaryX, y: trackHeight / 2)
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
+                value: selectedIndex
+            )
+            .allowsHitTesting(false)
     }
 
     private func thumb(width: CGFloat) -> some View {
