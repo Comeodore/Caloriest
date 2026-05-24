@@ -41,7 +41,6 @@ struct OnboardingFlowView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             .ignoresSafeArea(edges: .top)
-            .ignoresSafeArea(.keyboard, edges: .bottom)
 
             if yearWheelOpen {
                 OnbYearWheel(
@@ -53,7 +52,6 @@ struct OnboardingFlowView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(nil, value: yearWheelOpen)
         .onAppear { Self.logger.info("[Onb] OnboardingFlow.appear uid=\(uid, privacy: .private)") }
         .onDisappear { Self.logger.info("[Onb] OnboardingFlow.disappear") }
