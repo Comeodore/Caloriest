@@ -168,7 +168,7 @@ struct ProfileView: View {
     private var deleteAccountGroup: some View {
         glassCard(padding: 0, radius: Radius.listGroupCard) {
             Button(action: handleDeleteAccountTap) {
-                Text(deletePhase == .deleting ? "Deleting…" : "Delete account")
+                Text("Delete account")
                     .font(.system(size: 17, weight: .semibold, design: .default))
                     .kerning(-0.43)
                     .foregroundStyle(AppColor.destructive)

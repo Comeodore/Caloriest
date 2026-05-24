@@ -7,6 +7,7 @@ struct MainTabView: View {
 
     let uid: String
 
+    @Environment(AuthCoordinator.self) private var auth
     @State private var selected: MainTab = .calories
 
     var body: some View {
@@ -21,7 +22,13 @@ struct MainTabView: View {
                         .padding(.horizontal, 12)
                         .padding(.bottom, 4)
                 }
+
+            if auth.isDeletingAccount {
+                deletingOverlay
+                    .transition(.opacity)
+            }
         }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: auth.isDeletingAccount)
         .onAppear {
             Self.logger.info("[App] MainTab.appear uid=\(uid, privacy: .private)")
         }
@@ -41,5 +48,25 @@ struct MainTabView: View {
         case .profile:
             ProfileView(uid: uid)
         }
+    }
+
+    private var deletingOverlay: some View {
+        ZStack {
+            Rectangle()
+                .fill(.thinMaterial)
+                .ignoresSafeArea()
+
+            VStack(spacing: 14) {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(AppColor.textPrimary)
+                Text("Deleting account…")
+                    .font(AppFont.subhead)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Deleting account"))
     }
 }
