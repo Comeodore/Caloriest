@@ -10,7 +10,7 @@ struct HeroCard: View {
     let goalKcal: Int
     let goalMacros: MacroGrams
 
-    @AppStorage("diary.macroExpanded") private var expanded: Bool = false
+    @State private var expanded: Bool = false
     @State private var macroSectionMeasuredHeight: CGFloat = 0
 
     private var remainingKcal: Int {
@@ -110,7 +110,6 @@ struct HeroCard: View {
                     .foregroundStyle(AppColor.textPrimary)
                     .contentTransition(.numericText())
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                 Text("kcal")
                     .font(.system(size: 16, weight: .medium, design: .default))
                     .kerning(-0.43)
@@ -122,22 +121,32 @@ struct HeroCard: View {
                 .foregroundStyle(AppColor.textSecondary)
                 .padding(.top, 6)
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var macroDisclosure: some View {
-        macroSection
-            .background(macroSectionHeightProbe)
-            .opacity(expanded ? 1 : 0)
-            .offset(y: expanded ? 0 : -4)
-            .frame(
-                height: (macroSectionMeasuredHeight > 0 && expanded) ? macroSectionMeasuredHeight : 0,
-                alignment: .top
-            )
-            .frame(maxWidth: .infinity)
-            .clipped()
+        ZStack(alignment: .top) {
+            macroSection
+                .fixedSize(horizontal: false, vertical: true)
+                .background(macroSectionHeightProbe)
+                .hidden()
+                .accessibilityHidden(true)
+            macroSection
+                .opacity(expanded ? 1 : 0)
+                .offset(y: expanded ? 0 : -4)
+                .accessibilityHidden(!expanded)
+        }
+        .frame(
+            height: expanded ? macroSectionMeasuredHeight : 0,
+            alignment: .top
+        )
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .animation(
+            AppMotion.ease(duration: AppMotion.Duration.disclosureGrid),
+            value: expanded
+        )
     }
 
     private var macroSection: some View {
