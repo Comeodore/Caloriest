@@ -43,8 +43,9 @@ struct CaloriesView: View {
                     onAddToMeal: handleAddTap
                 )
             }
-            .padding(.bottom, 140)
+            .padding(.bottom, 46)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .sensoryFeedback(.impact(weight: .light), trigger: titleTapCount)
         .sensoryFeedback(.impact(weight: .medium), trigger: addTapCount)
