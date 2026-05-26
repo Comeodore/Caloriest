@@ -36,13 +36,11 @@ struct CaloriesView: View {
                     onNext: { shiftWeek(by: 1) }
                 )
                 HeroCardLoader(uid: uid, day: selectedDay)
-                    .id(selectedDay.iso)
                 DiaryMealsView(
                     uid: uid,
                     day: selectedDay,
                     onAddToMeal: handleAddTap
                 )
-                .id(selectedDay.iso)
             }
             .padding(.bottom, 140)
         }

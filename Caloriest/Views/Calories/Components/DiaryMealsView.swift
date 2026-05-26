@@ -16,11 +16,15 @@ struct DiaryMealsView: View {
         self.onAddToMeal = onAddToMeal
         self._entries = FirestoreQuery(
             collectionPath: "users/\(uid)/diary",
-            predicates: [
-                .whereField("day", isEqualTo: day.iso),
-                .order(by: "createdAt", descending: false)
-            ]
+            predicates: Self.predicates(for: day)
         )
+    }
+
+    private static func predicates(for day: CalendarDay) -> [QueryPredicate] {
+        [
+            .whereField("day", isEqualTo: day.iso),
+            .order(by: "createdAt", descending: false)
+        ]
     }
 
     var body: some View {
@@ -36,6 +40,11 @@ struct DiaryMealsView: View {
         }
         .onAppear {
             Self.logger.info("[Diary] DiaryMealsView.appear day=\(day.iso, privacy: .public)")
+        }
+        .onChange(of: day) { _, newDay in
+            Self.logger
+                .info("[Diary] DiaryMealsView.day change → \(newDay.iso, privacy: .public)")
+            $entries.predicates = Self.predicates(for: newDay)
         }
         .onChange(of: entries.count) { _, newCount in
             Self.logger
