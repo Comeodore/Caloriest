@@ -66,6 +66,7 @@ struct MacroDetail: View {
                     )
             }
         }
-        .frame(height: 3)
+        .frame(height: 4)
+        .padding(.horizontal, 6)
     }
 }
