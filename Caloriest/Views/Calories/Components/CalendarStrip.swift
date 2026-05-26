@@ -16,19 +16,30 @@ struct CalendarStrip: View {
     @State private var measuredHeight: CGFloat = 0
 
     var body: some View {
-        inner
-            .background(heightProbe)
-            .opacity(isOpen ? 1 : 0)
-            .offset(y: isOpen ? 0 : -6)
-            .frame(height: (measuredHeight > 0 && isOpen) ? measuredHeight : 0, alignment: .top)
-            .frame(maxWidth: .infinity)
-            .clipped()
-            .onAppear {
-                Self.logger.info("[Diary] CalendarStrip.appear isOpen=\(isOpen, privacy: .public)")
-            }
-            .onChange(of: isOpen) { _, newValue in
-                Self.logger.info("[Diary] CalendarStrip.toggle isOpen=\(newValue, privacy: .public)")
-            }
+        ZStack(alignment: .top) {
+            inner
+                .fixedSize(horizontal: false, vertical: true)
+                .background(heightProbe)
+                .hidden()
+                .accessibilityHidden(true)
+            inner
+                .opacity(isOpen ? 1 : 0)
+                .offset(y: isOpen ? 0 : -6)
+                .accessibilityHidden(!isOpen)
+        }
+        .frame(height: isOpen ? measuredHeight : 0, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .animation(
+            AppMotion.ease(duration: AppMotion.Duration.disclosureGrid),
+            value: isOpen
+        )
+        .onAppear {
+            Self.logger.info("[Diary] CalendarStrip.appear isOpen=\(isOpen, privacy: .public)")
+        }
+        .onChange(of: isOpen) { _, newValue in
+            Self.logger.info("[Diary] CalendarStrip.toggle isOpen=\(newValue, privacy: .public)")
+        }
     }
 
     private var inner: some View {
