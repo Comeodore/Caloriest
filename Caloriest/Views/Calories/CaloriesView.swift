@@ -43,7 +43,7 @@ struct CaloriesView: View {
                     onAddToMeal: handleAddTap
                 )
             }
-            .padding(.bottom, 46)
+            .padding(.bottom, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
