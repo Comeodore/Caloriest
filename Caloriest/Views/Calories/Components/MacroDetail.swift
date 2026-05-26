@@ -61,12 +61,12 @@ struct MacroDetail: View {
                     .fill(color)
                     .frame(width: proxy.size.width * fillFraction)
                     .animation(
-                        AppMotion.overshoot(duration: AppMotion.Duration.macroBarFill),
+                        AppMotion.ease(duration: AppMotion.Duration.macroBarFill),
                         value: fillFraction
                     )
             }
         }
         .frame(height: 4)
-        .padding(.horizontal, 6)
+        .padding(.trailing, 12)
     }
 }
