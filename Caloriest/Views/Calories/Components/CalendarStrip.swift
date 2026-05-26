@@ -23,6 +23,7 @@ struct CalendarStrip: View {
                 .hidden()
                 .accessibilityHidden(true)
             inner
+                .compositingGroup()
                 .opacity(isOpen ? 1 : 0)
                 .offset(y: isOpen ? 0 : -6)
                 .accessibilityHidden(!isOpen)
