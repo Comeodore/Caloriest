@@ -7,17 +7,27 @@ struct MealSection: View {
 
     let meal: Meal
     let entries: [DiaryEntry]
+    let uid: String
     let onAdd: () -> Void
+
+    @Environment(DiaryDeletionCoordinator.self) private var coordinator
 
     @State private var open: Bool = true
     @State private var entriesMeasuredHeight: CGFloat = 0
 
+    private var visibleEntries: [DiaryEntry] {
+        entries.filter { entry in
+            guard let id = entry.id else { return true }
+            return coordinator.pending[id] == nil
+        }
+    }
+
     private var hasItems: Bool {
-        !entries.isEmpty
+        !visibleEntries.isEmpty
     }
 
     private var totalKcal: Int {
-        Int(entries.reduce(0.0) { $0 + $1.cachedMacros.kcal }.rounded())
+        Int(visibleEntries.reduce(0.0) { $0 + $1.cachedMacros.kcal }.rounded())
     }
 
     var body: some View {
@@ -125,7 +135,7 @@ struct MealSection: View {
 
     private var itemCountOrEmpty: String {
         if !hasItems { return "No food logged." }
-        return entries.count == 1 ? "1 item" : "\(entries.count) items"
+        return visibleEntries.count == 1 ? "1 item" : "\(visibleEntries.count) items"
     }
 
     private var entriesBody: some View {
@@ -141,10 +151,10 @@ struct MealSection: View {
 
     private var entryRows: some View {
         VStack(spacing: 0) {
-            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                MealRow(entry: entry)
+            ForEach(Array(visibleEntries.enumerated()), id: \.element.id) { index, entry in
+                MealRow(entry: entry, uid: uid)
                     .overlay(alignment: .bottom) {
-                        if index < entries.count - 1 {
+                        if index < visibleEntries.count - 1 {
                             Rectangle()
                                 .fill(AppColor.separator)
                                 .frame(height: 0.5)

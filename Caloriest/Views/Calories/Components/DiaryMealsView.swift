@@ -6,12 +6,14 @@ struct DiaryMealsView: View {
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
 
+    let uid: String
     let day: CalendarDay
     let onAddToMeal: (Meal) -> Void
 
     @FirestoreQuery private var entries: [DiaryEntry]
 
     init(uid: String, day: CalendarDay, onAddToMeal: @escaping (Meal) -> Void) {
+        self.uid = uid
         self.day = day
         self.onAddToMeal = onAddToMeal
         self._entries = FirestoreQuery(
@@ -32,7 +34,8 @@ struct DiaryMealsView: View {
             ForEach(orderedMeals) { meal in
                 MealSection(
                     meal: meal,
-                    entries: entries(for: meal)
+                    entries: entries(for: meal),
+                    uid: uid
                 ) {
                     onAddToMeal(meal)
                 }

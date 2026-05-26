@@ -13,6 +13,7 @@
 		409D79C52FB76BFC00BF7BFB /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A4 /* FirebaseAppCheck */; };
 		409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A5 /* GoogleSignIn */; };
 		409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A6 /* GoogleSignInSwift */; };
+		40A35CBF2FC64570008956DC /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CBE2FC64570008956DC /* Alamofire */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -62,6 +63,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */,
+				40A35CBF2FC64570008956DC /* Alamofire in Frameworks */,
 				409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */,
 				409D79C52FB76BFC00BF7BFB /* FirebaseAppCheck in Frameworks */,
 				409D79C42FB76BFC00BF7BFB /* FirebaseStorage in Frameworks */,
@@ -124,6 +126,7 @@
 				A1B7660001000000000000A4 /* FirebaseAppCheck */,
 				A1B7660001000000000000A5 /* GoogleSignIn */,
 				A1B7660001000000000000A6 /* GoogleSignInSwift */,
+				40A35CBE2FC64570008956DC /* Alamofire */,
 			);
 			productName = Caloriest;
 			productReference = 40FAB8CA2FB6883B0073CB77 /* Caloriest.app */;
@@ -181,6 +184,7 @@
 			packageReferences = (
 				A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 40FAB8CB2FB6883B0073CB77 /* Products */;
@@ -502,6 +506,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Alamofire/Alamofire";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 5.12.0;
+			};
+		};
 		A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
@@ -521,6 +533,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		40A35CBE2FC64570008956DC /* Alamofire */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */;
+			productName = Alamofire;
+		};
 		A1B7660001000000000000A1 /* FirebaseAuth */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

@@ -67,7 +67,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-nonisolated struct CachedMacros: Codable, Equatable {
+nonisolated struct CachedMacros: Codable, Hashable {
 
     static let zero = CachedMacros(kcal: 0, p: 0, f: 0, c: 0)
 

@@ -9,6 +9,7 @@ struct SignedInGate: View {
 
     @Environment(AuthCoordinator.self) private var auth
     @State private var profileComplete: Bool?
+    @State private var diaryDeletionCoordinator = DiaryDeletionCoordinator()
 
     var body: some View {
         Group {
@@ -21,6 +22,7 @@ struct SignedInGate: View {
                 SignedInGatePlaceholder()
             }
         }
+        .environment(diaryDeletionCoordinator)
         .transition(.opacity)
         .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: profileComplete)
         .task(id: uid) {

@@ -47,11 +47,15 @@ struct CaloriesView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
+        .overlay(alignment: .bottom) {
+            UndoToastOverlay()
+                .padding(.bottom, 12)
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: titleTapCount)
         .sensoryFeedback(.impact(weight: .medium), trigger: addTapCount)
         .sheet(item: $addingMeal) { meal in
-            placeholderSheet(for: meal)
-                .presentationDetents([.medium])
+            AddFoodSheet(meal: meal, uid: uid)
+                .presentationDetents([.medium, .large])
         }
         .onAppear {
             Self.logger
@@ -226,19 +230,6 @@ struct CaloriesView: View {
             .info("[Diary] CaloriesView.addTap meal=\(meal.rawValue, privacy: .public) day=\(selectedDay.iso, privacy: .public)")
         addTapCount &+= 1
         addingMeal = meal
-    }
-
-    private func placeholderSheet(for meal: Meal) -> some View {
-        VStack(spacing: 12) {
-            Text("Add to \(meal.displayName)")
-                .font(AppFont.title2)
-                .foregroundStyle(AppColor.textPrimary)
-            Text("AddFoodSheet placeholder — wired in P18.")
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColor.bgBase)
     }
 
     private static func mondayWeek(containing day: CalendarDay) -> [CalendarDay] {
