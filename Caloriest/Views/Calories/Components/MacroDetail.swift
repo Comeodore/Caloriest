@@ -8,8 +8,7 @@ struct MacroDetail: View {
     let goalGrams: Double
 
     private var displayConsumed: String {
-        guard let consumed else { return "—" }
-        return "\(Int(consumed.rounded()))"
+        "\(Int((consumed ?? 0).rounded()))"
     }
 
     private var fillFraction: Double {
@@ -67,6 +66,6 @@ struct MacroDetail: View {
                     )
             }
         }
-        .frame(height: 4)
+        .frame(height: 3)
     }
 }
