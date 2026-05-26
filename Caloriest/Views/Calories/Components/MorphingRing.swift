@@ -56,7 +56,7 @@ struct MorphingRing: View {
             value: ringSpec
         )
         .animation(
-            AppMotion.overshoot(duration: AppMotion.Duration.ringDashoffset),
+            AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
             value: fillFractions
         )
         .animation(
