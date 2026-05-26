@@ -91,10 +91,11 @@ struct WeekNav: View {
                     .id(animationKey)
                     .transition(stripTransition)
             }
-            .animation(
-                AppMotion.standard(duration: AppMotion.Duration.weekStripSlide),
-                value: animationKey
-            )
+            .transaction(value: animationKey) { txn in
+                if !txn.disablesAnimations {
+                    txn.animation = AppMotion.standard(duration: AppMotion.Duration.weekStripSlide)
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .clipped()

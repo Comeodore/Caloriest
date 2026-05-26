@@ -83,6 +83,7 @@ struct CaloriesView: View {
                     .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .contentTransition(.opacity)
                 chevronCircle
             }
             .contentShape(Rectangle())
@@ -208,9 +209,13 @@ struct CaloriesView: View {
             .info(
                 "[Diary] CaloriesView.jumpToToday selectedDay=\(selectedDay.iso, privacy: .public) → \(target.iso, privacy: .public) wasOpen=\(calendarOpen, privacy: .public)"
             )
+        var snapTxn = Transaction()
+        snapTxn.disablesAnimations = true
+        withTransaction(snapTxn) {
+            weekAnchor = target
+        }
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
             selectedDay = target
-            weekAnchor = target
             calendarOpen = false
         }
     }
