@@ -241,7 +241,8 @@ struct ProfileView: View {
     }
 
     private var usernameHandle: String {
-        if let raw = user?.username?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+        let raw = user?.username.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !raw.isEmpty {
             return "@\(raw)"
         }
         return "@you"

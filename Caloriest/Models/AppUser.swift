@@ -14,7 +14,7 @@ struct AppUser: Codable, Identifiable, Equatable {
     }
 
     @DocumentID var id: String?
-    var username: String?
+    var username: String
     var displayName: String?
     var shareLibrary: Bool = false
     var profileComplete: Bool = false
@@ -23,7 +23,7 @@ struct AppUser: Codable, Identifiable, Equatable {
 
     init(
         id: String? = nil,
-        username: String? = nil,
+        username: String = "",
         displayName: String? = nil,
         shareLibrary: Bool = false,
         profileComplete: Bool = false,
@@ -42,7 +42,7 @@ struct AppUser: Codable, Identifiable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self._id = try container.decode(DocumentID<String>.self, forKey: .id)
-        self.username = try container.decodeIfPresent(String.self, forKey: .username)
+        self.username = try container.decodeIfPresent(String.self, forKey: .username) ?? ""
         self.displayName = try container.decodeIfPresent(String.self, forKey: .displayName)
         self.shareLibrary = try container.decodeIfPresent(Bool.self, forKey: .shareLibrary) ?? false
         self.profileComplete = try container.decodeIfPresent(Bool.self, forKey: .profileComplete) ?? false
