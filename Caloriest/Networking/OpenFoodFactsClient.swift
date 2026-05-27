@@ -48,12 +48,17 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
         config.timeoutIntervalForRequest = 15
         config.waitsForConnectivity = true
 
-        session = Session(
+        let session = Session(
             configuration: config,
             interceptor: OFFInterceptor(),
             eventMonitors: [OFFEventMonitor()]
         )
-        throttle = SearchThrottle(limit: 10, window: 60)
+        self.init(session: session, throttle: SearchThrottle(limit: 10, window: 60))
+    }
+
+    init(session: Session, throttle: SearchThrottle) {
+        self.session = session
+        self.throttle = throttle
     }
 
     func product(barcode: String) async throws -> OFFProductResponse {
