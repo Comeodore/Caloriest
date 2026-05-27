@@ -42,30 +42,16 @@ Open this doc at the start of any "cover X with UI tests" session. It states wha
   - 2 sample page objects: `WelcomeScreen`, `CaloriesTabScreen`.
   - 2 sample smoke tests: `AppLaunchSmokeTests.test_welcome_isDisplayed_onCleanLaunch` (mock-signed-out cold launch), `CaloriesTabSmokeTests.test_caloriesTab_isDisplayed_whenMockSignedIn` (mock-signed-in + skip-onboarding lands on Calories).
 
-### Up next
+- [x] **Batch 1 — Onboarding page objects + smokes (8 screens).** ~7 tests across 8 new page-object files + 1 shared helper.
+  - Commit: `8ff35eb test(ui): Batch 1 onboarding page objects + smokes (7 tests)`.
+  - 8 new page objects under `CaloriestUITests/Screens/Onboarding/` — `OnboardingHeader`, `UsernameScreen`, `AboutScreen`, `BodyScreen`, `ActivityScreen`, `GoalScreen`, `PaceScreen`, `RevealScreen`. `WelcomeScreen.tapContinue()` retyped from `-> Self` to `-> UsernameScreen` to match the page-object-returns-next-page-object navigation pattern.
+  - 7 `_smokeReachable` smokes in `CaloriestUITests/Tests/Smoke/OnboardingSmokeTests.swift` covering Username → Reveal. Welcome smoke stays in the extant `AppLaunchSmokeTests` per Batch 0.
+  - **Approach taken — (A) ride-forward smokes** from Username via `--mock-signed-in + CALORIEST_MOCK_PROFILE_COMPLETE=false`. `--seed-onboarding-step` deferred to the hardening track; revisit when Batch 2 flow tests land.
+  - **Test-mode wiring added:** `--mock-username-available` (CaloriestShared + UITestEnvironment getter + branch inside `UsernameViewModel.scheduleAvailabilityCheck` placed AFTER `recompute()` so empty/invalid/short/reserved precursor gates still apply). Collapses the 380 ms debounce + Firestore roundtrip to a deterministic `.available` pill.
+  - **Production-side a11y touched:** `AccessibilityID.Onboarding.About.yearWheelDoneButton` added to the catalog; matching `.accessibilityIdentifier(...)` modifier on `OnbYearWheel`'s Done button (leaf Button — no `.accessibilityElement(children: .contain)` needed).
+  - **code-reviewer verdict:** APPROVE — no blockers, no majors. Two minors (rename `ActivityScreen.continueIsHittable` → `continueIsEnabled` for accuracy since predicate polls `isEnabled`; deterministic seed for `enterUsername(...)` instead of `Int.random`). Two nits (out-of-scope `OnbHeader` progress-strip cascade hardening; defensive `Wait.longTimeout` on `waitForPillAvailable` could drop to `Wait.defaultTimeout`).
 
-- [ ] **Batch 1 — Onboarding page objects + smokes (8 screens).** ~10 tests across 8 new page-object files.
-  - **Screens covered:** Welcome (extend existing), Username, About, Body, Activity, Goal, Pace, Reveal. Plus `OnboardingHeader` helper for the back button + progress strip used across all counted steps.
-  - **Files to create:**
-    - `CaloriestUITests/Screens/Onboarding/OnboardingHeader.swift` — shared helper (back button, progress strip).
-    - `CaloriestUITests/Screens/Onboarding/UsernameScreen.swift`, `AboutScreen.swift`, `BodyScreen.swift`, `ActivityScreen.swift`, `GoalScreen.swift`, `PaceScreen.swift`, `RevealScreen.swift`.
-    - `CaloriestUITests/Tests/Smoke/OnboardingSmokeTests.swift` — one `_smokeReachable` test per screen (8 tests).
-    - Optional follow-up: `OnboardingNavigationSmokeTests.swift` — back-chevron returns to previous step, progress strip advances on Continue (2 tests).
-  - **Spec sources:**
-    - CLAUDE.md §5.1 (cold launch), §5.2 (sign-in flow), §5.3 (8-screen table with field validation), §5.4 (Reveal atomic commit).
-    - `docs/design_handoff/source/screens/OnboardingScreen.jsx` for what each screen renders.
-    - `.claude/skills/caloriest-onboarding-flow` for the deferred-commit invariant.
-  - **Prerequisite — test-mode branches to add.** UI tests today can only land on Welcome (mock-signed-out) or Calories (mock-signed-in + skip-onboarding). To land DIRECTLY on a mid-onboarding screen (`UsernameScreen` smoke test), add a `--seed-onboarding-step=<step>` launch arg + matching `OnboardingDraftViewModel` seed branch (deferred-commit so no Firestore write). If the smoke can ride the full flow from Welcome → tap Continue → UsernameScreen (slower but production-equivalent), skip this prereq.
-  - **What to assert per smoke (`_smokeReachable`):**
-    - Welcome: continue button is hittable. (extant — keep.)
-    - Username: text field + Continue button + progress strip "1/6" visible.
-    - About: sex segmented (3 buttons) + year wheel + Continue visible.
-    - Body: height field + weight field + Continue visible.
-    - Activity: 5 radio rows visible, Continue disabled until selection per §5.3.
-    - Goal: 3 cards visible.
-    - Pace: target-weight field + slider + Continue visible.
-    - Reveal: kcal hero + formula chip + macro row + Start button visible.
-  - **Watch for:** SwiftUI a11y cascade — every container carrying an `.accessibilityIdentifier(...)` must precede it with `.accessibilityElement(children: .contain)`. Per skill §2.3 + the May-2026 build lesson. The catalog already declares the identifiers; production-side modifier coverage may be partial.
+### Up next
 
 - [ ] **Batch 2 — Onboarding end-to-end flow tests.** ~3-4 tests across 1-2 flow files.
   - **Files to create:** `CaloriestUITests/Tests/Flows/OnboardingFlowTests.swift`.
@@ -157,7 +143,13 @@ Open this doc at the start of any "cover X with UI tests" session. It states wha
 
 ## Cross-batch lessons (append after each batch)
 
-*(Empty until Batch 1 lands.)*
+**Batch 1 — Onboarding page objects + smokes (`8ff35eb`).**
+
+- **Ride-forward smokes are tractable for an 8-screen flow.** 8 page objects + 7 smokes landed in one commit at +536 LOC with no `--seed-onboarding-step` plumbing. The escape-hatch path in the Batch 1 prereq held up — `--seed-onboarding-step` stays parked. Re-evaluate when Batch 2 flow tests land or when a smoke crosses ~30s individual runtime.
+- **Pattern for "external dependency gates a smoke" — collapse the dependency in-place, gated under `UITestEnvironment.isRunningUITests`, placed AFTER the existing validation precursor gates.** `--mock-username-available` short-circuits the 380 ms debounce + Firestore roundtrip inside `UsernameViewModel.scheduleAvailabilityCheck` so the `recompute()` empty/invalid/short/reserved gates still fire correctly. The branch is short, deterministic, and doesn't duplicate production logic. Use this shape for `--mock-off-response` (Batch 4) and `--seed-diary-fixture` (Batch 3).
+- **Naming hygiene for `Wait`-predicate-driven getters:** when a getter polls `isEnabled` (because a custom `ButtonStyle` like `OnbCtaButtonStyle` masks `isHittable` under `.disabled(true)`), name it `…IsEnabled`, not `…IsHittable`. Surfaced as MINOR #1 on `ActivityScreen.continueIsHittable` — left as-is in Batch 1 for symmetry with sibling screens; if the pattern repeats in Batch 4/5, do a single rename pass across the catalog.
+- **`OnbHeader` progress-strip cascade hardening pending.** The pre-existing `HStack` on [OnbHeader.swift](Caloriest/Views/Onboarding/Atoms/OnbHeader.swift) carrying `AccessibilityID.Onboarding.Header.progressStrip` lacks `.accessibilityElement(children: .contain)`. Not biting today (no descendant has an id), but exactly the shape §2.3 warns against. Pick up in a future hardening commit or whenever a per-dot identifier is added.
+- **Catalog gaps surface as you go.** Only one new identifier (`yearWheelDoneButton`) was needed for Batch 1 despite touching 8 screens — Batch 0's pre-seeded catalog covered the rest. Future batches: still grep `AccessibilityID.<TargetScreen>` before writing each page object to catch the gap early; an inline ZStack-modal sub-element is the most common miss.
 
 ## Cross-references
 
