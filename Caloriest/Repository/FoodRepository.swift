@@ -13,6 +13,20 @@ struct FoodRepository {
         self.db = db
     }
 
+    nonisolated static func assembleQuickAddInputs(
+        food: Food,
+        foodId: String,
+        diaryEntry: DiaryEntry,
+        diaryId: String
+    ) -> (food: Food, diaryEntry: DiaryEntry) {
+        var foodCopy = food
+        foodCopy.id = foodId
+        var diaryCopy = diaryEntry
+        diaryCopy.id = diaryId
+        diaryCopy.foodId = "foods/\(foodId)"
+        return (foodCopy, diaryCopy)
+    }
+
     func quickAdd(
         uid: String,
         food: Food,
@@ -20,15 +34,15 @@ struct FoodRepository {
     ) async throws {
         let foodRef = db.collection("users").document(uid)
             .collection("foods").document()
-        var foodCopy = food
-        foodCopy.id = foodRef.documentID
-
         let diaryRef = db.collection("users").document(uid)
             .collection("diary").document()
-        var diaryCopy = diaryEntry
-        diaryCopy.id = diaryRef.documentID
 
-        diaryCopy.foodId = "foods/\(foodRef.documentID)"
+        let (foodCopy, diaryCopy) = Self.assembleQuickAddInputs(
+            food: food,
+            foodId: foodRef.documentID,
+            diaryEntry: diaryEntry,
+            diaryId: diaryRef.documentID
+        )
 
         Self.logger
             .info(
@@ -122,14 +136,15 @@ struct FoodRepository {
     ) async throws -> (foodId: String, entryId: String) {
         let foodRef = db.collection("users").document(uid)
             .collection("foods").document()
-        var foodCopy = food
-        foodCopy.id = foodRef.documentID
-
         let diaryRef = db.collection("users").document(uid)
             .collection("diary").document()
-        var diaryCopy = diaryEntry
-        diaryCopy.id = diaryRef.documentID
-        diaryCopy.foodId = "foods/\(foodRef.documentID)"
+
+        let (foodCopy, diaryCopy) = Self.assembleQuickAddInputs(
+            food: food,
+            foodId: foodRef.documentID,
+            diaryEntry: diaryEntry,
+            diaryId: diaryRef.documentID
+        )
 
         Self.logger
             .info(
