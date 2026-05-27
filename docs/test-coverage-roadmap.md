@@ -66,14 +66,11 @@ Living doc for the spec-first XCTest coverage effort. **Each batch lands in its 
   - Infrastructure: `CaloriestTests/Helpers/Mocks/MockDiaryRepository.swift` — `final nonisolated class` conforming to `DiaryRepositoryProtocol` (handler closure + call-count + last-args, matching the Batch-3 mock taxonomy in skill §5.2).
   - **Note on AuthCoordinator coverage:** the test-mode branches are testable directly via the injected `AuthEnvironment`. The production-mode branches (`Auth.auth().currentUser` reads, `signInWithGoogle` Google-OAuth flow, `signOut` Firestore terminate / clearPersistence sequence, `deleteAccount` Auth.user.delete + ProfileRepository.purgeUserData) require either a real Firebase Auth emulator or a deeper Firebase-Auth seam. Those land in a future integration-test target (currently out of scope per CLAUDE.md §12.4). The unit-test contract per §12.3 is "happy path + one boundary" — UI-test-mode branches satisfy that for the state-machine surface.
 
-- [ ] **Batch 6 — Repository (light, protocol-seam only).** ~10 tests across 4 files.
-  - **Files:** `Caloriest/Repository/DiaryRepository.swift`, `FoodRepository.swift`, `ProfileRepository.swift`, `UsernameRepository.swift`.
-  - **Spec sources:** CLAUDE.md §6 (data model), §7.2.6 (FoodRepository surface, `materializeAndLog` WriteBatch primitive), §5.4 (Reveal atomic commit).
-  - **Scope:** Repositories are thin Firestore wrappers per CLAUDE.md §4. Most of the logic is the Firestore call itself, which we DON'T unit-test (no emulator at this tier). Test only the pure logic:
-    - Query builders (`ownLibraryQuery`, `recentsQuery`, `favoritesQuery`) — assert the returned `Query` has the correct path / order / where clauses by inspecting `Query.description` or equivalent.
-    - Argument shaping pre-WriteBatch in `materializeAndLog` — extract the pure assembly logic into a `static func` that returns `(Food, DiaryEntry)` from `(SelectedFood, grams, meal, uid)` and test that.
-    - Username transaction commit ordering per §5.4.
-  - **Watch for:** any repository method that needs a live `Firestore` instance — defer to a future `CaloriestIntegrationTests/` target (currently out of scope per §12.4).
+- [x] **Batch 6 — Repository (light, pure-logic only).** 9 tests across 3 files. 0 bugs surfaced.
+  - Commits: `f66da7d refactor(repository): extract assembleQuickAddInputs for Batch 6 tests` (prerequisite), `<this commit> test: Batch 6 Repository spec-first coverage (9 tests)`.
+  - Files covered: `FoodRepository.assembleQuickAddInputs` (doc-id assignment, foods/-prefix stitching, input-arg immutability — 3 tests); `DiaryRepository.groupedByMeal` (empty input → 4 buckets, single-entry per meal → 4 buckets with one populated, multiple entries per meal → all collected — 3 tests); `UsernameRepository.addClaimOperations` (throws `.invalidFormat` on 7 regex-failing candidates, throws `.reserved` on `"admin"`, accepts valid unreserved username — 3 tests).
+  - **Scope narrowed from the original roadmap entry:** dropped Query-shape tests (`ownLibraryQuery` / `recentsQuery` / `favoritesQuery` / `entriesQuery`) because `Firestore.Query.description` is just a pointer-address string (verified at the Firebase iOS 12.x SDK level), not the path/order/where summary the original roadmap entry assumed. Refactoring to extract path-builders is more production-code surface change than the spec needs — and Firestore Security Rules + `firebase/tests/rules.test.ts` already enforce the path structure end-to-end, so a typo would be caught at the rules layer. Better to ship 9 spec-derived tests than 13 with 4 weak Query-shape characterizations.
+  - **ProfileRepository is excluded entirely** — `commitOnboarding` / `purgeUserData` / `observeUser` are all Firestore I/O. The pure-logic surface is `CommitError == Equatable` (just Swift-language synthesis, not load-bearing). Deferred to a future `CaloriestIntegrationTests/` target.
 
 ### Hardening track (orthogonal to batches)
 
