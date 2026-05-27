@@ -83,7 +83,8 @@ final class OpenFoodFactsClientTests: BaseTestCase {
         XCTAssertNotNil(fieldsItem,
                         "CLAUDE.md §7.2.5: 'Always pass fields=… — without it a product response is ~30 KB, breaks cellular UX'. " +
                             "The fields= query item is mandatory.")
-        XCTAssertEqual(fieldsItem?.value, OpenFoodFactsClient.productFields,
+        XCTAssertEqual(fieldsItem?.value,
+                       "code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_small_url",
                        "CLAUDE.md §7.2.5: documented field list is " +
                            "'code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_small_url'")
     }
@@ -130,7 +131,8 @@ final class OpenFoodFactsClientTests: BaseTestCase {
                        "CLAUDE.md §7.2.5: json=1 per the documented endpoint shape (returns JSON, not HTML)")
         XCTAssertEqual(items["page_size"], "20",
                        "CLAUDE.md §7.2.5: 'v1 stops at page_size = 20 and does not implement infinite scroll'")
-        XCTAssertEqual(items["fields"], OpenFoodFactsClient.searchFields,
+        XCTAssertEqual(items["fields"],
+                       "code,product_name,product_name_en,brands,nutriments,image_small_url",
                        "CLAUDE.md §7.2.5: search fields list is " +
                            "'code,product_name,product_name_en,brands,nutriments,image_small_url' " +
                            "(no serving_size/serving_quantity since those aren't needed for the search row UI)")
