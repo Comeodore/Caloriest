@@ -57,8 +57,8 @@ nonisolated struct OFFProduct: Codable, Hashable {
     let imageSmallUrl: String?
 
     func resolvedDisplayName() -> String {
-        if let value = OFFProduct.firstNonEmpty(productName) { return value }
         if let value = OFFProduct.firstNonEmpty(productNameEn) { return value }
+        if let value = OFFProduct.firstNonEmpty(productName) { return value }
         if let value = OFFProduct.firstNonEmpty(brands) { return value }
         return "Untitled product"
     }
