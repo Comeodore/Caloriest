@@ -42,4 +42,26 @@ final class RevealScreen: BaseScreen {
         }
         return CaloriesTabScreen(app)
     }
+
+    @discardableResult
+    func tapBackToGoal() -> GoalScreen {
+        logger.step("Tap Reveal back chevron → Goal (maintain path)") { _ in
+            let backButton = element(AccessibilityID.Onboarding.Header.backButton)
+            _ = backButton.tapWhenHittable()
+        }
+        return GoalScreen(app)
+    }
+
+    @discardableResult
+    func tapBackToPace() -> PaceScreen {
+        logger.step("Tap Reveal back chevron → Pace (lose/gain path)") { _ in
+            let backButton = element(AccessibilityID.Onboarding.Header.backButton)
+            _ = backButton.tapWhenHittable()
+        }
+        return PaceScreen(app)
+    }
+
+    var rootIsHidden: Bool {
+        wait.forHidden(rootElement, timeout: Wait.shortTimeout)
+    }
 }

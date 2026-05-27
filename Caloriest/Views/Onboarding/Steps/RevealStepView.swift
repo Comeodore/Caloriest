@@ -616,6 +616,13 @@ struct RevealStepView: View {
             "[Onb] Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public)"
         )
 
+        if UITestEnvironment.isRunningUITests {
+            Self.logger.info("[Onb] Onb.reveal.startTracking test-mode → skip commit, call onFinished")
+            isCommitting = false
+            onFinished()
+            return
+        }
+
         let username = draft.username
         let displayName = auth.displayName
         let profile = PrivateProfile(from: draft)

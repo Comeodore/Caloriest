@@ -18,7 +18,7 @@ struct SignedInGate: View {
             case .some(true):
                 MainTabView(uid: uid)
             case .some(false):
-                OnboardingFlowView(uid: uid)
+                OnboardingFlowView(uid: uid) { profileComplete = true }
             case .none:
                 SignedInGatePlaceholder()
             }

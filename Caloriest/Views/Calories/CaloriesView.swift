@@ -54,7 +54,6 @@ struct CaloriesView: View {
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
                 .padding(.bottom, 12)
-                .accessibilityIdentifier(AccessibilityID.Calories.undoToast)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: titleTapCount)
         .sensoryFeedback(.impact(weight: .medium), trigger: addTapCount)

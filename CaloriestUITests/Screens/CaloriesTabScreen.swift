@@ -3,7 +3,9 @@ import XCTest
 
 final class CaloriesTabScreen: BaseScreen {
 
-    override var screenIdentifier: String { AccessibilityID.Calories.view }
+    override var screenIdentifier: String {
+        AccessibilityID.Calories.view
+    }
 
     private lazy var heroCard = element(AccessibilityID.Calories.heroCard)
     private lazy var titleRow = element(AccessibilityID.Calories.titleRow)
@@ -11,8 +13,13 @@ final class CaloriesTabScreen: BaseScreen {
     private lazy var undoToast = element(AccessibilityID.Calories.undoToast)
     private lazy var undoButton = button(AccessibilityID.Calories.undoButton)
 
-    var heroIsDisplayed: Bool { wait.forVisible(heroCard) }
-    var undoToastIsDisplayed: Bool { wait.forVisible(undoToast, timeout: Wait.shortTimeout) }
+    var heroIsDisplayed: Bool {
+        wait.forVisible(heroCard)
+    }
+
+    var undoToastIsDisplayed: Bool {
+        wait.forVisible(undoToast, timeout: Wait.shortTimeout)
+    }
 
     func mealSection(_ meal: Meal) -> XCUIElement {
         element(AccessibilityID.Calories.mealSectionID(for: meal))
@@ -39,6 +46,21 @@ final class CaloriesTabScreen: BaseScreen {
         logger.step("Tap undo toast") { _ in
             _ = undoButton.tapWhenHittable()
         }
+        return self
+    }
+
+    var revealRootIsAbsent: Bool {
+        let revealRoot = element(AccessibilityID.Onboarding.Reveal.kcalHero)
+        return wait.forHidden(revealRoot, timeout: Wait.shortTimeout)
+    }
+
+    var undoToastIsAbsent: Bool {
+        wait.forHidden(undoToast, timeout: Wait.shortTimeout)
+    }
+
+    @discardableResult
+    func assertReached() -> Self {
+        _ = wait.forVisible(heroCard, timeout: Wait.longTimeout)
         return self
     }
 }

@@ -39,4 +39,8 @@ final class PaceScreen: BaseScreen {
         }
         return RevealScreen(app)
     }
+
+    var rootIsAbsent: Bool {
+        wait.forHidden(rootElement, timeout: Wait.shortTimeout)
+    }
 }

@@ -8,6 +8,7 @@ struct OnboardingFlowView: View {
     private static let minYearWheelYear: Int = 1940
 
     let uid: String
+    var onFinished: () -> Void = {}
 
     @Environment(AuthCoordinator.self) private var auth
 
@@ -93,6 +94,7 @@ struct OnboardingFlowView: View {
                 profileRepo: profileRepo
             ) {
                 Self.logger.info("[Onb] Reveal onFinished")
+                onFinished()
             }
         }
     }
