@@ -14,9 +14,19 @@
 		409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A5 /* GoogleSignIn */; };
 		409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A6 /* GoogleSignInSwift */; };
 		40A35CBF2FC64570008956DC /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CBE2FC64570008956DC /* Alamofire */; };
+		40A361522FC6583F008956DC /* CaloriestShared in Frameworks */ = {isa = PBXBuildFile; productRef = 40CFE0010000000000000002 /* CaloriestShared */; };
+		40A361532FC6583F008956DC /* CaloriestShared in Frameworks */ = {isa = PBXBuildFile; productRef = 40CFE0010000000000000003 /* CaloriestShared */; };
+		B2C1440020000000000000A1 /* CaloriestShared in Frameworks */ = {isa = PBXBuildFile; productRef = B2C1440021000000000000A1 /* CaloriestShared */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		40A35D072FC6557F008956DC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 40FAB8C22FB6883B0073CB77 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 40FAB8C92FB6883B0073CB77;
+			remoteInfo = Caloriest;
+		};
 		A1B7770009000000000000A1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 40FAB8C22FB6883B0073CB77 /* Project object */;
@@ -27,6 +37,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		40A35D012FC6557F008956DC /* CaloriestUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaloriestUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		40FAB8CA2FB6883B0073CB77 /* Caloriest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Caloriest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B7770001000000000000A1 /* CaloriestTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaloriestTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -42,6 +53,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		40A35D022FC6557F008956DC /* CaloriestUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CaloriestUITests;
+			sourceTree = "<group>";
+		};
 		40FAB8CC2FB6883B0073CB77 /* Caloriest */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -58,10 +74,19 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		40A35CFE2FC6557F008956DC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40A361532FC6583F008956DC /* CaloriestShared in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		40FAB8C72FB6883B0073CB77 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				40A361522FC6583F008956DC /* CaloriestShared in Frameworks */,
 				409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */,
 				40A35CBF2FC64570008956DC /* Alamofire in Frameworks */,
 				409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */,
@@ -76,6 +101,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B2C1440020000000000000A1 /* CaloriestShared in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +113,7 @@
 			children = (
 				40FAB8CC2FB6883B0073CB77 /* Caloriest */,
 				A1B7770002000000000000A1 /* CaloriestTests */,
+				40A35D022FC6557F008956DC /* CaloriestUITests */,
 				40FAB8CB2FB6883B0073CB77 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -96,6 +123,7 @@
 			children = (
 				40FAB8CA2FB6883B0073CB77 /* Caloriest.app */,
 				A1B7770001000000000000A1 /* CaloriestTests.xctest */,
+				40A35D012FC6557F008956DC /* CaloriestUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -103,6 +131,30 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		40A35D002FC6557F008956DC /* CaloriestUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 40A35D092FC6557F008956DC /* Build configuration list for PBXNativeTarget "CaloriestUITests" */;
+			buildPhases = (
+				40A35CFD2FC6557F008956DC /* Sources */,
+				40A35CFE2FC6557F008956DC /* Frameworks */,
+				40A35CFF2FC6557F008956DC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				40A35D082FC6557F008956DC /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				40A35D022FC6557F008956DC /* CaloriestUITests */,
+			);
+			name = CaloriestUITests;
+			packageProductDependencies = (
+				40CFE0010000000000000003 /* CaloriestShared */,
+			);
+			productName = CaloriestUITests;
+			productReference = 40A35D012FC6557F008956DC /* CaloriestUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		40FAB8C92FB6883B0073CB77 /* Caloriest */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 40FAB8D72FB6883D0073CB77 /* Build configuration list for PBXNativeTarget "Caloriest" */;
@@ -127,6 +179,7 @@
 				A1B7660001000000000000A5 /* GoogleSignIn */,
 				A1B7660001000000000000A6 /* GoogleSignInSwift */,
 				40A35CBE2FC64570008956DC /* Alamofire */,
+				40CFE0010000000000000002 /* CaloriestShared */,
 			);
 			productName = Caloriest;
 			productReference = 40FAB8CA2FB6883B0073CB77 /* Caloriest.app */;
@@ -149,6 +202,9 @@
 				A1B7770002000000000000A1 /* CaloriestTests */,
 			);
 			name = CaloriestTests;
+			packageProductDependencies = (
+				B2C1440021000000000000A1 /* CaloriestShared */,
+			);
 			productName = CaloriestTests;
 			productReference = A1B7770001000000000000A1 /* CaloriestTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -163,6 +219,10 @@
 				LastSwiftUpdateCheck = 2620;
 				LastUpgradeCheck = 2620;
 				TargetAttributes = {
+					40A35D002FC6557F008956DC = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = 40FAB8C92FB6883B0073CB77;
+					};
 					40FAB8C92FB6883B0073CB77 = {
 						CreatedOnToolsVersion = 26.2;
 					};
@@ -185,6 +245,7 @@
 				A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */,
+				40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 40FAB8CB2FB6883B0073CB77 /* Products */;
@@ -193,11 +254,19 @@
 			targets = (
 				40FAB8C92FB6883B0073CB77 /* Caloriest */,
 				A1B7770004000000000000A1 /* CaloriestTests */,
+				40A35D002FC6557F008956DC /* CaloriestUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		40A35CFF2FC6557F008956DC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		40FAB8C82FB6883B0073CB77 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -215,6 +284,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		40A35CFD2FC6557F008956DC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		40FAB8C62FB6883B0073CB77 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -232,6 +308,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		40A35D082FC6557F008956DC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 40FAB8C92FB6883B0073CB77 /* Caloriest */;
+			targetProxy = 40A35D072FC6557F008956DC /* PBXContainerItemProxy */;
+		};
 		A1B7770008000000000000A1 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 40FAB8C92FB6883B0073CB77 /* Caloriest */;
@@ -240,6 +321,46 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		40A35D0A2FC6557F008956DC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = VBV72WF24P;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = comeodore.Caloriest.CaloriestUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Caloriest;
+			};
+			name = Debug;
+		};
+		40A35D0B2FC6557F008956DC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = VBV72WF24P;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = comeodore.Caloriest.CaloriestUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Caloriest;
+			};
+			name = Release;
+		};
 		40FAB8D52FB6883D0073CB77 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -476,6 +597,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		40A35D092FC6557F008956DC /* Build configuration list for PBXNativeTarget "CaloriestUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				40A35D0A2FC6557F008956DC /* Debug */,
+				40A35D0B2FC6557F008956DC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		40FAB8C52FB6883B0073CB77 /* Build configuration list for PBXProject "Caloriest" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -504,6 +634,13 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = CaloriestShared;
+		};
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
 		40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */ = {
@@ -537,6 +674,21 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */;
 			productName = Alamofire;
+		};
+		40CFE0010000000000000002 /* CaloriestShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */;
+			productName = CaloriestShared;
+		};
+		40CFE0010000000000000003 /* CaloriestShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */;
+			productName = CaloriestShared;
+		};
+		B2C1440021000000000000A1 /* CaloriestShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */;
+			productName = CaloriestShared;
 		};
 		A1B7660001000000000000A1 /* FirebaseAuth */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -39,6 +40,7 @@ struct BodyStepView: View {
             }
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.Body.continueButton)
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.body.disappear") }
@@ -76,6 +78,7 @@ struct BodyStepView: View {
             precision: 0,
             hintAsSubtitle: true
         )
+        .accessibilityIdentifier(AccessibilityID.Onboarding.Body.heightField)
     }
 
     private var weightRow: some View {
@@ -90,6 +93,7 @@ struct BodyStepView: View {
             precision: 1,
             hintAsSubtitle: true
         )
+        .accessibilityIdentifier(AccessibilityID.Onboarding.Body.weightField)
     }
 
     private var heightCmBinding: Binding<Double?> {

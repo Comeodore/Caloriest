@@ -1,3 +1,4 @@
+import CaloriestShared
 import FirebaseFirestore
 import OSLog
 import SwiftUI
@@ -59,8 +60,8 @@ private struct SearchViewBody: View {
         VStack(spacing: 0) {
             AddFoodSheetHeader(
                 title: "Add to \(meal.displayName)",
+                leading: .cancel(onTap: onCancel),
                 doneEnabled: false,
-                onCancel: onCancel,
                 onDone: handleDone
             )
             ScrollView {
@@ -87,6 +88,7 @@ private struct SearchViewBody: View {
             .scrollIndicators(.hidden)
         }
         .background(AppColor.bgBase)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             Self.logger.info("[AddFood] SearchView.appear meal=\(meal.rawValue, privacy: .public)")
         }
@@ -113,6 +115,7 @@ private struct SearchViewBody: View {
                 .focused($searchFocused)
                 .onSubmit { handleSearchSubmit() }
                 .accessibilityLabel("Search Open Food Facts")
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.field)
             if !vm.typed.isEmpty {
                 Button {
                     handleClearTap()
@@ -121,6 +124,7 @@ private struct SearchViewBody: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.clearButton)
             }
             Button {
                 handleSearchSubmit()
@@ -138,6 +142,7 @@ private struct SearchViewBody: View {
             .buttonStyle(.plain)
             .disabled(!canSearch)
             .accessibilityLabel("Run search")
+            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.submitButton)
         }
         .padding(.horizontal, 10)
         .frame(height: 40)

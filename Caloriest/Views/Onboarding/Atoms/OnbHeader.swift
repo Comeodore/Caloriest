@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -15,6 +16,7 @@ struct OnbHeader: View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 OnbBackChevron(onTap: handleBack, disabled: backDisabled)
+                    .accessibilityIdentifier(AccessibilityID.Onboarding.Header.backButton)
 
                 Spacer(minLength: 0)
 
@@ -36,6 +38,7 @@ struct OnbHeader: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 14)
                 .animation(AppMotion.ease(duration: 0.36), value: step)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.Header.progressStrip)
             }
         }
         .padding(.top, 64)

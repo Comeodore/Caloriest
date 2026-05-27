@@ -54,6 +54,17 @@
                ReferencedContainer = "container:Caloriest.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "40A35D002FC6557F008956DC"
+               BuildableName = "CaloriestUITests.xctest"
+               BlueprintName = "CaloriestUITests"
+               ReferencedContainer = "container:Caloriest.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

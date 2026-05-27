@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum Goal: String, Codable, CaseIterable {
+public enum Goal: String, Codable, CaseIterable, Sendable {
     case lose
     case maintain
     case gain

@@ -1,12 +1,5 @@
+import CaloriestShared
 import SwiftUI
-
-nonisolated enum UsernamePillState: Equatable {
-    case empty
-    case short
-    case invalid
-    case available
-    case taken
-}
 
 struct OnbUsernamePill: View {
 
@@ -20,6 +13,7 @@ struct OnbUsernamePill: View {
                 pill
                     .id(state)
                     .transition(.onbPillFadeUp)
+                    .accessibilityIdentifier(AccessibilityID.Onboarding.Username.pillID(for: state) ?? "")
             }
         }
         .animation(AppMotion.standard(duration: AppMotion.Duration.pillFadeUp), value: state)

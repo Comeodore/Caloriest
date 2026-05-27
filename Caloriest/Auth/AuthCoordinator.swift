@@ -30,6 +30,18 @@ final nonisolated class AuthCoordinator {
 
     init() {
         Self.logger.info("[Auth] AuthCoordinator.init")
+        if UITestEnvironment.isRunningUITests {
+            state = Self.uiTestInitialState()
+            switch state {
+            case let .signedIn(uid):
+                Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=signedIn uid=\(uid, privacy: .private)")
+            case .signedOut:
+                Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=signedOut")
+            case .loading:
+                Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=loading")
+            }
+            return
+        }
         if let user = Auth.auth().currentUser {
             state = .signedIn(uid: user.uid)
             Self.logger.info("[Auth] AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
@@ -40,10 +52,17 @@ final nonisolated class AuthCoordinator {
     }
 
     var displayName: String? {
-        Auth.auth().currentUser?.displayName
+        if UITestEnvironment.isRunningUITests {
+            return UITestEnvironment.mockDisplayName
+        }
+        return Auth.auth().currentUser?.displayName
     }
 
     func observe() async {
+        if UITestEnvironment.isRunningUITests {
+            Self.logger.info("[Auth] AuthCoordinator.observe test-mode (no Firebase listener)")
+            return
+        }
         Self.logger.info("[Auth] AuthCoordinator.observe attach")
         for await next in Self.authStateStream() where state != next {
             switch next {
@@ -60,6 +79,12 @@ final nonisolated class AuthCoordinator {
     }
 
     func signInWithGoogle() async throws {
+        if UITestEnvironment.isRunningUITests {
+            let uid = UITestEnvironment.mockUid ?? "uitest-mock-uid"
+            Self.logger.info("[Auth] signInWithGoogle test-mode → signedIn uid=\(uid, privacy: .private)")
+            state = .signedIn(uid: uid)
+            return
+        }
         Self.logger.info("[Auth] signInWithGoogle start")
         guard let rootViewController = await Self.activeRootViewController() else {
             Self.logger.error("[Auth] signInWithGoogle missing presenting scene")
@@ -100,6 +125,11 @@ final nonisolated class AuthCoordinator {
     }
 
     func signOut() async throws {
+        if UITestEnvironment.isRunningUITests {
+            Self.logger.info("[Auth] signOut test-mode")
+            await flipToSignedOutAwaitingTransition()
+            return
+        }
         Self.logger.info("[Auth] signOut start")
         do {
             try Auth.auth().signOut()
@@ -124,6 +154,13 @@ final nonisolated class AuthCoordinator {
     }
 
     func deleteAccount() async throws {
+        if UITestEnvironment.isRunningUITests {
+            Self.logger.info("[Auth] deleteAccount test-mode")
+            isDeletingAccount = true
+            defer { isDeletingAccount = false }
+            await flipToSignedOutAwaitingTransition()
+            return
+        }
         Self.logger.info("[Auth] deleteAccount start")
         isDeletingAccount = true
         defer { isDeletingAccount = false }
@@ -231,6 +268,17 @@ final nonisolated class AuthCoordinator {
                 }
             }
         }
+    }
+
+    private static func uiTestInitialState() -> AuthState {
+        if UITestEnvironment.isMockSignedIn {
+            let uid = UITestEnvironment.mockUid ?? "uitest-mock-uid"
+            return .signedIn(uid: uid)
+        }
+        if UITestEnvironment.isMockSignedOut {
+            return .signedOut
+        }
+        return .signedOut
     }
 
     private nonisolated static func authStateStream() -> AsyncStream<AuthState> {

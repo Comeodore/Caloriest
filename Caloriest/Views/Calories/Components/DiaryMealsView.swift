@@ -1,3 +1,4 @@
+import CaloriestShared
 import FirebaseFirestore
 import OSLog
 import SwiftUI

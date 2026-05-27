@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -35,8 +36,10 @@ struct CaloriesView: View {
                     onPrev: { shiftWeek(by: -1) },
                     onNext: { shiftWeek(by: 1) }
                 )
+                .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
                 HeroCardLoader(uid: uid, day: selectedDay)
                     .padding(.top, 4)
+                    .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
                 DiaryMealsView(
                     uid: uid,
                     day: selectedDay,
@@ -47,15 +50,17 @@ struct CaloriesView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
+        .accessibilityIdentifier(AccessibilityID.Calories.view)
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
                 .padding(.bottom, 12)
+                .accessibilityIdentifier(AccessibilityID.Calories.undoToast)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: titleTapCount)
         .sensoryFeedback(.impact(weight: .medium), trigger: addTapCount)
         .sheet(item: $addingMeal) { meal in
             AddFoodSheet(meal: meal, uid: uid)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
         }
         .onAppear {
             Self.logger
@@ -95,6 +100,7 @@ struct CaloriesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(titleAccessibilityLabel)
+        .accessibilityIdentifier(AccessibilityID.Calories.titleRow)
     }
 
     private var titleAccessibilityLabel: String {

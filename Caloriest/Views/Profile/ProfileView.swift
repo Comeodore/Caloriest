@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -53,10 +54,14 @@ struct ProfileView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
                     .padding(.bottom, 16)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.Profile.identityCard)
 
                 appearanceGroup
                     .padding(.horizontal, 16)
                     .padding(.bottom, 16)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.Profile.appearanceSegmented)
 
                 signOutGroup
                     .padding(.horizontal, 16)
@@ -68,6 +73,7 @@ struct ProfileView: View {
             }
             .padding(.bottom, 46)
         }
+        .accessibilityIdentifier(AccessibilityID.Profile.view)
     }
 
     private var profileAlerts: ProfileAlertsModifier {
@@ -162,6 +168,7 @@ struct ProfileView: View {
             }
             .buttonStyle(SignOutRowPressStyle())
             .disabled(buttonsDisabled)
+            .accessibilityIdentifier(AccessibilityID.Profile.signOutButton)
         }
     }
 

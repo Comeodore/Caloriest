@@ -13,6 +13,7 @@ struct CaloriestApp: App {
 
     init() {
         Self.logger.info("[App] CaloriestApp.init starting")
+        UITestEnvironment.logSnapshot()
 
         #if DEBUG
         let factory: AppCheckProviderFactory = AppCheckDebugProviderFactory()
@@ -26,7 +27,9 @@ struct CaloriestApp: App {
         FirebaseApp.configure()
         Self.logger.info("[App] FirebaseApp.configure() done")
 
-        if let clientID = FirebaseApp.app()?.options.clientID {
+        if UITestEnvironment.isRunningUITests {
+            Self.logger.info("[App] UI-test mode — skipping GIDSignIn configuration")
+        } else if let clientID = FirebaseApp.app()?.options.clientID {
             GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
             Self.logger.info("[App] GIDSignIn configured")
         } else {

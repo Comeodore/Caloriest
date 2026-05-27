@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -42,6 +43,7 @@ struct UsernameStepView: View {
                         .focused($isInputFocused)
                         .onSubmit(handleSubmit)
                         .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier(AccessibilityID.Onboarding.Username.textField)
 
                         OnbUsernamePill(state: vm.state)
                             .frame(width: 130, alignment: .trailing)
@@ -60,6 +62,7 @@ struct UsernameStepView: View {
             }
 
             OnbCta("Continue", disabled: vm.state != .available, onTap: handleContinue)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.Username.continueButton)
         }
         .onAppear(perform: handleAppear)
         .onDisappear {

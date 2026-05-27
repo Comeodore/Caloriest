@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -44,6 +45,7 @@ struct AboutStepView: View {
             }
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.About.continueButton)
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.about.disappear") }
@@ -118,6 +120,7 @@ struct AboutStepView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.Onboarding.About.yearWheel)
     }
 
     private var yearTextView: some View {

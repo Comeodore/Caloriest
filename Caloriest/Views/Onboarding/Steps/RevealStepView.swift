@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -153,6 +154,7 @@ struct RevealStepView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 OnbCta("Start tracking", disabled: isCommitting, onTap: handleStartTracking)
+                    .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.startButton)
             }
 
             if showsFloorToast {
@@ -162,6 +164,7 @@ struct RevealStepView: View {
                     .transition(
                         .move(edge: .bottom).combined(with: .opacity)
                     )
+                    .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.floorToast)
             }
 
             if showsRetryToast {
@@ -211,6 +214,7 @@ struct RevealStepView: View {
             kcalHero
                 .padding(.top, 18)
                 .padding(.bottom, 12)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.kcalHero)
 
             Text(subline)
                 .font(AppFont.subhead)
@@ -222,6 +226,7 @@ struct RevealStepView: View {
 
             formulaChip
                 .padding(.top, 22)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.formulaChip)
 
             if showsPaceCard {
                 paceCard
@@ -230,6 +235,7 @@ struct RevealStepView: View {
 
             macroLine
                 .padding(.top, 22)
+                .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.macroRow)
 
             Spacer(minLength: 0)
         }
@@ -338,6 +344,11 @@ struct RevealStepView: View {
     }
 
     private var paceSlider: some View {
+        paceSliderBody
+            .accessibilityIdentifier(AccessibilityID.Onboarding.Pace.slider)
+    }
+
+    private var paceSliderBody: some View {
         GeometryReader { geo in
             let count = max(stops.count, 1)
             let dotInset: CGFloat = 9

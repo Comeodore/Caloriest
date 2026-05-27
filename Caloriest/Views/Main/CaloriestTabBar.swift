@@ -1,3 +1,4 @@
+import CaloriestShared
 import SwiftUI
 
 struct CaloriestTabBar: View {
@@ -58,6 +59,8 @@ struct CaloriestTabBar: View {
             }
         }
         .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.TabBar.view)
     }
 
     private var barRow: some View {
@@ -93,6 +96,7 @@ struct CaloriestTabBar: View {
             .animation(AppMotion.ease(duration: Self.colorSwapDuration), value: isActive)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.TabBar.tabID(for: tab))
     }
 
     @ViewBuilder

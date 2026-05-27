@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -26,6 +27,12 @@ struct SignedInGate: View {
         .transition(.opacity)
         .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: profileComplete)
         .task(id: uid) {
+            if UITestEnvironment.isRunningUITests {
+                let next = UITestEnvironment.mockProfileComplete ?? false
+                Self.logger.info("[App] SignedInGate test-mode profileComplete=\(next, privacy: .public) uid=\(uid, privacy: .private)")
+                profileComplete = next
+                return
+            }
             Self.logger.info("[App] SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
             let repo = ProfileRepository()
             for await user in repo.observeUser(uid: uid) {

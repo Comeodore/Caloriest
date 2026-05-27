@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -20,7 +21,6 @@ struct AddFoodSheet: View {
     var body: some View {
         NavigationStack(path: $route) {
             SearchView(meal: meal, uid: uid, route: $route, onCancel: handleCancel)
-                .navigationBarBackButtonHidden(true)
                 .navigationDestination(for: AddSheetRoute.self) { destination in
                     switch destination {
                     case .scan:
@@ -32,6 +32,7 @@ struct AddFoodSheet: View {
                     }
                 }
         }
+        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.sheet)
         .onAppear {
             Self.logger.info("[AddFood] AddFoodSheet.appear meal=\(meal.rawValue, privacy: .public) uid=\(uid, privacy: .private)")
         }

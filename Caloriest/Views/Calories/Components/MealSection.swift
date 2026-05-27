@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -35,6 +36,7 @@ struct MealSection: View {
             header
                 .padding(.horizontal, 4)
                 .padding(.bottom, 8)
+                .accessibilityIdentifier(AccessibilityID.MealSection.header)
             CaloriesCardSurface(padding: 0) {
                 cardBody
             }
@@ -42,6 +44,8 @@ struct MealSection: View {
         .padding(.top, 20)
         .padding(.horizontal, 16)
         .sensoryFeedback(.impact(weight: .light), trigger: open)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Calories.mealSectionID(for: meal))
     }
 
     private var header: some View {
@@ -121,6 +125,7 @@ struct MealSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.MealSection.addButton)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)

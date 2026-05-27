@@ -1,0 +1,20 @@
+import Foundation
+
+public enum UITestLaunchArgument: String, CaseIterable, Sendable {
+    case uiTesting = "--ui-testing"
+    case resetState = "--reset-state"
+    case disableAnimations = "--disable-animations"
+    case skipOnboarding = "--skip-onboarding"
+    case mockSignedIn = "--mock-signed-in"
+    case mockSignedOut = "--mock-signed-out"
+    case bypassFirebase = "--bypass-firebase"
+    case seedDiaryFixture = "--seed-diary-fixture"
+}
+
+public enum UITestLaunchEnvironment: String, CaseIterable, Sendable {
+    case mockUid = "CALORIEST_MOCK_UID"
+    case mockUsername = "CALORIEST_MOCK_USERNAME"
+    case mockDisplayName = "CALORIEST_MOCK_DISPLAY_NAME"
+    case mockProfileCompleteRaw = "CALORIEST_MOCK_PROFILE_COMPLETE"
+    case fixedNowISO = "CALORIEST_FIXED_NOW_ISO"
+}

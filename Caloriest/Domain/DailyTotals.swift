@@ -1,3 +1,4 @@
+import CaloriestShared
 import Foundation
 
 nonisolated struct DailyTotals: Equatable {
