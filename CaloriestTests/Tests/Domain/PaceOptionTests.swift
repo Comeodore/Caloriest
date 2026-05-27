@@ -1,6 +1,6 @@
-@testable import Caloriest
 import CaloriestShared
 import XCTest
+@testable import Caloriest
 
 @MainActor
 final class PaceOptionTests: BaseTestCase {
@@ -58,16 +58,6 @@ final class PaceOptionTests: BaseTestCase {
         XCTAssertEqual(result.count, 3)
     }
 
-    func test_options_lose_tdee1800_male_twoStopsVisible_intensiveHidden() {
-        let floor = Double(KcalFloor.effective(for: .male, tdee: 1800))
-        let result = PaceOptions.options(for: .lose, tdee: 1800, sex: .male)
-        XCTAssertEqual(result.count, 2)
-        XCTAssertEqual(result[0].fraction, 0.10, accuracy: 0.0001)
-        XCTAssertEqual(result[1].fraction, 0.15, accuracy: 0.0001)
-        let intensive = 1800 * 0.80
-        XCTAssertLessThan(intensive, floor)
-    }
-
     func test_options_lose_tdee1600_male_onlyGentleVisible_viaFallback() {
         let result = PaceOptions.options(for: .lose, tdee: 1600, sex: .male)
         XCTAssertEqual(result.count, 1)
@@ -106,11 +96,6 @@ final class PaceOptionTests: BaseTestCase {
         XCTAssertEqual(result, 0.10, accuracy: 0.0001)
     }
 
-    func test_clamp_intensiveHiddenByFloor_fractionAt020_clampedToOptimal() {
-        let result = PaceOptions.clamp(0.20, to: .lose, tdee: 1800, sex: .male)
-        XCTAssertEqual(result, 0.15, accuracy: 0.0001)
-    }
-
     func test_clamp_maintain_returnsFractionUnchanged() {
         let result = PaceOptions.clamp(0.15, to: .maintain, tdee: 2000, sex: .male)
         XCTAssertEqual(result, 0.15, accuracy: 0.0001)
@@ -119,5 +104,28 @@ final class PaceOptionTests: BaseTestCase {
     func test_clamp_gain_allStopsAlwaysPresent_noFloorFilter() {
         let result = PaceOptions.clamp(0.12, to: .gain, tdee: 2000, sex: .male)
         XCTAssertEqual(result, 0.10, accuracy: 0.0001)
+    }
+
+    func test_options_lose_male_tdee1800_intensiveStopFilteredByFloor_perSchema7_4() {
+        let visibleStops = PaceOptions.options(for: .lose, tdee: 1800, sex: .male)
+
+        let fractions = visibleStops.map(\.fraction)
+        XCTAssertFalse(fractions.contains(0.20),
+                       "caloriest-bmr-math §3 / CLAUDE.md §7.4: TDEE=1800, male, NHLBI_male floor=1500; " +
+                           "0.20 stop → 1800×0.80=1440 < 1500 floor → stop filtered out. " +
+                           "Spec: 'a stop is hidden when tdee×(1−stop) < KcalFloor.effective(sex,tdee)'")
+        XCTAssertTrue(fractions.contains(0.15),
+                      "caloriest-bmr-math §3: 0.15 stop → 1800×0.85=1530 ≥ 1500 floor → stop kept")
+        XCTAssertTrue(fractions.contains(0.10),
+                      "caloriest-bmr-math §3: 0.10 stop → 1800×0.90=1620 ≥ 1500 floor → stop kept")
+    }
+
+    func test_clamp_lose_male_tdee1800_currentFraction020_clampsToHighestValidStop015_perSchema5_3() {
+        let clamped = PaceOptions.clamp(0.20, to: .lose, tdee: 1800, sex: .male)
+
+        XCTAssertEqual(clamped, 0.15, accuracy: 0.0001,
+                       "CLAUDE.md §5.3: 'PaceOptions.clamp snaps paceFraction to highest valid stop ≤ current fraction'; " +
+                           "TDEE=1800 male filters 0.20 → clamp(0.20) returns 0.15. " +
+                           "Auto-clamp invariant from RevealStepView.reclampIfNeeded() when user backtracks to Body/Activity.")
     }
 }

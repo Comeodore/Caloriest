@@ -37,44 +37,22 @@ Living doc for the spec-first XCTest coverage effort. **Each batch lands in its 
   - Commits: `372ca43 test: Batch 1 Domain spec-first coverage (165 tests)`, `0170437 fix(domain): CalendarDay.init?(iso:) rejects calendar-invalid dates`.
   - Files covered: `AppCalendar`, `BMR`, `CalendarDay`, `DailyTotals`, `KcalFloor`, `MacroGrams`, `MacroSplit`, `PaceKcal`, `PaceOption`, `ReservedUsernames`, `TDEE`, `UsernameValidator`.
 
+- [x] **Batch 2 — Models layer (Codable round-trip).** 6 files, 47 tests. 3 bugs surfaced, 1 fixed, 2 deferred.
+  - Commits: `6b80f29 test: Batch 2 Models Codable round-trip coverage (47 tests, 3 bugs surfaced)`, `74a83a5 fix(models): AppUser.init(from:) honors shareLibrary default (#AppUser-2)`.
+  - Files covered: `AppUser`, `PrivateProfile`, `DiaryEntry`, `Food`, `OFFProduct` (+ `OFFProductResponse` + `OFFNutriments`), `SelectedFood`.
+  - Infrastructure: `CaloriestTests/Helpers/TestFactories.swift` (7 makeMock factories), `BaseTestCase.swift` extended with a test-only named `FirebaseApp("CaloriestTestsApp")` + `MemoryCacheSettings` + `firestoreRoundTrip(_:)` / `firestoreDecodeDict(_:as:)` helpers (so `@DocumentID` / `@ServerTimestamp` round-trip through a real `DocumentReference` without network).
+  - **Deferred bugs (stay XCTExpectFailure-wrapped):**
+    - **#AppUser-1** — `AppUser.username: String?` → `String` per §6 (immutable once set, non-optional). Deferred by user May 2026 — fix needs legacy-doc decode strategy (`decodeIfPresent ?? ""` or strict-non-nullable). Test: `AppUserCodableTests.test_appUser_username_isNonOptional_perSchema6`.
+    - **#OFFProduct-1** — `OFFProduct.resolvedDisplayName()` ladder inverted (`productName` checked before `productNameEn`); locale-prefixed `product_name_{deviceLocale}` lookup missing entirely. Per CLAUDE.md §7.2.5 ladder: `product_name_{locale}` → `product_name_en` → `product_name` → `brands` → `"Untitled product"`. Test: `OFFProductCodableTests.test_offProduct_resolvedDisplayName_prefersProductNameEnOverProductName_perSchema7_2_5`.
+
+- [x] **Batch 3 — ViewModels.** 3 VM files + 1 router file (extracted), 54 tests + 2 PaceOption Domain-tier additions. 1 bug surfaced and fixed (`#VM-1`).
+  - Commits: `<this commit> test: Batch 3 ViewModels spec-first coverage (54 tests, 1 bug surfaced)`, follow-up `fix(viewmodels): deficitPct returns nil for maintain (#VM-1)`.
+  - **Prerequisite refactor (separate commit):** `335db82 refactor(viewmodels): protocol seams for VM testability` — added `UsernameRepositoryProtocol` + `OpenFoodFactsClientProtocol` so VMs accept injectable mocks. Pattern from `.claude/skills/caloriest-unit-tests` §2.3 + §5.2.
+  - Files covered: `OnboardingDraftViewModel`, `OnboardingRouter` (extracted to own suite), `SearchViewModel`, `UsernameViewModel`. PaceOption Domain-tier worked example for the lose-floor-filter clamp behavior backfilled in `PaceOptionTests.swift` (un-cited Batch-1 duplicates retired in the same commit).
+  - Infrastructure: `MockUsernameRepository`, `MockOpenFoodFactsClient`, `BaseTestCase+Async.swift` (the `pollUntil(timeout:pollInterval:condition:)` MainActor helper for state-change waits).
+  - **Bug #VM-1 — fixed in follow-up commit.** `OnboardingDraftViewModel.deficitPct: Double` returned `0.0` for `goal == .maintain` instead of `nil` per CLAUDE.md §6 schema `deficitPct: number?`. Risk: a maintain user could write `deficitPct: 0` to Firestore, contradicting the nullable schema. Fix: `var deficitPct: Double?` returning `nil` for `.maintain`. Test `OnboardingDraftViewModelTests.test_deficitPct_maintainGoal_isNil_perSchema6` flips green after the fix; the `XCTExpectFailure` wrapper drops.
+
 ### Up next
-
-- [ ] **Batch 2 — Models layer (Codable round-trip).** ~24-36 tests across 6 files.
-  - **Files:** `Caloriest/Models/AppUser.swift`, `PrivateProfile.swift`, `DiaryEntry.swift`, `Food.swift`, `OFFProduct.swift`, `SelectedFood.swift`.
-  - **Test files to create:** `CaloriestTests/Tests/Models/<Model>CodableTests.swift` (one per Codable type).
-  - **Spec sources:**
-    - CLAUDE.md §6 (Firestore document layout — every field, every type, every defensive shim).
-    - CLAUDE.md §7.2 (AddFoodSheet — `SelectedFood`, OFFProduct fields, Quick Add per-100g semantics).
-    - CLAUDE.md §7.2.5 (`OpenFoodFactsClient` — OFF nutriment hyphenated keys, product-name fallback ladder, `status: 0` not-found).
-    - Open Food Facts API docs (`world.openfoodfacts.org/api/v2/product/{barcode}.json` and `/cgi/search.pl` field schema) — WebSearch and cite.
-  - **Encoder/Decoder:** `Firestore.Encoder()` / `Firestore.Decoder()` from `FirebaseFirestore`. Pure offline, no emulator. Add `@preconcurrency import FirebaseFirestore` at top of test files (mirrors production Models pattern per CLAUDE.md §3).
-  - **What to assert per file:**
-    - **AppUser**: `username` / `displayName` / `profileComplete` / `shareLibrary` / `createdAt` / `updatedAt` round-trip. `shareLibrary` defaults to `false` per §6.
-    - **PrivateProfile**: `sex` / `dateOfBirth` / `heightCm` / `activity` / `goal` / `pacePerWeekKg` / `targetKg` / `deficitPct` / `macroSplit` round-trip. `pacePerWeekKg` and `targetKg` are nil for `maintain` per §5.3. `deficitPct` is derived from `paceFraction` at commit time per §6 — assert the formula `deficitPct == ±paceFraction`.
-    - **DiaryEntry**: `day` / `meal` / `foodId` / `grams` / `cachedMacros` round-trip. **Critical:** the legacy `"snack" → .other` decode shim lives on `Meal` in `CaloriestShared`; assert that a Firestore doc with `meal: "snack"` decodes correctly via the Models layer too (defensive end-to-end test).
-    - **Food**: `name` / `brand` / `barcode` / `per100g` / `defaultServingG` / `source` / `isFavorite` round-trip. `isFavorite` is lazily added: absent ≡ false per §6.
-    - **OFFProduct**: hyphenated nutriment keys (`energy-kcal_100g`, `proteins_100g`, `fat_100g`, `carbohydrates_100g`) → camelCase Swift via `CodingKeys`. Every field is `Double?` per §7.2.5. Product-name fallback ladder.
-    - **SelectedFood**: `Provenance` enum (`ownLibrary(foodId:)` vs `openFoodFacts(barcode:payload:)`) round-trip; `per100g` and `defaultServingG` propagation. Hashable conformance for `NavigationStack` path.
-  - **Test factories:** create `CaloriestTests/Helpers/TestFactories.swift` with `makeMock(...)` on each Codable type. Pattern from `.claude/skills/caloriest-unit-tests` §5.1.
-  - **Boundary cases:** nil `@DocumentID` / `@ServerTimestamp` round-trip behaviour (sentinel `Timestamp(seconds: 0)` per §7.2.6 offline note). OFF product with missing kcal → reject (per §7.2.5 "reject any hit that lacks `energy-kcal_100g`").
-  - **Watch for:** SwiftLint custom rules, the `@preconcurrency import` requirement, `@DocumentID` not round-tripping cleanly outside the real SDK.
-
-- [ ] **Batch 3 — ViewModels.** ~30-45 tests across 3 files.
-  - **Files:** `Caloriest/ViewModels/OnboardingDraftViewModel.swift`, `SearchViewModel.swift`, `UsernameViewModel.swift`.
-  - **Test files to create:** `CaloriestTests/Tests/ViewModels/<VM>Tests.swift`.
-  - **Spec sources:**
-    - CLAUDE.md §5 (Onboarding flow + draft VM + Reveal commit derivation).
-    - CLAUDE.md §7.2.1 (Search — "search-only-on-tap" semantics, tab switching, debounce).
-    - CLAUDE.md §5.3 (Username — regex, 4 pill states `available / taken / short / invalid` + `empty` resting, 380 ms debounce).
-  - **Prerequisite — mock seam refactor.** Each VM under test must accept a protocol-typed repository at init. If the production VM constructs a concrete repo internally (e.g. `init() { self.repo = DiaryRepository() }`), surface as an `ios-engineer` refactor request BEFORE writing tests — add a designated `init(repo:)`. Pattern in `.claude/skills/caloriest-unit-tests` §2.3 + §5.2.
-  - **Mocks to create:** `CaloriestTests/Helpers/Mocks/MockProfileRepository.swift`, `MockFoodRepository.swift`, `MockDiaryRepository.swift`. Each mock conforms to a protocol declared on the production side (test-author surfaces if missing); each method has a `handler` closure + `callCount` + `lastArgs` per skill §5.2.
-  - **`@MainActor` on every VM test class.** Skill §3 + CLAUDE.md §4. VMs are `@Observable nonisolated final class` per CLAUDE.md §4 (workaround for `swiftlang/swift#87316`).
-  - **Async testing:** `func test_<…>() async throws` directly. Use `await Task.yield()` once for child-task settle; use a `pollUntil(...)` helper (add to `CaloriestTests/Helpers/BaseTestCase+Assertions.swift`) for state-change waits.
-  - **What to assert per VM:**
-    - **OnboardingDraftViewModel**: derive `pacePerWeekKg + deficitPct` from `paceFraction × TDEE` at commit time per §5.3 + §6. `maintain` leaves both nil. Username lowercase + strip + cap-at-20 per §5.3. Continue gating per step. `goNext()` direction = 1, `goBack()` direction = −1. `maintain` skips Pace both forward AND backward.
-    - **UsernameViewModel**: 4 pill states + `empty` resting (the prototype's 5th state `checking` is deliberately omitted per §5.3 — assert that the pill keeps prior state during debounce, not "Checking…"). 380 ms debounce. Continue disabled until `available`.
-    - **SearchViewModel**: search-only-on-tap (`.onSubmit`, not `.onChange(of: typed)`). Clear button resets `typed = ""`, `searched = false`, `offResults = []`; keeps `committedQuery`. Tab switch hides OFF overlay when not `.library`. In-flight `searchTask` cancellation on re-submit.
-  - **Watch for:** `Task` lifetime under XCTest, mock seed values that don't trace to a spec scenario (the "spec-less mock seeding" antipattern from skill §0.2).
 
 - [ ] **Batch 4 — Networking layer.** ~12-16 tests across 2 files.
   - **Files:** `Caloriest/Networking/OpenFoodFactsClient.swift`, `SearchThrottle.swift`.
@@ -117,6 +95,22 @@ Living doc for the spec-first XCTest coverage effort. **Each batch lands in its 
 - **The `caloriest-bmr-math` skill had a stale fixture** that test-author caught. Skill docs are spec-quality artifacts and need similar audit discipline — when a worked example in a skill says "female 60 kg 165 cm age 40 → 1318", and the spec computation says 1270.25, the skill is the bug. Fixed in the same session.
 - **Banker's rounding via Swift `Double.rounded()` is the spec contract for `PaceKcal`.** Test that asserted `tdee 1750 × (1 − 0.10) / 10 = 157.5 → 158 → 1580` codified this; a future implementation that uses `.rounded(.up)` or `.rounded(.down)` will now fail loudly.
 - **`Calendar.date(from:)` silently overflows invalid dates.** Round-trip identity check is the canonical fix. The pattern: after `date = cal.date(from: DateComponents(...))`, re-extract components and assert they equal the input. Codified in `CalendarDay.init?(iso:)` (commit `0170437`); reusable wherever the codebase parses a calendar-ish string.
+
+### From Batch 2
+
+- **Spec-first found 3 real bugs at the Codable layer.** All three live at the Models ↔ Firestore boundary, the exact surface where "documentation tests" (run-and-paste) would have given green and missed everything. Concrete proof that the spec-first protocol is worth the friction.
+- **`Firestore.Decoder` does NOT honor Swift Codable stored-property defaults.** A property declared `var x: Bool = false` will throw `keyNotFound` if the decode source dict omits the key — Swift Codable's synthesized init ignores the default. Pattern fix: explicit `init(from:)` with `decodeIfPresent(...) ?? defaultValue`. Applies to ANY Models struct that declares a default value AND expects legacy docs without the key. The two known sites (Batch 2: `AppUser.shareLibrary` fixed in `74a83a5`; `AppUser.profileComplete` fixed defensively in the same commit). Audit before Batch 6 Repository: enumerate every Models field with a Swift default; verify each has decodeIfPresent coverage.
+- **`@DocumentID` / `@ServerTimestamp` round-trip requires a real `DocumentReference`.** No "pure value codec" path exists for these property wrappers outside the live SDK. Batch 2's BaseTestCase scope-expansion (test-only named `FirebaseApp("CaloriestTestsApp")` + `MemoryCacheSettings`) is the documented pattern; `replacingServerTimestampSentinels(_:)` substitutes `NSNull` for sentinels before decode. The string-matching on type names (`String(describing: type(of: value)).contains("ServerTimestamp")`) is fragile against Firebase SDK type renames — flag for hardening when the next Firebase major upgrade lands.
+- **The defensive `"snack" → .other` shim contract MUST be tested end-to-end.** `CaloriestShared/.../Meal.swift:17`'s `case "other", "snack": self = .other` is the protection against pre-rename Firestore docs. The Batch 2 test `DiaryEntryCodableTests.test_diaryEntry_decode_acceptsLegacyMealSnack_asOther_defensiveShim` codifies it; a future "let's clean up that case" PR will now fail loudly and force the conversation.
+- **OFF API fallback-ladder spec is fragile in production code.** `OFFProduct.resolvedDisplayName()` swapping `productName` and `productNameEn` is a textbook off-by-one in conditional ordering — the kind of bug spec-first thinking catches and run-and-paste documentation-testing misses. Locale-prefixed `product_name_{deviceLocale}` is missing entirely; deferred as a separate fix.
+
+### From Batch 3
+
+- **Mocks injected into `@Observable nonisolated` VMs MUST be `final nonisolated class`.** Otherwise SE-0466's `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` makes the mock implicitly `@MainActor`; when the nonisolated VM deinits inside an `@MainActor` XCTest method and releases its `let repo: SomeProtocol` reference, the MainActor-hop on mock dealloc trips the same `swiftlang/swift#87316` libmalloc abort (`pointer being freed was not allocated`) that the VM's own `nonisolated` modifier was meant to dodge. Empirically reproduced in this Batch: omitting `nonisolated` from `MockUsernameRepository` crashed 9 of 17 UsernameVM tests with `signal abrt` at deinit; adding it back made them green. Documented in `.claude/skills/caloriest-unit-tests` §5.2 — every mock that conforms to a protocol used by a VM must carry the modifier until Apple ships a fix for `swiftlang/swift#87316`.
+- **Test runner crash signature: 0.000-second "started"-then-runner-restart.** When `xcodebuild test` shows a suite of cases with `'started'` but no `'passed'` or `'failed'` line and the runner suddenly restarts mid-suite (`Test Suite 'Selected tests' started at <new time>`), it's a process abort, not an assertion failure. Inspect with `xcrun xcresulttool get test-results tests --path <bundle>.xcresult` — the failure node carries `Test crashed with signal abrt`. The `xcresulttool` JSON walk is the canonical diagnostic when test output is too noisy to read.
+- **Tautology-by-polling-loop is a recurring §8a defect.** Round-1 MAJOR 3 (the `as AnyObject as? String` cast) and round-2 MAJOR 1 (the exhaustive-enum `return true` unreachable branch in the polling loop) are two instances of the same antipattern in different shapes: write something that LOOKS like a state-trajectory assertion but actually exercises the type system instead of the production code. Fix pattern: assert the **observed set or sequence** of values (`XCTAssertEqual(Set(observedStates), Set<UsernamePillState>([.empty, .available]))`) rather than walking cases trying to detect an "undefined" one. Two-time defect in one diff — add a §8a anti-pattern entry for `code-reviewer` to flag faster.
+- **Production VM properties returning non-optional `0` for "no value yet" violate Firestore's nullable-field contract.** `#VM-1` (`deficitPct: Double` returning `0` for `.maintain`) is the canonical case: when the schema field is `number?` and "absent" is a meaningful value, the VM must surface that absence as `nil`, not as a numerically-valid zero. Pattern audit before Batch 6 (Repository): grep VM computed properties that return `Double` / `Int` / `String` for fields declared `T?` in CLAUDE.md §6.
+- **Calendar-drift pre-conditions are the right pattern for VM math worked examples while `OnboardingDraftViewModel.ageYears` reads `Date()` directly.** Until a `DateProvider` seam lands, every test that pins a literal `vm.bmr` / `vm.tdee` / `vm.dailyKcalRaw` against worked-example inputs MUST also assert `vm.ageYears == <expected>` as the first assertion, with a clear failure message ("calendar year has rolled forward — worked example below needs updating"). Headroom in the math (e.g. floor-engagement: 1090 vs 1500 absorbs ±1 yr) protects against false negatives; the pre-condition guard protects against silently characterizing the new drifted values.
 
 ## Cross-references
 
