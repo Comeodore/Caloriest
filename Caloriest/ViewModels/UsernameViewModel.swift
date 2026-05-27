@@ -76,6 +76,10 @@ final nonisolated class UsernameViewModel {
     }
 
     private func scheduleAvailabilityCheck(for value: String) {
+        if UITestEnvironment.isRunningUITests && UITestEnvironment.mockUsernameAvailable {
+            transition(to: .available)
+            return
+        }
         let task = Task { [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(380))

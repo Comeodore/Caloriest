@@ -9,6 +9,7 @@ public enum UITestLaunchArgument: String, CaseIterable, Sendable {
     case mockSignedOut = "--mock-signed-out"
     case bypassFirebase = "--bypass-firebase"
     case seedDiaryFixture = "--seed-diary-fixture"
+    case mockUsernameAvailable = "--mock-username-available"
 }
 
 public enum UITestLaunchEnvironment: String, CaseIterable, Sendable {

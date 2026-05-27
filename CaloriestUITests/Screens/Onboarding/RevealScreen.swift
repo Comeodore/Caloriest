@@ -1,0 +1,45 @@
+import CaloriestShared
+import XCTest
+
+final class RevealScreen: BaseScreen {
+
+    override var screenIdentifier: String {
+        AccessibilityID.Onboarding.Reveal.kcalHero
+    }
+
+    lazy var header = OnboardingHeader(app)
+
+    private lazy var kcalHero = element(AccessibilityID.Onboarding.Reveal.kcalHero)
+    private lazy var formulaChip = element(AccessibilityID.Onboarding.Reveal.formulaChip)
+    private lazy var paceSlider = element(AccessibilityID.Onboarding.Pace.slider)
+    private lazy var macroRow = element(AccessibilityID.Onboarding.Reveal.macroRow)
+    private lazy var startButton = element(AccessibilityID.Onboarding.Reveal.startButton)
+
+    var kcalHeroIsVisible: Bool {
+        wait.forVisible(kcalHero)
+    }
+
+    var formulaChipIsVisible: Bool {
+        wait.forVisible(formulaChip)
+    }
+
+    var paceSliderIsVisible: Bool {
+        wait.forVisible(paceSlider)
+    }
+
+    var macroRowIsVisible: Bool {
+        wait.forVisible(macroRow)
+    }
+
+    var startButtonIsHittable: Bool {
+        wait.forHittable(startButton)
+    }
+
+    @discardableResult
+    func tapStartTracking() -> CaloriesTabScreen {
+        logger.step("Tap Reveal 'Start tracking' → Calories tab") { _ in
+            _ = startButton.tapWhenHittable()
+        }
+        return CaloriesTabScreen(app)
+    }
+}

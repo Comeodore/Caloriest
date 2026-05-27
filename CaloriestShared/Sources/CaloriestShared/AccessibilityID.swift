@@ -29,6 +29,7 @@ public enum AccessibilityID {
             public static let sexFemale = "onboarding.about.sex.female"
             public static let sexPreferNotToSay = "onboarding.about.sex.preferNotToSay"
             public static let yearWheel = "onboarding.about.yearWheel"
+            public static let yearWheelDoneButton = "onboarding.about.yearWheel.done"
             public static let continueButton = "onboarding.about.continue"
         }
 

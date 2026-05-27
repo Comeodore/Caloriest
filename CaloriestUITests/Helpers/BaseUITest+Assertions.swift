@@ -148,4 +148,16 @@ extension BaseUITest {
         defer { continueAfterFailure = previous }
         XCTAssertTrue(condition(), message(), file: file, line: line)
     }
+
+    func softAssertFalse(
+        _ condition: @autoclosure () -> Bool,
+        message: @autoclosure () -> String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        XCTAssertFalse(condition(), message(), file: file, line: line)
+    }
 }

@@ -38,6 +38,10 @@ enum UITestEnvironment {
         argument(.seedDiaryFixture)
     }
 
+    static var mockUsernameAvailable: Bool {
+        argument(.mockUsernameAvailable)
+    }
+
     static var mockUid: String? {
         environment(.mockUid)
     }
