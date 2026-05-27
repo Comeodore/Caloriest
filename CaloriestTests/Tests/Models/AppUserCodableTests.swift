@@ -20,28 +20,15 @@ final class AppUserCodableTests: BaseTestCase {
     }
 
     func test_appUser_decode_shareLibraryAbsent_defaultsToFalse_perSchema6() throws {
-        XCTExpectFailure(
-            "CLAUDE.md §6: shareLibrary defaults to false on create — absent key must yield false. " +
-            "Firestore.Decoder does NOT honor Swift property default values (shareLibrary: Bool = false). " +
-            "Bug #AppUser-2: add custom init(from:) to AppUser that decodes shareLibrary with " +
-            "a false fallback when the key is absent, so legacy documents written before the field " +
-            "was added to the schema decode correctly."
-        ) {
-            let dict: [String: Any] = [
-                "username": "bob_33",
-                "profileComplete": true,
-                "createdAt": NSNull(),
-                "updatedAt": NSNull()
-            ]
-            do {
-                let decoded = try firestoreDecodeDict(dict, as: AppUser.self, documentPath: "users/bob-uid")
-                XCTAssertEqual(decoded.shareLibrary, false,
-                    "CLAUDE.md §6: shareLibrary defaults to false on create — absent key must yield false")
-            } catch {
-                XCTFail("Decoding failed with error: \(error) — Bug #AppUser-2: AppUser must not throw " +
-                    "keyNotFound for absent shareLibrary key when schema default is false")
-            }
-        }
+        let dict: [String: Any] = [
+            "username": "bob_33",
+            "profileComplete": true,
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: AppUser.self, documentPath: "users/bob-uid")
+        XCTAssertEqual(decoded.shareLibrary, false,
+            "CLAUDE.md §6: shareLibrary defaults to false on create — absent key must yield false")
     }
 
     func test_appUser_decode_displayNameNil_whenKeyAbsent() throws {
