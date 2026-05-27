@@ -20,6 +20,22 @@ enum AuthError: Error {
     case underlying(Error)
 }
 
+struct AuthEnvironment {
+    let isRunningUITests: @Sendable () -> Bool
+    let isMockSignedIn: @Sendable () -> Bool
+    let isMockSignedOut: @Sendable () -> Bool
+    let mockUid: @Sendable () -> String?
+    let mockDisplayName: @Sendable () -> String?
+
+    static let live = AuthEnvironment(
+        isRunningUITests: { UITestEnvironment.isRunningUITests },
+        isMockSignedIn: { UITestEnvironment.isMockSignedIn },
+        isMockSignedOut: { UITestEnvironment.isMockSignedOut },
+        mockUid: { UITestEnvironment.mockUid },
+        mockDisplayName: { UITestEnvironment.mockDisplayName }
+    )
+}
+
 @Observable
 final nonisolated class AuthCoordinator {
 
@@ -27,11 +43,13 @@ final nonisolated class AuthCoordinator {
 
     private(set) var state: AuthState
     private(set) var isDeletingAccount: Bool = false
+    private let env: AuthEnvironment
 
-    init() {
+    init(env: AuthEnvironment = .live) {
+        self.env = env
         Self.logger.info("[Auth] AuthCoordinator.init")
-        if UITestEnvironment.isRunningUITests {
-            state = Self.uiTestInitialState()
+        if env.isRunningUITests() {
+            state = Self.uiTestInitialState(env: env)
             switch state {
             case let .signedIn(uid):
                 Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=signedIn uid=\(uid, privacy: .private)")
@@ -52,14 +70,14 @@ final nonisolated class AuthCoordinator {
     }
 
     var displayName: String? {
-        if UITestEnvironment.isRunningUITests {
-            return UITestEnvironment.mockDisplayName
+        if env.isRunningUITests() {
+            return env.mockDisplayName()
         }
         return Auth.auth().currentUser?.displayName
     }
 
     func observe() async {
-        if UITestEnvironment.isRunningUITests {
+        if env.isRunningUITests() {
             Self.logger.info("[Auth] AuthCoordinator.observe test-mode (no Firebase listener)")
             return
         }
@@ -79,8 +97,8 @@ final nonisolated class AuthCoordinator {
     }
 
     func signInWithGoogle() async throws {
-        if UITestEnvironment.isRunningUITests {
-            let uid = UITestEnvironment.mockUid ?? "uitest-mock-uid"
+        if env.isRunningUITests() {
+            let uid = env.mockUid() ?? "uitest-mock-uid"
             Self.logger.info("[Auth] signInWithGoogle test-mode → signedIn uid=\(uid, privacy: .private)")
             state = .signedIn(uid: uid)
             return
@@ -125,7 +143,7 @@ final nonisolated class AuthCoordinator {
     }
 
     func signOut() async throws {
-        if UITestEnvironment.isRunningUITests {
+        if env.isRunningUITests() {
             Self.logger.info("[Auth] signOut test-mode")
             await flipToSignedOutAwaitingTransition()
             return
@@ -154,7 +172,7 @@ final nonisolated class AuthCoordinator {
     }
 
     func deleteAccount() async throws {
-        if UITestEnvironment.isRunningUITests {
+        if env.isRunningUITests() {
             Self.logger.info("[Auth] deleteAccount test-mode")
             isDeletingAccount = true
             defer { isDeletingAccount = false }
@@ -270,12 +288,12 @@ final nonisolated class AuthCoordinator {
         }
     }
 
-    private static func uiTestInitialState() -> AuthState {
-        if UITestEnvironment.isMockSignedIn {
-            let uid = UITestEnvironment.mockUid ?? "uitest-mock-uid"
+    private static func uiTestInitialState(env: AuthEnvironment) -> AuthState {
+        if env.isMockSignedIn() {
+            let uid = env.mockUid() ?? "uitest-mock-uid"
             return .signedIn(uid: uid)
         }
-        if UITestEnvironment.isMockSignedOut {
+        if env.isMockSignedOut() {
             return .signedOut
         }
         return .signedOut

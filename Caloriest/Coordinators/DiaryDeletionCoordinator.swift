@@ -39,7 +39,7 @@ final nonisolated class DiaryDeletionCoordinator {
     func scheduleDeletion(
         of entry: DiaryEntry,
         foodName: String,
-        repo: DiaryRepository,
+        repo: any DiaryRepositoryProtocol,
         uid: String,
         window: Duration = .seconds(4)
     ) {

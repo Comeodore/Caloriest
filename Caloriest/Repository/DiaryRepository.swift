@@ -3,7 +3,12 @@ import CaloriestShared
 import Foundation
 import OSLog
 
-struct DiaryRepository {
+protocol DiaryRepositoryProtocol {
+
+    func deleteEntry(id: String, uid: String) async throws
+}
+
+struct DiaryRepository: DiaryRepositoryProtocol {
 
     nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Diary")
 
