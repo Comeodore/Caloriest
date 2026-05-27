@@ -59,8 +59,8 @@ final nonisolated class OnboardingDraftViewModel {
         return dailyKcalRaw < KcalFloor.effective(for: sex, tdee: tdee)
     }
 
-    var deficitPct: Double {
-        guard let goal, goal != .maintain else { return 0 }
+    var deficitPct: Double? {
+        guard let goal, goal != .maintain else { return nil }
         return goal == .lose ? -paceFraction : paceFraction
     }
 

@@ -114,43 +114,40 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
                             "when all profile fields are set")
     }
 
-    func test_deficitPct_negativeForLose_perSchema5_3() {
+    func test_deficitPct_negativeForLose_perSchema6() throws {
         let vm = OnboardingDraftViewModel()
         vm.goal = .lose
         vm.paceFraction = 0.15
 
-        XCTAssertEqual(vm.deficitPct, -0.15, accuracy: 0.0001,
+        let deficitPct = try XCTUnwrap(vm.deficitPct,
+                                       "CLAUDE.md §6: deficitPct must be non-nil for goal == .lose")
+        XCTAssertEqual(deficitPct, -0.15, accuracy: 0.0001,
                        "CLAUDE.md §6: 'deficitPct = ±paceFraction (negative for lose)'; " +
                            "paceFraction=0.15 lose → deficitPct = -0.15")
     }
 
-    func test_deficitPct_positiveForGain_perSchema5_3() {
+    func test_deficitPct_positiveForGain_perSchema6() throws {
         let vm = OnboardingDraftViewModel()
         vm.goal = .gain
         vm.paceFraction = 0.10
 
-        XCTAssertEqual(vm.deficitPct, 0.10, accuracy: 0.0001,
+        let deficitPct = try XCTUnwrap(vm.deficitPct,
+                                       "CLAUDE.md §6: deficitPct must be non-nil for goal == .gain")
+        XCTAssertEqual(deficitPct, 0.10, accuracy: 0.0001,
                        "CLAUDE.md §6: 'deficitPct = ±paceFraction (positive for gain)'; " +
                            "paceFraction=0.10 gain → deficitPct = +0.10")
     }
 
-    func test_deficitPct_maintainGoal_spec_requiresNil_butVMReturns0_perSchema6_bugVM1() {
+    func test_deficitPct_maintainGoal_isNil_perSchema6() {
         let vm = OnboardingDraftViewModel()
         vm.goal = .maintain
         vm.paceFraction = 0.10
 
-        XCTExpectFailure(
-            "CLAUDE.md §6: 'deficitPct: number? … maintain leaves nil'. " +
-                "Production: Caloriest/ViewModels/OnboardingDraftViewModel.swift " +
-                "`var deficitPct: Double` returns 0.0 for .maintain, not Double?/nil. " +
-                "Bug #VM-1: deficitPct should be Double? and return nil when goal == .maintain. " +
-                "The Firestore schema declares deficitPct as nullable (number?); " +
-                "returning 0.0 risks writing deficitPct: 0 to Firestore for a maintain user, " +
-                "contradicting the schema. Fix: change return type to Optional<Double> and return nil for .maintain."
-        ) {
-            XCTAssertNil(vm.deficitPct as Double?,
-                         "CLAUDE.md §6: deficitPct must be nil when goal == .maintain; spec source: §6 'maintain leaves nil'")
-        }
+        XCTAssertNil(vm.deficitPct,
+                     "CLAUDE.md §6: 'deficitPct: number? … maintain leaves nil'. " +
+                         "Returning nil (not 0.0) is required so the Reveal commit's PrivateProfile.init(from:) " +
+                         "writes a nil/absent deficitPct field to /users/{uid}/private/profile rather than " +
+                         "deficitPct: 0, which would contradict the nullable schema for maintain users.")
     }
 
     func test_floorEngaged_false_whenRequiredFieldsMissing() {
