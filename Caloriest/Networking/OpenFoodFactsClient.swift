@@ -26,7 +26,12 @@ enum OFFError: Error, LocalizedError {
     }
 }
 
-struct OpenFoodFactsClient {
+protocol OpenFoodFactsClientProtocol {
+
+    func search(query: String, pageSize: Int) async throws -> OFFSearchResponse
+}
+
+struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
 
     static let userAgent = "Caloriest/1.0 (hello@caloriest.app)"
     static let productHost = "https://world.openfoodfacts.org"

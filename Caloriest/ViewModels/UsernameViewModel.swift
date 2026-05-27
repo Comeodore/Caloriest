@@ -12,10 +12,10 @@ final nonisolated class UsernameViewModel {
     }
 
     private(set) var state: UsernamePillState = .empty
-    private let repo: UsernameRepository
+    private let repo: UsernameRepositoryProtocol
     private var debounceTask: Task<Void, Never>?
 
-    init(repo: UsernameRepository = UsernameRepository()) {
+    init(repo: UsernameRepositoryProtocol = UsernameRepository()) {
         self.repo = repo
     }
 

@@ -55,7 +55,7 @@ final nonisolated class SearchViewModel {
         tab = next
     }
 
-    func runSearch(client: OpenFoodFactsClient) {
+    func runSearch(client: OpenFoodFactsClientProtocol) {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
@@ -72,7 +72,7 @@ final nonisolated class SearchViewModel {
         }
     }
 
-    private func executeSearch(client: OpenFoodFactsClient, query: String) async {
+    private func executeSearch(client: OpenFoodFactsClientProtocol, query: String) async {
         do {
             let response = try await client.search(query: query, pageSize: 20)
             try Task.checkCancellation()

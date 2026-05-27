@@ -24,7 +24,12 @@ enum UsernameError: Error, Equatable {
     }
 }
 
-struct UsernameRepository {
+protocol UsernameRepositoryProtocol {
+
+    func isTaken(_ username: String) async throws -> Bool
+}
+
+struct UsernameRepository: UsernameRepositoryProtocol {
 
     nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Username")
 
