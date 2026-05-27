@@ -1,0 +1,178 @@
+import CaloriestShared
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class DiaryDeletionCoordinatorTests: BaseTestCase {
+
+    private func makeEntry(id: String, meal: Meal = .breakfast) -> DiaryEntry {
+        var entry = DiaryEntry.makeMock(meal: meal)
+        entry.id = id
+        return entry
+    }
+
+    func test_scheduleDeletion_addsPendingEntry_perSkillContract() {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+        let entry = makeEntry(id: "diary-1")
+
+        coordinator.scheduleDeletion(of: entry, foodName: "Greek yogurt", repo: repo, uid: "alice", window: .seconds(60))
+
+        XCTAssertNotNil(coordinator.pending["diary-1"],
+                        "caloriest-undo-delete skill: 'Each pending deletion lives in a @MainActor-owned dict keyed by entry id'. " +
+                            "scheduleDeletion must populate `pending[entryId]` synchronously so the View can filter the row out " +
+                            "via `entries.filter { coordinator.pending[id] == nil }`.")
+        XCTAssertEqual(coordinator.pending["diary-1"]?.foodName, "Greek yogurt",
+                       "caloriest-undo-delete: 'foodName is passed in … toast has a label without an extra Firestore read'. " +
+                           "Pending.foodName captures the resolved name at schedule time.")
+        XCTAssertEqual(coordinator.pending["diary-1"]?.entrySnapshot.id, "diary-1",
+                       "caloriest-undo-delete: 'Pending carries entrySnapshot' — needed for the undo path to restore the row " +
+                           "even if Firestore listener has re-published in the meantime.")
+    }
+
+    func test_scheduleDeletion_missingEntryId_isNoOp_perSkillContract() {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+        let entry = DiaryEntry.makeMock()
+
+        coordinator.scheduleDeletion(of: entry, foodName: "x", repo: repo, uid: "alice", window: .seconds(60))
+
+        XCTAssertTrue(coordinator.pending.isEmpty,
+                      "caloriest-undo-delete: 'guard let entryId = entry.id else { return }' — without an id we can't " +
+                          "key the dict or call repo.deleteEntry(id:) later. Spec source: DiaryDeletionCoordinator.scheduleDeletion " +
+                          "guard at the top of the function; logs as .fault.")
+    }
+
+    func test_undo_removesPendingAndCancelsTask_perSkillContract() async {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+        let entry = makeEntry(id: "diary-1")
+
+        coordinator.scheduleDeletion(of: entry, foodName: "Greek yogurt", repo: repo, uid: "alice", window: .seconds(60))
+        XCTAssertNotNil(coordinator.pending["diary-1"], "Pre-condition: pending entry exists")
+
+        coordinator.undo(entryId: "diary-1")
+
+        XCTAssertNil(coordinator.pending["diary-1"],
+                     "caloriest-undo-delete: 'Tapping the Undo target → row is restored, macro ring rolls back'. " +
+                         "undo removes the pending entry synchronously so the row reappears immediately. " +
+                         "Spec source: DiaryDeletionCoordinator.undo(entryId:) `pending.removeValue(forKey:)`.")
+
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(repo.deleteEntryCallCount, 0,
+                       "caloriest-undo-delete: 'Undo cancels via task.cancel()' — the commit Task must not fire after undo. " +
+                           "Spec source: undo() calls `p.task.cancel()`, so the sleep inside the task throws " +
+                           "CancellationError before reaching repo.deleteEntry.")
+    }
+
+    func test_scheduleDeletion_windowExpires_callsRepoDeleteEntry_perSkillContract() async {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+        let entry = makeEntry(id: "diary-1")
+
+        coordinator.scheduleDeletion(of: entry, foodName: "Greek yogurt", repo: repo, uid: "alice", window: .milliseconds(50))
+
+        try? await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(repo.deleteEntryCallCount, 1,
+                       "caloriest-undo-delete: '4-second timer expires → toast slides away, " +
+                           "deletion is committed to Firestore'. After the window elapses with no undo, " +
+                           "the coordinator calls repo.deleteEntry exactly once. Spec source: scheduleDeletion's " +
+                           "Task body — `try await Task.sleep(for: window)` then `try await repo.deleteEntry(...)`.")
+        XCTAssertEqual(repo.deleteEntryLastArgs?.id, "diary-1",
+                       "caloriest-undo-delete: deleteEntry receives the original entryId.")
+        XCTAssertEqual(repo.deleteEntryLastArgs?.uid, "alice",
+                       "caloriest-undo-delete: deleteEntry receives the uid passed to scheduleDeletion.")
+        XCTAssertNil(coordinator.pending["diary-1"],
+                     "caloriest-undo-delete: after commit, pending is cleaned up. Spec source: " +
+                         "`self.pending.removeValue(forKey: entryId)` at the end of the Task body.")
+    }
+
+    func test_scheduleDeletion_repoThrowsOnce_retriesAndSucceeds_perSkillContract() async {
+        let repo = MockDiaryRepository()
+        var attempts = 0
+        repo.deleteEntryHandler = { _, _ in
+            attempts += 1
+            if attempts == 1 {
+                throw NSError(domain: "firestore", code: -1)
+            }
+        }
+        let coordinator = DiaryDeletionCoordinator()
+        let entry = makeEntry(id: "diary-1")
+
+        coordinator.scheduleDeletion(of: entry, foodName: "x", repo: repo, uid: "alice", window: .milliseconds(50))
+
+        try? await Task.sleep(for: .milliseconds(400))
+
+        XCTAssertEqual(repo.deleteEntryCallCount, 2,
+                       "caloriest-undo-delete: 'scheduleDeletion failed, retrying once' — first deleteEntry throws, " +
+                           "the coordinator retries exactly once. Spec source: DiaryDeletionCoordinator.scheduleDeletion's " +
+                           "outer-catch nested-do block calls deleteEntry a second time on failure.")
+        XCTAssertNil(coordinator.pending["diary-1"],
+                     "caloriest-undo-delete: pending cleanup runs unconditionally after the do/catch — " +
+                         "Spec source: `self.pending.removeValue(forKey: entryId)` at the end of the Task body in " +
+                         "DiaryDeletionCoordinator.scheduleDeletion; lives outside the try/catch so retry success " +
+                         "also cleans up. A regression that leaks a Pending here would keep the row filtered out forever.")
+    }
+
+    func test_scheduleDeletion_secondScheduleSameEntryId_cancelsFirst_perSkillContract() async throws {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+        let entry = makeEntry(id: "diary-1")
+
+        coordinator.scheduleDeletion(of: entry, foodName: "first", repo: repo, uid: "alice", window: .milliseconds(50))
+        let firstScheduledAt = try XCTUnwrap(coordinator.pending["diary-1"]?.scheduledAt,
+                                             "Pre-condition: first schedule populated pending")
+
+        try await Task.sleep(for: .milliseconds(10))
+        coordinator.scheduleDeletion(of: entry, foodName: "second", repo: repo, uid: "alice", window: .milliseconds(50))
+
+        let secondPending = try XCTUnwrap(coordinator.pending["diary-1"],
+                                          "Pending must exist after the second schedule call")
+        XCTAssertEqual(secondPending.foodName, "second",
+                       "caloriest-undo-delete: when scheduleDeletion is called twice for the same entryId, the second " +
+                           "supersedes the first. Spec source: scheduleDeletion's leading `if let existing = pending[entryId] " +
+                           "{ existing.task.cancel() }`.")
+        XCTAssertGreaterThan(secondPending.scheduledAt, firstScheduledAt,
+                             "caloriest-undo-delete: the supersession replaces the Pending entirely — the new " +
+                                 "scheduledAt is strictly later than the original. A regression that mutated the " +
+                                 "existing Pending in-place (rather than replacing it) would preserve the older timestamp.")
+
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(repo.deleteEntryCallCount, 1,
+                       "caloriest-undo-delete: only the second scheduled task commits; the first was cancelled before its sleep elapsed. " +
+                           "Replacing a pending deletion does not fire deleteEntry twice.")
+    }
+
+    func test_visibleToast_returnsMostRecentPending_perSkillContract() {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+
+        coordinator.scheduleDeletion(of: makeEntry(id: "diary-1"), foodName: "first",
+                                     repo: repo, uid: "alice", window: .seconds(60))
+        coordinator.scheduleDeletion(of: makeEntry(id: "diary-2"), foodName: "second",
+                                     repo: repo, uid: "alice", window: .seconds(60))
+
+        XCTAssertEqual(coordinator.visibleToast?.foodName, "second",
+                       "caloriest-undo-delete: 'Visible toast shows the most recent (single toast at a time). " +
+                           "The earlier one still commits when its timer fires; user just doesn't see a second toast.' " +
+                           "Spec source: visibleToast computed property using `pending.values.max { $0.scheduledAt < $1.scheduledAt }`.")
+        XCTAssertEqual(coordinator.pending.count, 2,
+                       "caloriest-undo-delete: 'Two pending deletions: dict holds them both, each with its own task.' " +
+                           "Both diary-1 and diary-2 remain in pending; only the toast affords a single visible row.")
+    }
+
+    func test_undo_unknownEntryId_isNoOp_perSkillContract() {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+
+        coordinator.undo(entryId: "not-pending")
+
+        XCTAssertTrue(coordinator.pending.isEmpty,
+                      "caloriest-undo-delete: 'guard let p = pending.removeValue(forKey: entryId) else { return }' — " +
+                          "undo on a non-pending id is a no-op. Spec source: DiaryDeletionCoordinator.undo(entryId:) guard.")
+        XCTAssertEqual(repo.deleteEntryCallCount, 0,
+                       "undo on a non-pending id does not cause any repo side effects.")
+    }
+}
