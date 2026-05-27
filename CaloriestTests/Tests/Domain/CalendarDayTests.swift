@@ -127,4 +127,73 @@ final class CalendarDayTests: BaseTestCase {
         let data = Data("\"not-valid\"".utf8)
         XCTAssertThrowsError(try JSONDecoder().decode(CalendarDay.self, from: data))
     }
+
+    func test_initFromIso_returnsNil_forFeb30_calendarOverflow() {
+        XCTAssertNil(CalendarDay(iso: "2026-02-30"))
+    }
+
+    func test_initFromIso_returnsNil_forFeb29_inNonLeapYear() {
+        XCTAssertNil(CalendarDay(iso: "2025-02-29"))
+    }
+
+    func test_initFromIso_acceptsFeb29_inLeapYear() throws {
+        let leap2024 = try XCTUnwrap(CalendarDay(iso: "2024-02-29"))
+        XCTAssertEqual(leap2024.year, 2024)
+        XCTAssertEqual(leap2024.month, 2)
+        XCTAssertEqual(leap2024.day, 29)
+
+        let leap2000 = try XCTUnwrap(CalendarDay(iso: "2000-02-29"))
+        XCTAssertEqual(leap2000.year, 2000)
+        XCTAssertEqual(leap2000.month, 2)
+        XCTAssertEqual(leap2000.day, 29)
+    }
+
+    func test_initFromIso_returnsNil_forDay31_inThirtyDayMonths() {
+        XCTAssertNil(CalendarDay(iso: "2026-04-31"))
+        XCTAssertNil(CalendarDay(iso: "2026-06-31"))
+        XCTAssertNil(CalendarDay(iso: "2026-09-31"))
+        XCTAssertNil(CalendarDay(iso: "2026-11-31"))
+    }
+
+    func test_initFromIso_acceptsDay31_inThirtyOneDayMonths() throws {
+        let jan = try XCTUnwrap(CalendarDay(iso: "2026-01-31"))
+        XCTAssertEqual(jan.year, 2026)
+        XCTAssertEqual(jan.month, 1)
+        XCTAssertEqual(jan.day, 31)
+
+        let mar = try XCTUnwrap(CalendarDay(iso: "2026-03-31"))
+        XCTAssertEqual(mar.month, 3)
+        XCTAssertEqual(mar.day, 31)
+
+        let may = try XCTUnwrap(CalendarDay(iso: "2026-05-31"))
+        XCTAssertEqual(may.month, 5)
+        XCTAssertEqual(may.day, 31)
+
+        let jul = try XCTUnwrap(CalendarDay(iso: "2026-07-31"))
+        XCTAssertEqual(jul.month, 7)
+        XCTAssertEqual(jul.day, 31)
+
+        let aug = try XCTUnwrap(CalendarDay(iso: "2026-08-31"))
+        XCTAssertEqual(aug.month, 8)
+        XCTAssertEqual(aug.day, 31)
+
+        let oct = try XCTUnwrap(CalendarDay(iso: "2026-10-31"))
+        XCTAssertEqual(oct.month, 10)
+        XCTAssertEqual(oct.day, 31)
+
+        let dec = try XCTUnwrap(CalendarDay(iso: "2026-12-31"))
+        XCTAssertEqual(dec.month, 12)
+        XCTAssertEqual(dec.day, 31)
+    }
+
+    func test_initFromIso_returnsNil_forYear1900_feb29_century100Rule() {
+        XCTAssertNil(CalendarDay(iso: "1900-02-29"))
+    }
+
+    func test_initFromIso_acceptsFeb29_inYear2000_century400Rule() throws {
+        let leap2000 = try XCTUnwrap(CalendarDay(iso: "2000-02-29"))
+        XCTAssertEqual(leap2000.year, 2000)
+        XCTAssertEqual(leap2000.month, 2)
+        XCTAssertEqual(leap2000.day, 29)
+    }
 }

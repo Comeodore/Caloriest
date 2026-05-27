@@ -25,7 +25,9 @@ nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable {
               let m = Int(parts[1]), parts[1].count == 2, (1...12).contains(m),
               let d = Int(parts[2]), parts[2].count == 2, (1...31).contains(d) else { return nil }
         let cal = AppCalendar.calendar(in: TimeZone(secondsFromGMT: 0) ?? .current)
-        guard cal.date(from: DateComponents(year: y, month: m, day: d)) != nil else { return nil }
+        guard let date = cal.date(from: DateComponents(year: y, month: m, day: d)) else { return nil }
+        let roundTrip = cal.dateComponents([.year, .month, .day], from: date)
+        guard roundTrip.year == y, roundTrip.month == m, roundTrip.day == d else { return nil }
         self.year = y
         self.month = m
         self.day = d
