@@ -49,6 +49,68 @@ enum UITestEnvironment {
         argument(.mockUsernameAvailable)
     }
 
+    static var shouldMockOffSearchResults: Bool {
+        argument(.mockOffSearchResults)
+    }
+
+    static var offSearchFixture: OFFSearchResponse {
+        let products: [OFFProduct] = [
+            OFFProduct(
+                code: "fixture-off-0",
+                productName: "Mock OFF Apple",
+                productNameEn: "Mock OFF Apple",
+                brands: "MockBrand",
+                nutriments: OFFNutriments(
+                    energyKcal100g: 52,
+                    proteins100g: 0.3,
+                    fat100g: 0.2,
+                    carbohydrates100g: 14
+                ),
+                servingSize: nil,
+                servingQuantity: 100,
+                imageSmallUrl: nil
+            ),
+            OFFProduct(
+                code: "fixture-off-1",
+                productName: "Mock OFF Banana",
+                productNameEn: "Mock OFF Banana",
+                brands: "MockBrand",
+                nutriments: OFFNutriments(
+                    energyKcal100g: 89,
+                    proteins100g: 1.1,
+                    fat100g: 0.3,
+                    carbohydrates100g: 23
+                ),
+                servingSize: nil,
+                servingQuantity: 100,
+                imageSmallUrl: nil
+            ),
+            OFFProduct(
+                code: "fixture-off-2",
+                productName: "Mock OFF Chocolate Bar",
+                productNameEn: "Mock OFF Chocolate Bar",
+                brands: "MockBrand",
+                nutriments: OFFNutriments(
+                    energyKcal100g: 546,
+                    proteins100g: 5,
+                    fat100g: 31,
+                    carbohydrates100g: 60
+                ),
+                servingSize: nil,
+                servingQuantity: 40,
+                imageSmallUrl: nil
+            )
+        ]
+        return OFFSearchResponse(
+            count: products.count,
+            page: 1,
+            pageSize: 20,
+            pageCount: 1,
+            products: products,
+            skip: 0
+        )
+    }
+
     static var mockUid: String? {
         environment(.mockUid)
     }

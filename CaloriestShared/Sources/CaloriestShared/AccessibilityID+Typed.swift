@@ -73,3 +73,14 @@ extension AccessibilityID.Onboarding.Goal {
         }
     }
 }
+
+extension AccessibilityID.AddFoodSheet.Search {
+
+    public static func tabID(for tab: SearchTab) -> String {
+        switch tab {
+        case .library: tabLibrary
+        case .recent: tabRecent
+        case .favorites: tabFavorites
+        }
+    }
+}

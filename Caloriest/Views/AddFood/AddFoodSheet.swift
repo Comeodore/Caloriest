@@ -32,6 +32,7 @@ struct AddFoodSheet: View {
                     }
                 }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.sheet)
         .onAppear {
             Self.logger.info("[AddFood] AddFoodSheet.appear meal=\(meal.rawValue, privacy: .public) uid=\(uid, privacy: .private)")

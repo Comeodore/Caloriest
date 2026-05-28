@@ -81,6 +81,9 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
     }
 
     func search(query: String, pageSize: Int = 20) async throws -> OFFSearchResponse {
+        if UITestEnvironment.isRunningUITests && UITestEnvironment.shouldMockOffSearchResults {
+            return UITestEnvironment.offSearchFixture
+        }
         guard await throttle.reserve() else { throw OFFError.rateLimited }
 
         let url = "\(Self.productHost)/cgi/search.pl"

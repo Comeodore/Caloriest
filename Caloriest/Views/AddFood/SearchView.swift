@@ -202,6 +202,8 @@ private struct SearchViewBody: View {
             cardContainer {
                 offResultsList
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.resultsList)
         } else if vm.searched, vm.offError != nil {
             errorBanner
         } else if vm.searched, vm.offResults.isEmpty, vm.offError == nil {

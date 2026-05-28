@@ -1,3 +1,4 @@
+import CaloriestShared
 import SwiftUI
 
 struct AddFoodSegmented: View {
@@ -48,6 +49,7 @@ struct AddFoodSegmented: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(option.displayName)
+                        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.tabID(for: option))
                     }
                 }
             }

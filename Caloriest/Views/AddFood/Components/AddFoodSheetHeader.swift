@@ -1,3 +1,4 @@
+import CaloriestShared
 import SwiftUI
 
 struct AddFoodSheetHeader: View {
@@ -46,6 +47,7 @@ struct AddFoodSheetHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Cancel")
+            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.dismissButton)
         case let .back(onTap):
             Button(action: onTap) {
                 HStack(spacing: 4) {

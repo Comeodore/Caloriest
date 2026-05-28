@@ -1,24 +1,7 @@
 @preconcurrency import Alamofire
+import CaloriestShared
 import Foundation
 import OSLog
-
-nonisolated enum SearchTab: String, CaseIterable, Identifiable {
-    case library
-    case recent
-    case favorites
-
-    var id: String {
-        rawValue
-    }
-
-    var displayName: String {
-        switch self {
-        case .library: "Library"
-        case .recent: "Recent"
-        case .favorites: "Favorites"
-        }
-    }
-}
 
 @Observable
 final nonisolated class SearchViewModel {
