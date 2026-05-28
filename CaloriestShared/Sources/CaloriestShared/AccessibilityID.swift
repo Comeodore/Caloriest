@@ -139,6 +139,7 @@ public enum AccessibilityID {
         public static let appearanceSegmented = "profile.appearance"
         public static let appearanceLight = "profile.appearance.light"
         public static let appearanceDark = "profile.appearance.dark"
+        public static let appearanceSystem = "profile.appearance.system"
         public static let signOutButton = "profile.signOut"
         public static let signOutConfirm = "profile.signOut.confirm"
     }

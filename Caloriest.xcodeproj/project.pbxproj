@@ -685,11 +685,6 @@
 			package = 40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */;
 			productName = CaloriestShared;
 		};
-		B2C1440021000000000000A1 /* CaloriestShared */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */;
-			productName = CaloriestShared;
-		};
 		A1B7660001000000000000A1 /* FirebaseAuth */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
@@ -719,6 +714,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignInSwift;
+		};
+		B2C1440021000000000000A1 /* CaloriestShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */;
+			productName = CaloriestShared;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

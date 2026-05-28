@@ -84,3 +84,15 @@ extension AccessibilityID.AddFoodSheet.Search {
         }
     }
 }
+
+extension AccessibilityID.Profile {
+
+    public static func appearanceButtonID(for value: String) -> String {
+        switch value {
+        case "light": appearanceLight
+        case "dark": appearanceDark
+        case "system": appearanceSystem
+        default: preconditionFailure("Unknown appearance value: \(value)")
+        }
+    }
+}
