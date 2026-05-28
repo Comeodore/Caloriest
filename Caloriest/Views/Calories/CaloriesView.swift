@@ -36,6 +36,7 @@ struct CaloriesView: View {
                     onPrev: { shiftWeek(by: -1) },
                     onNext: { shiftWeek(by: 1) }
                 )
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
                 HeroCardLoader(uid: uid, day: selectedDay)
                     .padding(.top, 4)

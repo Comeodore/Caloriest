@@ -166,11 +166,13 @@ struct MealRow: View {
             .info(
                 "[Diary] MealRow.delete tap id=\(entryId, privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)"
             )
+        let window: Duration = UITestEnvironment.isRunningUITests ? UITestEnvironment.undoWindowMs : .seconds(4)
         coordinator.scheduleDeletion(
             of: entry,
             foodName: entry.name ?? "",
             repo: repo,
-            uid: uid
+            uid: uid,
+            window: window
         )
     }
 }

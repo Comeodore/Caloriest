@@ -1,8 +1,8 @@
 import Foundation
 
-public extension AccessibilityID.Calories {
+extension AccessibilityID.Calories {
 
-    static func mealSectionID(for meal: Meal) -> String {
+    public static func mealSectionID(for meal: Meal) -> String {
         switch meal {
         case .breakfast: mealBreakfast
         case .lunch: mealLunch
@@ -10,11 +10,15 @@ public extension AccessibilityID.Calories {
         case .other: mealOther
         }
     }
+
+    public static func mealRowID(in meal: Meal, at index: Int) -> String {
+        "\(AccessibilityID.MealSection.rowPrefix).\(meal.rawValue).\(index)"
+    }
 }
 
-public extension AccessibilityID.TabBar {
+extension AccessibilityID.TabBar {
 
-    static func tabID(for tab: MainTab) -> String {
+    public static func tabID(for tab: MainTab) -> String {
         switch tab {
         case .calories: tabCalories
         case .profile: tabProfile
@@ -22,9 +26,9 @@ public extension AccessibilityID.TabBar {
     }
 }
 
-public extension AccessibilityID.Onboarding.Username {
+extension AccessibilityID.Onboarding.Username {
 
-    static func pillID(for state: UsernamePillState) -> String? {
+    public static func pillID(for state: UsernamePillState) -> String? {
         switch state {
         case .empty: nil
         case .available: pillAvailable
@@ -35,9 +39,9 @@ public extension AccessibilityID.Onboarding.Username {
     }
 }
 
-public extension AccessibilityID.Onboarding.About {
+extension AccessibilityID.Onboarding.About {
 
-    static func sexButtonID(for sex: Sex) -> String {
+    public static func sexButtonID(for sex: Sex) -> String {
         switch sex {
         case .male: sexMale
         case .female: sexFemale
@@ -46,9 +50,9 @@ public extension AccessibilityID.Onboarding.About {
     }
 }
 
-public extension AccessibilityID.Onboarding.Activity {
+extension AccessibilityID.Onboarding.Activity {
 
-    static func rowID(for level: ActivityLevel) -> String {
+    public static func rowID(for level: ActivityLevel) -> String {
         switch level {
         case .sedentary: rowSedentary
         case .light: rowLight
@@ -59,9 +63,9 @@ public extension AccessibilityID.Onboarding.Activity {
     }
 }
 
-public extension AccessibilityID.Onboarding.Goal {
+extension AccessibilityID.Onboarding.Goal {
 
-    static func cardID(for goal: Goal) -> String {
+    public static func cardID(for goal: Goal) -> String {
         switch goal {
         case .lose: cardLose
         case .maintain: cardMaintain

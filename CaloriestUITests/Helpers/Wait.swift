@@ -5,6 +5,7 @@ struct Wait {
     static let defaultTimeout: TimeInterval = 5
     static let shortTimeout: TimeInterval = 2
     static let longTimeout: TimeInterval = 15
+    static let veryLongTimeout: TimeInterval = 8
 
     let app: XCUIApplication
     var timeout: TimeInterval = Wait.defaultTimeout

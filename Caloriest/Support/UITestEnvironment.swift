@@ -38,6 +38,13 @@ enum UITestEnvironment {
         argument(.seedDiaryFixture)
     }
 
+    static var undoWindowMs: Duration {
+        guard let raw = environment(.undoWindowMs), let ms = Int(raw), ms > 0 else {
+            return .seconds(4)
+        }
+        return .milliseconds(ms)
+    }
+
     static var mockUsernameAvailable: Bool {
         argument(.mockUsernameAvailable)
     }
@@ -62,6 +69,37 @@ enum UITestEnvironment {
     static var fixedNow: Date? {
         guard let iso = environment(.fixedNowISO) else { return nil }
         return ISO8601DateFormatter().date(from: iso)
+    }
+
+    static func diaryFixture(day: String) -> [DiaryEntry] {
+        struct FixtureSpec {
+            let id: String
+            let meal: Meal
+            let name: String
+            let macros: CachedMacros
+        }
+        let specs: [FixtureSpec] = [
+            FixtureSpec(id: "fixture-b1", meal: .breakfast, name: "Mock Oats", macros: CachedMacros(kcal: 290, p: 10, f: 5, c: 52)),
+            FixtureSpec(id: "fixture-b2", meal: .breakfast, name: "Mock Eggs", macros: CachedMacros(kcal: 155, p: 13, f: 11, c: 1)),
+            FixtureSpec(id: "fixture-b3", meal: .breakfast, name: "Mock Yoghurt", macros: CachedMacros(kcal: 120, p: 8, f: 5, c: 12)),
+            FixtureSpec(id: "fixture-l1", meal: .lunch, name: "Mock Chicken", macros: CachedMacros(kcal: 250, p: 20, f: 8, c: 25)),
+            FixtureSpec(id: "fixture-l2", meal: .lunch, name: "Mock Rice", macros: CachedMacros(kcal: 180, p: 4, f: 1, c: 40)),
+            FixtureSpec(id: "fixture-d1", meal: .dinner, name: "Mock Salmon", macros: CachedMacros(kcal: 320, p: 25, f: 12, c: 28))
+        ]
+        return specs.map { spec in
+            DiaryEntry(
+                id: spec.id,
+                day: day,
+                meal: spec.meal,
+                foodId: nil,
+                dishId: nil,
+                grams: 100,
+                cachedMacros: spec.macros,
+                name: spec.name,
+                createdAt: nil,
+                updatedAt: nil
+            )
+        }
     }
 
     static func logSnapshot() {

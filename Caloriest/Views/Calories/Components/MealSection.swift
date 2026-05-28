@@ -165,6 +165,8 @@ struct MealSection: View {
                                 .frame(height: 0.5)
                         }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
             }
         }
     }

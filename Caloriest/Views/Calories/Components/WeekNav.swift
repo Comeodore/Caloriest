@@ -1,3 +1,4 @@
+import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -152,6 +153,7 @@ struct WeekNav: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(isToday ? AccessibilityID.Calories.WeekNav.currentDayCell : "")
     }
 
     private var stripTransition: AnyTransition {

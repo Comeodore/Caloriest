@@ -12,9 +12,18 @@ final class CaloriesTabScreen: BaseScreen {
     private lazy var weekNav = element(AccessibilityID.Calories.weekNav)
     private lazy var undoToast = element(AccessibilityID.Calories.undoToast)
     private lazy var undoButton = button(AccessibilityID.Calories.undoButton)
+    private lazy var currentDayCell = element(AccessibilityID.Calories.WeekNav.currentDayCell)
 
     var heroIsDisplayed: Bool {
         wait.forVisible(heroCard)
+    }
+
+    var weekNavIsDisplayed: Bool {
+        wait.forVisible(weekNav)
+    }
+
+    var currentDayCellIsVisible: Bool {
+        wait.forVisible(currentDayCell)
     }
 
     var undoToastIsDisplayed: Bool {
@@ -25,10 +34,70 @@ final class CaloriesTabScreen: BaseScreen {
         element(AccessibilityID.Calories.mealSectionID(for: meal))
     }
 
+    func mealRow(at index: Int, in meal: Meal) -> XCUIElement {
+        element(AccessibilityID.Calories.mealRowID(in: meal, at: index))
+    }
+
     @discardableResult
-    func tapTitle() -> Self {
-        logger.step("Tap Calories title row (toggle calendar)") { _ in
+    func tapCalendarToggle() -> Self {
+        logger.step("Tap Calories title to toggle calendar disclosure") { _ in
             _ = titleRow.tapWhenHittable()
+        }
+        return self
+    }
+
+    var calendarIsExpanded: Bool {
+        wait.forVisible(weekNav, timeout: Wait.defaultTimeout)
+    }
+
+    @discardableResult
+    func assertCalendarExpanded() -> Self {
+        logger.step("Assert calendar disclosure is expanded") { _ in
+            _ = wait.forVisible(weekNav, timeout: Wait.defaultTimeout)
+        }
+        return self
+    }
+
+    @discardableResult
+    func assertCurrentDayCellVisible() -> Self {
+        logger.step("Assert current day cell is visible in week nav") { _ in
+            _ = wait.forVisible(currentDayCell, timeout: Wait.defaultTimeout)
+        }
+        return self
+    }
+
+    @discardableResult
+    func swipeRowToDelete(at index: Int, in meal: Meal) -> Self {
+        logger.step("Swipe-to-delete row \(index) in \(meal.rawValue)") { _ in
+            let row = self.mealRow(at: index, in: meal)
+            _ = row.waitForExistence(timeout: Wait.defaultTimeout)
+            row.swipeLeft()
+            let deleteButton = self.app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Delete'")).firstMatch
+            _ = deleteButton.tapWhenHittable()
+        }
+        return self
+    }
+
+    @discardableResult
+    func assertUndoToastVisible(foodName: String) -> Self {
+        logger.step("Assert undo toast is visible for '\(foodName)'") { _ in
+            _ = wait.forVisible(self.undoToast, timeout: Wait.defaultTimeout)
+        }
+        return self
+    }
+
+    @discardableResult
+    func assertRowVisible(_ index: Int, in meal: Meal) -> Self {
+        logger.step("Assert row \(index) in \(meal.rawValue) is visible") { _ in
+            _ = wait.forVisible(self.mealRow(at: index, in: meal), timeout: Wait.defaultTimeout)
+        }
+        return self
+    }
+
+    @discardableResult
+    func assertRowAbsent(_ index: Int, in meal: Meal) -> Self {
+        logger.step("Assert row \(index) in \(meal.rawValue) is absent") { _ in
+            _ = wait.forHidden(self.mealRow(at: index, in: meal), timeout: Wait.veryLongTimeout)
         }
         return self
     }

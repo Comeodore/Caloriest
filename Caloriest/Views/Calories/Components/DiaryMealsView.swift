@@ -35,7 +35,7 @@ struct DiaryMealsView: View {
             ForEach(orderedMeals) { meal in
                 MealSection(
                     meal: meal,
-                    entries: entries(for: meal),
+                    entries: displayedEntries(for: meal),
                     uid: uid
                 ) {
                     onAddToMeal(meal)
@@ -60,7 +60,10 @@ struct DiaryMealsView: View {
         Meal.allCases.sorted { $0.sortOrder < $1.sortOrder }
     }
 
-    private func entries(for meal: Meal) -> [DiaryEntry] {
-        entries.filter { $0.meal == meal }
+    private func displayedEntries(for meal: Meal) -> [DiaryEntry] {
+        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldSeedDiaryFixture {
+            return UITestEnvironment.diaryFixture(day: day.iso).filter { $0.meal == meal }
+        }
+        return entries.filter { $0.meal == meal }
     }
 }

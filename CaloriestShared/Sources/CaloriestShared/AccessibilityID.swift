@@ -81,6 +81,10 @@ public enum AccessibilityID {
         public static let mealOther = "calories.meal.other"
         public static let undoToast = "calories.undoToast"
         public static let undoButton = "calories.undoToast.undo"
+
+        public enum WeekNav {
+            public static let currentDayCell = "calories.weekNav.currentDay"
+        }
     }
 
     public enum MealSection {
