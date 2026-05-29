@@ -1,4 +1,5 @@
 import CaloriestShared
+@preconcurrency import FirebaseFirestore
 import XCTest
 @testable import Caloriest
 

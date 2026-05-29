@@ -50,7 +50,7 @@ private struct SearchViewBody: View {
         self._recentDiary = FirestoreQuery(
             collectionPath: "users/\(uid)/diary",
             predicates: [
-                .order(by: "createdAt", descending: true),
+                .order(by: "updatedAt", descending: true),
                 .limit(to: 200)
             ]
         )
@@ -398,8 +398,8 @@ private struct SearchViewBody: View {
         var seen: Set<String> = []
         var aggregated: [RecentEntry] = []
         for entry in recentDiary {
-            guard let createdAt = entry.createdAt?.dateValue() else { continue }
-            guard createdAt >= cutoff else { continue }
+            guard let updatedAt = entry.updatedAt?.dateValue() else { continue }
+            guard updatedAt >= cutoff else { continue }
             let key = entry.foodId ?? "anon:\(entry.name ?? "—")"
             guard !seen.contains(key) else { continue }
             seen.insert(key)

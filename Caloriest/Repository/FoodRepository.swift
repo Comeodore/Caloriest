@@ -78,7 +78,7 @@ struct FoodRepository: FoodRepositoryProtocol {
 
     func recentsQuery(uid: String, limit: Int = 200) -> Query {
         db.collection("users").document(uid).collection("diary")
-            .order(by: "createdAt", descending: true)
+            .order(by: "updatedAt", descending: true)
             .limit(to: limit)
     }
 
