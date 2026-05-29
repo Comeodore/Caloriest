@@ -13,16 +13,7 @@ struct MainTabView: View {
 
     var body: some View {
         ZStack {
-            OnbBackground()
-                .ignoresSafeArea()
-
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom) {
-                    CaloriestTabBar(selected: $selected)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 4)
-                }
+            tabView
 
             if auth.isDeletingAccount {
                 deletingOverlay
@@ -42,13 +33,46 @@ struct MainTabView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        switch selected {
-        case .calories:
-            CaloriesView(uid: uid)
-        case .profile:
-            ProfileView(uid: uid)
+    private var tabView: some View {
+        if #available(iOS 18.0, *) {
+            TabView(selection: $selected) {
+                Tab(MainTab.calories.label, systemImage: caloriesSymbol, value: MainTab.calories) {
+                    tabContent(CaloriesView(uid: uid))
+                }
+                Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
+                    tabContent(ProfileView(uid: uid))
+                }
+            }
+            .tint(AppColor.accentSystem)
+            .modifier(TabBarMinimizeOnScroll())
+        } else {
+            TabView(selection: $selected) {
+                tabContent(CaloriesView(uid: uid))
+                    .tag(MainTab.calories)
+                    .tabItem {
+                        Label(MainTab.calories.label, systemImage: caloriesSymbol)
+                    }
+                tabContent(ProfileView(uid: uid))
+                    .tag(MainTab.profile)
+                    .tabItem {
+                        Label(MainTab.profile.label, systemImage: profileSymbol)
+                    }
+            }
+            .tint(AppColor.accentSystem)
         }
+    }
+
+    private func tabContent(_ screen: some View) -> some View {
+        screen
+            .background(OnbBackground().ignoresSafeArea())
+    }
+
+    private var caloriesSymbol: String {
+        selected == .calories ? "flame.fill" : "flame"
+    }
+
+    private var profileSymbol: String {
+        selected == .profile ? "person.crop.circle.fill" : "person.crop.circle"
     }
 
     private var deletingOverlay: some View {
@@ -69,5 +93,16 @@ struct MainTabView: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("Deleting account"))
+    }
+}
+
+private struct TabBarMinimizeOnScroll: ViewModifier {
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            content
+        }
     }
 }
