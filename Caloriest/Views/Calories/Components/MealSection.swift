@@ -9,6 +9,7 @@ struct MealSection: View {
     let meal: Meal
     let entries: [DiaryEntry]
     let uid: String
+    let day: CalendarDay
     let onAdd: () -> Void
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
@@ -46,6 +47,14 @@ struct MealSection: View {
         .sensoryFeedback(.impact(weight: .light), trigger: open)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Calories.mealSectionID(for: meal))
+        .onChange(of: day) { _, newDay in
+            guard hasItems else { return }
+            Self.logger
+                .info("[Diary] MealSection.collapseOnDayChange meal=\(meal.rawValue, privacy: .public) day=\(newDay.iso, privacy: .public)")
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                open = false
+            }
+        }
     }
 
     private var header: some View {
@@ -155,10 +164,6 @@ struct MealSection: View {
             .frame(height: height, alignment: .top)
             .frame(maxWidth: .infinity)
             .clipped()
-            .animation(
-                AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
-                value: entriesMeasuredHeight
-            )
     }
 
     private var entryRows: some View {
@@ -174,18 +179,8 @@ struct MealSection: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
-                    .transition(
-                        .asymmetric(
-                            insertion: .move(edge: .top).combined(with: .opacity),
-                            removal: .move(edge: .bottom).combined(with: .opacity)
-                        )
-                    )
             }
         }
-        .animation(
-            AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
-            value: visibleEntries.map { $0.id ?? "" }
-        )
     }
 
     private var entriesHeightProbe: some View {
