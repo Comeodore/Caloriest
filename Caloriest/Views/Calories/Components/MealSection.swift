@@ -145,11 +145,12 @@ struct MealSection: View {
 
     private var entriesBody: some View {
         let expanded = hasItems && open
+        let height: CGFloat? = expanded ? (entriesMeasuredHeight > 0 ? entriesMeasuredHeight : nil) : 0
         return entryRows
             .background(entriesHeightProbe)
             .opacity(expanded ? 1 : 0)
             .offset(y: expanded ? 0 : -4)
-            .frame(height: (entriesMeasuredHeight > 0 && expanded) ? entriesMeasuredHeight : 0, alignment: .top)
+            .frame(height: height, alignment: .top)
             .frame(maxWidth: .infinity)
             .clipped()
     }

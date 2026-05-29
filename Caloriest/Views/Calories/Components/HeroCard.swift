@@ -123,6 +123,7 @@ struct HeroCard: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset), value: remainingKcal)
     }
 
     private var macroDisclosure: some View {

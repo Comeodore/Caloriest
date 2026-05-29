@@ -14,9 +14,21 @@ struct CaloriesView: View {
     @State private var addingMeal: Meal?
     @State private var titleTapCount: Int = 0
     @State private var addTapCount: Int = 0
+    @State private var dayDirection: Int = 1
+
+    private static let mealsSlideOffset: CGFloat = 32
 
     private var todayDay: CalendarDay {
         .today()
+    }
+
+    private var mealsTransition: AnyTransition {
+        .asymmetric(
+            insertion: .offset(x: CGFloat(dayDirection) * Self.mealsSlideOffset)
+                .combined(with: .opacity),
+            removal: .offset(x: CGFloat(-dayDirection) * Self.mealsSlideOffset)
+                .combined(with: .opacity)
+        )
     }
 
     private var weekDays: [CalendarDay] {
@@ -46,6 +58,8 @@ struct CaloriesView: View {
                     day: selectedDay,
                     onAddToMeal: handleAddTap
                 )
+                .id(selectedDay)
+                .transition(mealsTransition)
             }
             .padding(.bottom, 4)
         }
@@ -191,10 +205,21 @@ struct CaloriesView: View {
     private func handleDaySelect(_ day: CalendarDay) {
         Self.logger
             .info("[Diary] CaloriesView.daySelect day=\(day.iso, privacy: .public)")
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-            selectedDay = day
-            weekAnchor = day
-            calendarOpen = false
+        dayDirection = day > selectedDay ? 1 : -1
+        if calendarOpen {
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                calendarOpen = false
+            } completion: {
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+                    selectedDay = day
+                    weekAnchor = day
+                }
+            }
+        } else {
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+                selectedDay = day
+                weekAnchor = day
+            }
         }
     }
 
@@ -220,14 +245,24 @@ struct CaloriesView: View {
             .info(
                 "[Diary] CaloriesView.jumpToToday selectedDay=\(selectedDay.iso, privacy: .public) → \(target.iso, privacy: .public) wasOpen=\(calendarOpen, privacy: .public)"
             )
+        dayDirection = target > selectedDay ? 1 : -1
         var snapTxn = Transaction()
         snapTxn.disablesAnimations = true
         withTransaction(snapTxn) {
             weekAnchor = target
         }
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-            selectedDay = target
-            calendarOpen = false
+        if calendarOpen {
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                calendarOpen = false
+            } completion: {
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+                    selectedDay = target
+                }
+            }
+        } else {
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+                selectedDay = target
+            }
         }
     }
 
