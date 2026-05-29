@@ -23,7 +23,10 @@ final class CaloriesTabScreen: BaseScreen {
     }
 
     var currentDayCellIsVisible: Bool {
-        wait.forHittable(currentDayCell)
+        guard wait.forHittable(weekNav, timeout: Wait.defaultTimeout) else { return false }
+        guard wait.forExists(currentDayCell) else { return false }
+        let frame = currentDayCell.frame
+        return frame.width > 0 && frame.height > 0 && app.windows.firstMatch.frame.contains(frame)
     }
 
     var undoToastIsDisplayed: Bool {
@@ -61,7 +64,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func assertCurrentDayCellVisible() -> Self {
         logger.step("Assert current day cell is visible in week nav") { _ in
-            _ = wait.forHittable(currentDayCell, timeout: Wait.defaultTimeout)
+            _ = self.currentDayCellIsVisible
         }
         return self
     }

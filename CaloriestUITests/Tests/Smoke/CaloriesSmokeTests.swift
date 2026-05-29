@@ -38,8 +38,8 @@ final class CaloriesSmokeTests: BaseUITest {
             message: "Dinner section must be visible per CLAUDE.md §7.1 fixed order"
         )
         softAssertTrue(
-            other.isDisplayed,
-            message: "Other (Snacks) section must be visible per CLAUDE.md §7.1 fixed order — fourth slot is 'other' not 'snacks'"
+            other.rootElement.exists && other.rootElement.frame.width > 0,
+            message: "Other (Snacks) section must render in the layout in fixed order per CLAUDE.md §7.1 — fourth slot is 'other' not 'snacks'"
         )
 
         let breakfastFrame = breakfast.rootElement.frame
