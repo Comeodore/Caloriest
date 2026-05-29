@@ -238,6 +238,152 @@ final class OFFProductCodableTests: BaseTestCase {
                            "Spec source: OFFProduct.firstNonEmpty trims whitespace before checking isEmpty.")
     }
 
+    func test_offProduct_dynamicCodingKey_decodesLocalizedField_whenKeyMatchesDeviceLang_perSchema7_2_5() throws {
+        guard let localizedKey = OFFProduct.localizedProductNameKey, localizedKey != "product_name_en" else {
+            return
+        }
+        let localizedValue = "Localized Product Name For \(localizedKey)"
+        let json = jsonData("""
+        {
+            "product_name": "Generic Name",
+            "product_name_en": "English Name",
+            "\(localizedKey)": "\(localizedValue)",
+            "brands": "Brand",
+            "nutriments": {
+                "energy-kcal_100g": 200.0
+            }
+        }
+        """)
+        let product = try decoder.decode(OFFProduct.self, from: json)
+        XCTContext.runActivity(named: "Assert localizedKey=\(localizedKey) decoded into productNameLocalized") { _ in
+            XCTAssertEqual(product.productNameLocalized, localizedValue,
+                           "CLAUDE.md §7.2.5: 'product_name_{deviceLocale}' is decoded via DynamicCodingKey. " +
+                               "OFFProduct.init(from:) calls decodeLocalizedName(from:), which builds a DynamicCodingKey " +
+                               "from localizedProductNameKey and reads that key from the decoder's container. " +
+                               "Spec source: OFFProduct.localizedProductNameKey = 'product_name_{lang}' where lang = " +
+                               "Locale.current.language.languageCode?.identifier.")
+        }
+        XCTAssertEqual(product.resolvedDisplayName(), localizedValue,
+                       "CLAUDE.md §7.2.5 name ladder: product_name_{deviceLocale} is the first rung and wins over " +
+                           "product_name_en ('English Name') and product_name ('Generic Name') when non-empty.")
+    }
+
+    func test_offProduct_dynamicKey_enCollapseCase_deviceLangEn_localizedProductNameKeyIsProductNameEn() {
+        let localizedKey = OFFProduct.localizedProductNameKey
+        if localizedKey == "product_name_en" {
+            XCTAssertEqual(localizedKey, "product_name_en",
+                           "CLAUDE.md §7.2.5: When device language is 'en', localizedProductNameKey evaluates to " +
+                               "'product_name_en'. OpenFoodFactsClient.appendingLocalizedNameField detects this and " +
+                               "does NOT append a duplicate field — 'if localizedKey == product_name_en { return baseFields }'. " +
+                               "The collapse prevents a redundant '?fields=...product_name_en,product_name_en' query param.")
+        } else {
+            guard let key = localizedKey else {
+                XCTFail("OFFProduct.localizedProductNameKey must not be nil when a device language is set; " +
+                    "CLAUDE.md §7.2.5 fallback ladder requires a constructed key 'product_name_{lang}'.")
+                return
+            }
+            let langCode = OFFProduct.deviceLanguageCode
+            let expected = "product_name_\(langCode ?? "")"
+            XCTAssertEqual(key, expected,
+                           "CLAUDE.md §7.2.5: For a non-en device locale, localizedProductNameKey must be " +
+                               "'product_name_{lang}' where lang = Locale.current.language.languageCode?.identifier. " +
+                               "Spec source: OFFProduct.localizedProductNameKey = 'product_name_\\(lang)'.")
+            XCTAssertTrue(key.hasPrefix("product_name_"),
+                          "CLAUDE.md §7.2.5: Every localizedProductNameKey must begin with 'product_name_' — " +
+                              "the OFF API field-naming convention for localized name fields.")
+            XCTAssertFalse(key == "product_name_en",
+                           "CLAUDE.md §7.2.5: A non-en locale must produce a key distinct from 'product_name_en' " +
+                               "so the localized field and the English field occupy different rungs of the fallback ladder.")
+        }
+    }
+
+    func test_offProduct_resolvedDisplayName_enCollapseCase_deviceLangEn_usesProductNameEn_perSchema7_2_5() throws {
+        let json = jsonData("""
+        {
+            "product_name": "Generic Name",
+            "product_name_en": "English Name",
+            "brands": "Some Brand",
+            "nutriments": {
+                "energy-kcal_100g": 150.0
+            }
+        }
+        """)
+        let product = try decoder.decode(OFFProduct.self, from: json)
+        let localizedKey = OFFProduct.localizedProductNameKey
+        if localizedKey == "product_name_en" {
+            XCTAssertEqual(product.resolvedDisplayName(), "English Name",
+                           "CLAUDE.md §7.2.5: When device lang is 'en', localizedProductNameKey == 'product_name_en'. " +
+                               "OFFProduct.init(from:) decodes productNameLocalized via DynamicCodingKey('product_name_en'), " +
+                               "reading the same JSON field as productNameEn. resolvedDisplayName() checks productNameLocalized " +
+                               "first (ladder rung 1) and returns 'English Name' — the same value productNameEn holds. " +
+                               "Spec source: OFFProduct.resolvedDisplayName(), first check: firstNonEmpty(productNameLocalized).")
+        } else {
+            XCTAssertEqual(product.resolvedDisplayName(), "English Name",
+                           "CLAUDE.md §7.2.5: When device lang is non-en, the JSON fixture has no 'product_name_{lang}' key, " +
+                               "so productNameLocalized is nil. resolvedDisplayName() skips rung 1 and picks 'English Name' " +
+                               "from productNameEn (rung 2: firstNonEmpty(productNameEn)). The result is identical regardless " +
+                               "of device locale when only product_name_en is supplied. " +
+                               "Spec source: OFFProduct.resolvedDisplayName(), second check: firstNonEmpty(productNameEn).")
+        }
+    }
+
+    func test_offProduct_resolvedDisplayName_untitledFallback_whenAllFieldsAbsent_perSchema7_2_5() throws {
+        let json = jsonData("""
+        {
+            "nutriments": {
+                "energy-kcal_100g": 100.0
+            }
+        }
+        """)
+        let product = try decoder.decode(OFFProduct.self, from: json)
+        let name = product.resolvedDisplayName()
+        XCTAssertEqual(name, "Untitled product",
+                       "CLAUDE.md §7.2.5 ladder final fallback: " +
+                           "product_name_{locale} → product_name_en → product_name → brands → 'Untitled product'. " +
+                           "When all four fields are absent or empty, resolvedDisplayName() returns the literal " +
+                           "string 'Untitled product'. Spec source: OFFProduct.resolvedDisplayName() last line.")
+        XCTAssertNil(product.productName,
+                     "CLAUDE.md §7.2.5: product_name is optional — absent key decodes as nil")
+        XCTAssertNil(product.productNameEn,
+                     "CLAUDE.md §7.2.5: product_name_en is optional — absent key decodes as nil")
+        XCTAssertNil(product.brands,
+                     "CLAUDE.md §7.2.5: brands is optional — absent key decodes as nil")
+    }
+
+    func test_appendingLocalizedNameField_nonEnLocale_appendsKey_perSchema7_2_5() {
+        let baseProduct = "code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_small_url"
+        let baseSearch = "code,product_name,product_name_en,brands,nutriments,image_small_url"
+        guard let localizedKey = OFFProduct.localizedProductNameKey, localizedKey != "product_name_en" else {
+            XCTAssertEqual(
+                OpenFoodFactsClient.appendingLocalizedNameField(to: baseProduct),
+                baseProduct,
+                "CLAUDE.md §7.2.5 + OpenFoodFactsClient.appendingLocalizedNameField: " +
+                    "When device lang is 'en' (localizedKey == 'product_name_en'), the function returns baseFields " +
+                    "unchanged to avoid appending a duplicate 'product_name_en' field."
+            )
+            XCTAssertEqual(
+                OpenFoodFactsClient.appendingLocalizedNameField(to: baseSearch),
+                baseSearch,
+                "CLAUDE.md §7.2.5: same no-append logic for the search fields base string."
+            )
+            return
+        }
+        let resultProduct = OpenFoodFactsClient.appendingLocalizedNameField(to: baseProduct)
+        let resultSearch = OpenFoodFactsClient.appendingLocalizedNameField(to: baseSearch)
+        XCTAssertTrue(resultProduct.hasSuffix(",\(localizedKey)"),
+                      "CLAUDE.md §7.2.5: For a non-en device locale (lang=\(localizedKey)), " +
+                          "OpenFoodFactsClient.productFields must append ',product_name_{lang}' to the base field list " +
+                          "so the OFF API returns the localized name in the response. " +
+                          "Spec source: OpenFoodFactsClient.appendingLocalizedNameField returns '\\(baseFields),\\(localizedKey)'.")
+        XCTAssertTrue(resultSearch.hasSuffix(",\(localizedKey)"),
+                      "CLAUDE.md §7.2.5: searchFields also appends the localized name key for non-en locales.")
+        XCTAssertEqual(
+            resultProduct,
+            "\(baseProduct),\(localizedKey)",
+            "CLAUDE.md §7.2.5: The appended field string must be exactly baseFields + comma + localizedKey with no extra spaces."
+        )
+    }
+
     func test_offProductResponse_statusVerbose_isOptional() throws {
         let json = jsonData("""
         {

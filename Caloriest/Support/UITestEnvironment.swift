@@ -59,6 +59,7 @@ enum UITestEnvironment {
                 code: "fixture-off-0",
                 productName: "Mock OFF Apple",
                 productNameEn: "Mock OFF Apple",
+                productNameLocalized: nil,
                 brands: "MockBrand",
                 nutriments: OFFNutriments(
                     energyKcal100g: 52,
@@ -74,6 +75,7 @@ enum UITestEnvironment {
                 code: "fixture-off-1",
                 productName: "Mock OFF Banana",
                 productNameEn: "Mock OFF Banana",
+                productNameLocalized: nil,
                 brands: "MockBrand",
                 nutriments: OFFNutriments(
                     energyKcal100g: 89,
@@ -89,6 +91,7 @@ enum UITestEnvironment {
                 code: "fixture-off-2",
                 productName: "Mock OFF Chocolate Bar",
                 productNameEn: "Mock OFF Chocolate Bar",
+                productNameLocalized: nil,
                 brands: "MockBrand",
                 nutriments: OFFNutriments(
                     energyKcal100g: 546,

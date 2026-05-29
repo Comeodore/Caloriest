@@ -255,6 +255,52 @@ final class OpenFoodFactsClientTests: BaseTestCase {
         }
     }
 
+    func test_appendingLocalizedNameField_enLocale_returnsBaseFieldsUnchanged_perSchema7_2_5() {
+        let baseFields = "code,product_name,product_name_en,brands,nutriments"
+        let result = OpenFoodFactsClient.appendingLocalizedNameField(to: baseFields)
+        if OFFProduct.localizedProductNameKey == "product_name_en" || OFFProduct.localizedProductNameKey == nil {
+            XCTAssertEqual(result, baseFields,
+                           "CLAUDE.md §7.2.5 + OpenFoodFactsClient.appendingLocalizedNameField: " +
+                               "When localizedProductNameKey is 'product_name_en' (device lang = en) or nil (no language code), " +
+                               "the function returns baseFields unchanged — appending 'product_name_en' again would create a " +
+                               "duplicate ?fields param and waste bandwidth. Spec source: " +
+                               "'if localizedKey == product_name_en { return baseFields }' in appendingLocalizedNameField.")
+        }
+    }
+
+    func test_appendingLocalizedNameField_nonEnLocale_appendsLocalizedKey_perSchema7_2_5() {
+        guard let localizedKey = OFFProduct.localizedProductNameKey, localizedKey != "product_name_en" else {
+            return
+        }
+        let baseFields = "code,product_name,product_name_en,brands,nutriments"
+        let result = OpenFoodFactsClient.appendingLocalizedNameField(to: baseFields)
+        XCTAssertEqual(result, "\(baseFields),\(localizedKey)",
+                       "CLAUDE.md §7.2.5: For a non-en device locale, the client appends ',product_name_{lang}' to " +
+                           "the ?fields= parameter so the OFF API returns the localized product name in its response. " +
+                           "Spec source: OFFProduct.localizedProductNameKey = 'product_name_{lang}' (device language); " +
+                           "OpenFoodFactsClient.appendingLocalizedNameField returns '\\(baseFields),\\(localizedKey)'.")
+    }
+
+    func test_productFields_containsProductNameEn_perSchema7_2_5() {
+        let fields = OpenFoodFactsClient.productFields
+        XCTAssertTrue(fields.contains("product_name_en"),
+                      "CLAUDE.md §7.2.5: productFields must always include product_name_en as the English fallback rung " +
+                          "in the name ladder — both the base field list and any appended localized key coexist.")
+        XCTAssertTrue(fields.contains("product_name,"),
+                      "CLAUDE.md §7.2.5: productFields must include product_name for the third fallback rung.")
+        XCTAssertTrue(fields.contains("serving_size"),
+                      "CLAUDE.md §7.2.5: productFields includes serving_size (barcode lookup needs serving info).")
+    }
+
+    func test_searchFields_doesNotContainServingSize_perSchema7_2_5() {
+        let fields = OpenFoodFactsClient.searchFields
+        XCTAssertFalse(fields.contains("serving_size"),
+                       "CLAUDE.md §7.2.5: searchFields does NOT include serving_size or serving_quantity — those fields " +
+                           "are only needed for the portion picker (barcode lookup path), not for the search-row UI.")
+        XCTAssertTrue(fields.contains("product_name_en"),
+                      "CLAUDE.md §7.2.5: searchFields includes product_name_en for the name ladder fallback.")
+    }
+
     func test_search_throttleExhausted_throwsRateLimited_withoutHittingNetwork_perSchema7_6() async {
         URLProtocolStub.setHandler { _ in
             XCTFail("CLAUDE.md §7.6 + caloriest-alamofire §5: 'A single actor SearchThrottle enforces a 10-search/min sliding window " +

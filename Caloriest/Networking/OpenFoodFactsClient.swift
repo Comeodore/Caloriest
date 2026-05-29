@@ -36,8 +36,24 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
 
     static let userAgent = "Caloriest/1.0 (hello@caloriest.app)"
     static let productHost = "https://world.openfoodfacts.org"
-    static let productFields = "code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_small_url"
-    static let searchFields = "code,product_name,product_name_en,brands,nutriments,image_small_url"
+
+    static var productFields: String {
+        appendingLocalizedNameField(
+            to: "code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,image_small_url"
+        )
+    }
+
+    static var searchFields: String {
+        appendingLocalizedNameField(
+            to: "code,product_name,product_name_en,brands,nutriments,image_small_url"
+        )
+    }
+
+    static func appendingLocalizedNameField(to baseFields: String) -> String {
+        guard let localizedKey = OFFProduct.localizedProductNameKey else { return baseFields }
+        if localizedKey == "product_name_en" { return baseFields }
+        return "\(baseFields),\(localizedKey)"
+    }
 
     nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Networking.OFF")
 

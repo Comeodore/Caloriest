@@ -150,6 +150,7 @@ extension SelectedFood {
             code: barcode,
             productName: name,
             productNameEn: name,
+            productNameLocalized: nil,
             brands: brand,
             nutriments: OFFNutriments(
                 energyKcal100g: per100g.kcal,

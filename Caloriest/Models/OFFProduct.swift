@@ -47,16 +47,93 @@ nonisolated struct OFFProduct: Codable, Hashable {
         case imageSmallUrl = "image_small_url"
     }
 
+    static var deviceLanguageCode: String? {
+        Locale.current.language.languageCode?.identifier
+    }
+
+    static var localizedProductNameKey: String? {
+        guard let lang = deviceLanguageCode else { return nil }
+        return "product_name_\(lang)"
+    }
+
     let code: String?
     let productName: String?
     let productNameEn: String?
+    let productNameLocalized: String?
     let brands: String?
     let nutriments: OFFNutriments?
     let servingSize: String?
     let servingQuantity: Double?
     let imageSmallUrl: String?
 
+    init(
+        code: String?,
+        productName: String?,
+        productNameEn: String?,
+        productNameLocalized: String?,
+        brands: String?,
+        nutriments: OFFNutriments?,
+        servingSize: String?,
+        servingQuantity: Double?,
+        imageSmallUrl: String?
+    ) {
+        self.code = code
+        self.productName = productName
+        self.productNameEn = productNameEn
+        self.productNameLocalized = productNameLocalized
+        self.brands = brands
+        self.nutriments = nutriments
+        self.servingSize = servingSize
+        self.servingQuantity = servingQuantity
+        self.imageSmallUrl = imageSmallUrl
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        code = try container.decodeIfPresent(String.self, forKey: .code)
+        productName = try container.decodeIfPresent(String.self, forKey: .productName)
+        productNameEn = try container.decodeIfPresent(String.self, forKey: .productNameEn)
+        brands = try container.decodeIfPresent(String.self, forKey: .brands)
+        nutriments = try container.decodeIfPresent(OFFNutriments.self, forKey: .nutriments)
+        servingSize = try container.decodeIfPresent(String.self, forKey: .servingSize)
+        servingQuantity = try container.decodeIfPresent(Double.self, forKey: .servingQuantity)
+        imageSmallUrl = try container.decodeIfPresent(String.self, forKey: .imageSmallUrl)
+
+        productNameLocalized = try OFFProduct.decodeLocalizedName(from: decoder)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(code, forKey: .code)
+        try container.encodeIfPresent(productName, forKey: .productName)
+        try container.encodeIfPresent(productNameEn, forKey: .productNameEn)
+        try container.encodeIfPresent(brands, forKey: .brands)
+        try container.encodeIfPresent(nutriments, forKey: .nutriments)
+        try container.encodeIfPresent(servingSize, forKey: .servingSize)
+        try container.encodeIfPresent(servingQuantity, forKey: .servingQuantity)
+        try container.encodeIfPresent(imageSmallUrl, forKey: .imageSmallUrl)
+        try encodeLocalizedName(to: encoder)
+    }
+
+    private static func decodeLocalizedName(from decoder: Decoder) throws -> String? {
+        guard let dynamicKey = localizedNameDynamicKey() else { return nil }
+        let dynamicContainer = try decoder.container(keyedBy: DynamicCodingKey.self)
+        return try dynamicContainer.decodeIfPresent(String.self, forKey: dynamicKey)
+    }
+
+    private func encodeLocalizedName(to encoder: Encoder) throws {
+        guard let productNameLocalized, let dynamicKey = OFFProduct.localizedNameDynamicKey() else { return }
+        var dynamicContainer = encoder.container(keyedBy: DynamicCodingKey.self)
+        try dynamicContainer.encode(productNameLocalized, forKey: dynamicKey)
+    }
+
+    private static func localizedNameDynamicKey() -> DynamicCodingKey? {
+        guard let localizedKey = localizedProductNameKey else { return nil }
+        return DynamicCodingKey(stringValue: localizedKey)
+    }
+
     func resolvedDisplayName() -> String {
+        if let value = OFFProduct.firstNonEmpty(productNameLocalized) { return value }
         if let value = OFFProduct.firstNonEmpty(productNameEn) { return value }
         if let value = OFFProduct.firstNonEmpty(productName) { return value }
         if let value = OFFProduct.firstNonEmpty(brands) { return value }
@@ -105,4 +182,20 @@ nonisolated struct OFFNutriments: Codable, Hashable {
     let proteins100g: Double?
     let fat100g: Double?
     let carbohydrates100g: Double?
+}
+
+nonisolated struct DynamicCodingKey: CodingKey {
+
+    let stringValue: String
+    let intValue: Int?
+
+    init?(stringValue: String) {
+        self.stringValue = stringValue
+        intValue = nil
+    }
+
+    init?(intValue: Int) {
+        stringValue = String(intValue)
+        self.intValue = intValue
+    }
 }
