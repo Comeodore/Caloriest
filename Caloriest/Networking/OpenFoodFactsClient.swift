@@ -29,6 +29,7 @@ enum OFFError: Error, LocalizedError {
 protocol OpenFoodFactsClientProtocol {
 
     func search(query: String, pageSize: Int) async throws -> OFFSearchResponse
+    func product(barcode: String) async throws -> OFFProductResponse
 }
 
 struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
@@ -43,7 +44,7 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
     private let session: Session
     private let throttle: SearchThrottle
 
-    init() {
+    nonisolated init() {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.waitsForConnectivity = true
@@ -56,7 +57,7 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
         self.init(session: session, throttle: SearchThrottle(limit: 10, window: 60))
     }
 
-    init(session: Session, throttle: SearchThrottle) {
+    nonisolated init(session: Session, throttle: SearchThrottle) {
         self.session = session
         self.throttle = throttle
     }
@@ -72,12 +73,22 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
                 .serializingDecodable(OFFProductResponse.self, decoder: decoder)
                 .value
         } catch {
+            if Self.isHTTPNotFound(error) {
+                throw OFFError.notFound(barcode: barcode)
+            }
             throw Self.map(error)
         }
         guard decoded.status == 1, decoded.product != nil else {
             throw OFFError.notFound(barcode: barcode)
         }
         return decoded
+    }
+
+    private static func isHTTPNotFound(_ error: Error) -> Bool {
+        guard let af = error as? AFError else { return false }
+        guard case let .responseValidationFailed(reason: reason) = af else { return false }
+        guard case let .unacceptableStatusCode(code: code) = reason else { return false }
+        return code == 404
     }
 
     func search(query: String, pageSize: Int = 20) async throws -> OFFSearchResponse {

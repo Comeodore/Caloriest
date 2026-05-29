@@ -24,7 +24,7 @@ struct AddFoodSheet: View {
                 .navigationDestination(for: AddSheetRoute.self) { destination in
                     switch destination {
                     case .scan:
-                        ScanPlaceholderView()
+                        ScanView(meal: meal, uid: uid, route: $route)
                     case .quickAdd:
                         QuickAddPlaceholderView(meal: meal)
                     case let .portion(selected):

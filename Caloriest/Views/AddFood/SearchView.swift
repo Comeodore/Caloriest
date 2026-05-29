@@ -173,6 +173,7 @@ private struct SearchViewBody: View {
             ) {
                 BarcodeViewfinderIcon(size: 22, color: AppColor.accentSystem)
             }
+            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.chipScan)
             ActionChip(
                 label: "Quick",
                 tint: AppColor.accentWarn,
@@ -180,6 +181,7 @@ private struct SearchViewBody: View {
             ) {
                 BoltFillIcon(size: 22, color: AppColor.accentWarn)
             }
+            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.chipQuick)
         }
     }
 

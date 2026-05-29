@@ -2,32 +2,6 @@ import CaloriestShared
 import OSLog
 import SwiftUI
 
-struct ScanPlaceholderView: View {
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")
-
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 0) {
-            AddFoodSheetHeader(
-                title: "Scan",
-                leading: .back { dismiss() },
-                doneEnabled: false,
-                onDone: handleNoop
-            )
-            placeholderBody(message: "ScanView — wired in P19.")
-        }
-        .background(AppColor.bgBase)
-        .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
-            Self.logger.info("[AddFood] ScanPlaceholder.appear")
-        }
-    }
-
-    private func handleNoop() {}
-}
-
 struct QuickAddPlaceholderView: View {
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")

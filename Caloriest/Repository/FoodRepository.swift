@@ -3,7 +3,12 @@ import CaloriestShared
 import Foundation
 import OSLog
 
-struct FoodRepository {
+protocol FoodRepositoryProtocol {
+
+    func findByBarcode(_ barcode: String, uid: String) async throws -> Food?
+}
+
+struct FoodRepository: FoodRepositoryProtocol {
 
     nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Food")
 

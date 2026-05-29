@@ -14,6 +14,12 @@ final class SearchScreen: BaseScreen {
     private lazy var libraryTab = element(AccessibilityID.AddFoodSheet.Search.tabLibrary)
     private lazy var recentTab = element(AccessibilityID.AddFoodSheet.Search.tabRecent)
     private lazy var favoritesTab = element(AccessibilityID.AddFoodSheet.Search.tabFavorites)
+    private lazy var scanChip = element(AccessibilityID.AddFoodSheet.Search.chipScan)
+    private lazy var quickChip = element(AccessibilityID.AddFoodSheet.Search.chipQuick)
+
+    var scanChipIsHittable: Bool {
+        wait.forHittable(scanChip)
+    }
 
     var fieldIsVisible: Bool {
         wait.forVisible(searchField)
@@ -70,6 +76,14 @@ final class SearchScreen: BaseScreen {
             _ = clearButton.tapWhenHittable()
         }
         return self
+    }
+
+    @discardableResult
+    func tapScanChip() -> ScanScreen {
+        logger.step("Tap Scan action chip → Scan sub-screen") { _ in
+            _ = scanChip.tapWhenHittable()
+        }
+        return ScanScreen(app)
     }
 
     @discardableResult
