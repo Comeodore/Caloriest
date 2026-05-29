@@ -83,6 +83,8 @@ struct MealSection: View {
             Text("\(totalKcal)")
                 .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
+                .contentTransition(.numericText(value: Double(totalKcal)))
+                .animation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset), value: totalKcal)
             Text("kcal")
                 .font(.system(size: 12, weight: .medium, design: .default))
                 .foregroundStyle(AppColor.textSecondary)
@@ -153,6 +155,10 @@ struct MealSection: View {
             .frame(height: height, alignment: .top)
             .frame(maxWidth: .infinity)
             .clipped()
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
+                value: entriesMeasuredHeight
+            )
     }
 
     private var entryRows: some View {
@@ -168,8 +174,18 @@ struct MealSection: View {
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
+                    .transition(
+                        .asymmetric(
+                            insertion: .move(edge: .top).combined(with: .opacity),
+                            removal: .move(edge: .bottom).combined(with: .opacity)
+                        )
+                    )
             }
         }
+        .animation(
+            AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
+            value: visibleEntries.map { $0.id ?? "" }
+        )
     }
 
     private var entriesHeightProbe: some View {
