@@ -22,6 +22,11 @@ struct RootView: View {
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
         .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: auth.state)
         .preferredColorScheme(preferredColorScheme)
+        .transaction { txn in
+            if UITestEnvironment.shouldDisableAnimations {
+                txn.animation = nil
+            }
+        }
         .task { await auth.observe() }
         .onChange(of: auth.state) { _, newState in
             switch newState {

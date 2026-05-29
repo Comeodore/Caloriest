@@ -170,6 +170,13 @@ struct OnbYearWheel: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $scrollPosition, anchor: .center)
                 .task {
+                    if UITestEnvironment.shouldDisableAnimations {
+                        var txn = Transaction()
+                        txn.disablesAnimations = true
+                        withTransaction(txn) { proxy.scrollTo(value, anchor: .center) }
+                        clickEnabled = true
+                        return
+                    }
                     try? await Task.sleep(for: .milliseconds(50))
                     proxy.scrollTo(value, anchor: .center)
                     try? await Task.sleep(for: .milliseconds(450))

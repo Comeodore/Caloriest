@@ -15,6 +15,11 @@ struct CaloriestApp: App {
         Self.logger.info("[App] CaloriestApp.init starting")
         UITestEnvironment.logSnapshot()
 
+        if UITestEnvironment.shouldDisableAnimations {
+            UIView.setAnimationsEnabled(false)
+            Self.logger.info("[App] UI-test mode — UIView animations disabled")
+        }
+
         #if DEBUG
         let factory: AppCheckProviderFactory = AppCheckDebugProviderFactory()
         Self.logger.info("[App] App Check provider set: AppCheckDebugProviderFactory")
