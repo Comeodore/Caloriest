@@ -158,17 +158,7 @@ final nonisolated class AuthCoordinator {
         GIDSignIn.sharedInstance.signOut()
 
         await flipToSignedOutAwaitingTransition()
-
-        do {
-            try await Firestore.firestore().terminate()
-            try await Firestore.firestore().clearPersistence()
-            Self.logger.notice("[Auth] signOut Firestore cleared")
-        } catch {
-            Self.logger
-                .error(
-                    "[Auth] signOut Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
-                )
-        }
+        await tearDownFirestore(context: "signOut")
     }
 
     func deleteAccount() async throws {
@@ -223,15 +213,23 @@ final nonisolated class AuthCoordinator {
         GIDSignIn.sharedInstance.signOut()
 
         await flipToSignedOutAwaitingTransition()
+        await tearDownFirestore(context: "deleteAccount")
+    }
 
+    private func tearDownFirestore(context: String) async {
         do {
             try await Firestore.firestore().terminate()
             try await Firestore.firestore().clearPersistence()
-            Self.logger.notice("[Auth] deleteAccount Firestore cleared")
+            Self.logger.notice("[Auth] \(context, privacy: .public) Firestore cleared")
+        } catch let error as NSError where Self.isFailedPrecondition(error) {
+            Self.logger
+                .error(
+                    "[Auth] \(context, privacy: .public) Firestore clearPersistence failedPrecondition (non-fatal, will reinit on next launch) — a Firestore listener was likely still attached when teardown ran: \(error.localizedDescription, privacy: .public)"
+                )
         } catch {
             Self.logger
                 .error(
-                    "[Auth] deleteAccount Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
+                    "[Auth] \(context, privacy: .public) Firestore teardown failed (non-fatal, will reinit on next launch): \(error.localizedDescription, privacy: .public)"
                 )
         }
     }
@@ -286,6 +284,11 @@ final nonisolated class AuthCoordinator {
                 }
             }
         }
+    }
+
+    private static func isFailedPrecondition(_ error: NSError) -> Bool {
+        error.domain == FirestoreErrorDomain
+            && error.code == FirestoreErrorCode.failedPrecondition.rawValue
     }
 
     private static func uiTestInitialState(env: AuthEnvironment) -> AuthState {

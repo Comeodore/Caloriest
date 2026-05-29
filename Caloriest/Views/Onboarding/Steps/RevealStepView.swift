@@ -625,6 +625,11 @@ struct RevealStepView: View {
 
         let username = draft.username
         let displayName = auth.displayName
+        if let goal, goal != .maintain, (draft.tdee ?? 0) <= 0 {
+            Self.logger.fault(
+                "[Onb] Onb.reveal.commit invariant violation: goal=\(goal.rawValue, privacy: .public) tdee<=0 → deficitPct/pacePerWeekKg will commit as nil uid=\(uid, privacy: .private)"
+            )
+        }
         let profile = PrivateProfile(from: draft)
         let currentKg = draft.currentKg ?? 0
         let today = CalendarDay.today()
