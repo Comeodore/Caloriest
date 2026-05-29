@@ -353,6 +353,13 @@ describe('users/{uid}/weights — always private', () => {
     );
   });
 
+  it('stranger cannot write a weight entry', async () => {
+    const db = strangerCtx().firestore();
+    await assertFails(
+      setDoc(doc(db, `users/${OWNER_UID}/weights`, '2026-05-15'), { kg: 99.9 })
+    );
+  });
+
   it('unauthenticated user cannot access weights', async () => {
     await seedData(`users/${OWNER_UID}/weights`, '2026-05-15', { kg: 72.5 });
     const db = anonCtx().firestore();
@@ -395,6 +402,16 @@ describe('users/{uid}/checkins — always private', () => {
     const db = strangerCtx().firestore();
     await assertFails(
       getDoc(doc(db, `users/${OWNER_UID}/checkins`, '2026-05-15'))
+    );
+  });
+
+  it('stranger cannot write a check-in', async () => {
+    const db = strangerCtx().firestore();
+    await assertFails(
+      setDoc(doc(db, `users/${OWNER_UID}/checkins`, '2026-05-15'), {
+        hunger: 9,
+        mood: 1,
+      })
     );
   });
 
