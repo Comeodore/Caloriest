@@ -15,19 +15,19 @@ final class CaloriesTabScreen: BaseScreen {
     private lazy var currentDayCell = element(AccessibilityID.Calories.WeekNav.currentDayCell)
 
     var heroIsDisplayed: Bool {
-        wait.forVisible(heroCard)
+        wait.forHittable(heroCard)
     }
 
     var weekNavIsDisplayed: Bool {
-        wait.forVisible(weekNav)
+        wait.forHittable(weekNav)
     }
 
     var currentDayCellIsVisible: Bool {
-        wait.forVisible(currentDayCell)
+        wait.forHittable(currentDayCell)
     }
 
     var undoToastIsDisplayed: Bool {
-        wait.forVisible(undoToast, timeout: Wait.shortTimeout)
+        wait.forExists(undoToast, timeout: Wait.shortTimeout)
     }
 
     func mealSection(_ meal: Meal) -> XCUIElement {
@@ -47,13 +47,13 @@ final class CaloriesTabScreen: BaseScreen {
     }
 
     var calendarIsExpanded: Bool {
-        wait.forVisible(weekNav, timeout: Wait.defaultTimeout)
+        wait.forHittable(weekNav, timeout: Wait.defaultTimeout)
     }
 
     @discardableResult
     func assertCalendarExpanded() -> Self {
         logger.step("Assert calendar disclosure is expanded") { _ in
-            _ = wait.forVisible(weekNav, timeout: Wait.defaultTimeout)
+            _ = wait.forHittable(weekNav, timeout: Wait.defaultTimeout)
         }
         return self
     }
@@ -61,7 +61,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func assertCurrentDayCellVisible() -> Self {
         logger.step("Assert current day cell is visible in week nav") { _ in
-            _ = wait.forVisible(currentDayCell, timeout: Wait.defaultTimeout)
+            _ = wait.forHittable(currentDayCell, timeout: Wait.defaultTimeout)
         }
         return self
     }
@@ -81,7 +81,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func assertUndoToastVisible(foodName: String) -> Self {
         logger.step("Assert undo toast is visible for '\(foodName)'") { _ in
-            _ = wait.forVisible(self.undoToast, timeout: Wait.defaultTimeout)
+            _ = wait.forExists(self.undoToast, timeout: Wait.defaultTimeout)
         }
         return self
     }
@@ -89,7 +89,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func assertRowVisible(_ index: Int, in meal: Meal) -> Self {
         logger.step("Assert row \(index) in \(meal.rawValue) is visible") { _ in
-            _ = wait.forVisible(self.mealRow(at: index, in: meal), timeout: Wait.defaultTimeout)
+            _ = wait.forHittable(self.mealRow(at: index, in: meal), timeout: Wait.defaultTimeout)
         }
         return self
     }
@@ -97,7 +97,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func assertRowAbsent(_ index: Int, in meal: Meal) -> Self {
         logger.step("Assert row \(index) in \(meal.rawValue) is absent") { _ in
-            _ = wait.forHidden(self.mealRow(at: index, in: meal), timeout: Wait.veryLongTimeout)
+            _ = wait.forHidden(self.mealRow(at: index, in: meal), timeout: Wait.absenceTimeout)
         }
         return self
     }
@@ -129,7 +129,7 @@ final class CaloriesTabScreen: BaseScreen {
 
     @discardableResult
     func assertReached() -> Self {
-        _ = wait.forVisible(heroCard, timeout: Wait.longTimeout)
+        _ = wait.forHittable(heroCard, timeout: Wait.longTimeout)
         return self
     }
 }

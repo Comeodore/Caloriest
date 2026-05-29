@@ -14,15 +14,15 @@ final class BodyScreen: BaseScreen {
     private lazy var continueButton = element(AccessibilityID.Onboarding.Body.continueButton)
 
     var heightFieldIsVisible: Bool {
-        wait.forVisible(heightField)
+        wait.forHittable(heightField)
     }
 
     var weightFieldIsVisible: Bool {
-        wait.forVisible(weightField)
+        wait.forHittable(weightField)
     }
 
     var continueIsVisible: Bool {
-        wait.forVisible(continueButton)
+        wait.forHittable(continueButton)
     }
 
     @discardableResult

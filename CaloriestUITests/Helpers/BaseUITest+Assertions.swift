@@ -2,17 +2,17 @@ import XCTest
 
 extension BaseUITest {
 
-    func assertVisible(
+    func assertExists(
         _ element: XCUIElement,
         timeout: TimeInterval = Wait.defaultTimeout,
         message: @autoclosure () -> String? = nil,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let result = wait.forVisible(element, timeout: timeout, file: file, line: line)
+        let result = wait.forExists(element, timeout: timeout, file: file, line: line)
         XCTAssertTrue(
             result,
-            message() ?? "Expected element to be visible: \(element.description)",
+            message() ?? "Expected element to exist in accessibility tree: \(element.description)",
             file: file,
             line: line
         )
@@ -98,7 +98,7 @@ extension BaseUITest {
         )
     }
 
-    func softAssertVisible(
+    func softAssertExists(
         _ element: XCUIElement,
         timeout: TimeInterval = Wait.defaultTimeout,
         message: @autoclosure () -> String? = nil,
@@ -108,7 +108,7 @@ extension BaseUITest {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        assertVisible(element, timeout: timeout, message: message(), file: file, line: line)
+        assertExists(element, timeout: timeout, message: message(), file: file, line: line)
     }
 
     func softAssertHidden(

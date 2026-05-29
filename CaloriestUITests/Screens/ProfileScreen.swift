@@ -16,7 +16,7 @@ final class ProfileScreen: BaseScreen {
     private lazy var caloriestTab = app.tabBars.buttons[MainTab.calories.label]
 
     var identityCardIsDisplayed: Bool {
-        wait.forVisible(identityCard)
+        wait.forHittable(identityCard)
     }
 
     var appearanceLightIsHittable: Bool {
@@ -35,7 +35,7 @@ final class ProfileScreen: BaseScreen {
         let nameElement = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS[c] %@", substring)
         ).firstMatch
-        return wait.forVisible(nameElement, timeout: Wait.defaultTimeout)
+        return wait.forHittable(nameElement, timeout: Wait.defaultTimeout)
     }
 
     @discardableResult

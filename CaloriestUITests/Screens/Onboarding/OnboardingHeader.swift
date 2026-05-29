@@ -15,7 +15,7 @@ final class OnboardingHeader: BaseScreen {
     }
 
     var progressStripIsVisible: Bool {
-        wait.forVisible(progressStrip)
+        wait.forExists(progressStrip)
     }
 
     @discardableResult

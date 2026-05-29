@@ -7,10 +7,10 @@ final class ScanScreen: BaseScreen {
     private lazy var permissionDeniedState = element(AccessibilityID.AddFoodSheet.Scan.permissionDeniedState)
 
     var unsupportedStateIsVisible: Bool {
-        wait.forVisible(unsupportedState)
+        wait.forExists(unsupportedState)
     }
 
     var reachable: Bool {
-        wait.forVisible(unsupportedState) || wait.forVisible(permissionDeniedState)
+        wait.forExists(unsupportedState) || wait.forExists(permissionDeniedState)
     }
 }

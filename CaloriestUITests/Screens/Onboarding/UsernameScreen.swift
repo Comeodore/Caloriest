@@ -13,7 +13,7 @@ final class UsernameScreen: BaseScreen {
     private lazy var continueButton = element(AccessibilityID.Onboarding.Username.continueButton)
 
     var usernameFieldIsVisible: Bool {
-        wait.forVisible(usernameField)
+        wait.forHittable(usernameField)
     }
 
     var continueIsHittable: Bool {
@@ -27,7 +27,7 @@ final class UsernameScreen: BaseScreen {
 
     var pillAvailableIsVisible: Bool {
         guard let el = pillElement(for: .available) else { return false }
-        return wait.forVisible(el)
+        return wait.forExists(el)
     }
 
     @discardableResult
@@ -43,7 +43,7 @@ final class UsernameScreen: BaseScreen {
     func waitForPillAvailable() -> Self {
         logger.step("Wait for username pill to show Available") { _ in
             guard let el = pillElement(for: .available) else { return }
-            _ = wait.forVisible(el, timeout: Wait.longTimeout)
+            _ = wait.forExists(el, timeout: Wait.longTimeout)
         }
         return self
     }

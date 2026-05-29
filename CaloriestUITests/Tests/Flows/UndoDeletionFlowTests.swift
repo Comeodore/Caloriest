@@ -19,13 +19,13 @@ final class UndoDeletionFlowTests: BaseUITest {
 
     func test_caloriesTab_swipeDeleteRow_showsUndoToastWithFoodName_perSkillContract() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(
+        assertHittable(
             calories.rootElement,
             message: "Calories tab must be visible per CLAUDE.md §7.1"
         )
 
         let breakfast = MealSectionScreen(app, meal: .breakfast)
-        assertVisible(
+        assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be visible before swipe-delete per caloriest-undo-delete skill"
         )
@@ -40,13 +40,13 @@ final class UndoDeletionFlowTests: BaseUITest {
 
     func test_caloriesTab_swipeDeleteThenUndo_restoresRow_perSkillContract() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(
+        assertHittable(
             calories.rootElement,
             message: "Calories tab must be visible per CLAUDE.md §7.1"
         )
 
         let breakfast = MealSectionScreen(app, meal: .breakfast)
-        assertVisible(
+        assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be visible before swipe-delete per caloriest-undo-delete skill"
         )
@@ -72,13 +72,13 @@ final class UndoDeletionFlowTests: BaseUITest {
 
     func test_caloriesTab_swipeDeleteWindowExpires_rowStaysGone_perSkillContract() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(
+        assertHittable(
             calories.rootElement,
             message: "Calories tab must be visible per CLAUDE.md §7.1"
         )
 
         let breakfast = MealSectionScreen(app, meal: .breakfast)
-        assertVisible(
+        assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be visible before swipe-delete per caloriest-undo-delete skill"
         )
@@ -94,7 +94,7 @@ final class UndoDeletionFlowTests: BaseUITest {
 
         assertHidden(
             calories.element(AccessibilityID.Calories.undoToast),
-            timeout: Wait.veryLongTimeout,
+            timeout: Wait.absenceTimeout,
             message: "Undo toast must dismiss after window expires (800 ms window + buffer) per caloriest-undo-delete skill §edge-cases timer-expires"
         )
 

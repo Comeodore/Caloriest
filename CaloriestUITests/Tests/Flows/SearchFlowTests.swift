@@ -21,11 +21,11 @@ final class SearchFlowTests: BaseUITest {
 
     func test_search_typingDoesNotFireQuery_perSchema7_2_1_searchOnlyOnTap() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(sheet.rootElement, timeout: Wait.defaultTimeout)
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
         XCTAssertTrue(search.fieldIsVisible, "Search field must be visible per CLAUDE.md §7.2 Search default landing")
@@ -40,11 +40,11 @@ final class SearchFlowTests: BaseUITest {
 
     func test_search_submitTriggersQuery_perSchema7_2_1() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(sheet.rootElement, timeout: Wait.defaultTimeout)
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
         XCTAssertTrue(search.fieldIsVisible, "Search field must be visible per CLAUDE.md §7.2 Search default landing")
@@ -63,11 +63,11 @@ final class SearchFlowTests: BaseUITest {
 
     func test_search_clearResetsTypedAndResults_perSchema7_2_1() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(sheet.rootElement, timeout: Wait.defaultTimeout)
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
         XCTAssertTrue(search.fieldIsVisible, "Search field must be visible per CLAUDE.md §7.2 Search default landing")
@@ -91,11 +91,11 @@ final class SearchFlowTests: BaseUITest {
 
     func test_search_tabSwitchToRecent_hidesOFFOverlay_perSchema7_2_1() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(sheet.rootElement, timeout: Wait.defaultTimeout)
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
         XCTAssertTrue(search.fieldIsVisible, "Search field must be visible per CLAUDE.md §7.2 Search default landing")

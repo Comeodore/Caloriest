@@ -35,7 +35,7 @@ final class OnboardingFlowTests: BaseUITest {
             .tapContinue()
             .tapStartTracking()
 
-        assertVisible(
+        assertHittable(
             calories.rootElement,
             timeout: Wait.longTimeout,
             message: "Calories tab must be visible after Start tracking per CLAUDE.md §5.3 §5.4"
@@ -73,7 +73,7 @@ final class OnboardingFlowTests: BaseUITest {
             .selectGoal(.maintain)
             .tapContinueToReveal()
 
-        assertVisible(
+        assertHittable(
             reveal.rootElement,
             timeout: Wait.longTimeout,
             message: "Reveal must appear directly after maintain goal per CLAUDE.md §5.3 'maintain skips Pace'"
@@ -87,7 +87,7 @@ final class OnboardingFlowTests: BaseUITest {
 
         let goalAfterBack = reveal.tapBackToGoal()
 
-        assertVisible(
+        assertHittable(
             goalAfterBack.rootElement,
             timeout: Wait.longTimeout,
             message: "Back from Reveal with maintain must return to Goal per CLAUDE.md §5.3 router.goBack"
@@ -118,7 +118,7 @@ final class OnboardingFlowTests: BaseUITest {
             .tapContinue()
             .tapStartTracking()
 
-        assertVisible(
+        assertHittable(
             calories.rootElement,
             timeout: Wait.longTimeout,
             message: "Calories tab must be visible after gain-goal onboarding per CLAUDE.md §5.3 §5.4"

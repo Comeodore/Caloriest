@@ -21,12 +21,12 @@ final class ScanSmokeTests: BaseUITest {
 
     func test_scanSubScreen_reachableFromSearchChip_perSchema7_2_2() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(sheet.rootElement, timeout: Wait.defaultTimeout, message: "Sheet must be visible per CLAUDE.md §7.2")
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout, message: "Sheet must be visible per CLAUDE.md §7.2")
 
         let scan = sheet.searchScreen().tapScanChip()
         softAssertTrue(

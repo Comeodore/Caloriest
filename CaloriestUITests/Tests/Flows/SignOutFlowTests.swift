@@ -19,7 +19,7 @@ final class SignOutFlowTests: BaseUITest {
     func test_signOut_confirmTakesUserToWelcome_perSchema5_6() {
         let profile = ProfileScreen(app)
         profile.tapProfileTab()
-        assertVisible(profile.rootElement, message: "Profile must be visible before sign-out")
+        assertHittable(profile.rootElement, message: "Profile must be visible before sign-out")
 
         profile.tapSignOut()
         softAssertTrue(
@@ -28,7 +28,7 @@ final class SignOutFlowTests: BaseUITest {
         )
 
         let welcome = profile.confirmSignOut()
-        assertVisible(
+        assertHittable(
             welcome.rootElement,
             timeout: Wait.longTimeout,
             message: "Welcome screen must appear after sign-out confirm per CLAUDE.md §5.6 sequence (flipToSignedOutAwaitingTransition)"
@@ -42,7 +42,7 @@ final class SignOutFlowTests: BaseUITest {
     func test_signOut_cancelKeepsUserOnProfile_perSchema5_6() {
         let profile = ProfileScreen(app)
         profile.tapProfileTab()
-        assertVisible(profile.rootElement, message: "Profile must be visible before sign-out")
+        assertHittable(profile.rootElement, message: "Profile must be visible before sign-out")
 
         profile.tapSignOut()
         softAssertTrue(
@@ -55,7 +55,7 @@ final class SignOutFlowTests: BaseUITest {
             profile.signOutAlertIsAbsent,
             message: "Alert must be dismissed after Cancel"
         )
-        assertVisible(
+        assertHittable(
             profile.rootElement,
             message: "Profile must still be visible after cancelling sign-out per CLAUDE.md §5.6"
         )

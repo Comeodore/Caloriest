@@ -21,7 +21,7 @@ final class ProfileSmokeTests: BaseUITest {
     func test_profile_isDisplayed_whenMockSignedIn_perSchema7_3() {
         let profile = ProfileScreen(app)
         profile.tapProfileTab()
-        assertVisible(profile.rootElement, message: "Profile view must be visible per CLAUDE.md §7.3")
+        assertHittable(profile.rootElement, message: "Profile view must be visible per CLAUDE.md §7.3")
         softAssertTrue(
             profile.identityCardIsDisplayed,
             message: "Identity card must be visible per CLAUDE.md §7.3 (avatar + name + @username)"
@@ -35,7 +35,7 @@ final class ProfileSmokeTests: BaseUITest {
     func test_profile_appearanceSegmentedHittable() {
         let profile = ProfileScreen(app)
         profile.tapProfileTab()
-        assertVisible(profile.rootElement, message: "Profile view must be visible")
+        assertHittable(profile.rootElement, message: "Profile view must be visible")
         softAssertTrue(
             profile.appearanceLightIsHittable,
             message: "Light appearance button must be hittable per CLAUDE.md §7.3"

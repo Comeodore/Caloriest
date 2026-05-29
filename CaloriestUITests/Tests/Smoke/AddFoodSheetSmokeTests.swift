@@ -21,12 +21,12 @@ final class AddFoodSheetSmokeTests: BaseUITest {
 
     func test_addFoodSheet_presentsFromMealAdd_perSchema7_2() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(
+        assertHittable(
             sheet.rootElement,
             timeout: Wait.defaultTimeout,
             message: "AddFoodSheet root must be visible after tapping '+' on Breakfast per CLAUDE.md §7.2"
@@ -45,19 +45,19 @@ final class AddFoodSheetSmokeTests: BaseUITest {
 
     func test_addFoodSheet_dismissReturnsToCalories_perSchema7_2() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(
+        assertHittable(
             sheet.rootElement,
             timeout: Wait.defaultTimeout,
             message: "AddFoodSheet must be visible before dismissing per CLAUDE.md §7.2"
         )
 
         let caloriesAfterDismiss = sheet.tapDismiss()
-        assertVisible(
+        assertHittable(
             caloriesAfterDismiss.rootElement,
             timeout: Wait.defaultTimeout,
             message: "Calories tab must be visible after sheet is dismissed per CLAUDE.md §7.2"
@@ -71,12 +71,12 @@ final class AddFoodSheetSmokeTests: BaseUITest {
 
     func test_searchSubScreen_threeTabsHittable_perSchema7_2_1() {
         let calories = CaloriesTabScreen(app)
-        assertVisible(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
+        assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
         let sheet = AddFoodSheetScreen(app)
-        assertVisible(sheet.rootElement, timeout: Wait.defaultTimeout, message: "Sheet must be visible per CLAUDE.md §7.2")
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout, message: "Sheet must be visible per CLAUDE.md §7.2")
 
         let search = sheet.searchScreen()
         softAssertTrue(

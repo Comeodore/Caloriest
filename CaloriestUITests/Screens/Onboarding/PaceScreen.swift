@@ -13,11 +13,11 @@ final class PaceScreen: BaseScreen {
     private lazy var continueButton = element(AccessibilityID.Onboarding.Pace.continueButton)
 
     var targetWeightFieldIsVisible: Bool {
-        wait.forVisible(targetWeightField)
+        wait.forHittable(targetWeightField)
     }
 
     var continueIsVisible: Bool {
-        wait.forVisible(continueButton)
+        wait.forHittable(continueButton)
     }
 
     @discardableResult

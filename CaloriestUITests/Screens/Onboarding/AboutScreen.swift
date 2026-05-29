@@ -15,15 +15,15 @@ final class AboutScreen: BaseScreen {
     private lazy var continueButton = element(AccessibilityID.Onboarding.About.continueButton)
 
     var sexSegmentedIsVisible: Bool {
-        wait.forVisible(sexSegmented)
+        wait.forHittable(sexSegmented)
     }
 
     var yearWheelIsVisible: Bool {
-        wait.forVisible(yearWheelCard)
+        wait.forHittable(yearWheelCard)
     }
 
     var continueIsVisible: Bool {
-        wait.forVisible(continueButton)
+        wait.forHittable(continueButton)
     }
 
     func sexButton(for sex: Sex) -> XCUIElement {

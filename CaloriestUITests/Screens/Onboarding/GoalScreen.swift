@@ -16,7 +16,7 @@ final class GoalScreen: BaseScreen {
     }
 
     var allCardsVisible: Bool {
-        Goal.allCases.allSatisfy { wait.forVisible(goalCard(for: $0), timeout: Wait.shortTimeout) }
+        Goal.allCases.allSatisfy { wait.forHittable(goalCard(for: $0), timeout: Wait.shortTimeout) }
     }
 
     @discardableResult

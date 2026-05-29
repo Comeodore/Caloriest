@@ -16,19 +16,19 @@ final class RevealScreen: BaseScreen {
     private lazy var startButton = element(AccessibilityID.Onboarding.Reveal.startButton)
 
     var kcalHeroIsVisible: Bool {
-        wait.forVisible(kcalHero)
+        wait.forHittable(kcalHero)
     }
 
     var formulaChipIsVisible: Bool {
-        wait.forVisible(formulaChip)
+        wait.forHittable(formulaChip)
     }
 
     var paceSliderIsVisible: Bool {
-        wait.forVisible(paceSlider)
+        wait.forHittable(paceSlider)
     }
 
     var macroRowIsVisible: Bool {
-        wait.forVisible(macroRow)
+        wait.forHittable(macroRow)
     }
 
     var startButtonIsHittable: Bool {

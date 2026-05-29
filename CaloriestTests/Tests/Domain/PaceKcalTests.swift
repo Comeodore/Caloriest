@@ -1,6 +1,6 @@
-@testable import Caloriest
 import CaloriestShared
 import XCTest
+@testable import Caloriest
 
 @MainActor
 final class PaceKcalTests: BaseTestCase {
@@ -82,25 +82,31 @@ final class PaceKcalTests: BaseTestCase {
         XCTAssertEqual(result, 2300)
     }
 
-    func test_pacePerWeekKg_fraction015_tdee2000_returns0_272727() {
+    func test_pacePerWeekKg_fraction015_tdee2000_returns0_2727() {
         let result = PaceKcal.pacePerWeekKg(fraction: 0.15, tdee: 2000)
-        let expected = 0.15 * 2000 * 7.0 / 7700.0
-        XCTAssertEqual(result, expected, accuracy: 0.0001)
+        XCTAssertEqual(result, 0.27272727, accuracy: 0.0001,
+                       "Wishnofsky-7700 identity: 0.15 × 2000 × 7 / 7700 = 2100 / 7700 ≈ 0.27273. " +
+                           "Spec source: caloriest-bmr-math §3 'pacePerWeekKg = paceFraction × tdee × 7 / 7700'; " +
+                           "CLAUDE.md §7.4.")
     }
 
     func test_pacePerWeekKg_usesWishnofsky7700Constant() {
-        XCTAssertEqual(PaceKcal.kcalPerKg, 7700.0, accuracy: 0.001)
+        XCTAssertEqual(PaceKcal.kcalPerKg, 7700.0, accuracy: 0.001,
+                       "Wishnofsky-7700 identity: 1 kg of body fat ≈ 7700 kcal. " +
+                           "Spec source: caloriest-bmr-math §3 'kcalPerKg = 7_700.0'; CLAUDE.md §7.4.")
     }
 
     func test_pacePerWeekKg_fraction010_tdee2000_returns0_1818() {
         let result = PaceKcal.pacePerWeekKg(fraction: 0.10, tdee: 2000)
-        let expected = 0.10 * 2000 * 7.0 / 7700.0
-        XCTAssertEqual(result, expected, accuracy: 0.0001)
+        XCTAssertEqual(result, 0.18181818, accuracy: 0.0001,
+                       "Wishnofsky-7700 identity: 0.10 × 2000 × 7 / 7700 = 1400 / 7700 ≈ 0.18182. " +
+                           "Spec source: caloriest-bmr-math §3; CLAUDE.md §7.4.")
     }
 
     func test_pacePerWeekKg_fraction020_tdee2500_returns0_4545() {
         let result = PaceKcal.pacePerWeekKg(fraction: 0.20, tdee: 2500)
-        let expected = 0.20 * 2500 * 7.0 / 7700.0
-        XCTAssertEqual(result, expected, accuracy: 0.0001)
+        XCTAssertEqual(result, 0.45454545, accuracy: 0.0001,
+                       "Wishnofsky-7700 identity: 0.20 × 2500 × 7 / 7700 = 3500 / 7700 ≈ 0.45455. " +
+                           "Spec source: caloriest-bmr-math §3; CLAUDE.md §7.4.")
     }
 }

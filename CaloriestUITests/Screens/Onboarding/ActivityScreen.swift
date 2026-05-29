@@ -16,7 +16,7 @@ final class ActivityScreen: BaseScreen {
     }
 
     var allRowsVisible: Bool {
-        ActivityLevel.allCases.allSatisfy { wait.forVisible(activityRow(for: $0), timeout: Wait.shortTimeout) }
+        ActivityLevel.allCases.allSatisfy { wait.forHittable(activityRow(for: $0), timeout: Wait.shortTimeout) }
     }
 
     var continueIsHittable: Bool {

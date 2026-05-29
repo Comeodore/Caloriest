@@ -17,7 +17,7 @@ final class OnboardingSmokeTests: BaseUITest {
 
     func test_username_smokeReachable_textFieldAndContinueAndProgressStripVisible() {
         let username = UsernameScreen(app)
-        assertVisible(username.rootElement)
+        assertHittable(username.rootElement)
         softAssertTrue(username.usernameFieldIsVisible, message: "Username text field should be visible")
         softAssertTrue(
             username.header.progressStripIsVisible,
@@ -27,7 +27,7 @@ final class OnboardingSmokeTests: BaseUITest {
 
     func test_about_smokeReachable_sexSegmentedAndYearWheelAndContinueVisible() {
         let about = navigateToAbout()
-        assertVisible(about.rootElement)
+        assertHittable(about.rootElement)
         softAssertTrue(about.sexSegmentedIsVisible, message: "Sex segmented should be visible on About step")
         softAssertTrue(about.yearWheelIsVisible, message: "Year wheel card should be visible on About step")
         softAssertTrue(about.continueIsVisible, message: "Continue button should be visible on About step")
@@ -35,7 +35,7 @@ final class OnboardingSmokeTests: BaseUITest {
 
     func test_body_smokeReachable_heightAndWeightFieldsAndContinueVisible() {
         let body = navigateToBody()
-        assertVisible(body.rootElement)
+        assertHittable(body.rootElement)
         softAssertTrue(body.heightFieldIsVisible, message: "Height field should be visible on Body step")
         softAssertTrue(body.weightFieldIsVisible, message: "Weight field should be visible on Body step")
         softAssertTrue(body.continueIsVisible, message: "Continue button should be visible on Body step")
@@ -43,7 +43,7 @@ final class OnboardingSmokeTests: BaseUITest {
 
     func test_activity_smokeReachable_fiveRowsVisibleAndContinueDisabledUntilSelection() {
         let activity = navigateToActivity()
-        assertVisible(activity.rootElement)
+        assertHittable(activity.rootElement)
         softAssertTrue(activity.allRowsVisible, message: "All 5 activity rows should be visible per CLAUDE.md §5.3")
         softAssertFalse(
             activity.continueIsHittable,
@@ -58,20 +58,20 @@ final class OnboardingSmokeTests: BaseUITest {
 
     func test_goal_smokeReachable_threeCardsVisible() {
         let goal = navigateToGoal()
-        assertVisible(goal.rootElement)
+        assertHittable(goal.rootElement)
         softAssertTrue(goal.allCardsVisible, message: "All 3 goal cards should be visible per CLAUDE.md §5.3")
     }
 
     func test_pace_smokeReachable_targetWeightFieldAndContinueVisible() {
         let pace = navigateToPace()
-        assertVisible(pace.rootElement)
+        assertHittable(pace.rootElement)
         softAssertTrue(pace.targetWeightFieldIsVisible, message: "Target weight field should be visible on Pace step")
         softAssertTrue(pace.continueIsVisible, message: "Continue button should be visible on Pace step")
     }
 
     func test_reveal_smokeReachable_kcalHeroAndFormulaChipAndPaceSliderAndMacroRowAndStartButtonVisible() {
         let reveal = navigateToReveal()
-        assertVisible(reveal.rootElement)
+        assertHittable(reveal.rootElement)
         softAssertTrue(reveal.kcalHeroIsVisible, message: "Kcal hero should be visible on Reveal step")
         softAssertTrue(reveal.formulaChipIsVisible, message: "Formula chip should be visible on Reveal step")
         softAssertTrue(reveal.paceSliderIsVisible, message: "Pace slider should be visible on Reveal with lose goal per CLAUDE.md §5.3")

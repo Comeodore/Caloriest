@@ -18,7 +18,7 @@ final class MealSectionScreen: BaseScreen {
     private lazy var header = element(AccessibilityID.MealSection.header)
 
     var isDisplayed: Bool {
-        wait.forVisible(rootElement)
+        wait.forHittable(rootElement)
     }
 
     var addButtonIsHittable: Bool {
@@ -30,7 +30,7 @@ final class MealSectionScreen: BaseScreen {
     }
 
     var firstRowIsVisible: Bool {
-        wait.forVisible(row(at: 0), timeout: Wait.defaultTimeout)
+        wait.forHittable(row(at: 0), timeout: Wait.defaultTimeout)
     }
 
     @discardableResult
@@ -55,14 +55,14 @@ final class MealSectionScreen: BaseScreen {
 
     func assertRowVisible(at index: Int) -> Self {
         logger.step("Assert row \(index) visible in \(meal.rawValue)") { _ in
-            _ = wait.forVisible(self.row(at: index), timeout: Wait.defaultTimeout)
+            _ = wait.forHittable(self.row(at: index), timeout: Wait.defaultTimeout)
         }
         return self
     }
 
     func assertRowAbsent(at index: Int) -> Self {
         logger.step("Assert row \(index) absent in \(meal.rawValue)") { _ in
-            _ = wait.forHidden(self.row(at: index), timeout: Wait.veryLongTimeout)
+            _ = wait.forHidden(self.row(at: index), timeout: Wait.absenceTimeout)
         }
         return self
     }

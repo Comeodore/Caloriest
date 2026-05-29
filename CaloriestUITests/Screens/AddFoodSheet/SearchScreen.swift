@@ -22,7 +22,7 @@ final class SearchScreen: BaseScreen {
     }
 
     var fieldIsVisible: Bool {
-        wait.forVisible(searchField)
+        wait.forHittable(searchField)
     }
 
     var submitButtonIsHittable: Bool {
@@ -30,11 +30,11 @@ final class SearchScreen: BaseScreen {
     }
 
     var clearButtonIsVisible: Bool {
-        wait.forVisible(clearButton, timeout: Wait.shortTimeout)
+        wait.forExists(clearButton, timeout: Wait.shortTimeout)
     }
 
     var resultsListIsVisible: Bool {
-        wait.forVisible(resultsList, timeout: Wait.longTimeout)
+        wait.forExists(resultsList, timeout: Wait.longTimeout)
     }
 
     var resultsListIsHidden: Bool {
@@ -101,7 +101,7 @@ final class SearchScreen: BaseScreen {
             let row = app.staticTexts.element(
                 matching: Predicate.labelContains(name).nsPredicate
             )
-            _ = Wait(app).forVisible(row, timeout: Wait.longTimeout)
+            _ = Wait(app).forExists(row, timeout: Wait.longTimeout)
             XCTAssertTrue(row.exists, "Expected result row with name '\(name)' to be visible")
         }
         return self
