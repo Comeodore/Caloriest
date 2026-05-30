@@ -20,6 +20,10 @@ struct CaloriestApp: App {
             Self.logger.info("[App] UI-test mode — UIView animations disabled")
         }
 
+        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldResetState {
+            UITestDiaryStore.shared.reset()
+        }
+
         #if DEBUG
         let factory: AppCheckProviderFactory = AppCheckDebugProviderFactory()
         Self.logger.info("[App] App Check provider set: AppCheckDebugProviderFactory")

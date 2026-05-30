@@ -86,6 +86,18 @@ final class SearchScreen: BaseScreen {
         return ScanScreen(app)
     }
 
+    var quickChipIsHittable: Bool {
+        wait.forHittable(quickChip)
+    }
+
+    @discardableResult
+    func tapQuickChip() -> QuickAddScreen {
+        logger.step("Tap Quick action chip → Quick Add sub-screen") { _ in
+            _ = quickChip.tapWhenHittable()
+        }
+        return QuickAddScreen(app)
+    }
+
     @discardableResult
     func tapTab(_ tab: SearchTab) -> Self {
         logger.step("Tap Search tab '\(tab.rawValue)'") { _ in

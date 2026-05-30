@@ -6,6 +6,13 @@ import OSLog
 protocol FoodRepositoryProtocol {
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food?
+
+    @discardableResult
+    func materializeAndLog(
+        food: Food,
+        diaryEntry: DiaryEntry,
+        uid: String
+    ) async throws -> (foodId: String, entryId: String)
 }
 
 struct FoodRepository: FoodRepositoryProtocol {

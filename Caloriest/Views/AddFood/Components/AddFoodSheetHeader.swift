@@ -10,8 +10,26 @@ struct AddFoodSheetHeader: View {
 
     let title: String
     let leading: LeadingControl
+    let doneTitle: String
+    let doneIdentifier: String?
     let doneEnabled: Bool
     let onDone: () -> Void
+
+    init(
+        title: String,
+        leading: LeadingControl,
+        doneTitle: String = "Done",
+        doneIdentifier: String? = nil,
+        doneEnabled: Bool,
+        onDone: @escaping () -> Void
+    ) {
+        self.title = title
+        self.leading = leading
+        self.doneTitle = doneTitle
+        self.doneIdentifier = doneIdentifier
+        self.doneEnabled = doneEnabled
+        self.onDone = onDone
+    }
 
     var body: some View {
         ZStack {
@@ -70,7 +88,7 @@ struct AddFoodSheetHeader: View {
             guard doneEnabled else { return }
             onDone()
         } label: {
-            Text("Done")
+            Text(doneTitle)
                 .font(.system(size: 17, weight: .semibold, design: .default))
                 .foregroundStyle(doneEnabled ? AppColor.textLink : AppColor.textTertiary)
                 .padding(.horizontal, 8)
@@ -79,6 +97,7 @@ struct AddFoodSheetHeader: View {
         }
         .buttonStyle(.plain)
         .disabled(!doneEnabled)
-        .accessibilityLabel("Done")
+        .accessibilityLabel(doneTitle)
+        .accessibilityIdentifier(doneIdentifier ?? "")
     }
 }

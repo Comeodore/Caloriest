@@ -30,11 +30,14 @@ final nonisolated class CaloriesDayViewModel {
 
     @MainActor
     func start(uid: String, day: CalendarDay) async {
-        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldSeedDiaryFixture {
-            entries = UITestEnvironment.diaryFixture(day: day.iso)
-            phase = .loaded
+        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldBypassFirebase {
+            UITestDiaryStore.shared.seedFixtureIfNeeded(day: day.iso)
             Self.logger
-                .info("[Diary] CaloriesDayViewModel.fixture day=\(day.iso, privacy: .public) count=\(self.entries.count, privacy: .public)")
+                .info("[Diary] CaloriesDayViewModel.uiTestStore day=\(day.iso, privacy: .public)")
+            for await snapshot in UITestDiaryStore.shared.stream(day: day.iso) {
+                entries = snapshot
+                phase = .loaded
+            }
             return
         }
 

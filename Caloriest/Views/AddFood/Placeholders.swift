@@ -2,34 +2,6 @@ import CaloriestShared
 import OSLog
 import SwiftUI
 
-struct QuickAddPlaceholderView: View {
-
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")
-
-    let meal: Meal
-
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 0) {
-            AddFoodSheetHeader(
-                title: "Quick Add",
-                leading: .back { dismiss() },
-                doneEnabled: false,
-                onDone: handleNoop
-            )
-            placeholderBody(message: "QuickAddView for \(meal.displayName) — wired in P20.")
-        }
-        .background(AppColor.bgBase)
-        .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
-            Self.logger.info("[AddFood] QuickAddPlaceholder.appear meal=\(meal.rawValue, privacy: .public)")
-        }
-    }
-
-    private func handleNoop() {}
-}
-
 struct PortionPickerPlaceholderView: View {
 
     private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")

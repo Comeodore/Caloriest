@@ -26,7 +26,7 @@ struct AddFoodSheet: View {
                     case .scan:
                         ScanView(meal: meal, uid: uid, route: $route)
                     case .quickAdd:
-                        QuickAddPlaceholderView(meal: meal)
+                        QuickAddView(meal: meal, uid: uid, route: $route, onClose: handleCancel)
                     case let .portion(selected):
                         PortionPickerPlaceholderView(selected: selected, meal: meal)
                     }
