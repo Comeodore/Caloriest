@@ -38,7 +38,6 @@ final nonisolated class CaloriesDayViewModel {
             return
         }
 
-        entries = []
         phase = .loading
         Self.logger
             .info("[Diary] CaloriesDayViewModel.start uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
@@ -48,15 +47,21 @@ final nonisolated class CaloriesDayViewModel {
             guard !Task.isCancelled else { return }
             if phase == .loading {
                 Self.logger
-                    .notice("[Diary] CaloriesDayViewModel.safetyTimeout reveal day=\(day.iso, privacy: .public)")
+                    .notice("[Diary] CaloriesDayViewModel.safetyTimeout reveal empty day=\(day.iso, privacy: .public)")
+                entries = []
                 phase = .loaded
             }
         }
         defer { timeout.cancel() }
 
         for await snapshot in observe(uid, day) {
+            guard !snapshot.isFromCache || !snapshot.entries.isEmpty else {
+                Self.logger
+                    .info("[Diary] CaloriesDayViewModel.ignoreEmptyCache day=\(day.iso, privacy: .public)")
+                continue
+            }
             entries = snapshot.entries
-            if phase == .loading, !snapshot.isFromCache || !snapshot.entries.isEmpty {
+            if phase == .loading {
                 Self.logger
                     .info(
                         "[Diary] CaloriesDayViewModel.reveal day=\(day.iso, privacy: .public) cached=\(snapshot.isFromCache, privacy: .public) count=\(snapshot.entries.count, privacy: .public)"
