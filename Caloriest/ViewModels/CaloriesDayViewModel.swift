@@ -1,0 +1,70 @@
+import CaloriestShared
+import Foundation
+import OSLog
+
+@Observable
+final nonisolated class CaloriesDayViewModel {
+
+    enum Phase: Equatable {
+        case loading
+        case loaded
+    }
+
+    typealias ObserveEntries = @Sendable (String, CalendarDay) -> AsyncStream<DiaryEntriesSnapshot>
+
+    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+
+    private(set) var entries: [DiaryEntry] = []
+    private(set) var phase: Phase = .loading
+
+    private let observe: ObserveEntries
+    private let safetyTimeout: Duration
+
+    init(
+        observe: @escaping ObserveEntries = { DiaryRepository().observeEntries(uid: $0, day: $1) },
+        safetyTimeout: Duration = .milliseconds(2500)
+    ) {
+        self.observe = observe
+        self.safetyTimeout = safetyTimeout
+    }
+
+    @MainActor
+    func start(uid: String, day: CalendarDay) async {
+        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldSeedDiaryFixture {
+            entries = UITestEnvironment.diaryFixture(day: day.iso)
+            phase = .loaded
+            Self.logger
+                .info("[Diary] CaloriesDayViewModel.fixture day=\(day.iso, privacy: .public) count=\(self.entries.count, privacy: .public)")
+            return
+        }
+
+        entries = []
+        phase = .loading
+        Self.logger
+            .info("[Diary] CaloriesDayViewModel.start uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
+
+        let timeout = Task {
+            try? await Task.sleep(for: safetyTimeout)
+            guard !Task.isCancelled else { return }
+            if phase == .loading {
+                Self.logger
+                    .notice("[Diary] CaloriesDayViewModel.safetyTimeout reveal day=\(day.iso, privacy: .public)")
+                phase = .loaded
+            }
+        }
+        defer { timeout.cancel() }
+
+        for await snapshot in observe(uid, day) {
+            entries = snapshot.entries
+            if phase == .loading, !snapshot.isFromCache || !snapshot.entries.isEmpty {
+                Self.logger
+                    .info(
+                        "[Diary] CaloriesDayViewModel.reveal day=\(day.iso, privacy: .public) cached=\(snapshot.isFromCache, privacy: .public) count=\(snapshot.entries.count, privacy: .public)"
+                    )
+                phase = .loaded
+                timeout.cancel()
+            }
+        }
+        Self.logger.info("[Diary] CaloriesDayViewModel.streamEnded day=\(day.iso, privacy: .public)")
+    }
+}

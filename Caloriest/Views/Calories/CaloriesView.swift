@@ -14,6 +14,8 @@ struct CaloriesView: View {
     @State private var addingMeal: Meal?
     @State private var titleTapCount: Int = 0
     @State private var addTapCount: Int = 0
+    @State private var dayViewModel = CaloriesDayViewModel()
+    @State private var didInitialLoad: Bool = false
 
     private var todayDay: CalendarDay {
         .today()
@@ -38,14 +40,7 @@ struct CaloriesView: View {
                 )
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
-                HeroCardLoader(uid: uid, day: selectedDay)
-                    .padding(.top, 4)
-                    .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
-                DiaryMealsView(
-                    uid: uid,
-                    day: selectedDay,
-                    onAddToMeal: handleAddTap
-                )
+                dayContent
             }
             .padding(.bottom, 4)
         }
@@ -62,12 +57,42 @@ struct CaloriesView: View {
             AddFoodSheet(meal: meal, uid: uid)
                 .presentationDetents([.large])
         }
+        .task(id: selectedDay) {
+            await dayViewModel.start(uid: uid, day: selectedDay)
+        }
+        .onChange(of: dayViewModel.phase) { _, newPhase in
+            guard !didInitialLoad, newPhase == .loaded else { return }
+            Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(selectedDay.iso, privacy: .public)")
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+                didInitialLoad = true
+            }
+        }
         .onAppear {
             Self.logger
                 .info("[Diary] CaloriesView.appear uid=\(uid, privacy: .private) selectedDay=\(selectedDay.iso, privacy: .public)")
         }
         .onDisappear {
             Self.logger.info("[Diary] CaloriesView.disappear")
+        }
+    }
+
+    @ViewBuilder private var dayContent: some View {
+        if didInitialLoad {
+            VStack(spacing: 0) {
+                HeroCardLoader(day: selectedDay, entries: dayViewModel.entries)
+                    .padding(.top, 4)
+                    .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
+                DiaryMealsView(
+                    uid: uid,
+                    day: selectedDay,
+                    entries: dayViewModel.entries,
+                    onAddToMeal: handleAddTap
+                )
+            }
+            .transition(.opacity)
+        } else {
+            CaloriesSkeleton()
+                .transition(.opacity)
         }
     }
 

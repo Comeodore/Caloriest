@@ -24,6 +24,40 @@ struct DiaryRepository: DiaryRepositoryProtocol {
             .order(by: "createdAt")
     }
 
+    func observeEntries(uid: String, day: CalendarDay) -> AsyncStream<DiaryEntriesSnapshot> {
+        let query = entriesQuery(uid: uid, day: day)
+        return AsyncStream { continuation in
+            Self.logger
+                .info("[Diary] observeEntries.attach uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
+            let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+                if let error {
+                    Self.logger
+                        .error(
+                            "[Diary] observeEntries.fire error uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                        )
+                    continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: false))
+                    return
+                }
+                guard let snapshot else {
+                    continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
+                    return
+                }
+                let isFromCache = snapshot.metadata.isFromCache
+                let decoded = snapshot.documents.compactMap { try? $0.data(as: DiaryEntry.self) }
+                Self.logger
+                    .info(
+                        "[Diary] observeEntries.fire uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public) count=\(decoded.count, privacy: .public) cached=\(isFromCache, privacy: .public)"
+                    )
+                continuation.yield(DiaryEntriesSnapshot(entries: decoded, isFromCache: isFromCache))
+            }
+            continuation.onTermination = { _ in
+                Self.logger
+                    .info("[Diary] observeEntries.detach uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
+                registration.remove()
+            }
+        }
+    }
+
     func groupedByMeal(_ entries: [DiaryEntry]) -> [(meal: Meal, entries: [DiaryEntry])] {
         let buckets = Dictionary(grouping: entries, by: \.meal)
         return Meal.allCases

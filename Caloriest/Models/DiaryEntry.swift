@@ -23,6 +23,14 @@ extension DiaryEntry {
     }
 }
 
+nonisolated struct DiaryEntriesSnapshot: Equatable {
+
+    static let emptyFromCache = DiaryEntriesSnapshot(entries: [], isFromCache: true)
+
+    let entries: [DiaryEntry]
+    let isFromCache: Bool
+}
+
 nonisolated struct CachedMacros: Codable, Hashable {
 
     static let zero = CachedMacros(kcal: 0, p: 0, f: 0, c: 0)

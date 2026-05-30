@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import OSLog
 import SwiftUI
 
@@ -9,23 +8,7 @@ struct HeroCardLoader: View {
     static let fallbackDailyKcal: Int = 2000
 
     let day: CalendarDay
-
-    @FirestoreQuery private var entries: [DiaryEntry]
-
-    init(uid: String, day: CalendarDay) {
-        self.day = day
-        self._entries = FirestoreQuery(
-            collectionPath: "users/\(uid)/diary",
-            predicates: Self.predicates(for: day)
-        )
-    }
-
-    private static func predicates(for day: CalendarDay) -> [QueryPredicate] {
-        [
-            .whereField("day", isEqualTo: day.iso),
-            .order(by: "createdAt", descending: false)
-        ]
-    }
+    let entries: [DiaryEntry]
 
     private var totals: CachedMacros {
         let summary = DailyTotals.from(entries: entries)
@@ -64,11 +47,6 @@ struct HeroCardLoader: View {
                 .info(
                     "[Diary] HeroCardLoader.appear day=\(day.iso, privacy: .public) goalKcal=\(goalKcal, privacy: .public) fallbackGoal=true"
                 )
-        }
-        .onChange(of: day) { _, newDay in
-            Self.logger
-                .info("[Diary] HeroCardLoader.day change → \(newDay.iso, privacy: .public)")
-            $entries.predicates = Self.predicates(for: newDay)
         }
         .onChange(of: entries.count) { _, newCount in
             Self.logger
