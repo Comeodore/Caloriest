@@ -113,13 +113,7 @@ final nonisolated class AuthCoordinator {
         do {
             result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController)
         } catch {
-            let nsError = error as NSError
-            if nsError.domain == kGIDSignInErrorDomain, nsError.code == GIDSignInError.canceled.rawValue {
-                Self.logger.info("[Auth] signInWithGoogle cancelled by user")
-                throw AuthError.cancelled
-            }
-            Self.logger.error("[Auth] signInWithGoogle GID error: \(nsError.localizedDescription, privacy: .public)")
-            throw AuthError.underlying(error)
+            throw mapGIDError(error, context: "signInWithGoogle")
         }
 
         guard let idToken = result.user.idToken?.tokenString else {
@@ -155,10 +149,7 @@ final nonisolated class AuthCoordinator {
             Self.logger.error("[Auth] signOut Auth.signOut failed: \(error.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
         }
-        GIDSignIn.sharedInstance.signOut()
-
-        await flipToSignedOutAwaitingTransition()
-        await tearDownFirestore(context: "signOut")
+        await finishSignOut(context: "signOut")
     }
 
     func deleteAccount() async throws {
@@ -210,10 +201,23 @@ final nonisolated class AuthCoordinator {
             throw AuthError.underlying(error)
         }
 
-        GIDSignIn.sharedInstance.signOut()
+        await finishSignOut(context: "deleteAccount")
+    }
 
+    private func finishSignOut(context: String) async {
+        GIDSignIn.sharedInstance.signOut()
         await flipToSignedOutAwaitingTransition()
-        await tearDownFirestore(context: "deleteAccount")
+        await tearDownFirestore(context: context)
+    }
+
+    private func mapGIDError(_ error: Error, context: String) -> AuthError {
+        let nsError = error as NSError
+        if nsError.domain == kGIDSignInErrorDomain, nsError.code == GIDSignInError.canceled.rawValue {
+            Self.logger.info("[Auth] \(context, privacy: .public) cancelled by user")
+            return .cancelled
+        }
+        Self.logger.error("[Auth] \(context, privacy: .public) GID error: \(nsError.localizedDescription, privacy: .public)")
+        return .underlying(error)
     }
 
     private func tearDownFirestore(context: String) async {
@@ -244,13 +248,7 @@ final nonisolated class AuthCoordinator {
         do {
             result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController)
         } catch {
-            let nsError = error as NSError
-            if nsError.domain == kGIDSignInErrorDomain, nsError.code == GIDSignInError.canceled.rawValue {
-                Self.logger.info("[Auth] reauthenticateWithGoogle cancelled by user")
-                throw AuthError.cancelled
-            }
-            Self.logger.error("[Auth] reauthenticateWithGoogle GID error: \(nsError.localizedDescription, privacy: .public)")
-            throw AuthError.underlying(error)
+            throw mapGIDError(error, context: "reauthenticateWithGoogle")
         }
 
         guard let idToken = result.user.idToken?.tokenString else {
