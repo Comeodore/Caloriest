@@ -204,29 +204,9 @@ struct ProfileView: View {
     private func glassCard(
         padding: CGFloat,
         radius: CGFloat,
-        @ViewBuilder content: () -> some View
+        @ViewBuilder content: @escaping () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            content()
-        }
-        .padding(padding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(glassSurface(radius: radius))
-        .directionalBevel(
-            cornerRadius: radius,
-            highlight: AppColor.borderGlass,
-            shadow: AppColor.borderGlassDark
-        )
-        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-    }
-
-    private func glassSurface(radius: CGFloat) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(AppColor.bgElevated)
-        }
+        GlassSurface(radius: radius, padding: padding, content: content)
     }
 
     private var buttonsDisabled: Bool {

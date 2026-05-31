@@ -26,21 +26,6 @@ struct ActionChip<Icon: View>: View {
             .contentShape(RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous))
         }
         .buttonStyle(.plain)
-        .background(actionChipSurface)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous))
-    }
-
-    private var actionChipSurface: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous)
-                .fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous)
-                .fill(AppColor.bgElevated)
-        }
-        .directionalBevel(
-            cornerRadius: Radius.actionChip,
-            highlight: AppColor.borderGlass,
-            shadow: AppColor.borderGlassDark
-        )
+        .glassSurfaceBackground(radius: Radius.actionChip)
     }
 }

@@ -360,27 +360,8 @@ private struct SearchViewBody: View {
         )
     }
 
-    private func cardContainer(@ViewBuilder content: () -> some View) -> some View {
-        VStack(spacing: 0) {
-            content()
-        }
-        .frame(maxWidth: .infinity)
-        .background(cardSurface)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .directionalBevel(
-            cornerRadius: Radius.card,
-            highlight: AppColor.borderGlass,
-            shadow: AppColor.borderGlassDark
-        )
-    }
-
-    private var cardSurface: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .fill(AppColor.bgElevated)
-        }
+    private func cardContainer(@ViewBuilder content: @escaping () -> some View) -> some View {
+        GlassSurface(radius: Radius.card, padding: 0, alignment: .center, content: content)
     }
 
     private struct RecentEntry {
