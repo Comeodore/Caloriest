@@ -1,12 +1,18 @@
+import CaloriestShared
 import XCTest
 
 class BaseScreen {
 
     let app: XCUIApplication
-    var logger: TestLogger { TestLogger.shared }
+    var logger: TestLogger {
+        TestLogger.shared
+    }
+
     lazy var wait = Wait(app)
 
-    var screenIdentifier: String { "" }
+    var screenIdentifier: String {
+        ""
+    }
 
     init(_ app: XCUIApplication) {
         self.app = app
@@ -31,37 +37,91 @@ class BaseScreen {
             .firstMatch
     }
 
-    func button(_ id: String) -> XCUIElement { app.buttons[id] }
+    func button(_ id: String) -> XCUIElement {
+        app.buttons[id]
+    }
+
     func buttons(containing id: String) -> XCUIElementQuery {
         app.buttons.matching(NSPredicate(format: "identifier CONTAINS %@", id))
     }
 
-    func staticText(_ id: String) -> XCUIElement { app.staticTexts[id] }
+    func staticText(_ id: String) -> XCUIElement {
+        app.staticTexts[id]
+    }
+
     func staticText(labelContaining substring: String) -> XCUIElement {
         app.staticTexts.element(matching: Predicate.labelContains(substring).nsPredicate)
     }
 
-    func textField(_ id: String) -> XCUIElement { app.textFields[id] }
-    func secureTextField(_ id: String) -> XCUIElement { app.secureTextFields[id] }
-    func textView(_ id: String) -> XCUIElement { app.textViews[id] }
+    func textField(_ id: String) -> XCUIElement {
+        app.textFields[id]
+    }
 
-    func other(_ id: String) -> XCUIElement { app.otherElements[id] }
+    func secureTextField(_ id: String) -> XCUIElement {
+        app.secureTextFields[id]
+    }
+
+    func textView(_ id: String) -> XCUIElement {
+        app.textViews[id]
+    }
+
+    func other(_ id: String) -> XCUIElement {
+        app.otherElements[id]
+    }
+
     func others(containing id: String) -> XCUIElementQuery {
         app.otherElements.matching(NSPredicate(format: "identifier CONTAINS %@", id))
     }
 
-    func image(_ id: String) -> XCUIElement { app.images[id] }
-    func cell(_ id: String) -> XCUIElement { app.cells[id] }
+    func image(_ id: String) -> XCUIElement {
+        app.images[id]
+    }
+
+    func cell(_ id: String) -> XCUIElement {
+        app.cells[id]
+    }
+
     func cells(containing id: String) -> XCUIElementQuery {
         app.cells.matching(NSPredicate(format: "identifier CONTAINS %@", id))
     }
-    func scrollView(_ id: String) -> XCUIElement { app.scrollViews[id] }
-    func slider(_ id: String) -> XCUIElement { app.sliders[id] }
-    func switcher(_ id: String) -> XCUIElement { app.switches[id] }
-    func segmentedControl(_ id: String) -> XCUIElement { app.segmentedControls[id] }
-    func pickerWheel(_ id: String) -> XCUIElement { app.pickers[id].pickerWheels.firstMatch }
 
-    var alert: XCUIElement { app.alerts.firstMatch }
-    var navigationBar: XCUIElement { app.navigationBars.firstMatch }
-    var tabBar: XCUIElement { app.tabBars.firstMatch }
+    func scrollView(_ id: String) -> XCUIElement {
+        app.scrollViews[id]
+    }
+
+    func slider(_ id: String) -> XCUIElement {
+        app.sliders[id]
+    }
+
+    func switcher(_ id: String) -> XCUIElement {
+        app.switches[id]
+    }
+
+    func segmentedControl(_ id: String) -> XCUIElement {
+        app.segmentedControls[id]
+    }
+
+    func pickerWheel(_ id: String) -> XCUIElement {
+        app.pickers[id].pickerWheels.firstMatch
+    }
+
+    var rootIsAbsent: Bool {
+        wait.forHidden(rootElement, timeout: Wait.shortTimeout)
+    }
+
+    func tabButton(_ tab: MainTab) -> XCUIElement {
+        app.tabBars.buttons[tab.label]
+    }
+
+    var alert: XCUIElement {
+        app.alerts.firstMatch
+    }
+
+    var navigationBar: XCUIElement {
+        app.navigationBars.firstMatch
+    }
+
+    var tabBar: XCUIElement {
+        app.tabBars.firstMatch
+    }
 }

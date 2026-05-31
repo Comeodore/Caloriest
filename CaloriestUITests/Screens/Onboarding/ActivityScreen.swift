@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class ActivityScreen: BaseScreen {
+final class ActivityScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.Activity.rowSedentary
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var continueButton = element(AccessibilityID.Onboarding.Activity.continueButton)
 

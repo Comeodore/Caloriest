@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class RevealScreen: BaseScreen {
+final class RevealScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.Reveal.kcalHero
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var kcalHero = element(AccessibilityID.Onboarding.Reveal.kcalHero)
     private lazy var formulaChip = element(AccessibilityID.Onboarding.Reveal.formulaChip)
@@ -38,7 +36,7 @@ final class RevealScreen: BaseScreen {
     @discardableResult
     func tapStartTracking() -> CaloriesTabScreen {
         logger.step("Tap Reveal 'Start tracking' → Calories tab") { _ in
-            _ = startButton.tapWhenHittable()
+            _ = self.startButton.tapWhenHittable()
         }
         return CaloriesTabScreen(app)
     }
@@ -46,8 +44,7 @@ final class RevealScreen: BaseScreen {
     @discardableResult
     func tapBackToGoal() -> GoalScreen {
         logger.step("Tap Reveal back chevron → Goal (maintain path)") { _ in
-            let backButton = element(AccessibilityID.Onboarding.Header.backButton)
-            _ = backButton.tapWhenHittable()
+            self.header.tapBack()
         }
         return GoalScreen(app)
     }
@@ -55,13 +52,8 @@ final class RevealScreen: BaseScreen {
     @discardableResult
     func tapBackToPace() -> PaceScreen {
         logger.step("Tap Reveal back chevron → Pace (lose/gain path)") { _ in
-            let backButton = element(AccessibilityID.Onboarding.Header.backButton)
-            _ = backButton.tapWhenHittable()
+            self.header.tapBack()
         }
         return PaceScreen(app)
-    }
-
-    var rootIsHidden: Bool {
-        wait.forHidden(rootElement, timeout: Wait.shortTimeout)
     }
 }

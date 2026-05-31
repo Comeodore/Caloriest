@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class AboutScreen: BaseScreen {
+final class AboutScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.About.sexSegmented
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var sexSegmented = element(AccessibilityID.Onboarding.About.sexSegmented)
     private lazy var yearWheelCard = element(AccessibilityID.Onboarding.About.yearWheel)

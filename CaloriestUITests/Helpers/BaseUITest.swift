@@ -4,7 +4,10 @@ import XCTest
 class BaseUITest: XCTestCase {
 
     var app: XCUIApplication!
-    var logger: TestLogger { TestLogger.shared }
+    var logger: TestLogger {
+        TestLogger.shared
+    }
+
     lazy var wait = Wait(app)
 
     var launchArguments: [UITestLaunchArgument] {
@@ -15,11 +18,25 @@ class BaseUITest: XCTestCase {
         [:]
     }
 
-    var locale: String { "en_US" }
-    var continueAfterFailureDefault: Bool { false }
-    var captureFailureScreenshot: Bool { true }
-    var captureFailureHierarchy: Bool { true }
-    var terminateOnTearDown: Bool { true }
+    var locale: String {
+        "en_US"
+    }
+
+    var continueAfterFailureDefault: Bool {
+        false
+    }
+
+    var captureFailureScreenshot: Bool {
+        true
+    }
+
+    var captureFailureHierarchy: Bool {
+        true
+    }
+
+    var terminateOnTearDown: Bool {
+        true
+    }
 
     override func setUp() {
         super.setUp()
@@ -59,7 +76,7 @@ class BaseUITest: XCTestCase {
         args.append(contentsOf: ["-AppleLanguages", "(\(locale.prefix(2)))", "-AppleLocale", locale])
         app.launchArguments.append(contentsOf: args)
 
-        launchEnvironment.forEach { key, value in
+        for (key, value) in launchEnvironment {
             app.launchEnvironment[key.rawValue] = value
         }
     }
@@ -71,5 +88,78 @@ class BaseUITest: XCTestCase {
         if captureFailureHierarchy {
             logger.attach(text: app.debugDescription, name: "hierarchy_\(name)")
         }
+    }
+}
+
+class MockSignedInUITest: BaseUITest {
+
+    var mockUid: String {
+        "uitest-mock-uid"
+    }
+
+    var mockUsername: String {
+        "uitest_user"
+    }
+
+    var mockDisplayName: String {
+        "UITest User"
+    }
+
+    var extraArguments: [UITestLaunchArgument] {
+        []
+    }
+
+    var extraEnvironment: [UITestLaunchEnvironment: String] {
+        [:]
+    }
+
+    override var launchArguments: [UITestLaunchArgument] {
+        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding]
+            + extraArguments
+    }
+
+    override var launchEnvironment: [UITestLaunchEnvironment: String] {
+        var env: [UITestLaunchEnvironment: String] = [
+            .mockUid: mockUid,
+            .mockUsername: mockUsername,
+            .mockDisplayName: mockDisplayName,
+            .mockProfileCompleteRaw: "true"
+        ]
+        extraEnvironment.forEach { env[$0] = $1 }
+        return env
+    }
+}
+
+class OnboardingUITest: BaseUITest {
+
+    var mockUid: String {
+        "uitest-onboarding-uid"
+    }
+
+    var mockDisplayName: String {
+        "UITest User"
+    }
+
+    var extraArguments: [UITestLaunchArgument] {
+        []
+    }
+
+    var extraEnvironment: [UITestLaunchEnvironment: String] {
+        [:]
+    }
+
+    override var launchArguments: [UITestLaunchArgument] {
+        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .mockUsernameAvailable]
+            + extraArguments
+    }
+
+    override var launchEnvironment: [UITestLaunchEnvironment: String] {
+        var env: [UITestLaunchEnvironment: String] = [
+            .mockUid: mockUid,
+            .mockDisplayName: mockDisplayName,
+            .mockProfileCompleteRaw: "false"
+        ]
+        extraEnvironment.forEach { env[$0] = $1 }
+        return env
     }
 }

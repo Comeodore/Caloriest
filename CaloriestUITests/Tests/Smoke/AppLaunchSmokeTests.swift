@@ -14,19 +14,18 @@ final class AppLaunchSmokeTests: BaseUITest {
     }
 }
 
-final class CaloriesTabSmokeTests: BaseUITest {
+final class CaloriesTabSmokeTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding]
+    override var mockUid: String {
+        "uitest-uid-1"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-uid-1",
-            .mockUsername: "uitest_user",
-            .mockDisplayName: "UITest User",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_user"
+    }
+
+    override var mockDisplayName: String {
+        "UITest User"
     }
 
     func test_caloriesTab_isDisplayed_whenMockSignedIn() {

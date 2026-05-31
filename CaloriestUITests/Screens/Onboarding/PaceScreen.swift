@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class PaceScreen: BaseScreen {
+final class PaceScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.Pace.targetWeightField
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var targetWeightField = element(AccessibilityID.Onboarding.Pace.targetWeightField)
     private lazy var continueButton = element(AccessibilityID.Onboarding.Pace.continueButton)
@@ -23,11 +21,8 @@ final class PaceScreen: BaseScreen {
     @discardableResult
     func enterTargetWeight(_ kg: Double) -> Self {
         logger.step("Enter target weight \(kg) kg") { _ in
-            let field = app.textFields.allElementsBoundByIndex.first { $0.isHittable }
-            let target = field ?? targetWeightField
-            target.tapWhenHittable()
-            target.clearAndType(String(format: "%.1f", kg))
-            app.dismissKeyboard()
+            let field = self.app.textFields.allElementsBoundByIndex.first { $0.isHittable }
+            self.enterNumericField(field ?? self.targetWeightField, value: String(format: "%.1f", kg))
         }
         return self
     }
@@ -38,9 +33,5 @@ final class PaceScreen: BaseScreen {
             _ = continueButton.tapWhenHittable()
         }
         return RevealScreen(app)
-    }
-
-    var rootIsAbsent: Bool {
-        wait.forHidden(rootElement, timeout: Wait.shortTimeout)
     }
 }

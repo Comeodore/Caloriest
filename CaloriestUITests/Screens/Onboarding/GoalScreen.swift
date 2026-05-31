@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class GoalScreen: BaseScreen {
+final class GoalScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.Goal.cardLose
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var continueButton = element(AccessibilityID.Onboarding.Goal.continueButton)
 

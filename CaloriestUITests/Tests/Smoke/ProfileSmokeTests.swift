@@ -1,21 +1,18 @@
 import CaloriestShared
 import XCTest
 
-final class ProfileSmokeTests: BaseUITest {
+final class ProfileSmokeTests: MockSignedInUITest {
 
-    private static let mockDisplayName = "UITest Profile User"
-
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding]
+    override var mockUid: String {
+        "uitest-profile-smoke-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-profile-smoke-uid",
-            .mockUsername: "uitest_profile",
-            .mockDisplayName: Self.mockDisplayName,
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_profile"
+    }
+
+    override var mockDisplayName: String {
+        "UITest Profile User"
     }
 
     func test_profile_isDisplayed_whenMockSignedIn_perSchema7_3() {
@@ -27,7 +24,7 @@ final class ProfileSmokeTests: BaseUITest {
             message: "Identity card must be visible per CLAUDE.md §7.3 (avatar + name + @username)"
         )
         softAssertTrue(
-            profile.displayNameVisible(containing: Self.mockDisplayName),
+            profile.displayNameVisible(containing: mockDisplayName),
             message: "Display name must match injected CALORIEST_MOCK_DISPLAY_NAME per skill §3.1"
         )
     }

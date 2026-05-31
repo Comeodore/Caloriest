@@ -12,8 +12,8 @@ final class ProfileScreen: BaseScreen {
     private lazy var appearanceLightButton = button(AccessibilityID.Profile.appearanceLight)
     private lazy var appearanceDarkButton = button(AccessibilityID.Profile.appearanceDark)
     private lazy var signOutButton = button(AccessibilityID.Profile.signOutButton)
-    private lazy var profileTab = app.tabBars.buttons[MainTab.profile.label]
-    private lazy var caloriestTab = app.tabBars.buttons[MainTab.calories.label]
+    private lazy var profileTab = tabButton(.profile)
+    private lazy var caloriestTab = tabButton(.calories)
 
     var identityCardIsDisplayed: Bool {
         wait.forHittable(identityCard)

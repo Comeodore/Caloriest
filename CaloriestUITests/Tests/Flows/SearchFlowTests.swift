@@ -1,22 +1,22 @@
 import CaloriestShared
 import XCTest
 
-final class SearchFlowTests: BaseUITest {
+final class SearchFlowTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [
-            .uiTesting, .resetState, .disableAnimations, .bypassFirebase,
-            .mockSignedIn, .skipOnboarding, .seedDiaryFixture, .mockOffSearchResults
-        ]
+    override var mockUid: String {
+        "uitest-search-flow-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-search-flow-uid",
-            .mockUsername: "uitest_search_flow",
-            .mockDisplayName: "UITest Search",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_search_flow"
+    }
+
+    override var mockDisplayName: String {
+        "UITest Search"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixture, .mockOffSearchResults]
     }
 
     func test_search_typingDoesNotFireQuery_perSchema7_2_1_searchOnlyOnTap() {

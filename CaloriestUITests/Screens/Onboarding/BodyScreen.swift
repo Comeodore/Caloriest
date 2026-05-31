@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class BodyScreen: BaseScreen {
+final class BodyScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.Body.heightField
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var heightField = element(AccessibilityID.Onboarding.Body.heightField)
     private lazy var weightField = element(AccessibilityID.Onboarding.Body.weightField)
@@ -28,11 +26,8 @@ final class BodyScreen: BaseScreen {
     @discardableResult
     func enterHeight(_ cm: Int) -> Self {
         logger.step("Enter height \(cm) cm") { _ in
-            let field = app.textFields.allElementsBoundByIndex.first { $0.isHittable }
-            let target = field ?? heightField
-            target.tapWhenHittable()
-            target.clearAndType(String(cm))
-            app.dismissKeyboard()
+            let field = self.app.textFields.allElementsBoundByIndex.first { $0.isHittable }
+            self.enterNumericField(field ?? self.heightField, value: String(cm))
         }
         return self
     }
@@ -40,11 +35,8 @@ final class BodyScreen: BaseScreen {
     @discardableResult
     func enterWeight(_ kg: Double) -> Self {
         logger.step("Enter weight \(kg) kg") { _ in
-            let fields = app.textFields.allElementsBoundByIndex
-            let target = fields.count > 1 ? fields[1] : weightField
-            target.tapWhenHittable()
-            target.clearAndType(String(format: "%.1f", kg))
-            app.dismissKeyboard()
+            let fields = self.app.textFields.allElementsBoundByIndex
+            self.enterNumericField(fields.count > 1 ? fields[1] : self.weightField, value: String(format: "%.1f", kg))
         }
         return self
     }

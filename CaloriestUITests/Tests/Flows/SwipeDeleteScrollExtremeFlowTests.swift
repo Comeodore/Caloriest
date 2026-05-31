@@ -1,20 +1,26 @@
 import CaloriestShared
 import XCTest
 
-final class SwipeDeleteScrollExtremeFlowTests: BaseUITest {
+final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding, .seedDiaryFixtureLarge]
+    override var mockUid: String {
+        "uitest-swipe-extreme-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-swipe-extreme-uid",
-            .mockUsername: "uitest_swipe",
-            .mockDisplayName: "UITest Swipe",
-            .mockProfileCompleteRaw: "true",
-            .undoWindowMs: "800"
-        ]
+    override var mockUsername: String {
+        "uitest_swipe"
+    }
+
+    override var mockDisplayName: String {
+        "UITest Swipe"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixtureLarge]
+    }
+
+    override var extraEnvironment: [UITestLaunchEnvironment: String] {
+        [.undoWindowMs: "800"]
     }
 
     func test_swipeDeleteAtScrollBottom_showsUndoToast() {

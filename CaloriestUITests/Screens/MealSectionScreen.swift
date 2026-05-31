@@ -36,9 +36,16 @@ final class MealSectionScreen: BaseScreen {
     @discardableResult
     func tapHeader() -> Self {
         logger.step("Tap \(meal.rawValue) section header to toggle expand/collapse") { _ in
-            _ = header.tapWhenHittable()
+            _ = self.header.tapWhenHittable()
         }
         return self
+    }
+
+    private func tapDeleteButton(scopedTo scope: XCUIElement) {
+        let deleteButton = scope.descendants(matching: .button)
+            .matching(Predicate.labelContainsCaseInsensitive("Delete").nsPredicate)
+            .firstMatch
+        _ = deleteButton.tapWhenHittable(timeout: Wait.defaultTimeout)
     }
 
     @discardableResult
@@ -47,8 +54,7 @@ final class MealSectionScreen: BaseScreen {
             let target = self.row(at: index)
             _ = target.waitForExistence(timeout: Wait.defaultTimeout)
             target.swipeLeft()
-            let deleteButton = self.app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Delete'")).firstMatch
-            _ = deleteButton.tapWhenHittable()
+            self.tapDeleteButton(scopedTo: self.app)
         }
         return self
     }
@@ -61,24 +67,21 @@ final class MealSectionScreen: BaseScreen {
             let startCoord = target.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
             let endCoord = target.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
             startCoord.press(forDuration: 0.05, thenDragTo: endCoord)
-            let deleteButton = target.descendants(matching: .button)
-                .matching(NSPredicate(format: "label CONTAINS[c] 'Delete'"))
-                .firstMatch
-            _ = deleteButton.tapWhenHittable(timeout: Wait.defaultTimeout)
+            self.tapDeleteButton(scopedTo: target)
         }
         return self
     }
 
     func assertRowVisible(at index: Int) -> Self {
         logger.step("Assert row \(index) visible in \(meal.rawValue)") { _ in
-            _ = wait.forHittable(self.row(at: index), timeout: Wait.defaultTimeout)
+            _ = self.wait.forHittable(self.row(at: index), timeout: Wait.defaultTimeout)
         }
         return self
     }
 
     func assertRowAbsent(at index: Int) -> Self {
         logger.step("Assert row \(index) absent in \(meal.rawValue)") { _ in
-            _ = wait.forHidden(self.row(at: index), timeout: Wait.absenceTimeout)
+            _ = self.wait.forHidden(self.row(at: index), timeout: Wait.absenceTimeout)
         }
         return self
     }

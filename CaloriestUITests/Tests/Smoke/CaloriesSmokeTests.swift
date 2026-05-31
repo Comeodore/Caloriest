@@ -1,19 +1,22 @@
 import CaloriestShared
 import XCTest
 
-final class CaloriesSmokeTests: BaseUITest {
+final class CaloriesSmokeTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding, .seedDiaryFixture]
+    override var mockUid: String {
+        "uitest-smoke-cal-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-smoke-cal-uid",
-            .mockUsername: "uitest_smoke",
-            .mockDisplayName: "UITest Smoke",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_smoke"
+    }
+
+    override var mockDisplayName: String {
+        "UITest Smoke"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixture]
     }
 
     func test_caloriesTab_fourMealSectionsRenderInFixedOrder_perSchema7_1() {

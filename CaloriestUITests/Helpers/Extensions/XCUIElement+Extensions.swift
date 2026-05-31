@@ -2,9 +2,17 @@ import XCTest
 
 extension XCUIElement {
 
-    var existsAndHittable: Bool { exists && isHittable }
-    var existsAndEnabled: Bool { exists && isEnabled }
-    var existsAndDisabled: Bool { exists && !isEnabled }
+    var existsAndHittable: Bool {
+        exists && isHittable
+    }
+
+    var existsAndEnabled: Bool {
+        exists && isEnabled
+    }
+
+    var existsAndDisabled: Bool {
+        exists && !isEnabled
+    }
 
     var labelOrEmpty: String {
         guard exists else { return "" }
@@ -32,7 +40,8 @@ extension XCUIElement {
         guard exists else { return false }
         let f = frame
         guard f.width > 0, f.height > 0,
-              f.origin.x.isFinite, f.origin.y.isFinite else {
+              f.origin.x.isFinite, f.origin.y.isFinite else
+        {
             return false
         }
         return isHittable

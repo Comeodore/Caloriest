@@ -37,14 +37,10 @@ final class CaloriesTabScreen: BaseScreen {
         element(AccessibilityID.Calories.mealSectionID(for: meal))
     }
 
-    func mealRow(at index: Int, in meal: Meal) -> XCUIElement {
-        element(AccessibilityID.Calories.mealRowID(in: meal, at: index))
-    }
-
     @discardableResult
     func tapCalendarToggle() -> Self {
         logger.step("Tap Calories title to toggle calendar disclosure") { _ in
-            _ = titleRow.tapWhenHittable()
+            _ = self.titleRow.tapWhenHittable()
         }
         return self
     }
@@ -56,7 +52,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func assertCalendarExpanded() -> Self {
         logger.step("Assert calendar disclosure is expanded") { _ in
-            _ = wait.forHittable(weekNav, timeout: Wait.defaultTimeout)
+            _ = self.wait.forHittable(self.weekNav, timeout: Wait.defaultTimeout)
         }
         return self
     }
@@ -70,37 +66,9 @@ final class CaloriesTabScreen: BaseScreen {
     }
 
     @discardableResult
-    func swipeRowToDelete(at index: Int, in meal: Meal) -> Self {
-        logger.step("Swipe-to-delete row \(index) in \(meal.rawValue)") { _ in
-            let row = self.mealRow(at: index, in: meal)
-            _ = row.waitForExistence(timeout: Wait.defaultTimeout)
-            row.swipeLeft()
-            let deleteButton = self.app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Delete'")).firstMatch
-            _ = deleteButton.tapWhenHittable()
-        }
-        return self
-    }
-
-    @discardableResult
     func assertUndoToastVisible(foodName: String) -> Self {
         logger.step("Assert undo toast is visible for '\(foodName)'") { _ in
-            _ = wait.forExists(self.undoToast, timeout: Wait.defaultTimeout)
-        }
-        return self
-    }
-
-    @discardableResult
-    func assertRowVisible(_ index: Int, in meal: Meal) -> Self {
-        logger.step("Assert row \(index) in \(meal.rawValue) is visible") { _ in
-            _ = wait.forHittable(self.mealRow(at: index, in: meal), timeout: Wait.defaultTimeout)
-        }
-        return self
-    }
-
-    @discardableResult
-    func assertRowAbsent(_ index: Int, in meal: Meal) -> Self {
-        logger.step("Assert row \(index) in \(meal.rawValue) is absent") { _ in
-            _ = wait.forHidden(self.mealRow(at: index, in: meal), timeout: Wait.absenceTimeout)
+            _ = self.wait.forExists(self.undoToast, timeout: Wait.defaultTimeout)
         }
         return self
     }
@@ -108,7 +76,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func tapAdd(to meal: Meal) -> Self {
         logger.step("Tap '+' on meal \(meal.rawValue)") { _ in
-            _ = mealSection(meal).buttons[AccessibilityID.MealSection.addButton].tapWhenHittable()
+            _ = self.mealSection(meal).buttons[AccessibilityID.MealSection.addButton].tapWhenHittable()
         }
         return self
     }
@@ -116,7 +84,7 @@ final class CaloriesTabScreen: BaseScreen {
     @discardableResult
     func tapUndo() -> Self {
         logger.step("Tap undo toast") { _ in
-            _ = undoButton.tapWhenHittable()
+            _ = self.undoButton.tapWhenHittable()
         }
         return self
     }

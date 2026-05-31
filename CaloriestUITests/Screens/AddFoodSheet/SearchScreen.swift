@@ -110,10 +110,10 @@ final class SearchScreen: BaseScreen {
     @discardableResult
     func assertResultRowVisible(_ name: String) -> Self {
         logger.step("Assert result row with name '\(name)' is visible") { _ in
-            let row = app.staticTexts.element(
+            let row = self.app.staticTexts.element(
                 matching: Predicate.labelContains(name).nsPredicate
             )
-            _ = Wait(app).forExists(row, timeout: Wait.longTimeout)
+            _ = self.wait.forExists(row, timeout: Wait.longTimeout)
             XCTAssertTrue(row.exists, "Expected result row with name '\(name)' to be visible")
         }
         return self
@@ -122,10 +122,10 @@ final class SearchScreen: BaseScreen {
     @discardableResult
     func assertResultRowAbsent(_ name: String) -> Self {
         logger.step("Assert result row with name '\(name)' is absent") { _ in
-            let row = app.staticTexts.element(
+            let row = self.app.staticTexts.element(
                 matching: Predicate.labelContains(name).nsPredicate
             )
-            _ = Wait(app).forHidden(row, timeout: Wait.shortTimeout)
+            _ = self.wait.forHidden(row, timeout: Wait.shortTimeout)
             XCTAssertFalse(row.exists, "Expected result row with name '\(name)' to be absent")
         }
         return self

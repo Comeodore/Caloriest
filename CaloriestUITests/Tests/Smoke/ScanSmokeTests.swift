@@ -1,22 +1,22 @@
 import CaloriestShared
 import XCTest
 
-final class ScanSmokeTests: BaseUITest {
+final class ScanSmokeTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [
-            .uiTesting, .resetState, .disableAnimations, .bypassFirebase,
-            .mockSignedIn, .skipOnboarding, .seedDiaryFixture, .mockOffSearchResults
-        ]
+    override var mockUid: String {
+        "uitest-smoke-scan-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-smoke-scan-uid",
-            .mockUsername: "uitest_smoke_scan",
-            .mockDisplayName: "UITest Scan",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_smoke_scan"
+    }
+
+    override var mockDisplayName: String {
+        "UITest Scan"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixture, .mockOffSearchResults]
     }
 
     func test_scanSubScreen_reachableFromSearchChip_perSchema7_2_2() {

@@ -1,20 +1,26 @@
 import CaloriestShared
 import XCTest
 
-final class UndoDeletionFlowTests: BaseUITest {
+final class UndoDeletionFlowTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding, .seedDiaryFixture]
+    override var mockUid: String {
+        "uitest-undo-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-undo-uid",
-            .mockUsername: "uitest_undo",
-            .mockDisplayName: "UITest Undo",
-            .mockProfileCompleteRaw: "true",
-            .undoWindowMs: "800"
-        ]
+    override var mockUsername: String {
+        "uitest_undo"
+    }
+
+    override var mockDisplayName: String {
+        "UITest Undo"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixture]
+    }
+
+    override var extraEnvironment: [UITestLaunchEnvironment: String] {
+        [.undoWindowMs: "800"]
     }
 
     func test_caloriesTab_swipeDeleteRow_showsUndoToastWithFoodName_perSkillContract() {

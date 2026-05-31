@@ -1,19 +1,18 @@
 import CaloriestShared
 import XCTest
 
-final class SignOutFlowTests: BaseUITest {
+final class SignOutFlowTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding]
+    override var mockUid: String {
+        "uitest-signout-flow-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-signout-flow-uid",
-            .mockUsername: "uitest_signout",
-            .mockDisplayName: "UITest SignOut",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_signout"
+    }
+
+    override var mockDisplayName: String {
+        "UITest SignOut"
     }
 
     func test_signOut_confirmTakesUserToWelcome_perSchema5_6() {

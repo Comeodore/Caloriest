@@ -1,22 +1,22 @@
 import CaloriestShared
 import XCTest
 
-final class QuickAddFlowTests: BaseUITest {
+final class QuickAddFlowTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [
-            .uiTesting, .resetState, .disableAnimations, .bypassFirebase,
-            .mockSignedIn, .skipOnboarding, .seedDiaryFixture
-        ]
+    override var mockUid: String {
+        "uitest-flow-quickadd-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-flow-quickadd-uid",
-            .mockUsername: "uitest_flow_quickadd",
-            .mockDisplayName: "UITest QuickAdd Flow",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_flow_quickadd"
+    }
+
+    override var mockDisplayName: String {
+        "UITest QuickAdd Flow"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixture]
     }
 
     func test_quickAdd_endToEnd_filledForm_dismisses_to_diary_with_new_row() {

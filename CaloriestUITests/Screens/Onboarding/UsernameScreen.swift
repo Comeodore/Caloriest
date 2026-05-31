@@ -1,13 +1,11 @@
 import CaloriestShared
 import XCTest
 
-final class UsernameScreen: BaseScreen {
+final class UsernameScreen: BaseOnboardingScreen {
 
     override var screenIdentifier: String {
         AccessibilityID.Onboarding.Username.textField
     }
-
-    lazy var header = OnboardingHeader(app)
 
     private lazy var usernameField = textField(AccessibilityID.Onboarding.Username.textField)
     private lazy var continueButton = element(AccessibilityID.Onboarding.Username.continueButton)

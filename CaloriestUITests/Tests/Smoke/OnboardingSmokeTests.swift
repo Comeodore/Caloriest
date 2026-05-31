@@ -1,18 +1,14 @@
 import CaloriestShared
 import XCTest
 
-final class OnboardingSmokeTests: BaseUITest {
+final class OnboardingSmokeTests: OnboardingUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .mockUsernameAvailable]
+    override var mockUid: String {
+        "uitest-onboarding-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-onboarding-uid",
-            .mockDisplayName: "UITest User",
-            .mockProfileCompleteRaw: "false"
-        ]
+    override var mockDisplayName: String {
+        "UITest User"
     }
 
     func test_username_smokeReachable_textFieldAndContinueAndProgressStripVisible() {

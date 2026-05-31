@@ -1,22 +1,22 @@
 import CaloriestShared
 import XCTest
 
-final class QuickAddSmokeTests: BaseUITest {
+final class QuickAddSmokeTests: MockSignedInUITest {
 
-    override var launchArguments: [UITestLaunchArgument] {
-        [
-            .uiTesting, .resetState, .disableAnimations, .bypassFirebase,
-            .mockSignedIn, .skipOnboarding, .seedDiaryFixture
-        ]
+    override var mockUid: String {
+        "uitest-smoke-quickadd-uid"
     }
 
-    override var launchEnvironment: [UITestLaunchEnvironment: String] {
-        [
-            .mockUid: "uitest-smoke-quickadd-uid",
-            .mockUsername: "uitest_smoke_quickadd",
-            .mockDisplayName: "UITest QuickAdd",
-            .mockProfileCompleteRaw: "true"
-        ]
+    override var mockUsername: String {
+        "uitest_smoke_quickadd"
+    }
+
+    override var mockDisplayName: String {
+        "UITest QuickAdd"
+    }
+
+    override var extraArguments: [UITestLaunchArgument] {
+        [.seedDiaryFixture]
     }
 
     private func openQuickAdd() -> QuickAddScreen {
