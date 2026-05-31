@@ -16,7 +16,7 @@ final nonisolated class QuickAddViewModel {
         }
     }
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")
+    private static let logger: Logger = .caloriest(.addFood)
 
     let meal: Meal
 

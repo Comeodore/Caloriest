@@ -28,7 +28,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
 
-        private static let logger = Logger(subsystem: "com.caloriest.app", category: "Scan")
+        private static let logger: Logger = .caloriest(.scan)
 
         let onBarcode: @MainActor @Sendable (String) -> Void
         let onScannerError: @MainActor @Sendable (String) -> Void
@@ -71,7 +71,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
 
 final class ScannerHostViewController: UIViewController {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Scan")
+    private static let logger: Logger = .caloriest(.scan)
 
     var coordinator: BarcodeScannerView.Coordinator?
     private var scannerController: DataScannerViewController?

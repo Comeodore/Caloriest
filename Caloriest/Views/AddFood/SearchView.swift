@@ -17,7 +17,7 @@ struct SearchView: View {
 
 private struct SearchViewBody: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")
+    private static let logger: Logger = .caloriest(.addFood)
 
     let meal: Meal
     let uid: String

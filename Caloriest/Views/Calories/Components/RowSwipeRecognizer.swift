@@ -32,7 +32,7 @@ struct RowSwipeRecognizer: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
 
-        private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary.Swipe")
+        private static let logger: Logger = .caloriest(.diarySwipe)
 
         var onChanged: (CGFloat) -> Void
         var onEnded: (CGFloat, CGFloat) -> Void

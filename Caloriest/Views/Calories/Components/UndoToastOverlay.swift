@@ -4,7 +4,7 @@ import SwiftUI
 
 struct UndoToastOverlay: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary.Delete")
+    private static let logger: Logger = .caloriest(.diaryDelete)
 
     private static let toastHorizontalPadding: CGFloat = 16
     private static let toastVerticalPadding: CGFloat = 12

@@ -17,7 +17,7 @@ final nonisolated class ScanViewModel {
         case error(message: String)
     }
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Scan")
+    private static let logger: Logger = .caloriest(.scan)
 
     var stage: Stage = .checkingPermission
 

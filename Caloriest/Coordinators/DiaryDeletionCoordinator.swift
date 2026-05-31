@@ -15,7 +15,7 @@ final nonisolated class DiaryDeletionCoordinator {
         let task: Task<Void, Never>
     }
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary.Delete")
+    private static let logger: Logger = .caloriest(.diaryDelete)
 
     private(set) var pending: [String: Pending] = [:]
 

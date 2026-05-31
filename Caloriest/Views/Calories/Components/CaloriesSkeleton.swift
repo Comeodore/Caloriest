@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CaloriesSkeleton: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+    private static let logger: Logger = .caloriest(.diary)
 
     private static let mealTitles = ["Breakfast", "Lunch", "Dinner", "Snacks"]
 

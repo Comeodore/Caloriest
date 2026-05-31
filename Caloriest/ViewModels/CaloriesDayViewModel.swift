@@ -12,7 +12,7 @@ final nonisolated class CaloriesDayViewModel {
 
     typealias ObserveEntries = @Sendable (String, CalendarDay) -> AsyncStream<DiaryEntriesSnapshot>
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+    private static let logger: Logger = .caloriest(.diary)
 
     private(set) var entries: [DiaryEntry] = []
     private(set) var phase: Phase = .loading

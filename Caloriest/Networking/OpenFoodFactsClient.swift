@@ -55,7 +55,7 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
         return "\(baseFields),\(localizedKey)"
     }
 
-    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Networking.OFF")
+    nonisolated static let logger: Logger = .caloriest(.networkingOFF)
 
     private let session: Session
     private let throttle: SearchThrottle

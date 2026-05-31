@@ -4,7 +4,7 @@ import SwiftUI
 
 struct ProfileView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Profile")
+    private static let logger: Logger = .caloriest(.profile)
 
     let uid: String
 
@@ -356,7 +356,7 @@ private struct SignOutRowPressStyle: ButtonStyle {
 
 private struct ProfileAlertsModifier: ViewModifier {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Profile")
+    private static let logger: Logger = .caloriest(.profile)
 
     @Binding var showSignOutConfirm: Bool
     @Binding var showDeleteConfirm: Bool

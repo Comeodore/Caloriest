@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CalendarStrip: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+    private static let logger: Logger = .caloriest(.diary)
 
     let isOpen: Bool
     let weekDays: [CalendarDay]

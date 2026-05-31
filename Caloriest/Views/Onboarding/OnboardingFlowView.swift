@@ -4,7 +4,7 @@ import UIKit
 
 struct OnboardingFlowView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
     private static let minYearWheelYear: Int = 1940
 
     let uid: String

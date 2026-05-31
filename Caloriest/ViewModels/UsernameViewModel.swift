@@ -5,7 +5,7 @@ import OSLog
 @Observable
 final nonisolated class UsernameViewModel {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
 
     var typed: String = "" {
         didSet { handleInputChange(previous: oldValue) }

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct HeroCardLoader: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+    private static let logger: Logger = .caloriest(.diary)
 
     static let fallbackDailyKcal: Int = 2000
 

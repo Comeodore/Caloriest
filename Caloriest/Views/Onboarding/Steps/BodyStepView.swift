@@ -4,7 +4,7 @@ import SwiftUI
 
 struct BodyStepView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
     private static let heightMinCm: Double = 120
     private static let heightMaxCm: Double = 220
     private static let weightMinKg: Double = 30

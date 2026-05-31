@@ -4,7 +4,7 @@ import SwiftUI
 
 struct WeekNav: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+    private static let logger: Logger = .caloriest(.diary)
     private static let dowLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private static let prevNextSize: CGFloat = 32
     private static let chevronGlyphSize: CGFloat = 15

@@ -4,7 +4,7 @@ import SwiftUI
 
 struct PortionPickerPlaceholderView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")
+    private static let logger: Logger = .caloriest(.addFood)
 
     let selected: SelectedFood
     let meal: Meal

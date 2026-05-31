@@ -4,7 +4,7 @@ import SwiftUI
 
 struct ScanView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Scan")
+    private static let logger: Logger = .caloriest(.scan)
 
     let meal: Meal
     let uid: String

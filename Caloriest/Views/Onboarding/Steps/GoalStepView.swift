@@ -4,7 +4,7 @@ import SwiftUI
 
 struct GoalStepView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
     private static let rows: [GoalRowSpec] = [
         GoalRowSpec(
             goal: .lose,

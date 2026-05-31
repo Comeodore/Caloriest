@@ -31,7 +31,7 @@ protocol UsernameRepositoryProtocol {
 
 struct UsernameRepository: UsernameRepositoryProtocol {
 
-    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Username")
+    nonisolated static let logger: Logger = .caloriest(.repositoryUsername)
 
     nonisolated(unsafe) let db: Firestore
 

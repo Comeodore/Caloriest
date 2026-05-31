@@ -3,7 +3,7 @@ import SwiftUI
 
 struct RootView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+    private static let logger: Logger = .caloriest(.appLifecycle)
 
     @Environment(AuthCoordinator.self) private var auth
     @AppStorage("appearance") private var appearance: String = "system"

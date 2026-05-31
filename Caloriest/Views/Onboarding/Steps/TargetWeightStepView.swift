@@ -4,7 +4,7 @@ import SwiftUI
 
 struct TargetWeightStepView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
     private static let targetMinKg: Double = 30
     private static let targetMaxKg: Double = 220
 

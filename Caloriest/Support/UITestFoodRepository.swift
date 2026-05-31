@@ -4,7 +4,7 @@ import OSLog
 
 final nonisolated class UITestFoodRepository: FoodRepositoryProtocol {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Food")
+    private static let logger: Logger = .caloriest(.repositoryFood)
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
         nil

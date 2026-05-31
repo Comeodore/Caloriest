@@ -6,7 +6,7 @@ import OSLog
 @Observable
 final nonisolated class SearchViewModel {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "AddFood")
+    private static let logger: Logger = .caloriest(.addFood)
 
     var typed: String = ""
     var committedQuery: String = ""

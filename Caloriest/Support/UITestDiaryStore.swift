@@ -7,7 +7,7 @@ final class UITestDiaryStore {
 
     static let shared = UITestDiaryStore()
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+    private static let logger: Logger = .caloriest(.appLifecycle)
 
     private var entries: [DiaryEntry] = []
     private var seededDays: Set<String> = []

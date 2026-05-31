@@ -2,7 +2,7 @@ import OSLog
 import SwiftUI
 
 private enum OnbNumericRowLog {
-    static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    static let logger: Logger = .caloriest(.onboarding)
 }
 
 struct OnbNumericRow<Accessory: View>: View {

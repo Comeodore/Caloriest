@@ -39,7 +39,7 @@ struct AuthEnvironment {
 @Observable
 final nonisolated class AuthCoordinator {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Auth")
+    private static let logger: Logger = .caloriest(.auth)
 
     private(set) var state: AuthState
     private(set) var isDeletingAccount: Bool = false

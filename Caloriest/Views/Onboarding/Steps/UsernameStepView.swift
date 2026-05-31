@@ -4,7 +4,7 @@ import SwiftUI
 
 struct UsernameStepView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
 
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void

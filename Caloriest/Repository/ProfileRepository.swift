@@ -25,7 +25,7 @@ struct ProfileRepository {
         }
     }
 
-    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Profile")
+    nonisolated static let logger: Logger = .caloriest(.repositoryProfile)
 
     nonisolated(unsafe) let db: Firestore
 

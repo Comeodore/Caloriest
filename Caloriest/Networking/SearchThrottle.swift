@@ -3,7 +3,7 @@ import OSLog
 
 actor SearchThrottle {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Networking.OFF")
+    private static let logger: Logger = .caloriest(.networkingOFF)
 
     private var stamps: [Date] = []
     private let limit: Int

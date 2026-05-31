@@ -3,7 +3,7 @@ import SwiftUI
 
 struct OnbCta: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
 
     let title: String
     let disabled: Bool

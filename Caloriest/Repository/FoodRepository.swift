@@ -17,7 +17,7 @@ protocol FoodRepositoryProtocol {
 
 struct FoodRepository: FoodRepositoryProtocol {
 
-    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Food")
+    nonisolated static let logger: Logger = .caloriest(.repositoryFood)
 
     nonisolated(unsafe) let db: Firestore
 

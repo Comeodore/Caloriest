@@ -41,7 +41,7 @@ extension OnboardingStep {
 @Observable
 final nonisolated class OnboardingRouter {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
 
     var path: [OnboardingStep] = [.username]
     var lastDirection: OnboardingStepDirection = .forward

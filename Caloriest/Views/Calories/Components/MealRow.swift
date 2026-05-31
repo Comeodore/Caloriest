@@ -4,7 +4,7 @@ import SwiftUI
 
 struct MealRow: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary.Delete")
+    private static let logger: Logger = .caloriest(.diaryDelete)
 
     private static let deleteActionWidth: CGFloat = 80
     private static let revealThreshold: CGFloat = 56

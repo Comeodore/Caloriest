@@ -10,7 +10,7 @@ protocol DiaryRepositoryProtocol {
 
 struct DiaryRepository: DiaryRepositoryProtocol {
 
-    nonisolated static let logger = Logger(subsystem: "com.caloriest.app", category: "Repository.Diary")
+    nonisolated static let logger: Logger = .caloriest(.repositoryDiary)
 
     nonisolated(unsafe) let db: Firestore
 

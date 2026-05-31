@@ -4,7 +4,7 @@ import SwiftUI
 
 struct WelcomeView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
 
     @Environment(AuthCoordinator.self) private var auth
 

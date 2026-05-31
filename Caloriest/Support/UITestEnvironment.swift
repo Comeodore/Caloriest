@@ -4,7 +4,7 @@ import os.log
 
 enum UITestEnvironment {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+    private static let logger: Logger = .caloriest(.appLifecycle)
 
     static var isRunningUITests: Bool {
         argument(.uiTesting)

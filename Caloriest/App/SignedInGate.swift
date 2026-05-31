@@ -4,7 +4,7 @@ import SwiftUI
 
 struct SignedInGate: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "App.Lifecycle")
+    private static let logger: Logger = .caloriest(.appLifecycle)
 
     let uid: String
 

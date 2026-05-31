@@ -4,7 +4,7 @@ import SwiftUI
 
 struct CaloriesView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Diary")
+    private static let logger: Logger = .caloriest(.diary)
 
     let uid: String
 

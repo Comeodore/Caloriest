@@ -4,7 +4,7 @@ import SwiftUI
 
 struct ActivityStepView: View {
 
-    private static let logger = Logger(subsystem: "com.caloriest.app", category: "Onboarding")
+    private static let logger: Logger = .caloriest(.onboarding)
     private static let rows: [ActivityRowSpec] = [
         ActivityRowSpec(level: .sedentary, name: "Sedentary", example: "Office job, mostly sitting"),
         ActivityRowSpec(level: .light, name: "Light", example: "Standing or walking part of the day"),
