@@ -270,9 +270,7 @@ struct QuickAddView: View {
         .padding(.vertical, 12)
         .overlay(alignment: .top) {
             if showsSeparator {
-                Rectangle()
-                    .fill(AppColor.separator)
-                    .frame(height: 0.5)
+                HairlineSeparator()
             }
         }
     }
@@ -331,14 +329,13 @@ private struct QuickAddCtaButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(AppColor.accentSystem, in: Capsule())
-            .opacity(opacity(pressed: configuration.isPressed))
-            .scaleEffect(configuration.isPressed && !disabled ? 0.97 : 1.0)
-            .animation(AppMotion.ease(duration: 0.12), value: configuration.isPressed)
+            .pressTransform(
+                isPressed: configuration.isPressed,
+                restingOpacity: disabled ? 0.4 : 1.0,
+                pressedOpacity: disabled ? 0.4 : 0.7,
+                pressedScale: disabled ? 1.0 : 0.97,
+                duration: 0.12
+            )
             .animation(AppMotion.ease(duration: 0.12), value: disabled)
-    }
-
-    private func opacity(pressed: Bool) -> Double {
-        if disabled { return 0.4 }
-        return pressed ? 0.7 : 1.0
     }
 }

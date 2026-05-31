@@ -142,13 +142,7 @@ struct MealSection: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
-        .overlay(alignment: .bottom) {
-            if hasItems && open {
-                Rectangle()
-                    .fill(AppColor.separator)
-                    .frame(height: 0.5)
-            }
-        }
+        .hairlineBelow(hasItems && open)
     }
 
     private var itemCountOrEmpty: String {
@@ -160,7 +154,7 @@ struct MealSection: View {
         let expanded = hasItems && open
         let height: CGFloat? = expanded ? (entriesMeasuredHeight > 0 ? entriesMeasuredHeight : nil) : 0
         return entryRows
-            .background(entriesHeightProbe)
+            .measuredHeight($entriesMeasuredHeight)
             .opacity(expanded ? 1 : 0)
             .offset(y: expanded ? 0 : -4)
             .frame(height: height, alignment: .top)
@@ -172,39 +166,10 @@ struct MealSection: View {
         VStack(spacing: 0) {
             ForEach(Array(visibleEntries.enumerated()), id: \.element.id) { index, entry in
                 MealRow(entry: entry, uid: uid)
-                    .overlay(alignment: .bottom) {
-                        if index < visibleEntries.count - 1 {
-                            Rectangle()
-                                .fill(AppColor.separator)
-                                .frame(height: 0.5)
-                        }
-                    }
+                    .hairlineBelow(index < visibleEntries.count - 1)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
             }
         }
-    }
-
-    private var entriesHeightProbe: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .preference(key: MealSectionEntriesHeightKey.self, value: proxy.size.height)
-        }
-        .onPreferenceChange(MealSectionEntriesHeightKey.self) { value in
-            Task { @MainActor in
-                if value > 0, abs(entriesMeasuredHeight - value) > 0.5 {
-                    entriesMeasuredHeight = value
-                }
-            }
-        }
-    }
-}
-
-private struct MealSectionEntriesHeightKey: PreferenceKey {
-
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
     }
 }

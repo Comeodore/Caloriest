@@ -353,20 +353,7 @@ struct ScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-            Button {
-                handleOpenSettings()
-            } label: {
-                Text("Open Settings")
-                    .font(AppFont.rowTitle)
-                    .foregroundStyle(AppColor.textOnAccent)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(AppColor.accentSystem)
-                    )
-            }
-            .buttonStyle(.plain)
+            ScanPrimaryButton(title: "Open Settings", fullWidth: false, action: handleOpenSettings)
             Button {
                 handleQuickAddFallback()
             } label: {
@@ -388,20 +375,7 @@ struct ScanView: View {
             Text("Try Quick Add to log this food.")
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
-            Button {
-                handleQuickAddFallback()
-            } label: {
-                Text("Use Quick Add")
-                    .font(AppFont.rowTitle)
-                    .foregroundStyle(AppColor.textOnAccent)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(AppColor.accentSystem)
-                    )
-            }
-            .buttonStyle(.plain)
+            ScanPrimaryButton(title: "Use Quick Add", fullWidth: false, action: handleQuickAddFallback)
         }
         .padding(.horizontal, 24)
         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.unsupportedState)
@@ -418,33 +392,9 @@ struct ScanView: View {
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
-            Button {
-                handleQuickAddFallback()
-            } label: {
-                Text("Add Manually")
-                    .font(AppFont.rowTitle)
-                    .foregroundStyle(AppColor.textOnAccent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(AppColor.accentSystem)
-                    )
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.notFoundAddManuallyButton)
-            Button {
-                handleScanAgain()
-            } label: {
-                Text("Scan Again")
-                    .font(AppFont.rowTitle)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.white.opacity(0.12))
-                    )
-            }
-            .buttonStyle(.plain)
+            ScanPrimaryButton(title: "Add Manually", fullWidth: true, action: handleQuickAddFallback)
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.notFoundAddManuallyButton)
+            ScanSecondaryButton(title: "Scan Again", action: handleScanAgain)
         }
         .padding(.horizontal, 24)
         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.notFoundState)
@@ -461,33 +411,9 @@ struct ScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-            Button {
-                handleQuickAddFallback()
-            } label: {
-                Text("Add Manually")
-                    .font(AppFont.rowTitle)
-                    .foregroundStyle(AppColor.textOnAccent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(AppColor.accentSystem)
-                    )
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.errorAddManuallyButton)
-            Button {
-                handleScanAgain()
-            } label: {
-                Text("Scan Again")
-                    .font(AppFont.rowTitle)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.white.opacity(0.12))
-                    )
-            }
-            .buttonStyle(.plain)
+            ScanPrimaryButton(title: "Add Manually", fullWidth: true, action: handleQuickAddFallback)
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.errorAddManuallyButton)
+            ScanSecondaryButton(title: "Scan Again", action: handleScanAgain)
         }
         .padding(.horizontal, 24)
         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.errorState)
@@ -526,6 +452,60 @@ struct ScanView: View {
             return false
         }
         route.append(.quickAdd)
+    }
+}
+
+private struct ScanPrimaryButton: View {
+
+    let title: String
+    let fullWidth: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(AppColor.accentSystem)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        if fullWidth {
+            Text(title)
+                .font(AppFont.rowTitle)
+                .foregroundStyle(AppColor.textOnAccent)
+                .frame(maxWidth: .infinity, minHeight: 50)
+        } else {
+            Text(title)
+                .font(AppFont.rowTitle)
+                .foregroundStyle(AppColor.textOnAccent)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+        }
+    }
+}
+
+private struct ScanSecondaryButton: View {
+
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(AppFont.rowTitle)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(Color.white.opacity(0.12))
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -50,14 +50,13 @@ private struct OnbCtaButtonStyle: ButtonStyle {
                 x: 0,
                 y: 10
             )
-            .opacity(opacity(pressed: configuration.isPressed))
-            .scaleEffect(configuration.isPressed && !disabled ? 0.98 : 1.0)
-            .animation(AppMotion.ease(duration: 0.14), value: configuration.isPressed)
+            .pressTransform(
+                isPressed: configuration.isPressed,
+                restingOpacity: disabled ? 0.45 : 1.0,
+                pressedOpacity: disabled ? 0.45 : 0.85,
+                pressedScale: disabled ? 1.0 : 0.98,
+                duration: 0.14
+            )
             .animation(AppMotion.ease(duration: 0.22), value: disabled)
-    }
-
-    private func opacity(pressed: Bool) -> Double {
-        if disabled { return 0.45 }
-        return pressed ? 0.85 : 1.0
     }
 }

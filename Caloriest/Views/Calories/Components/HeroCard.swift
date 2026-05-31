@@ -132,7 +132,7 @@ struct HeroCard: View {
         ZStack(alignment: .top) {
             macroSection
                 .fixedSize(horizontal: false, vertical: true)
-                .background(macroSectionHeightProbe)
+                .measuredHeight($macroSectionMeasuredHeight)
                 .hidden()
                 .accessibilityHidden(true)
             macroSection
@@ -154,9 +154,7 @@ struct HeroCard: View {
 
     private var macroSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle()
-                .fill(AppColor.separator)
-                .frame(height: 0.5)
+            HairlineSeparator()
                 .padding(.top, 16)
             HStack(alignment: .top, spacing: 12) {
                 MacroDetail(
@@ -185,34 +183,11 @@ struct HeroCard: View {
         }
     }
 
-    private var macroSectionHeightProbe: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .preference(key: HeroCardMacroHeightKey.self, value: proxy.size.height)
-        }
-        .onPreferenceChange(HeroCardMacroHeightKey.self) { value in
-            Task { @MainActor in
-                if value > 0, abs(macroSectionMeasuredHeight - value) > 0.5 {
-                    macroSectionMeasuredHeight = value
-                }
-            }
-        }
-    }
-
     private func handleDetailsToggle() {
         let willExpand = !expanded
         Self.logger.info("[Diary] HeroCard.detailsTap willExpand=\(willExpand, privacy: .public)")
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
             expanded.toggle()
         }
-    }
-}
-
-private struct HeroCardMacroHeightKey: PreferenceKey {
-
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
     }
 }

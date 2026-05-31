@@ -41,12 +41,3 @@ struct PortionPickerPlaceholderView: View {
 
     private func handleNoop() {}
 }
-
-private func placeholderBody(message: String) -> some View {
-    VStack(spacing: 8) {
-        Text(message)
-            .font(AppFont.footnote)
-            .foregroundStyle(AppColor.textSecondary)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-}

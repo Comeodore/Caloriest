@@ -250,13 +250,7 @@ private struct SearchViewBody: View {
                     ) {
                         handleRecentTap(entry: entry.entry)
                     }
-                    .overlay(alignment: .bottom) {
-                        if index < derived.count - 1 {
-                            Rectangle()
-                                .fill(AppColor.separator)
-                                .frame(height: 0.5)
-                        }
-                    }
+                    .hairlineBelow(index < derived.count - 1)
                 }
             }
         }
@@ -284,13 +278,7 @@ private struct SearchViewBody: View {
                     ) {
                         handleLibraryTap(food: food)
                     }
-                    .overlay(alignment: .bottom) {
-                        if index < favoriteFoods.count - 1 {
-                            Rectangle()
-                                .fill(AppColor.separator)
-                                .frame(height: 0.5)
-                        }
-                    }
+                    .hairlineBelow(index < favoriteFoods.count - 1)
                 }
             }
         }
@@ -307,13 +295,7 @@ private struct SearchViewBody: View {
             ) {
                 handleLibraryTap(food: food)
             }
-            .overlay(alignment: .bottom) {
-                if index < libraryFoods.count - 1 {
-                    Rectangle()
-                        .fill(AppColor.separator)
-                        .frame(height: 0.5)
-                }
-            }
+            .hairlineBelow(index < libraryFoods.count - 1)
         }
     }
 
@@ -328,13 +310,7 @@ private struct SearchViewBody: View {
             ) {
                 handleOFFTap(product: product)
             }
-            .overlay(alignment: .bottom) {
-                if index < vm.offResults.count - 1 {
-                    Rectangle()
-                        .fill(AppColor.separator)
-                        .frame(height: 0.5)
-                }
-            }
+            .hairlineBelow(index < vm.offResults.count - 1)
         }
     }
 

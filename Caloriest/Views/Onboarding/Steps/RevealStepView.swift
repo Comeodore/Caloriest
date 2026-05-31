@@ -512,23 +512,15 @@ struct RevealStepView: View {
     }
 
     private var floorToast: some View {
-        Text("Your target is at the safe minimum of \(floorKcal) kcal.")
-            .font(AppFont.subhead)
-            .tracking(-0.24)
-            .foregroundStyle(AppColor.Onb.text)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(AppColor.Onb.border, lineWidth: 0.5)
-            )
+        onbToast("Your target is at the safe minimum of \(floorKcal) kcal.")
     }
 
     private var retryToast: some View {
-        Text("Couldn't save just now. Try again.")
+        onbToast("Couldn't save just now. Try again.")
+    }
+
+    private func onbToast(_ text: String) -> some View {
+        Text(text)
             .font(AppFont.subhead)
             .tracking(-0.24)
             .foregroundStyle(AppColor.Onb.text)
@@ -601,10 +593,16 @@ struct RevealStepView: View {
         Self.logger.info(
             "[Onb] Onb.reveal.floorToast.show kcal=\(displayedKcal, privacy: .public) floor=\(floorKcal, privacy: .public)"
         )
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.floorToastDuration))
+        scheduleToastDismiss {
             showsFloorToast = false
             Self.logger.info("[Onb] Onb.reveal.floorToast.dismiss")
+        }
+    }
+
+    private func scheduleToastDismiss(_ dismiss: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.floorToastDuration))
+            dismiss()
         }
     }
 
@@ -665,9 +663,6 @@ struct RevealStepView: View {
     private func showRetryToast() {
         retryToastTaps &+= 1
         showsRetryToast = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.floorToastDuration))
-            showsRetryToast = false
-        }
+        scheduleToastDismiss { showsRetryToast = false }
     }
 }

@@ -329,8 +329,13 @@ private struct SignOutRowPressStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? Self.pressedOpacity : 1.0)
-            .animation(AppMotion.ease(duration: Self.pressDuration), value: configuration.isPressed)
+            .pressTransform(
+                isPressed: configuration.isPressed,
+                restingOpacity: 1.0,
+                pressedOpacity: Self.pressedOpacity,
+                pressedScale: 1.0,
+                duration: Self.pressDuration
+            )
     }
 }
 

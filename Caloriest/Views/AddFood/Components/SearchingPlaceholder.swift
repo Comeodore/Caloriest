@@ -6,13 +6,7 @@ struct SearchingPlaceholder: View {
         VStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { index in
                 placeholderRow
-                    .overlay(alignment: .bottom) {
-                        if index < 2 {
-                            Rectangle()
-                                .fill(AppColor.separator)
-                                .frame(height: 0.5)
-                        }
-                    }
+                    .hairlineBelow(index < 2)
             }
         }
         .opacity(0.5)

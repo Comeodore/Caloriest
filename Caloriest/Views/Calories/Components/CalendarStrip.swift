@@ -19,7 +19,7 @@ struct CalendarStrip: View {
         ZStack(alignment: .top) {
             inner
                 .fixedSize(horizontal: false, vertical: true)
-                .background(heightProbe)
+                .measuredHeight($measuredHeight)
                 .hidden()
                 .accessibilityHidden(true)
             inner
@@ -55,28 +55,5 @@ struct CalendarStrip: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 8)
-    }
-
-    private var heightProbe: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .preference(key: CalendarStripHeightKey.self, value: proxy.size.height)
-        }
-        .onPreferenceChange(CalendarStripHeightKey.self) { value in
-            Task { @MainActor in
-                if value > 0, abs(measuredHeight - value) > 0.5 {
-                    measuredHeight = value
-                }
-            }
-        }
-    }
-}
-
-private struct CalendarStripHeightKey: PreferenceKey {
-
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
     }
 }
