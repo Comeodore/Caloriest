@@ -158,16 +158,20 @@ struct MealSection: View {
 
     private var entriesBody: some View {
         let expanded = hasItems && open
-        let height: CGFloat? = expanded ? (entriesMeasuredHeight > 0 ? entriesMeasuredHeight : nil) : 0
         return entryRows
             .measuredHeight($entriesMeasuredHeight)
             .opacity(expanded ? 1 : 0)
             .offset(y: expanded ? 0 : -4)
-            .frame(height: height, alignment: .top)
+            .frame(maxHeight: accordionMaxHeight(expanded: expanded), alignment: .top)
             .frame(maxWidth: .infinity)
             .clipped()
+            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: open)
             .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: entriesMeasuredHeight)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: visibleEntries.count)
+    }
+
+    private func accordionMaxHeight(expanded: Bool) -> CGFloat {
+        guard expanded else { return 0 }
+        return entriesMeasuredHeight > 0 ? entriesMeasuredHeight : .infinity
     }
 
     private var entryRows: some View {
@@ -177,10 +181,9 @@ struct MealSection: View {
                     .hairlineBelow(index < visibleEntries.count - 1)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
-                    .transition(
-                        .move(edge: .top).combined(with: .opacity)
-                    )
+                    .transition(.collapsingRow)
             }
         }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: visibleEntries.count)
     }
 }

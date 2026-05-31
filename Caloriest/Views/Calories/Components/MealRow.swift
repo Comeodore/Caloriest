@@ -153,6 +153,12 @@ struct MealRow: View {
                 "[Diary] MealRow.delete tap id=\(entryId, privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)"
             )
         let window: Duration = UITestEnvironment.isRunningUITests ? UITestEnvironment.undoWindowMs : .seconds(4)
+        var resetTransaction = Transaction()
+        resetTransaction.disablesAnimations = true
+        withTransaction(resetTransaction) {
+            isRevealed = false
+            dragTranslation = 0
+        }
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
             coordinator.scheduleDeletion(
                 of: entry,
