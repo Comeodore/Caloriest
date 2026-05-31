@@ -18,7 +18,7 @@ struct ProfileRepository {
             case let (.invalidClaim(a), .invalidClaim(b)):
                 a == b
             case let (.networkFailure(a), .networkFailure(b)):
-                a.domain == b.domain && a.code == b.code
+                a.matchesDomainAndCode(b)
             default:
                 false
             }
@@ -52,12 +52,10 @@ struct ProfileRepository {
             displayName: displayName
         )
 
-        let userRef = db.collection("users").document(uid)
-
-        let profileRef = userRef.collection("private").document("profile")
+        let profileRef = FirestorePaths.privateProfile(db, uid)
         try batch.setData(from: profile, forDocument: profileRef, merge: false)
 
-        let weightRef = userRef.collection("weights").document(today.iso)
+        let weightRef = FirestorePaths.weights(db, uid).document(today.iso)
         batch.setData(
             [
                 "kg": currentWeightKg,
@@ -105,7 +103,7 @@ struct ProfileRepository {
 
     func purgeUserData(uid: String) async throws {
         Self.logger.info("[Profile] purgeUserData start uid=\(uid, privacy: .private)")
-        let userRef = db.collection("users").document(uid)
+        let userRef = FirestorePaths.userDoc(db, uid)
 
         let username: String?
         do {
@@ -126,7 +124,7 @@ struct ProfileRepository {
         Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")
 
         if let username, !username.isEmpty {
-            try await db.collection("usernames").document(username).delete()
+            try await FirestorePaths.usernameDoc(db, username).delete()
             Self.logger
                 .notice(
                     "[Profile] purgeUserData usernames/{name} deleted username=\(username, privacy: .private)"
@@ -157,7 +155,7 @@ struct ProfileRepository {
     }
 
     func observeUser(uid: String) -> AsyncStream<AppUser?> {
-        let ref = db.document("users/\(uid)")
+        let ref = FirestorePaths.userDoc(db, uid)
         return AsyncStream { continuation in
 
             Self.logger.info("[Profile] observeUser.attach uid=\(uid, privacy: .private)")

@@ -39,58 +39,19 @@ struct FoodRepository: FoodRepositoryProtocol {
         return (foodCopy, diaryCopy)
     }
 
-    func quickAdd(
-        uid: String,
-        food: Food,
-        diaryEntry: DiaryEntry
-    ) async throws {
-        let foodRef = db.collection("users").document(uid)
-            .collection("foods").document()
-        let diaryRef = db.collection("users").document(uid)
-            .collection("diary").document()
-
-        let (foodCopy, diaryCopy) = Self.assembleQuickAddInputs(
-            food: food,
-            foodId: foodRef.documentID,
-            diaryEntry: diaryEntry,
-            diaryId: diaryRef.documentID
-        )
-
-        Self.logger
-            .info(
-                "[Food] quickAdd.batch.commit start: uid=\(uid, privacy: .private) foodId=\(foodRef.documentID, privacy: .private) entryId=\(diaryRef.documentID, privacy: .private) day=\(diaryEntry.day, privacy: .public) meal=\(diaryEntry.meal.rawValue, privacy: .public) source=\(food.source.rawValue, privacy: .public)"
-            )
-        let batch = db.batch()
-        do {
-            try batch.setData(from: foodCopy, forDocument: foodRef, merge: false)
-            try batch.setData(from: diaryCopy, forDocument: diaryRef, merge: false)
-            try await batch.commit()
-            Self.logger
-                .notice(
-                    "[Food] quickAdd.batch.commit success: foodId=\(foodRef.documentID, privacy: .private) entryId=\(diaryRef.documentID, privacy: .private)"
-                )
-        } catch {
-            Self.logger
-                .error(
-                    "[Food] quickAdd.batch.commit failed: foodId=\(foodRef.documentID, privacy: .private) entryId=\(diaryRef.documentID, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw error
-        }
-    }
-
     func ownLibraryQuery(uid: String) -> Query {
-        db.collection("users").document(uid).collection("foods")
+        FirestorePaths.foods(db, uid)
             .order(by: "name")
     }
 
     func recentsQuery(uid: String, limit: Int = 200) -> Query {
-        db.collection("users").document(uid).collection("diary")
+        FirestorePaths.diary(db, uid)
             .order(by: "updatedAt", descending: true)
             .limit(to: limit)
     }
 
     func favoritesQuery(uid: String) -> Query {
-        db.collection("users").document(uid).collection("foods")
+        FirestorePaths.foods(db, uid)
             .whereField("isFavorite", isEqualTo: true)
             .order(by: "name")
     }
@@ -98,7 +59,7 @@ struct FoodRepository: FoodRepositoryProtocol {
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
         Self.logger.info("[Food] findByBarcode start: uid=\(uid, privacy: .private) barcode=\(barcode, privacy: .public)")
         do {
-            let snap = try await db.collection("users").document(uid).collection("foods")
+            let snap = try await FirestorePaths.foods(db, uid)
                 .whereField("barcode", isEqualTo: barcode)
                 .limit(to: 1)
                 .getDocuments()
@@ -120,7 +81,7 @@ struct FoodRepository: FoodRepositoryProtocol {
 
     @discardableResult
     func saveCustomFood(_ food: Food, uid: String) async throws -> String {
-        let ref = db.collection("users").document(uid).collection("foods").document()
+        let ref = FirestorePaths.foods(db, uid).document()
         var copy = food
         copy.id = ref.documentID
         Self.logger
@@ -146,10 +107,8 @@ struct FoodRepository: FoodRepositoryProtocol {
         diaryEntry: DiaryEntry,
         uid: String
     ) async throws -> (foodId: String, entryId: String) {
-        let foodRef = db.collection("users").document(uid)
-            .collection("foods").document()
-        let diaryRef = db.collection("users").document(uid)
-            .collection("diary").document()
+        let foodRef = FirestorePaths.foods(db, uid).document()
+        let diaryRef = FirestorePaths.diary(db, uid).document()
 
         let (foodCopy, diaryCopy) = Self.assembleQuickAddInputs(
             food: food,

@@ -19,7 +19,7 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     }
 
     func entriesQuery(uid: String, day: CalendarDay) -> Query {
-        db.collection("users").document(uid).collection("diary")
+        FirestorePaths.diary(db, uid)
             .whereField("day", isEqualTo: day.iso)
             .order(by: "createdAt")
     }
@@ -66,8 +66,7 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     }
 
     func addEntry(_ entry: DiaryEntry, uid: String) async throws {
-        let ref = db.collection("users").document(uid)
-            .collection("diary").document()
+        let ref = FirestorePaths.diary(db, uid).document()
         var copy = entry
         copy.id = ref.documentID
         Self.logger
@@ -92,11 +91,10 @@ struct DiaryRepository: DiaryRepositoryProtocol {
                 "[Diary] updateGrams start: uid=\(uid, privacy: .private) id=\(entryId, privacy: .private) grams=\(grams, privacy: .public)"
             )
         do {
-            try await db.collection("users").document(uid)
-                .collection("diary").document(entryId).updateData([
-                    "grams": grams,
-                    "updatedAt": FieldValue.serverTimestamp()
-                ])
+            try await FirestorePaths.diary(db, uid).document(entryId).updateData([
+                "grams": grams,
+                "updatedAt": FieldValue.serverTimestamp()
+            ])
             Self.logger.notice("[Diary] updateGrams success: id=\(entryId, privacy: .private)")
         } catch {
             Self.logger
@@ -108,8 +106,7 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     func deleteEntry(id: String, uid: String) async throws {
         Self.logger.info("[Diary] deleteEntry start: uid=\(uid, privacy: .private) id=\(id, privacy: .private)")
         do {
-            try await db.collection("users").document(uid)
-                .collection("diary").document(id).delete()
+            try await FirestorePaths.diary(db, uid).document(id).delete()
             Self.logger.notice("[Diary] deleteEntry success: id=\(id, privacy: .private)")
         } catch {
             Self.logger.error("[Diary] deleteEntry failed: id=\(id, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")

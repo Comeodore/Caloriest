@@ -17,7 +17,7 @@ enum UsernameError: Error, Equatable {
              (.permissionDenied, .permissionDenied):
             true
         case let (.underlying(a), .underlying(b)):
-            a.domain == b.domain && a.code == b.code
+            a.matchesDomainAndCode(b)
         default:
             false
         }
@@ -42,7 +42,7 @@ struct UsernameRepository: UsernameRepositoryProtocol {
     func isTaken(_ username: String) async throws -> Bool {
         Self.logger.info("[Username] isTaken start: username=\(username, privacy: .private)")
         do {
-            let snap = try await db.collection("usernames").document(username).getDocument()
+            let snap = try await FirestorePaths.usernameDoc(db, username).getDocument()
             Self.logger
                 .notice(
                     "[Username] isTaken success: username=\(username, privacy: .private) taken=\(snap.exists, privacy: .public) cached=\(snap.metadata.isFromCache, privacy: .public)"
@@ -73,8 +73,8 @@ struct UsernameRepository: UsernameRepositoryProtocol {
             throw UsernameError.reserved
         }
 
-        let usernameRef = db.collection("usernames").document(username)
-        let userRef = db.collection("users").document(uid)
+        let usernameRef = FirestorePaths.usernameDoc(db, username)
+        let userRef = FirestorePaths.userDoc(db, uid)
 
         batch.setData(
             [
