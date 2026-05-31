@@ -100,16 +100,20 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
         return decoded
     }
 
+    private static func httpStatusCode(from error: Error) -> Int? {
+        guard let af = error as? AFError else { return nil }
+        guard case let .responseValidationFailed(reason: reason) = af else { return nil }
+        guard case let .unacceptableStatusCode(code: code) = reason else { return nil }
+        return code
+    }
+
     private static func isHTTPNotFound(_ error: Error) -> Bool {
-        guard let af = error as? AFError else { return false }
-        guard case let .responseValidationFailed(reason: reason) = af else { return false }
-        guard case let .unacceptableStatusCode(code: code) = reason else { return false }
-        return code == 404
+        httpStatusCode(from: error) == 404
     }
 
     func search(query: String, pageSize: Int = 20) async throws -> OFFSearchResponse {
-        if UITestEnvironment.isRunningUITests && UITestEnvironment.shouldMockOffSearchResults {
-            return UITestEnvironment.offSearchFixture
+        if let override = RepositoryFactory.offSearchOverride {
+            return override
         }
         guard await throttle.reserve() else { throw OFFError.rateLimited }
 
@@ -136,8 +140,8 @@ struct OpenFoodFactsClient: OpenFoodFactsClientProtocol {
     private static func map(_ error: Error) -> Error {
         if let af = error as? AFError {
             switch af {
-            case let .responseValidationFailed(reason: reason):
-                if case let .unacceptableStatusCode(code: code) = reason, code == 429 || code == 503 {
+            case .responseValidationFailed:
+                if let code = httpStatusCode(from: af), code == 429 || code == 503 {
                     return OFFError.rateLimited
                 }
                 return OFFError.transport(message: af.localizedDescription)

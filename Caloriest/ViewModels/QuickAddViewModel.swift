@@ -33,7 +33,7 @@ final nonisolated class QuickAddViewModel {
 
     init(
         meal: Meal,
-        foodRepository: FoodRepositoryProtocol = QuickAddViewModel.makeRepository(),
+        foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository(),
         now: @escaping () -> Date = { Date() }
     ) {
         self.meal = meal
@@ -42,19 +42,21 @@ final nonisolated class QuickAddViewModel {
         Self.logger.info("[AddFood] QuickAddViewModel.init meal=\(meal.rawValue, privacy: .public)")
     }
 
-    static func makeRepository() -> FoodRepositoryProtocol {
-        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldBypassFirebase {
-            return UITestFoodRepository()
-        }
-        return FoodRepository()
-    }
-
     var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        name.trimmed
     }
 
     var canSave: Bool {
-        kcal > 0 && !trimmedName.isEmpty
+        kcal > 0 && name.trimmedNonEmpty != nil
+    }
+
+    private var macros: CachedMacros {
+        CachedMacros(
+            kcal: Double(kcal),
+            p: Double(proteinG),
+            f: Double(fatG),
+            c: Double(carbsG)
+        )
     }
 
     func setKcal(_ value: Int) {
@@ -83,12 +85,7 @@ final nonisolated class QuickAddViewModel {
             name: trimmedName,
             brand: nil,
             barcode: nil,
-            per100g: CachedMacros(
-                kcal: Double(kcal),
-                p: Double(proteinG),
-                f: Double(fatG),
-                c: Double(carbsG)
-            ),
+            per100g: macros,
             defaultServingG: 100,
             source: .userCreated,
             isFavorite: nil,
@@ -106,12 +103,7 @@ final nonisolated class QuickAddViewModel {
             foodId: nil,
             dishId: nil,
             grams: 100,
-            cachedMacros: CachedMacros(
-                kcal: Double(kcal),
-                p: Double(proteinG),
-                f: Double(fatG),
-                c: Double(carbsG)
-            ),
+            cachedMacros: macros,
             name: trimmedName,
             createdAt: nil,
             updatedAt: nil

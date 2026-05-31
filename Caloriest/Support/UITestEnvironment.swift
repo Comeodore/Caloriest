@@ -140,13 +140,14 @@ enum UITestEnvironment {
         return ISO8601DateFormatter().date(from: iso)
     }
 
+    struct FixtureSpec {
+        let id: String
+        let meal: Meal
+        let name: String
+        let macros: CachedMacros
+    }
+
     static func diaryFixture(day: String) -> [DiaryEntry] {
-        struct FixtureSpec {
-            let id: String
-            let meal: Meal
-            let name: String
-            let macros: CachedMacros
-        }
         let specs: [FixtureSpec] = [
             FixtureSpec(id: "fixture-b1", meal: .breakfast, name: "Mock Oats", macros: CachedMacros(kcal: 290, p: 10, f: 5, c: 52)),
             FixtureSpec(id: "fixture-b2", meal: .breakfast, name: "Mock Eggs", macros: CachedMacros(kcal: 155, p: 13, f: 11, c: 1)),
@@ -155,29 +156,10 @@ enum UITestEnvironment {
             FixtureSpec(id: "fixture-l2", meal: .lunch, name: "Mock Rice", macros: CachedMacros(kcal: 180, p: 4, f: 1, c: 40)),
             FixtureSpec(id: "fixture-d1", meal: .dinner, name: "Mock Salmon", macros: CachedMacros(kcal: 320, p: 25, f: 12, c: 28))
         ]
-        return specs.map { spec in
-            DiaryEntry(
-                id: spec.id,
-                day: day,
-                meal: spec.meal,
-                foodId: nil,
-                dishId: nil,
-                grams: 100,
-                cachedMacros: spec.macros,
-                name: spec.name,
-                createdAt: nil,
-                updatedAt: nil
-            )
-        }
+        return specs.map { DiaryEntry(spec: $0, day: day) }
     }
 
     static func diaryFixtureLarge(day: String) -> [DiaryEntry] {
-        struct FixtureSpec {
-            let id: String
-            let meal: Meal
-            let name: String
-            let macros: CachedMacros
-        }
         let specs: [FixtureSpec] = [
             FixtureSpec(id: "fix-b0", meal: .breakfast, name: "Mock Oats", macros: CachedMacros(kcal: 290, p: 10, f: 5, c: 52)),
             FixtureSpec(id: "fix-b1", meal: .breakfast, name: "Mock Eggs", macros: CachedMacros(kcal: 155, p: 13, f: 11, c: 1)),
@@ -200,20 +182,7 @@ enum UITestEnvironment {
             FixtureSpec(id: "fix-o3", meal: .other, name: "Mock Greek Yoghurt", macros: CachedMacros(kcal: 100, p: 10, f: 3, c: 8)),
             FixtureSpec(id: "fix-o4", meal: .other, name: "Mock Coffee", macros: CachedMacros(kcal: 5, p: 0, f: 0, c: 1))
         ]
-        return specs.map { spec in
-            DiaryEntry(
-                id: spec.id,
-                day: day,
-                meal: spec.meal,
-                foodId: nil,
-                dishId: nil,
-                grams: 100,
-                cachedMacros: spec.macros,
-                name: spec.name,
-                createdAt: nil,
-                updatedAt: nil
-            )
-        }
+        return specs.map { DiaryEntry(spec: $0, day: day) }
     }
 
     static func logSnapshot() {
@@ -232,5 +201,23 @@ enum UITestEnvironment {
         let raw = ProcessInfo.processInfo.environment[key.rawValue]
         guard let raw, !raw.isEmpty else { return nil }
         return raw
+    }
+}
+
+extension DiaryEntry {
+
+    init(spec: UITestEnvironment.FixtureSpec, day: String) {
+        self.init(
+            id: spec.id,
+            day: day,
+            meal: spec.meal,
+            foodId: nil,
+            dishId: nil,
+            grams: 100,
+            cachedMacros: spec.macros,
+            name: spec.name,
+            createdAt: nil,
+            updatedAt: nil
+        )
     }
 }

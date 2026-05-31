@@ -6,7 +6,7 @@ nonisolated enum UsernameValidator {
     private static let regex: Regex<Substring>? = try? Regex(pattern)
 
     static func normalize(_ s: String) -> String {
-        let lowered = s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let lowered = s.lowercased().trimmed
         let filtered = lowered.unicodeScalars.filter { scalar in
             (scalar >= "a" && scalar <= "z") ||
                 (scalar >= "0" && scalar <= "9") ||

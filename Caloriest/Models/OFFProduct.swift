@@ -133,21 +133,15 @@ nonisolated struct OFFProduct: Codable, Hashable {
     }
 
     func resolvedDisplayName() -> String {
-        if let value = OFFProduct.firstNonEmpty(productNameLocalized) { return value }
-        if let value = OFFProduct.firstNonEmpty(productNameEn) { return value }
-        if let value = OFFProduct.firstNonEmpty(productName) { return value }
-        if let value = OFFProduct.firstNonEmpty(brands) { return value }
+        if let value = productNameLocalized?.trimmedNonEmpty { return value }
+        if let value = productNameEn?.trimmedNonEmpty { return value }
+        if let value = productName?.trimmedNonEmpty { return value }
+        if let value = brands?.trimmedNonEmpty { return value }
         return "Untitled product"
     }
 
     func resolvedBrand() -> String? {
-        OFFProduct.firstNonEmpty(brands)
-    }
-
-    private static func firstNonEmpty(_ value: String?) -> String? {
-        guard let value else { return nil }
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        brands?.trimmedNonEmpty
     }
 
     static func toSelectedFood(barcode: String, product: OFFProduct) -> SelectedFood? {

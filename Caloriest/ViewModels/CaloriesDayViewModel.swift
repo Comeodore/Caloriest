@@ -30,7 +30,7 @@ final nonisolated class CaloriesDayViewModel {
 
     @MainActor
     func start(uid: String, day: CalendarDay) async {
-        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldBypassFirebase {
+        if RepositoryFactory.shouldUseUITestDiaryStore {
             UITestDiaryStore.shared.seedFixtureIfNeeded(day: day.iso)
             Self.logger
                 .info("[Diary] CaloriesDayViewModel.uiTestStore day=\(day.iso, privacy: .public)")
