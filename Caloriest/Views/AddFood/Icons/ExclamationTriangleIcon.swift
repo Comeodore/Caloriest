@@ -25,11 +25,10 @@ private struct ExclamationTriangleShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 12 * sx, y: 3 * sy))
-        path.addLine(to: CGPoint(x: 22 * sx, y: 20 * sy))
-        path.addLine(to: CGPoint(x: 2 * sx, y: 20 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(12, 3))
+        path.addLine(to: g.point(22, 20))
+        path.addLine(to: g.point(2, 20))
         path.closeSubpath()
         return path
     }
@@ -39,20 +38,9 @@ private struct ExclamationTriangleMarkShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.addRect(CGRect(
-            x: 11.1 * sx,
-            y: 9 * sy,
-            width: 1.8 * sx,
-            height: 6 * sy
-        ))
-        path.addEllipse(in: CGRect(
-            x: 11 * sx,
-            y: 16.4 * sy,
-            width: 2 * sx,
-            height: 2 * sy
-        ))
+        let g = ViewBox24(rect)
+        path.addRect(g.rect(x: 11.1, y: 9, width: 1.8, height: 6))
+        path.addEllipse(in: g.rect(x: 11, y: 16.4, width: 2, height: 2))
         return path
     }
 }

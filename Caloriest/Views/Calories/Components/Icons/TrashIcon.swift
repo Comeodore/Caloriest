@@ -11,16 +11,7 @@ struct TrashIcon: View {
     }
 
     var body: some View {
-        TrashShape()
-            .stroke(
-                color,
-                style: StrokeStyle(
-                    lineWidth: 1.8 * (size / 24.0),
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-            .frame(width: size, height: size)
+        StrokeIcon(TrashShape(), size: size, color: color)
     }
 }
 
@@ -28,41 +19,24 @@ private struct TrashShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
+        let g = ViewBox24(rect)
 
-        path.move(to: CGPoint(x: 3 * sx, y: 6 * sy))
-        path.addLine(to: CGPoint(x: 21 * sx, y: 6 * sy))
+        path.move(to: g.point(3, 6))
+        path.addLine(to: g.point(21, 6))
 
-        path.move(to: CGPoint(x: 8 * sx, y: 6 * sy))
-        path.addLine(to: CGPoint(x: 8 * sx, y: 4 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 8 * sx, y: 2 * sy),
-            tangent2End: CGPoint(x: 10 * sx, y: 2 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 14 * sx, y: 2 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 16 * sx, y: 2 * sy),
-            tangent2End: CGPoint(x: 16 * sx, y: 4 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 16 * sx, y: 6 * sy))
+        path.move(to: g.point(8, 6))
+        path.addLine(to: g.point(8, 4))
+        path.addArc(tangent1End: g.point(8, 2), tangent2End: g.point(10, 2), radius: 2 * g.sx)
+        path.addLine(to: g.point(14, 2))
+        path.addArc(tangent1End: g.point(16, 2), tangent2End: g.point(16, 4), radius: 2 * g.sx)
+        path.addLine(to: g.point(16, 6))
 
-        path.move(to: CGPoint(x: 19 * sx, y: 6 * sy))
-        path.addLine(to: CGPoint(x: 18 * sx, y: 20 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 18 * sx, y: 22 * sy),
-            tangent2End: CGPoint(x: 16 * sx, y: 22 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 8 * sx, y: 22 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 6 * sx, y: 22 * sy),
-            tangent2End: CGPoint(x: 6 * sx, y: 20 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 5 * sx, y: 6 * sy))
+        path.move(to: g.point(19, 6))
+        path.addLine(to: g.point(18, 20))
+        path.addArc(tangent1End: g.point(18, 22), tangent2End: g.point(16, 22), radius: 2 * g.sx)
+        path.addLine(to: g.point(8, 22))
+        path.addArc(tangent1End: g.point(6, 22), tangent2End: g.point(6, 20), radius: 2 * g.sx)
+        path.addLine(to: g.point(5, 6))
 
         return path
     }

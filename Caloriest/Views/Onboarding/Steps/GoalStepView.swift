@@ -134,16 +134,7 @@ private struct GoalCard: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    GoalChevronRightShape()
-                        .stroke(
-                            AppColor.Onb.textTer,
-                            style: StrokeStyle(
-                                lineWidth: 1.8 * (14.0 / 24.0),
-                                lineCap: .round,
-                                lineJoin: .round
-                            )
-                        )
-                        .frame(width: 14, height: 14)
+                    ChevronRightIcon(size: 14, color: AppColor.Onb.textTer)
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
@@ -160,11 +151,7 @@ private struct GoalCard: View {
             iconShape
                 .stroke(
                     isOn ? Color.white : AppColor.Onb.textSec,
-                    style: StrokeStyle(
-                        lineWidth: 1.8 * (20.0 / 24.0),
-                        lineCap: .round,
-                        lineJoin: .round
-                    )
+                    style: .viewBox24Round(size: 20)
                 )
                 .frame(width: 20, height: 20)
         }
@@ -175,7 +162,7 @@ private struct GoalCard: View {
     private var iconShape: AnyShape {
         switch spec.icon {
         case .lose: AnyShape(GoalArrowDownShape())
-        case .maintain: AnyShape(GoalMinusShape())
+        case .maintain: AnyShape(MinusShape())
         case .gain: AnyShape(GoalArrowUpShape())
         }
     }
@@ -185,13 +172,12 @@ private struct GoalArrowDownShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 12 * sx, y: 5 * sy))
-        path.addLine(to: CGPoint(x: 12 * sx, y: 19 * sy))
-        path.move(to: CGPoint(x: 19 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 12 * sx, y: 19 * sy))
-        path.addLine(to: CGPoint(x: 5 * sx, y: 12 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(12, 5))
+        path.addLine(to: g.point(12, 19))
+        path.move(to: g.point(19, 12))
+        path.addLine(to: g.point(12, 19))
+        path.addLine(to: g.point(5, 12))
         return path
     }
 }
@@ -200,38 +186,12 @@ private struct GoalArrowUpShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 12 * sx, y: 19 * sy))
-        path.addLine(to: CGPoint(x: 12 * sx, y: 5 * sy))
-        path.move(to: CGPoint(x: 5 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 12 * sx, y: 5 * sy))
-        path.addLine(to: CGPoint(x: 19 * sx, y: 12 * sy))
-        return path
-    }
-}
-
-private struct GoalMinusShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 5 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 19 * sx, y: 12 * sy))
-        return path
-    }
-}
-
-private struct GoalChevronRightShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 9 * sx, y: 18 * sy))
-        path.addLine(to: CGPoint(x: 15 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 9 * sx, y: 6 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(12, 19))
+        path.addLine(to: g.point(12, 5))
+        path.move(to: g.point(5, 12))
+        path.addLine(to: g.point(12, 5))
+        path.addLine(to: g.point(19, 12))
         return path
     }
 }

@@ -21,14 +21,7 @@ struct XmarkCircleFillIcon: View {
             Circle()
                 .fill(fillColor)
             XmarkCrossShape()
-                .stroke(
-                    crossColor,
-                    style: StrokeStyle(
-                        lineWidth: 1.8 * (size / 24.0),
-                        lineCap: .round,
-                        lineJoin: .round
-                    )
-                )
+                .stroke(crossColor, style: .viewBox24Round(size: size))
         }
         .frame(width: size, height: size)
     }
@@ -38,12 +31,11 @@ private struct XmarkCrossShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 15 * sx, y: 9 * sy))
-        path.addLine(to: CGPoint(x: 9 * sx, y: 15 * sy))
-        path.move(to: CGPoint(x: 9 * sx, y: 9 * sy))
-        path.addLine(to: CGPoint(x: 15 * sx, y: 15 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(15, 9))
+        path.addLine(to: g.point(9, 15))
+        path.move(to: g.point(9, 9))
+        path.addLine(to: g.point(15, 15))
         return path
     }
 }

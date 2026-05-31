@@ -11,16 +11,7 @@ struct CheckmarkIcon: View {
     }
 
     var body: some View {
-        CheckmarkShape()
-            .stroke(
-                color,
-                style: StrokeStyle(
-                    lineWidth: 1.8 * (size / 24.0),
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-            .frame(width: size, height: size)
+        StrokeIcon(CheckmarkShape(), size: size, color: color)
     }
 }
 
@@ -28,11 +19,10 @@ private struct CheckmarkShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 4 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 10 * sx, y: 18 * sy))
-        path.addLine(to: CGPoint(x: 20 * sx, y: 6 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(4, 12))
+        path.addLine(to: g.point(10, 18))
+        path.addLine(to: g.point(20, 6))
         return path
     }
 }

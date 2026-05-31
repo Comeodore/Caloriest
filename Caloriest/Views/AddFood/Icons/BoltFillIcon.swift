@@ -21,15 +21,14 @@ private struct BoltFillShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 13 * sx, y: 2 * sy))
-        path.addLine(to: CGPoint(x: 4 * sx, y: 13 * sy))
-        path.addLine(to: CGPoint(x: 11 * sx, y: 13 * sy))
-        path.addLine(to: CGPoint(x: 11 * sx, y: 22 * sy))
-        path.addLine(to: CGPoint(x: 20 * sx, y: 11 * sy))
-        path.addLine(to: CGPoint(x: 13 * sx, y: 11 * sy))
-        path.addLine(to: CGPoint(x: 13 * sx, y: 2 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(13, 2))
+        path.addLine(to: g.point(4, 13))
+        path.addLine(to: g.point(11, 13))
+        path.addLine(to: g.point(11, 22))
+        path.addLine(to: g.point(20, 11))
+        path.addLine(to: g.point(13, 11))
+        path.addLine(to: g.point(13, 2))
         path.closeSubpath()
         return path
     }

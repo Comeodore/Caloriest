@@ -11,27 +11,6 @@ struct MinusIcon: View {
     }
 
     var body: some View {
-        MinusShape()
-            .stroke(
-                color,
-                style: StrokeStyle(
-                    lineWidth: 1.8 * (size / 24.0),
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-            .frame(width: size, height: size)
-    }
-}
-
-private struct MinusShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 5 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 19 * sx, y: 12 * sy))
-        return path
+        StrokeIcon(MinusShape(), size: size, color: color)
     }
 }

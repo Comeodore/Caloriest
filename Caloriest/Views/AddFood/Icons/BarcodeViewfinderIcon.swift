@@ -11,16 +11,7 @@ struct BarcodeViewfinderIcon: View {
     }
 
     var body: some View {
-        BarcodeViewfinderShape()
-            .stroke(
-                color,
-                style: StrokeStyle(
-                    lineWidth: 1.8 * (size / 24.0),
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-            .frame(width: size, height: size)
+        StrokeIcon(BarcodeViewfinderShape(), size: size, color: color)
     }
 }
 
@@ -28,49 +19,31 @@ private struct BarcodeViewfinderShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
+        let g = ViewBox24(rect)
 
-        path.move(to: CGPoint(x: 3 * sx, y: 8 * sy))
-        path.addLine(to: CGPoint(x: 3 * sx, y: 5 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 3 * sx, y: 3 * sy),
-            tangent2End: CGPoint(x: 5 * sx, y: 3 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 8 * sx, y: 3 * sy))
+        path.move(to: g.point(3, 8))
+        path.addLine(to: g.point(3, 5))
+        path.addArc(tangent1End: g.point(3, 3), tangent2End: g.point(5, 3), radius: 2 * g.sx)
+        path.addLine(to: g.point(8, 3))
 
-        path.move(to: CGPoint(x: 16 * sx, y: 3 * sy))
-        path.addLine(to: CGPoint(x: 19 * sx, y: 3 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 21 * sx, y: 3 * sy),
-            tangent2End: CGPoint(x: 21 * sx, y: 5 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 21 * sx, y: 8 * sy))
+        path.move(to: g.point(16, 3))
+        path.addLine(to: g.point(19, 3))
+        path.addArc(tangent1End: g.point(21, 3), tangent2End: g.point(21, 5), radius: 2 * g.sx)
+        path.addLine(to: g.point(21, 8))
 
-        path.move(to: CGPoint(x: 21 * sx, y: 16 * sy))
-        path.addLine(to: CGPoint(x: 21 * sx, y: 19 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 21 * sx, y: 21 * sy),
-            tangent2End: CGPoint(x: 19 * sx, y: 21 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 16 * sx, y: 21 * sy))
+        path.move(to: g.point(21, 16))
+        path.addLine(to: g.point(21, 19))
+        path.addArc(tangent1End: g.point(21, 21), tangent2End: g.point(19, 21), radius: 2 * g.sx)
+        path.addLine(to: g.point(16, 21))
 
-        path.move(to: CGPoint(x: 8 * sx, y: 21 * sy))
-        path.addLine(to: CGPoint(x: 5 * sx, y: 21 * sy))
-        path.addArc(
-            tangent1End: CGPoint(x: 3 * sx, y: 21 * sy),
-            tangent2End: CGPoint(x: 3 * sx, y: 19 * sy),
-            radius: 2 * sx
-        )
-        path.addLine(to: CGPoint(x: 3 * sx, y: 16 * sy))
+        path.move(to: g.point(8, 21))
+        path.addLine(to: g.point(5, 21))
+        path.addArc(tangent1End: g.point(3, 21), tangent2End: g.point(3, 19), radius: 2 * g.sx)
+        path.addLine(to: g.point(3, 16))
 
         for x in [7, 10, 13, 16] {
-            let xx = CGFloat(x) * sx
-            path.move(to: CGPoint(x: xx, y: 8 * sy))
-            path.addLine(to: CGPoint(x: xx, y: 16 * sy))
+            path.move(to: g.point(CGFloat(x), 8))
+            path.addLine(to: g.point(CGFloat(x), 16))
         }
 
         return path

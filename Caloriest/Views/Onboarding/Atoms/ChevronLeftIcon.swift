@@ -11,16 +11,7 @@ struct ChevronLeftIcon: View {
     }
 
     var body: some View {
-        ChevronLeftShape()
-            .stroke(
-                color,
-                style: StrokeStyle(
-                    lineWidth: 1.8 * (size / 24.0),
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-            .frame(width: size, height: size)
+        StrokeIcon(ChevronLeftShape(), size: size, color: color)
     }
 }
 
@@ -28,11 +19,10 @@ private struct ChevronLeftShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
-        path.move(to: CGPoint(x: 15 * sx, y: 18 * sy))
-        path.addLine(to: CGPoint(x: 9 * sx, y: 12 * sy))
-        path.addLine(to: CGPoint(x: 15 * sx, y: 6 * sy))
+        let g = ViewBox24(rect)
+        path.move(to: g.point(15, 18))
+        path.addLine(to: g.point(9, 12))
+        path.addLine(to: g.point(15, 6))
         return path
     }
 }

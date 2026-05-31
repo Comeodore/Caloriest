@@ -11,16 +11,7 @@ struct PencilIcon: View {
     }
 
     var body: some View {
-        PencilShape()
-            .stroke(
-                color,
-                style: StrokeStyle(
-                    lineWidth: 1.8 * (size / 24.0),
-                    lineCap: .round,
-                    lineJoin: .round
-                )
-            )
-            .frame(width: size, height: size)
+        StrokeIcon(PencilShape(), size: size, color: color)
     }
 }
 
@@ -28,18 +19,17 @@ private struct PencilShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let sx = rect.width / 24.0
-        let sy = rect.height / 24.0
+        let g = ViewBox24(rect)
         path.addArc(
-            center: CGPoint(x: 19 * sx, y: 5 * sy),
-            radius: 2.835 * sx,
+            center: g.point(19, 5),
+            radius: 2.835 * g.sx,
             startAngle: .degrees(225),
             endAngle: .degrees(45),
             clockwise: false
         )
-        path.addLine(to: CGPoint(x: 7.5 * sx, y: 20.5 * sy))
-        path.addLine(to: CGPoint(x: 2 * sx, y: 22 * sy))
-        path.addLine(to: CGPoint(x: 3.5 * sx, y: 16.5 * sy))
+        path.addLine(to: g.point(7.5, 20.5))
+        path.addLine(to: g.point(2, 22))
+        path.addLine(to: g.point(3.5, 16.5))
         path.closeSubpath()
         return path
     }
