@@ -10,4 +10,8 @@ nonisolated extension String {
         let value = trimmed
         return value.isEmpty ? nil : value
     }
+
+    var digitsOnly: String {
+        filter(\.isNumber)
+    }
 }

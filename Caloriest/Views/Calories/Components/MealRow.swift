@@ -129,9 +129,9 @@ struct MealRow: View {
 
     private var macroSubtitle: String {
         let macros = entry.cachedMacros
-        let proteinPart = "\(Int(macros.p.rounded()))P"
-        let fatPart = "\(Int(macros.f.rounded()))F"
-        let carbsPart = "\(Int(macros.c.rounded()))C"
+        let proteinPart = "\(MacroFormat.grams(macros.p))P"
+        let fatPart = "\(MacroFormat.grams(macros.f))F"
+        let carbsPart = "\(MacroFormat.grams(macros.c))C"
         return "\(proteinPart) · \(fatPart) · \(carbsPart)"
     }
 
@@ -148,7 +148,7 @@ struct MealRow: View {
     }
 
     private var kcalValueText: String {
-        String(Int(entry.cachedMacros.kcal.rounded()))
+        KcalFormat.plain(entry.cachedMacros.kcal)
     }
 
     private func handleDelete() {

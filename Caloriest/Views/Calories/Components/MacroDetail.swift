@@ -8,7 +8,7 @@ struct MacroDetail: View {
     let goalGrams: Double
 
     private var displayConsumed: String {
-        "\(Int((consumed ?? 0).rounded()))"
+        "\(MacroFormat.grams(consumed))"
     }
 
     private var fillFraction: Double {
@@ -44,7 +44,7 @@ struct MacroDetail: View {
                 .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
                 .kerning(-0.4)
                 .foregroundStyle(AppColor.textPrimary)
-            Text("of \(Int(goalGrams.rounded())) g")
+            Text("of \(MacroFormat.grams(goalGrams)) g")
                 .font(.system(size: 12, weight: .medium, design: .default))
                 .kerning(-0.08)
                 .foregroundStyle(AppColor.textSecondary)

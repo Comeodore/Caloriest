@@ -320,9 +320,9 @@ struct ScanView: View {
     private func detectedSubline(food: SelectedFood) -> String {
         let serving = food.defaultServingG ?? 100
         let factor = serving / 100.0
-        let kcal = Int((food.per100g.kcal * factor).rounded())
-        let protein = Int((food.per100g.p * factor).rounded())
-        let servingLabel = Int(serving.rounded())
+        let kcal = KcalFormat.rounded(food.per100g.kcal * factor)
+        let protein = MacroFormat.grams(food.per100g.p * factor)
+        let servingLabel = MacroFormat.grams(serving)
         return "\(servingLabel) g · \(kcal) kcal · \(protein) g P"
     }
 

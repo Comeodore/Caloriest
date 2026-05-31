@@ -52,7 +52,7 @@ struct FoodRowDisplay: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let kcalPer100g {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text("\(Int(kcalPer100g.rounded()))")
+                        Text(KcalFormat.plain(kcalPer100g))
                             .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
                             .kerning(-0.4)
                             .foregroundStyle(AppColor.textPrimary)

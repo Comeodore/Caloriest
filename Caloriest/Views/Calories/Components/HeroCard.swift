@@ -27,15 +27,15 @@ struct HeroCard: View {
     }
 
     private var consumedKcalText: String {
-        formattedInteger(Int(totals.kcal.rounded()))
+        KcalFormat.plain(totals.kcal)
     }
 
     private var goalKcalText: String {
-        formattedInteger(goalKcal)
+        KcalFormat.plain(goalKcal)
     }
 
     private var remainingKcalText: String {
-        formattedInteger(remainingKcal)
+        KcalFormat.plain(remainingKcal)
     }
 
     var body: some View {
@@ -203,14 +203,6 @@ struct HeroCard: View {
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
             expanded.toggle()
         }
-    }
-
-    private func formattedInteger(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.groupingSeparator = ","
-        formatter.usesGroupingSeparator = true
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 }
 

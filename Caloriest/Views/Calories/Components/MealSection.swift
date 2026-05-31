@@ -89,7 +89,7 @@ struct MealSection: View {
 
     private var kcalTotal: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text("\(totalKcal)")
+            Text(KcalFormat.plain(totalKcal))
                 .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
                 .contentTransition(.numericText(value: Double(totalKcal)))

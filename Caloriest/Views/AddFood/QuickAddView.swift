@@ -298,8 +298,7 @@ struct QuickAddView: View {
     }
 
     private static func parseInt(_ raw: String) -> Int {
-        let digits = raw.filter(\.isNumber)
-        return Int(digits) ?? 0
+        Int(raw.digitsOnly) ?? 0
     }
 
     private func handleBack() {

@@ -265,20 +265,19 @@ extension OnbNumericRow {
     private func sanitize(_ s: String) -> String {
         let normalized = s.replacingOccurrences(of: ",", with: ".")
         if precision == 0 {
-            let digits = normalized.filter(\.isNumber)
-            return String(digits.prefix(maxIntDigits))
+            return String(normalized.digitsOnly.prefix(maxIntDigits))
         }
         let allowed = normalized.filter { ch in ch.isNumber || ch == "." }
         if let dotIndex = allowed.firstIndex(of: ".") {
             let head = String(allowed[..<dotIndex])
-                .filter(\.isNumber)
+                .digitsOnly
                 .prefix(maxIntDigits)
-            let tail = allowed[allowed.index(after: dotIndex)...]
-                .filter(\.isNumber)
+            let tail = String(allowed[allowed.index(after: dotIndex)...])
+                .digitsOnly
                 .prefix(precision)
             return String(head) + "." + String(tail)
         }
-        return String(allowed.filter(\.isNumber).prefix(maxIntDigits))
+        return String(allowed.digitsOnly.prefix(maxIntDigits))
     }
 
     private func evaluateLive() {

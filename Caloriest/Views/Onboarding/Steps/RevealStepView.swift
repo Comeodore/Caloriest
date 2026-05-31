@@ -245,7 +245,7 @@ struct RevealStepView: View {
 
     private var kcalHero: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(displayedKcal)")
+            Text(KcalFormat.plain(displayedKcal))
                 .font(AppFont.revealHero)
                 .tracking(-3)
                 .foregroundStyle(AppColor.Onb.text)
@@ -469,7 +469,7 @@ struct RevealStepView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 0) {
-                Text("\(directionSign)\(String(summaryDailyKcal))")
+                Text("\(directionSign)\(KcalFormat.plain(summaryDailyKcal))")
                     .fontWeight(.semibold)
                     .monospacedDigit()
                     .foregroundStyle(AppColor.Onb.text)
@@ -484,9 +484,9 @@ struct RevealStepView: View {
     }
 
     private var macroLine: some View {
-        let proteinG = Int(macros.protein.rounded())
-        let fatG = Int(macros.fat.rounded())
-        let carbsG = Int(macros.carbs.rounded())
+        let proteinG = MacroFormat.grams(macros.protein)
+        let fatG = MacroFormat.grams(macros.fat)
+        let carbsG = MacroFormat.grams(macros.carbs)
         return HStack(spacing: 6) {
             Text("Protein ")
                 .foregroundStyle(AppColor.Onb.textSec)
