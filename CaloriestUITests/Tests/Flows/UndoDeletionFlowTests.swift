@@ -76,6 +76,42 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
         )
     }
 
+    func test_caloriesTab_deleteOneOfThreeRows_sectionRemainsInteractive_noGapRegression() {
+        let calories = CaloriesTabScreen(app)
+        assertHittable(
+            calories.rootElement,
+            message: "Calories tab must be hittable before no-gap regression test per CLAUDE.md §7.1"
+        )
+
+        let breakfast = MealSectionScreen(app, meal: .breakfast)
+        assertHittable(
+            breakfast.rootElement,
+            message: "Breakfast section must be hittable; fixture seeds 3 rows per UITestEnvironment.diaryFixture"
+        )
+
+        breakfast.assertRowVisible(at: 0)
+        breakfast.assertRowVisible(at: 1)
+
+        breakfast.swipeRowToDelete(at: 0)
+
+        softAssertTrue(
+            calories.undoToastIsDisplayed,
+            message: "Undo toast must appear after delete; confirms deletion committed to coordinator.pending"
+        )
+
+        assertHittable(
+            breakfast.rootElement,
+            message: "Breakfast section must remain hittable after deletion"
+        )
+
+        softAssertTrue(
+            breakfast.addButtonIsHittable,
+            message: "Breakfast add button must remain hittable; section must stay interactive after gap-fix deletion"
+        )
+
+        breakfast.assertRowVisible(at: 0)
+    }
+
     func test_caloriesTab_swipeDeleteWindowExpires_rowStaysGone_perSkillContract() {
         let calories = CaloriesTabScreen(app)
         assertHittable(
@@ -101,7 +137,7 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
         assertHidden(
             calories.element(AccessibilityID.Calories.undoToast),
             timeout: Wait.absenceTimeout,
-            message: "Undo toast must dismiss after window expires (800 ms window + buffer) per caloriest-undo-delete skill §edge-cases timer-expires"
+            message: "Undo toast must dismiss after window expires per caloriest-undo-delete skill"
         )
 
         breakfast.assertRowAbsent(at: 0)

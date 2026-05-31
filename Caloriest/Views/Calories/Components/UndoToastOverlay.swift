@@ -41,7 +41,9 @@ struct UndoToastOverlay: View {
             Button {
                 Self.logger
                     .info("[Diary] UndoToast.undo tap id=\(pending.entryId, privacy: .private)")
-                coordinator.undo(entryId: pending.entryId)
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                    coordinator.undo(entryId: pending.entryId)
+                }
             } label: {
                 Text("Undo")
                     .font(AppFont.bodyEmph)

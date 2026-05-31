@@ -153,12 +153,14 @@ struct MealRow: View {
                 "[Diary] MealRow.delete tap id=\(entryId, privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)"
             )
         let window: Duration = UITestEnvironment.isRunningUITests ? UITestEnvironment.undoWindowMs : .seconds(4)
-        coordinator.scheduleDeletion(
-            of: entry,
-            foodName: entry.name ?? "",
-            repo: repo,
-            uid: uid,
-            window: window
-        )
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+            coordinator.scheduleDeletion(
+                of: entry,
+                foodName: entry.name ?? "",
+                repo: repo,
+                uid: uid,
+                window: window
+            )
+        }
     }
 }

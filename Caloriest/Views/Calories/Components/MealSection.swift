@@ -1,6 +1,7 @@
 import CaloriestShared
 import OSLog
 import SwiftUI
+import UIKit
 
 struct MealSection: View {
 
@@ -54,6 +55,11 @@ struct MealSection: View {
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
                 open = false
             }
+        }
+        .onChange(of: visibleEntries.count) { _, newCount in
+            Self.logger
+                .info("[Diary] MealSection.rowsChanged meal=\(meal.rawValue, privacy: .public) visible=\(newCount, privacy: .public)")
+            UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
     }
 
@@ -160,6 +166,8 @@ struct MealSection: View {
             .frame(height: height, alignment: .top)
             .frame(maxWidth: .infinity)
             .clipped()
+            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: entriesMeasuredHeight)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: visibleEntries.count)
     }
 
     private var entryRows: some View {
@@ -169,6 +177,9 @@ struct MealSection: View {
                     .hairlineBelow(index < visibleEntries.count - 1)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
+                    .transition(
+                        .move(edge: .top).combined(with: .opacity)
+                    )
             }
         }
     }
