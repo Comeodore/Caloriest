@@ -32,57 +32,35 @@ final nonisolated class MockOpenFoodFactsClient: OpenFoodFactsClientProtocol {
     }
 
     static func notFoundResponse(barcode: String) throws -> OFFProductResponse {
-        let json = Data("""
-        {"code":"\(barcode)","status":0,"status_verbose":"product not found"}
-        """.utf8)
-        return try JSONDecoder().decode(OFFProductResponse.self, from: json)
+        try JSONDecoder().decode(OFFProductResponse.self, from: OFFJSONFixtures.notFound(barcode: barcode))
     }
 
     static func productResponse(_ product: OFFProduct, code: String) throws -> OFFProductResponse {
         let name = product.productName ?? ""
-        let nameEn = product.productNameEn ?? ""
-        let brands = product.brands ?? ""
         let kcal = product.nutriments?.energyKcal100g ?? 0
         let p = product.nutriments?.proteins100g ?? 0
         let f = product.nutriments?.fat100g ?? 0
         let c = product.nutriments?.carbohydrates100g ?? 0
-        let json = Data("""
-        {"code":"\(code)","status":1,"status_verbose":"product found","product":{"code":"\(code)","product_name":"\(
-            name
-        )","product_name_en":"\(nameEn)","brands":"\(brands)","nutriments":{"energy-kcal_100g":\(
-            kcal
-        ),"proteins_100g":\(p),"fat_100g":\(f),"carbohydrates_100g":\(c)}}}
-        """.utf8)
+        let json = OFFJSONFixtures.productResponse(barcode: code, name: name, kcal: kcal, p: p, f: f, c: c)
         return try JSONDecoder().decode(OFFProductResponse.self, from: json)
     }
 
     static func emptyResponse() throws -> OFFSearchResponse {
-        let json = Data("""
-        {"count":0,"page":1,"page_size":20,"page_count":0,"products":[],"skip":0}
-        """.utf8)
-        return try JSONDecoder().decode(OFFSearchResponse.self, from: json)
+        try JSONDecoder().decode(OFFSearchResponse.self, from: OFFJSONFixtures.emptySearchResponse())
     }
 
     static func responseWithProducts(_ products: [OFFProduct]) throws -> OFFSearchResponse {
-        let encodedProducts: [String] = products.map { product in
-            let name = product.productName ?? ""
-            let nameEn = product.productNameEn ?? ""
-            let brands = product.brands ?? ""
-            let code = product.code ?? ""
-            let kcal = product.nutriments?.energyKcal100g ?? 0
-            let p = product.nutriments?.proteins100g ?? 0
-            let f = product.nutriments?.fat100g ?? 0
-            let c = product.nutriments?.carbohydrates100g ?? 0
-            return """
-            {"code":"\(code)","product_name":"\(name)","product_name_en":"\(nameEn)","brands":"\(brands)","nutriments":{"energy-kcal_100g":\(
-                kcal
-            ),"proteins_100g":\(p),"fat_100g":\(f),"carbohydrates_100g":\(c)}}
-            """
+        let searchProducts = products.map { product in
+            OFFJSONFixtures.SearchProduct(
+                barcode: product.code ?? "",
+                name: product.productName ?? "",
+                kcal: product.nutriments?.energyKcal100g ?? 0,
+                p: product.nutriments?.proteins100g ?? 0,
+                f: product.nutriments?.fat100g ?? 0,
+                c: product.nutriments?.carbohydrates100g ?? 0
+            )
         }
-        let productsJson = encodedProducts.joined(separator: ",")
-        let json = Data("""
-        {"count":\(products.count),"page":1,"page_size":20,"page_count":1,"products":[\(productsJson)],"skip":0}
-        """.utf8)
+        let json = OFFJSONFixtures.searchResponse(products: searchProducts)
         return try JSONDecoder().decode(OFFSearchResponse.self, from: json)
     }
 
@@ -94,11 +72,15 @@ final nonisolated class MockOpenFoodFactsClient: OpenFoodFactsClientProtocol {
         f: Double = 5,
         c: Double = 30
     ) throws -> OFFProduct {
-        let json = Data("""
-        {"code":"\(code)","product_name":"\(name)","product_name_en":"\(name)","brands":"Mock Brand","nutriments":{"energy-kcal_100g":\(
-            kcal
-        ),"proteins_100g":\(p),"fat_100g":\(f),"carbohydrates_100g":\(c)}}
-        """.utf8)
-        return try JSONDecoder().decode(OFFProduct.self, from: json)
+        let json = OFFJSONFixtures.productResponse(barcode: code, name: name, kcal: kcal, p: p, f: f, c: c)
+        let response = try JSONDecoder().decode(OFFProductResponse.self, from: json)
+        guard let product = response.product else {
+            throw MockOpenFoodFactsClientError.noProduct
+        }
+        return product
+    }
+
+    private enum MockOpenFoodFactsClientError: Error {
+        case noProduct
     }
 }

@@ -7,27 +7,27 @@ final class BMRTests: BaseTestCase {
 
     func test_mifflinStJeor_male80kg_180cm_age30_returns1780() {
         let bmr = BMR.mifflinStJeor(sex: .male, kg: 80, cm: 180, age: 30)
-        XCTAssertEqual(bmr, 1780.0, accuracy: 0.5)
+        assertKcalEqual(bmr, 1780.0)
     }
 
     func test_mifflinStJeor_male70kg_175cm_age25_returns1673_75() {
         let bmr = BMR.mifflinStJeor(sex: .male, kg: 70, cm: 175, age: 25)
-        XCTAssertEqual(bmr, 1673.75, accuracy: 0.5)
+        assertKcalEqual(bmr, 1673.75)
     }
 
     func test_mifflinStJeor_female60kg_165cm_age30_returns1320_25() {
         let bmr = BMR.mifflinStJeor(sex: .female, kg: 60, cm: 165, age: 30)
-        XCTAssertEqual(bmr, 1320.25, accuracy: 0.5)
+        assertKcalEqual(bmr, 1320.25)
     }
 
     func test_mifflinStJeor_female75kg_170cm_age40_returns1451_5() {
         let bmr = BMR.mifflinStJeor(sex: .female, kg: 75, cm: 170, age: 40)
-        XCTAssertEqual(bmr, 1451.5, accuracy: 0.5)
+        assertKcalEqual(bmr, 1451.5)
     }
 
     func test_mifflinStJeor_preferNotToSay70kg_170cm_age30_returns1534_5() {
         let bmr = BMR.mifflinStJeor(sex: .preferNotToSay, kg: 70, cm: 170, age: 30)
-        XCTAssertEqual(bmr, 1534.5, accuracy: 0.5)
+        assertKcalEqual(bmr, 1534.5)
     }
 
     func test_mifflinStJeor_preferNotToSay_isMidpointOfMaleAndFemale() {

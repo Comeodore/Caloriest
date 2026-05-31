@@ -4,7 +4,7 @@ import CaloriestShared
 import XCTest
 
 @MainActor
-final class PrivateProfileCodableTests: BaseTestCase {
+final class PrivateProfileCodableTests: FirestoreTestCase {
 
     func test_privateProfile_roundTrip_maintainGoal_paceAndTargetAreNil_perSchema5_3() throws {
         let decoded = try firestoreRoundTrip(PrivateProfile.makeMockMaintain())

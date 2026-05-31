@@ -4,7 +4,7 @@ import CaloriestShared
 import XCTest
 
 @MainActor
-final class DiaryEntryCodableTests: BaseTestCase {
+final class DiaryEntryCodableTests: FirestoreTestCase {
 
     func test_diaryEntry_roundTrip_preservesAllFields_perSchema6() throws {
         let original = DiaryEntry.makeMock(

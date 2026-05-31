@@ -2,7 +2,7 @@ import XCTest
 @testable import Caloriest
 
 @MainActor
-final class UsernameRepositoryTests: BaseTestCase {
+final class UsernameRepositoryTests: FirestoreTestCase {
 
     private var repo: UsernameRepository {
         UsernameRepository(db: testFirestore)

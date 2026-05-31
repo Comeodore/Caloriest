@@ -42,7 +42,7 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
     func test_derivedDailyKcal_male80kg175cm56yo_sedentary_lose015_returns1650_perWorkedExample() {
         let vm = OnboardingDraftViewModel()
         vm.sex = .male
-        vm.dateOfBirth = Date(timeIntervalSince1970: 0)
+        vm.dateOfBirth = TestDates.dob1970
         vm.heightCm = 175
         vm.currentKg = 80
         vm.activity = .sedentary
@@ -65,7 +65,7 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
     func test_derivedPacePerWeekKg_male80kg175cm56yo_sedentary_lose015_returnsWishnofsky() throws {
         let vm = OnboardingDraftViewModel()
         vm.sex = .male
-        vm.dateOfBirth = Date(timeIntervalSince1970: 0)
+        vm.dateOfBirth = TestDates.dob1970
         vm.heightCm = 175
         vm.currentKg = 80
         vm.activity = .sedentary
@@ -87,7 +87,7 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
     func test_pacePerWeekKgDerived_isNil_forMaintainGoal_perSchema5_3() {
         let vm = OnboardingDraftViewModel()
         vm.sex = .male
-        vm.dateOfBirth = Date(timeIntervalSince1970: -883_612_800)
+        vm.dateOfBirth = TestDates.dob1942
         vm.heightCm = 175
         vm.currentKg = 80
         vm.activity = .moderate
@@ -102,7 +102,7 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
     func test_pacePerWeekKgDerived_isNonNil_forLoseGoal_perSchema5_3() {
         let vm = OnboardingDraftViewModel()
         vm.sex = .male
-        vm.dateOfBirth = Date(timeIntervalSince1970: -883_612_800)
+        vm.dateOfBirth = TestDates.dob1942
         vm.heightCm = 175
         vm.currentKg = 80
         vm.activity = .moderate
@@ -160,7 +160,7 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
     func test_floorEngaged_male55kg160cm84yo_sedentary_lose020_engagesFloor_perWorkedExample() {
         let vm = OnboardingDraftViewModel()
         vm.sex = .male
-        vm.dateOfBirth = Date(timeIntervalSince1970: -883_612_800)
+        vm.dateOfBirth = TestDates.dob1942
         vm.heightCm = 160
         vm.currentKg = 55
         vm.activity = .sedentary

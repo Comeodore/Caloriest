@@ -4,7 +4,7 @@ import XCTest
 @testable import Caloriest
 
 @MainActor
-final class AppUserCodableTests: BaseTestCase {
+final class AppUserCodableTests: FirestoreTestCase {
 
     func test_appUser_roundTrip_preservesAllRequiredFields_perSchema6() throws {
         let original = AppUser.makeMock(

@@ -89,11 +89,7 @@ final class ScanViewModelTests: BaseTestCase {
         let repo = MockFoodRepository()
         let client = MockOpenFoodFactsClient()
         client.productHandler = { code in
-            let json = Data("""
-            {"code":"\(code)","status":1,"status_verbose":"found","product":{"code":"\(
-                code
-            )","product_name":"No Kcal","nutriments":{"proteins_100g":5}}}
-            """.utf8)
+            let json = OFFJSONFixtures.productResponseNoKcal(barcode: code, name: "No Kcal")
             return try JSONDecoder().decode(OFFProductResponse.self, from: json)
         }
         let vm = makeVM(repo: repo, client: client)

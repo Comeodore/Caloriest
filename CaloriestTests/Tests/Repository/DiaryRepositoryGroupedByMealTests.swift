@@ -3,7 +3,7 @@ import XCTest
 @testable import Caloriest
 
 @MainActor
-final class DiaryRepositoryGroupedByMealTests: BaseTestCase {
+final class DiaryRepositoryGroupedByMealTests: FirestoreTestCase {
 
     private var repo: DiaryRepository {
         DiaryRepository(db: testFirestore)

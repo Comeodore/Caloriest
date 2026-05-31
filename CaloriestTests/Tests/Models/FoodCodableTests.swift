@@ -4,7 +4,7 @@ import CaloriestShared
 import XCTest
 
 @MainActor
-final class FoodCodableTests: BaseTestCase {
+final class FoodCodableTests: FirestoreTestCase {
 
     func test_food_roundTrip_preservesAllFields_perSchema6() throws {
         let original = Food.makeMock(

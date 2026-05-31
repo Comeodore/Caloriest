@@ -21,45 +21,15 @@ final class OpenFoodFactsClientTests: BaseTestCase {
     }
 
     private func okProductJSON(barcode: String = "X", productName: String = "Stub Product", kcal: Double = 100) -> Data {
-        let json = """
-        {
-            "code": "\(barcode)",
-            "status": 1,
-            "status_verbose": "product found",
-            "product": {
-                "code": "\(barcode)",
-                "product_name": "\(productName)",
-                "product_name_en": "\(productName)",
-                "brands": "Stub Brand",
-                "nutriments": {
-                    "energy-kcal_100g": \(kcal),
-                    "proteins_100g": 5,
-                    "fat_100g": 3,
-                    "carbohydrates_100g": 12
-                }
-            }
-        }
-        """
-        return Data(json.utf8)
+        OFFJSONFixtures.productResponse(barcode: barcode, name: productName, kcal: kcal, p: 5, f: 3, c: 12)
     }
 
     private func notFoundProductJSON(barcode: String) -> Data {
-        let json = """
-        {
-            "code": "\(barcode)",
-            "status": 0,
-            "status_verbose": "product not found",
-            "product": null
-        }
-        """
-        return Data(json.utf8)
+        OFFJSONFixtures.notFound(barcode: barcode)
     }
 
     private func emptySearchJSON() -> Data {
-        let json = """
-        {"count":0,"page":1,"page_size":20,"page_count":0,"products":[],"skip":0}
-        """
-        return Data(json.utf8)
+        OFFJSONFixtures.emptySearchResponse()
     }
 
     func test_product_buildsCorrectURL_includesFieldsParam_perSchema7_2_5() async throws {

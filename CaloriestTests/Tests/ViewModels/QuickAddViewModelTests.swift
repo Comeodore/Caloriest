@@ -7,7 +7,7 @@ final class QuickAddViewModelTests: BaseTestCase {
 
     private struct MockError: Error {}
 
-    private let fixedNow = Date(timeIntervalSince1970: 1_748_563_200)
+    private let fixedNow = TestDates.fixedNow
 
     private func makeVM(
         meal: Meal = .breakfast,
