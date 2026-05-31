@@ -14,9 +14,10 @@ final class QuickAddScreen: BaseScreen {
     private lazy var proteinField = element(AccessibilityID.AddFoodSheet.QuickAdd.proteinField)
     private lazy var fatField = element(AccessibilityID.AddFoodSheet.QuickAdd.fatField)
     private lazy var carbsField = element(AccessibilityID.AddFoodSheet.QuickAdd.carbsField)
-    private lazy var saveButton = element(AccessibilityID.AddFoodSheet.QuickAdd.saveButton)
-    private lazy var addToMealButton = element(AccessibilityID.AddFoodSheet.QuickAdd.addToMealButton)
+    private lazy var addButton = element(AccessibilityID.AddFoodSheet.QuickAdd.saveButton)
     private lazy var keyboardDoneButton = element(AccessibilityID.AddFoodSheet.QuickAdd.keyboardDoneButton)
+    private lazy var keyboardPreviousButton = element(AccessibilityID.AddFoodSheet.QuickAdd.keyboardPreviousButton)
+    private lazy var keyboardNextButton = element(AccessibilityID.AddFoodSheet.QuickAdd.keyboardNextButton)
 
     var kcalFieldIsVisible: Bool {
         wait.forHittable(kcalField)
@@ -26,26 +27,13 @@ final class QuickAddScreen: BaseScreen {
         wait.forHittable(nameField)
     }
 
-    var saveButtonIsEnabled: Bool {
-        wait.forEnabled(saveButton, timeout: Wait.shortTimeout)
+    var addButtonIsEnabled: Bool {
+        wait.forEnabled(addButton, timeout: Wait.shortTimeout)
     }
 
-    var saveButtonIsDisabled: Bool {
-        guard saveButton.waitForExistence(timeout: Wait.defaultTimeout) else { return false }
-        return !saveButton.isEnabled
-    }
-
-    var addToMealButtonIsDisabled: Bool {
-        guard addToMealButton.waitForExistence(timeout: Wait.defaultTimeout) else { return false }
-        return !addToMealButton.isEnabled
-    }
-
-    var addToMealButtonIsEnabled: Bool {
-        wait.forEnabled(addToMealButton, timeout: Wait.defaultTimeout)
-    }
-
-    var addToMealButtonIsHittable: Bool {
-        wait.forHittable(addToMealButton, timeout: Wait.defaultTimeout)
+    var addButtonIsDisabled: Bool {
+        guard addButton.waitForExistence(timeout: Wait.defaultTimeout) else { return false }
+        return !addButton.isEnabled
     }
 
     var keyboardIsVisible: Bool {
@@ -100,8 +88,8 @@ final class QuickAddScreen: BaseScreen {
     }
 
     @discardableResult
-    func dismissKeyboard() -> Self {
-        logger.step("Dismiss the keyboard via the accessory Done button") { _ in
+    func tapKeyboardDone() -> Self {
+        logger.step("Tap toolbar Done checkmark to dismiss keyboard") { _ in
             if keyboardDoneButton.waitForExistence(timeout: Wait.shortTimeout) {
                 _ = keyboardDoneButton.tapWhenHittable(timeout: Wait.shortTimeout)
             }
@@ -110,17 +98,30 @@ final class QuickAddScreen: BaseScreen {
     }
 
     @discardableResult
-    func tapSave() -> CaloriesTabScreen {
-        logger.step("Tap Quick Add header Save → commits and dismisses sheet") { _ in
-            _ = saveButton.tapWhenHittable()
-        }
-        return CaloriesTabScreen(app)
+    func dismissKeyboard() -> Self {
+        tapKeyboardDone()
     }
 
     @discardableResult
-    func tapAddToMeal() -> CaloriesTabScreen {
-        logger.step("Tap 'Add to {Meal}' footer → commits and dismisses sheet") { _ in
-            _ = addToMealButton.tapWhenHittable()
+    func tapKeyboardPrevious() -> Self {
+        logger.step("Tap toolbar Previous to focus previous field") { _ in
+            _ = keyboardPreviousButton.tapWhenHittable(timeout: Wait.shortTimeout)
+        }
+        return self
+    }
+
+    @discardableResult
+    func tapKeyboardNext() -> Self {
+        logger.step("Tap toolbar Next to focus next field") { _ in
+            _ = keyboardNextButton.tapWhenHittable(timeout: Wait.shortTimeout)
+        }
+        return self
+    }
+
+    @discardableResult
+    func tapAdd() -> CaloriesTabScreen {
+        logger.step("Tap header 'Add' → commits and dismisses sheet") { _ in
+            _ = addButton.tapWhenHittable()
         }
         return CaloriesTabScreen(app)
     }

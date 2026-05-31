@@ -1,10 +1,16 @@
 import CaloriestShared
 import OSLog
 import SwiftUI
+import UIKit
 
 struct QuickAddView: View {
 
+    enum Field: Hashable, CaseIterable {
+        case kcal, protein, fat, carbs, name
+    }
+
     private static let logger: Logger = .caloriest(.addFood)
+    private static let nameMaxLength = 40
 
     let meal: Meal
     let uid: String
@@ -12,12 +18,8 @@ struct QuickAddView: View {
     let onClose: () -> Void
 
     @State private var vm: QuickAddViewModel
+    @State private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var focusedField: Field?
-
-    enum Field: Hashable {
-        case kcal, protein, fat, carbs, name
-    }
 
     init(meal: Meal, uid: String, route: Binding<[AddSheetRoute]>, onClose: @escaping () -> Void) {
         self.meal = meal
@@ -32,7 +34,7 @@ struct QuickAddView: View {
             AddFoodSheetHeader(
                 title: "Quick Add",
                 leading: .back { handleBack() },
-                doneTitle: "Save",
+                doneTitle: "Add",
                 doneIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.saveButton,
                 doneEnabled: vm.canSave,
                 onDone: handleCommit
@@ -53,20 +55,7 @@ struct QuickAddView: View {
             .scrollIndicators(.hidden)
         }
         .background(tapOutsideDismissLayer)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            addToMealBar
-        }
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    Self.logger.info("[AddFood] QuickAddView.keyboardDone meal=\(meal.rawValue, privacy: .public)")
-                    focusedField = nil
-                }
-                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.keyboardDoneButton)
-            }
-        }
         .onAppear {
             Self.logger.info("[AddFood] QuickAddView.appear meal=\(meal.rawValue, privacy: .public)")
         }
@@ -89,16 +78,24 @@ struct QuickAddView: View {
                     ) {
                         vm.adjustKcal(by: -10)
                     }
-                    TextField("0", text: kcalBinding)
-                        .font(AppFont.quickAddKcal)
-                        .kerning(-1.6)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .keyboardType(.numberPad)
-                        .focused($focusedField, equals: .kcal)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Calories")
-                        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.kcalField)
+                    CaloriestTextField(
+                        text: kcalBinding,
+                        field: .kcal,
+                        focusedField: $focusedField,
+                        placeholder: "0",
+                        font: .systemFont(ofSize: 56, weight: .bold).rounded().monospacedDigits(),
+                        textColor: AppUIColor.textPrimary,
+                        tintColor: AppUIColor.accentSystem,
+                        textAlignment: .center,
+                        keyboardType: .numberPad,
+                        kerning: -1.6,
+                        maxLength: nil,
+                        accessibilityIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.kcalField,
+                        accessibilityLabel: "Calories",
+                        toolbar: toolbarSpec(for: .kcal)
+                    )
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 60)
                     stepperButton(
                         decrement: false,
                         identifier: AccessibilityID.AddFoodSheet.QuickAdd.kcalIncrement
@@ -152,40 +149,27 @@ struct QuickAddView: View {
         CaloriesCardSurface(padding: 0) {
             HStack(spacing: 8) {
                 PencilIcon(size: 17, color: AppColor.textSecondary)
-                TextField("Required — e.g. Trail mix", text: $vm.name, axis: .vertical)
-                    .lineLimit(1...4)
-                    .font(AppFont.body)
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .focused($focusedField, equals: .name)
-                    .accessibilityLabel("Name")
-                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.nameField)
+                CaloriestTextField(
+                    text: $vm.name,
+                    field: .name,
+                    focusedField: $focusedField,
+                    placeholder: "Required — e.g. Trail mix",
+                    font: .systemFont(ofSize: 17, weight: .regular),
+                    textColor: AppUIColor.textPrimary,
+                    tintColor: AppUIColor.accentSystem,
+                    textAlignment: .natural,
+                    keyboardType: .default,
+                    kerning: -0.43,
+                    maxLength: Self.nameMaxLength,
+                    accessibilityIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.nameField,
+                    accessibilityLabel: "Name",
+                    toolbar: toolbarSpec(for: .name)
+                )
+                .frame(height: 24)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
-    }
-
-    private var addToMealBar: some View {
-        Button(action: handleCommit) {
-            HStack(spacing: 6) {
-                CheckmarkIcon(size: 19, color: AppColor.textOnAccent)
-                Text("Add to \(meal.displayName)")
-                    .font(AppFont.headline)
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.textOnAccent)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .padding(.horizontal, 24)
-        }
-        .buttonStyle(QuickAddCtaButtonStyle(disabled: !vm.canSave))
-        .disabled(!vm.canSave)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.addToMealButton)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .background(AppColor.bgBase)
     }
 
     private var tapOutsideDismissLayer: some View {
@@ -247,21 +231,29 @@ struct QuickAddView: View {
                 .kerning(-0.24)
                 .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TextField("0", text: binding)
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.numberPad)
-                .focused($focusedField, equals: field)
-                .frame(width: 64)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(AppColor.bgTint)
-                )
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(identifier)
+            CaloriestTextField(
+                text: binding,
+                field: field,
+                focusedField: $focusedField,
+                placeholder: "0",
+                font: .systemFont(ofSize: 15, weight: .semibold).rounded().monospacedDigits(),
+                textColor: AppUIColor.textPrimary,
+                tintColor: AppUIColor.accentSystem,
+                textAlignment: .right,
+                keyboardType: .numberPad,
+                kerning: nil,
+                maxLength: nil,
+                accessibilityIdentifier: identifier,
+                accessibilityLabel: label,
+                toolbar: toolbarSpec(for: field)
+            )
+            .frame(width: 64, height: 22)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(AppColor.bgTint)
+            )
             Text("g")
                 .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
@@ -295,6 +287,33 @@ struct QuickAddView: View {
         )
     }
 
+    private func toolbarSpec(for field: Field) -> CaloriestTextField<Field>.ToolbarSpec {
+        let order = Field.allCases
+        let index = order.firstIndex(of: field) ?? 0
+        return CaloriestTextField.ToolbarSpec(
+            doneIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.keyboardDoneButton,
+            previousIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.keyboardPreviousButton,
+            nextIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.keyboardNextButton,
+            onDone: handleKeyboardDone,
+            onPrevious: { moveFocus(to: index - 1) },
+            onNext: { moveFocus(to: index + 1) },
+            previousEnabled: index > 0,
+            nextEnabled: index < order.count - 1
+        )
+    }
+
+    private func moveFocus(to index: Int) {
+        let order = Field.allCases
+        guard order.indices.contains(index) else { return }
+        Self.logger.info("[AddFood] QuickAddView.moveFocus index=\(index, privacy: .public)")
+        focusedField = order[index]
+    }
+
+    private func handleKeyboardDone() {
+        Self.logger.info("[AddFood] QuickAddView.keyboardDone meal=\(meal.rawValue, privacy: .public)")
+        focusedField = nil
+    }
+
     private static func parseInt(_ raw: String) -> Int {
         Int(raw.digitsOnly) ?? 0
     }
@@ -319,23 +338,5 @@ struct QuickAddView: View {
                 onClose()
             }
         }
-    }
-}
-
-private struct QuickAddCtaButtonStyle: ButtonStyle {
-
-    let disabled: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(AppColor.accentSystem, in: Capsule())
-            .pressTransform(
-                isPressed: configuration.isPressed,
-                restingOpacity: disabled ? 0.4 : 1.0,
-                pressedOpacity: disabled ? 0.4 : 0.7,
-                pressedScale: disabled ? 1.0 : 0.97,
-                duration: 0.12
-            )
-            .animation(AppMotion.ease(duration: 0.12), value: disabled)
     }
 }

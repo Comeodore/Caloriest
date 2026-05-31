@@ -46,7 +46,7 @@ final class QuickAddSmokeTests: MockSignedInUITest {
         )
     }
 
-    func test_quickAdd_footerCTA_reachableWhileEditing_and_done_dismisses_keyboard() {
+    func test_quickAdd_keyboardDone_dismisses_keyboard() {
         let quickAdd = openQuickAdd()
         assertHittable(
             quickAdd.rootElement,
@@ -62,19 +62,15 @@ final class QuickAddSmokeTests: MockSignedInUITest {
             quickAdd.keyboardIsVisible,
             message: "numberPad keyboard is up while editing kcal"
         )
-        softAssertTrue(
-            quickAdd.addToMealButtonIsHittable,
-            message: "'Add to {Meal}' stays above the keyboard (safeAreaInset) so it is tappable while a numeric field is focused — owner-approved P20 keyboard contract"
-        )
 
-        quickAdd.dismissKeyboard()
+        quickAdd.tapKeyboardDone()
         softAssertTrue(
             quickAdd.keyboardIsHidden,
-            message: "The keyboard 'Done' accessory dismisses the keyboard — owner-approved P20 keyboard contract"
+            message: "The toolbar Done checkmark dismisses the keyboard per CLAUDE.md §7.2.3 UIKit toolbar contract"
         )
     }
 
-    func test_quickAdd_save_disabled_when_kcal_zero_and_name_empty() {
+    func test_quickAdd_addButton_disabled_when_kcal_zero_and_name_empty() {
         let quickAdd = openQuickAdd()
         assertHittable(
             quickAdd.rootElement,
@@ -82,12 +78,32 @@ final class QuickAddSmokeTests: MockSignedInUITest {
             message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
         )
         softAssertTrue(
-            quickAdd.saveButtonIsDisabled,
-            message: "Header Save is disabled until canSave (kcal > 0 && name non-empty) per CLAUDE.md §7.2.3"
+            quickAdd.addButtonIsDisabled,
+            message: "Header 'Add' is disabled until canSave (kcal > 0 && name non-empty) per CLAUDE.md §7.2.3"
         )
+    }
+
+    func test_quickAdd_addButton_enabled_after_filling_required_fields() {
+        let quickAdd = openQuickAdd()
+        assertHittable(
+            quickAdd.rootElement,
+            timeout: Wait.defaultTimeout,
+            message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
+        )
+
         softAssertTrue(
-            quickAdd.addToMealButtonIsDisabled,
-            message: "Footer 'Add to {Meal}' is disabled until canSave per CLAUDE.md §7.2.3"
+            quickAdd.addButtonIsDisabled,
+            message: "Header 'Add' starts disabled when kcal == 0 and name empty per CLAUDE.md §7.2.3"
+        )
+
+        quickAdd
+            .typeName("Greek Yogurt")
+            .setKcal(100)
+            .tapKeyboardDone()
+
+        softAssertTrue(
+            quickAdd.addButtonIsEnabled,
+            message: "Header 'Add' must enable once name non-empty and kcal > 0 per CLAUDE.md §7.2.3"
         )
     }
 }
