@@ -34,80 +34,29 @@ struct RevealStepView: View {
         draft.goal
     }
 
-    private var showsPaceCard: Bool {
-        switch goal {
-        case .lose, .gain: true
-        case .maintain, .none: false
-        }
+    private var metrics: RevealMetrics {
+        RevealMetrics(draft: draft)
     }
 
     private var stops: [PaceOption] {
-        guard let goal, let tdee = draft.tdee, let sex = draft.sex else { return [] }
-        return PaceOptions.options(for: goal, tdee: tdee, sex: sex)
+        metrics.stops
     }
 
     private var safeIndex: Int {
-        guard !stops.isEmpty else { return 0 }
-        if let idx = stops.firstIndex(where: { abs($0.fraction - draft.paceFraction) < 0.0001 }) {
-            return idx
-        }
-        return 0
+        metrics.safeIndex
     }
 
     private var activeStop: PaceOption? {
-        guard !stops.isEmpty else { return nil }
-        return stops[safeIndex]
-    }
-
-    private var displayedKcal: Int {
-        draft.dailyKcal ?? 0
-    }
-
-    private var directionSign: String {
-        switch goal {
-        case .gain: "+"
-        case .lose: "−"
-        default: ""
-        }
-    }
-
-    private var paceString: String {
-        let kgPerWeek = draft.pacePerWeekKgDerived ?? 0
-        let formatted = String(format: "%.2f", kgPerWeek)
-        return formatted.hasPrefix("0.") ? String(formatted.dropFirst()) : formatted
-    }
-
-    private var paceFractionPercentString: String {
-        let percent = Int((draft.paceFraction * 100.0).rounded())
-        return "\(percent)%"
-    }
-
-    private var paceCardHeader: String {
-        switch goal {
-        case .gain: "CALORIE SURPLUS"
-        case .lose: "CALORIE DEFICIT"
-        case .maintain, .none: ""
-        }
-    }
-
-    private var activityLabel: String {
-        guard let activity = draft.activity else { return "" }
-        switch activity {
-        case .sedentary: return "sedentary"
-        case .light: return "light"
-        case .moderate: return "moderate"
-        case .active: return "active"
-        case .veryActive: return "very active"
-        }
+        metrics.activeStop
     }
 
     private var subline: AttributedString {
         var result = AttributedString()
         var bold = switch goal {
         case .lose:
-            AttributedString("to lose \(paceString) kg / week")
+            AttributedString("to lose \(metrics.paceString) kg / week")
         case .gain:
-            AttributedString("to gain \(paceString) kg / week")
+            AttributedString("to gain \(metrics.paceString) kg / week")
         case .maintain, .none:
             AttributedString("to maintain at your baseline")
         }
@@ -115,36 +64,9 @@ struct RevealStepView: View {
         bold.inlinePresentationIntent = .stronglyEmphasized
         result.append(bold)
         if goal != .maintain, goal != nil {
-            result.append(AttributedString(" at \(activityLabel) activity"))
+            result.append(AttributedString(" at \(metrics.activityLabel) activity"))
         }
         return result
-    }
-
-    private var formulaCopy: String {
-        showsPaceCard
-            ? "Mifflin–St Jeor × your activity × your pace"
-            : "Mifflin–St Jeor × your activity"
-    }
-
-    private var macros: MacroGrams {
-        MacroGrams.from(dailyKcal: Double(displayedKcal), split: draft.macroSplit)
-    }
-
-    private var weeks: Int {
-        guard let current = draft.currentKg, let target = draft.targetKg else { return 1 }
-        let delta = abs(current - target)
-        guard let pace = draft.pacePerWeekKgDerived, pace > 0 else { return 1 }
-        return max(1, Int((delta / pace).rounded()))
-    }
-
-    private var summaryDailyKcal: Int {
-        guard let tdee = draft.tdee else { return 0 }
-        return abs(displayedKcal - Int(tdee.rounded()))
-    }
-
-    private var floorKcal: Int {
-        guard let sex = draft.sex, let tdee = draft.tdee else { return 0 }
-        return KcalFloor.effective(for: sex, tdee: tdee)
     }
 
     var body: some View {
@@ -185,7 +107,7 @@ struct RevealStepView: View {
         .onChange(of: reclampInput) { _, _ in handleReclamp(reason: "input") }
         .onChange(of: draft.paceFraction) { oldValue, newValue in
             Self.logger.info(
-                "[Onb] Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
+                "[Onb] Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(metrics.displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
             )
             maybeShowFloorToast()
         }
@@ -228,7 +150,7 @@ struct RevealStepView: View {
                 .padding(.top, 22)
                 .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.formulaChip)
 
-            if showsPaceCard {
+            if metrics.showsPaceCard {
                 paceCard
                     .padding(.top, 18)
             }
@@ -245,14 +167,14 @@ struct RevealStepView: View {
 
     private var kcalHero: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(KcalFormat.plain(displayedKcal))
+            Text(KcalFormat.plain(metrics.displayedKcal))
                 .font(AppFont.revealHero)
                 .tracking(-3)
                 .foregroundStyle(AppColor.Onb.text)
                 .contentTransition(.numericText())
                 .animation(
                     .timingCurve(0.32, 0.72, 0, 1, duration: AppMotion.Duration.onbRise),
-                    value: displayedKcal
+                    value: metrics.displayedKcal
                 )
 
             Text("kcal")
@@ -270,7 +192,7 @@ struct RevealStepView: View {
                 .frame(width: 26, height: 26)
                 .background(AppColor.Onb.tintStrong, in: Circle())
 
-            Text(formulaCopy)
+            Text(metrics.formulaCopy)
                 .font(AppFont.footnote)
                 .tracking(-0.08)
                 .lineSpacing(13 * 0.4)
@@ -309,14 +231,14 @@ struct RevealStepView: View {
     private var paceHeader: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(paceCardHeader)
+                Text(metrics.paceCardHeader)
                     .font(AppFont.caption2)
                     .tracking(0.66)
                     .textCase(.uppercase)
                     .foregroundStyle(AppColor.Onb.textSec)
 
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(paceFractionPercentString)
+                    Text(metrics.paceFractionPercentString)
                         .font(AppFont.paceBig)
                         .tracking(-0.5)
                         .foregroundStyle(AppColor.Onb.text)
@@ -458,7 +380,7 @@ struct RevealStepView: View {
             HStack(spacing: 4) {
                 Text("About")
                     .foregroundStyle(AppColor.Onb.textSec)
-                Text("\(weeks) weeks")
+                Text("\(metrics.weeks) weeks")
                     .fontWeight(.semibold)
                     .monospacedDigit()
                     .foregroundStyle(AppColor.Onb.text)
@@ -469,7 +391,7 @@ struct RevealStepView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 0) {
-                Text("\(directionSign)\(KcalFormat.plain(summaryDailyKcal))")
+                Text("\(metrics.directionSign)\(KcalFormat.plain(metrics.summaryDailyKcal))")
                     .fontWeight(.semibold)
                     .monospacedDigit()
                     .foregroundStyle(AppColor.Onb.text)
@@ -484,9 +406,10 @@ struct RevealStepView: View {
     }
 
     private var macroLine: some View {
-        let proteinG = MacroFormat.grams(macros.protein)
-        let fatG = MacroFormat.grams(macros.fat)
-        let carbsG = MacroFormat.grams(macros.carbs)
+        let computed = metrics.macros
+        let proteinG = MacroFormat.grams(computed.protein)
+        let fatG = MacroFormat.grams(computed.fat)
+        let carbsG = MacroFormat.grams(computed.carbs)
         return HStack(spacing: 6) {
             Text("Protein ")
                 .foregroundStyle(AppColor.Onb.textSec)
@@ -512,7 +435,7 @@ struct RevealStepView: View {
     }
 
     private var floorToast: some View {
-        onbToast("Your target is at the safe minimum of \(floorKcal) kcal.")
+        onbToast("Your target is at the safe minimum of \(metrics.floorKcal) kcal.")
     }
 
     private var retryToast: some View {
@@ -550,7 +473,7 @@ struct RevealStepView: View {
     private func handleAppear() {
         let visibleFractions = stops.map(\.fraction)
         Self.logger.info(
-            "[Onb] Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleFractions.description, privacy: .public)"
+            "[Onb] Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(metrics.displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleFractions.description, privacy: .public)"
         )
         floorToastShownThisVisit = false
         reclampIfNeeded()
@@ -591,7 +514,7 @@ struct RevealStepView: View {
         floorToastShownThisVisit = true
         showsFloorToast = true
         Self.logger.info(
-            "[Onb] Onb.reveal.floorToast.show kcal=\(displayedKcal, privacy: .public) floor=\(floorKcal, privacy: .public)"
+            "[Onb] Onb.reveal.floorToast.show kcal=\(metrics.displayedKcal, privacy: .public) floor=\(metrics.floorKcal, privacy: .public)"
         )
         scheduleToastDismiss {
             showsFloorToast = false
@@ -611,7 +534,7 @@ struct RevealStepView: View {
         startTrackingTaps &+= 1
         isCommitting = true
         Self.logger.info(
-            "[Onb] Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(displayedKcal, privacy: .public)"
+            "[Onb] Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(metrics.displayedKcal, privacy: .public)"
         )
 
         if UITestEnvironment.isRunningUITests {

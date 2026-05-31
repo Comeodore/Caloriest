@@ -68,3 +68,21 @@ final nonisolated class OnboardingDraftViewModel {
         .default
     }
 }
+
+extension RevealMetrics {
+
+    init(draft: OnboardingDraftViewModel) {
+        self.init(
+            goal: draft.goal,
+            tdee: draft.tdee,
+            sex: draft.sex,
+            activity: draft.activity,
+            paceFraction: draft.paceFraction,
+            dailyKcal: draft.dailyKcal,
+            pacePerWeekKgDerived: draft.pacePerWeekKgDerived,
+            currentKg: draft.currentKg,
+            targetKg: draft.targetKg,
+            macroSplit: draft.macroSplit
+        )
+    }
+}
