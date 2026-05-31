@@ -26,10 +26,15 @@ final class UITestDiaryStore {
     }
 
     func seedFixtureIfNeeded(day: String) {
-        guard UITestEnvironment.shouldSeedDiaryFixture else { return }
+        let wantLarge = UITestEnvironment.shouldSeedDiaryFixtureLarge
+        let wantSmall = UITestEnvironment.shouldSeedDiaryFixture
+        guard wantLarge || wantSmall else { return }
         guard !seededDays.contains(day) else { return }
         seededDays.insert(day)
-        entries.append(contentsOf: UITestEnvironment.diaryFixture(day: day))
+        let fixture = wantLarge
+            ? UITestEnvironment.diaryFixtureLarge(day: day)
+            : UITestEnvironment.diaryFixture(day: day)
+        entries.append(contentsOf: fixture)
         Self.logger
             .info("[App] UITestDiaryStore.seed day=\(day, privacy: .public) total=\(self.entries.count, privacy: .public)")
         broadcast(day: day)

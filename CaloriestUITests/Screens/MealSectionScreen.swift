@@ -53,6 +53,22 @@ final class MealSectionScreen: BaseScreen {
         return self
     }
 
+    @discardableResult
+    func coordinateSwipeRowToDelete(at index: Int) -> Self {
+        logger.step("Coordinate-swipe-to-delete row \(index) in \(meal.rawValue)") { _ in
+            let target = self.row(at: index)
+            _ = target.waitForExistence(timeout: Wait.defaultTimeout)
+            let startCoord = target.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+            let endCoord = target.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+            startCoord.press(forDuration: 0.05, thenDragTo: endCoord)
+            let deleteButton = target.descendants(matching: .button)
+                .matching(NSPredicate(format: "label CONTAINS[c] 'Delete'"))
+                .firstMatch
+            _ = deleteButton.tapWhenHittable(timeout: Wait.defaultTimeout)
+        }
+        return self
+    }
+
     func assertRowVisible(at index: Int) -> Self {
         logger.step("Assert row \(index) visible in \(meal.rawValue)") { _ in
             _ = wait.forHittable(self.row(at: index), timeout: Wait.defaultTimeout)

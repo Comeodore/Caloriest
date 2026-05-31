@@ -25,8 +25,13 @@ struct MealRow: View {
             deleteActionBackground
             rowContent
                 .background(AppColor.bgElevated)
+                .overlay {
+                    RowSwipeRecognizer(
+                        onChanged: handleSwipeChanged,
+                        onEnded: handleSwipeEnded
+                    )
+                }
                 .offset(x: visibleOffset)
-                .gesture(swipeGesture)
         }
         .clipped()
     }
@@ -84,23 +89,12 @@ struct MealRow: View {
         return max(combined, -Self.deleteActionWidth)
     }
 
-    private var swipeGesture: some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .local)
-            .onChanged { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
-                guard abs(dx) > abs(dy) else { return }
-                dragTranslation = dx
-            }
-            .onEnded { value in
-                let dx = value.translation.width
-                let dy = value.translation.height
-                guard abs(dx) > abs(dy) else {
-                    snapBack()
-                    return
-                }
-                handleDragEnd(dx: dx)
-            }
+    private func handleSwipeChanged(_ translationX: CGFloat) {
+        dragTranslation = translationX
+    }
+
+    private func handleSwipeEnded(translationX: CGFloat, velocityX: CGFloat) {
+        handleDragEnd(dx: translationX)
     }
 
     private func handleDragEnd(dx: CGFloat) {
