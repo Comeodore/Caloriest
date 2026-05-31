@@ -211,8 +211,10 @@ struct CaloriestTextField<Focus: Hashable>: UIViewRepresentable {
         }
 
         func makeAccessoryToolbar(_ spec: ToolbarSpec) -> UIToolbar {
-            let bar = UIToolbar()
-            bar.sizeToFit()
+            let bar = UIToolbar(
+                frame: CGRect(x: 0, y: 0, width: UIScreen.main.bounds.width, height: 44)
+            )
+            bar.autoresizingMask = .flexibleWidth
 
             let previous = UIBarButtonItem(
                 image: UIImage(systemName: "chevron.up"),
@@ -245,6 +247,7 @@ struct CaloriestTextField<Focus: Hashable>: UIViewRepresentable {
             done.accessibilityLabel = "Done"
 
             bar.items = [previous, next, flexible, done]
+            bar.sizeToFit()
             return bar
         }
 
