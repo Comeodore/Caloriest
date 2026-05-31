@@ -36,7 +36,7 @@ struct FoodRowDisplay: View {
                 FoodThumb(foodId: foodId, name: name, size: 48, radius: 12)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)
-                        .font(.system(size: 15, weight: .semibold, design: .default))
+                        .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
@@ -51,15 +51,7 @@ struct FoodRowDisplay: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let kcalPer100g {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(KcalFormat.plain(kcalPer100g))
-                            .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                            .kerning(-0.4)
-                            .foregroundStyle(AppColor.textPrimary)
-                        Text("kcal")
-                            .font(.system(size: 10, weight: .medium, design: .default))
-                            .foregroundStyle(AppColor.textSecondary)
-                    }
+                    KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
                 }
             }
             .padding(.horizontal, 16)

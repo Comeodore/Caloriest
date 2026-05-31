@@ -121,7 +121,7 @@ private struct GoalCard: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(spec.name)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(AppFont.headline)
                             .tracking(-0.43)
                             .foregroundStyle(isOn ? AppColor.Onb.accent : AppColor.Onb.text)
                             .animation(AppMotion.ease(duration: 0.22), value: isOn)

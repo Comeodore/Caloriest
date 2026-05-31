@@ -41,7 +41,7 @@ struct MealRow: View {
             FoodThumb(foodId: entry.foodId, name: entry.name)
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name ?? "Untitled food")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
@@ -67,7 +67,7 @@ struct MealRow: View {
             VStack(spacing: 4) {
                 TrashIcon(size: 18, color: AppColor.textOnAccent)
                 Text("Delete")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(AppFont.inlineBadge)
                     .foregroundStyle(AppColor.textOnAccent)
             }
             .frame(width: Self.deleteActionWidth)
@@ -136,15 +136,7 @@ struct MealRow: View {
     }
 
     private var kcalTrailing: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(kcalValueText)
-                .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                .kerning(-0.4)
-                .foregroundStyle(AppColor.textPrimary)
-            Text("kcal")
-                .font(.system(size: 10, weight: .medium, design: .default))
-                .foregroundStyle(AppColor.textSecondary)
-        }
+        KcalValueLabel(value: kcalValueText)
     }
 
     private var kcalValueText: String {

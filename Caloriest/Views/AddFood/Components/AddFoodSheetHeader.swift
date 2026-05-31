@@ -39,7 +39,7 @@ struct AddFoodSheetHeader: View {
                 doneButton
             }
             Text(title)
-                .font(.system(size: 17, weight: .semibold, design: .default))
+                .font(AppFont.headline)
                 .kerning(-0.43)
                 .foregroundStyle(AppColor.textPrimary)
                 .lineLimit(1)
@@ -57,7 +57,7 @@ struct AddFoodSheetHeader: View {
         case let .cancel(onTap):
             Button(action: onTap) {
                 Text("Cancel")
-                    .font(.system(size: 17, weight: .regular, design: .default))
+                    .font(AppFont.body)
                     .foregroundStyle(AppColor.textLink)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 8)
@@ -71,7 +71,7 @@ struct AddFoodSheetHeader: View {
                 HStack(spacing: 4) {
                     ChevronLeftIcon(size: 17, color: AppColor.textLink)
                     Text("Back")
-                        .font(.system(size: 17, weight: .regular, design: .default))
+                        .font(AppFont.body)
                         .foregroundStyle(AppColor.textLink)
                 }
                 .padding(.horizontal, 8)
@@ -89,7 +89,7 @@ struct AddFoodSheetHeader: View {
             onDone()
         } label: {
             Text(doneTitle)
-                .font(.system(size: 17, weight: .semibold, design: .default))
+                .font(AppFont.headline)
                 .foregroundStyle(doneEnabled ? AppColor.textLink : AppColor.textTertiary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 8)

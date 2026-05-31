@@ -30,7 +30,7 @@ struct CaloriesSkeleton: View {
                     .frame(width: 128, height: 128)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("REMAINING")
-                        .font(.system(size: 13, weight: .medium, design: .default))
+                        .font(AppFont.chipLabel)
                         .foregroundStyle(AppColor.textSecondary)
                     Text("0000")
                         .font(AppFont.heroRemaining)
@@ -50,7 +50,7 @@ struct CaloriesSkeleton: View {
     private func mealHeaderBlock(title: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(.system(size: 22, weight: .bold, design: .default))
+                .font(AppFont.title2)
                 .foregroundStyle(AppColor.textPrimary)
                 .padding(.horizontal, 4)
                 .padding(.bottom, 8)

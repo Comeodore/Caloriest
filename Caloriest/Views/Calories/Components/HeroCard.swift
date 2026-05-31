@@ -61,7 +61,7 @@ struct HeroCard: View {
         } label: {
             HStack(spacing: 4) {
                 Text("Details")
-                    .font(.system(size: 12, weight: .semibold, design: .default))
+                    .font(AppFont.inlineBadge)
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textSecondary)
                 ChevronDownIcon(size: 12, color: AppColor.textSecondary)
@@ -100,21 +100,23 @@ struct HeroCard: View {
     private var metricColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("REMAINING")
-                .font(.system(size: 13, weight: .medium, design: .default))
+                .font(AppFont.chipLabel)
                 .kerning(0.4)
                 .foregroundStyle(AppColor.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(remainingKcalText)
-                    .font(AppFont.heroRemaining)
-                    .kerning(-0.6)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                Text("kcal")
-                    .font(.system(size: 16, weight: .medium, design: .default))
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
+            KcalValueLabel(
+                value: remainingKcalText,
+                spacing: 6,
+                unitFont: .system(size: 16, weight: .medium, design: .default),
+                unitKerning: -0.43,
+                valueTransition: AnyView(
+                    Text(remainingKcalText)
+                        .font(AppFont.heroRemaining)
+                        .kerning(-0.6)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                )
+            )
             .padding(.top, 4)
             Text("\(consumedKcalText) eaten of \(goalKcalText) goal")
                 .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())

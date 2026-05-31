@@ -108,7 +108,7 @@ private struct SearchViewBody: View {
         HStack(spacing: 6) {
             MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
             TextField("Search Open Food Facts", text: $vm.typed)
-                .font(.system(size: 17, weight: .regular, design: .default))
+                .font(AppFont.body)
                 .kerning(-0.43)
                 .foregroundStyle(AppColor.textPrimary)
                 .submitLabel(.search)
@@ -343,11 +343,11 @@ private struct SearchViewBody: View {
             ExclamationTriangleIcon(size: 16, color: AppColor.accentWarn)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Couldn't load results")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textPrimary)
                 if let message = vm.offError?.errorDescription {
                     Text(message)
-                        .font(.system(size: 13, weight: .regular, design: .default))
+                        .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
                 }
             }

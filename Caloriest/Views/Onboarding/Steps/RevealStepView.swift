@@ -206,7 +206,7 @@ struct RevealStepView: View {
             Spacer(minLength: 0)
 
             Text("YOUR DAILY TARGET")
-                .font(.system(size: 11, weight: .semibold, design: .default))
+                .font(AppFont.eyebrow)
                 .tracking(1.10)
                 .textCase(.uppercase)
                 .foregroundStyle(AppColor.Onb.textSec)
@@ -265,7 +265,7 @@ struct RevealStepView: View {
     private var formulaChip: some View {
         HStack(spacing: 10) {
             Text("ƒ")
-                .font(.system(size: 13, weight: .bold))
+                .font(AppFont.ctaBadge)
                 .foregroundStyle(AppColor.Onb.textSec)
                 .frame(width: 26, height: 26)
                 .background(AppColor.Onb.tintStrong, in: Circle())
@@ -310,7 +310,7 @@ struct RevealStepView: View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(paceCardHeader)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(AppFont.caption2)
                     .tracking(0.66)
                     .textCase(.uppercase)
                     .foregroundStyle(AppColor.Onb.textSec)
@@ -323,7 +323,7 @@ struct RevealStepView: View {
                         .contentTransition(.numericText())
 
                     Text("of TDEE")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(AppFont.chipLabel)
                         .foregroundStyle(AppColor.Onb.textSec)
                 }
             }

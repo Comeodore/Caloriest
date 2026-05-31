@@ -177,7 +177,7 @@ struct CaloriesView: View {
             handleJumpToToday()
         } label: {
             Text("Today")
-                .font(.system(size: 12, weight: .semibold, design: .default))
+                .font(AppFont.inlineBadge)
                 .kerning(-0.08)
                 .foregroundStyle(AppColor.textLink)
                 .padding(.horizontal, 10)

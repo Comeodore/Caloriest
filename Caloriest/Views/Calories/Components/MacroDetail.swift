@@ -32,7 +32,7 @@ struct MacroDetail: View {
                 .fill(color)
                 .frame(width: 8, height: 8)
             Text(label.uppercased())
-                .font(.system(size: 11, weight: .semibold, design: .default))
+                .font(AppFont.eyebrow)
                 .kerning(0.4)
                 .foregroundStyle(AppColor.textSecondary)
         }

@@ -78,7 +78,7 @@ struct AboutStepView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 4) {
                         Text("Year you were born")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(AppFont.caption2)
                             .tracking(11 * 0.06)
                             .textCase(.uppercase)
                             .foregroundStyle(AppColor.Onb.textSec)
@@ -161,7 +161,7 @@ struct AboutStepView: View {
 
     private func sectionLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .medium))
+            .font(AppFont.caption2)
             .tracking(11 * 0.06)
             .textCase(.uppercase)
             .foregroundStyle(AppColor.Onb.textSec)

@@ -106,7 +106,7 @@ struct WeekNav: View {
         HStack(spacing: 0) {
             ForEach(Self.dowLabels, id: \.self) { label in
                 Text(label)
-                    .font(.system(size: 11, weight: .semibold, design: .default))
+                    .font(AppFont.eyebrow)
                     .kerning(0.4)
                     .foregroundStyle(AppColor.textSecondary)
                     .frame(maxWidth: .infinity)

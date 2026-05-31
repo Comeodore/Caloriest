@@ -79,7 +79,7 @@ struct QuickAddView: View {
         CaloriesCardSurface(padding: 20) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(meal.displayName.uppercased()) · CALORIES")
-                    .font(.system(size: 11, weight: .semibold, design: .default))
+                    .font(AppFont.eyebrow)
                     .kerning(0.6)
                     .foregroundStyle(AppColor.textSecondary)
                 HStack(spacing: 10) {
@@ -108,7 +108,7 @@ struct QuickAddView: View {
                 }
                 .padding(.top, 8)
                 Text("kcal")
-                    .font(.system(size: 12, weight: .regular, design: .default))
+                    .font(AppFont.caption1)
                     .kerning(0.4)
                     .foregroundStyle(AppColor.textTertiary)
                     .frame(maxWidth: .infinity)
@@ -154,7 +154,7 @@ struct QuickAddView: View {
                 PencilIcon(size: 17, color: AppColor.textSecondary)
                 TextField("Required — e.g. Trail mix", text: $vm.name, axis: .vertical)
                     .lineLimit(1...4)
-                    .font(.system(size: 17, weight: .regular, design: .default))
+                    .font(AppFont.body)
                     .kerning(-0.43)
                     .foregroundStyle(AppColor.textPrimary)
                     .focused($focusedField, equals: .name)
@@ -171,7 +171,7 @@ struct QuickAddView: View {
             HStack(spacing: 6) {
                 CheckmarkIcon(size: 19, color: AppColor.textOnAccent)
                 Text("Add to \(meal.displayName)")
-                    .font(.system(size: 17, weight: .semibold, design: .default))
+                    .font(AppFont.headline)
                     .kerning(-0.43)
                     .foregroundStyle(AppColor.textOnAccent)
             }
@@ -200,7 +200,7 @@ struct QuickAddView: View {
 
     private func sectionEyebrow(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold, design: .default))
+            .font(AppFont.eyebrow)
             .kerning(0.6)
             .foregroundStyle(AppColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -243,7 +243,7 @@ struct QuickAddView: View {
                 .fill(tint)
                 .frame(width: 8, height: 8)
             Text(label)
-                .font(.system(size: 15, weight: .regular, design: .default))
+                .font(AppFont.subhead)
                 .kerning(-0.24)
                 .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,7 +263,7 @@ struct QuickAddView: View {
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier)
             Text("g")
-                .font(.system(size: 13, weight: .regular, design: .default))
+                .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
         }
         .padding(.horizontal, 16)

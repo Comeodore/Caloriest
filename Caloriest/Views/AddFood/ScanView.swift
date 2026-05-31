@@ -175,7 +175,7 @@ struct ScanView: View {
     private var topChrome: some View {
         ZStack {
             Text("Scan Barcode")
-                .font(.system(size: 15, weight: .semibold, design: .default))
+                .font(AppFont.rowTitle)
                 .foregroundStyle(.white)
 
             HStack {
@@ -185,7 +185,7 @@ struct ScanView: View {
                     HStack(spacing: 4) {
                         ChevronLeftIcon(size: 16, color: .white)
                         Text("Back")
-                            .font(.system(size: 15, weight: .semibold, design: .default))
+                            .font(AppFont.rowTitle)
                             .foregroundStyle(.white)
                     }
                     .padding(.horizontal, 14)
@@ -210,7 +210,7 @@ struct ScanView: View {
 
     private var hintText: some View {
         Text("Align barcode within the frame")
-            .font(.system(size: 13, weight: .medium, design: .default))
+            .font(AppFont.chipLabel)
             .foregroundStyle(Color.white.opacity(0.75))
     }
 
@@ -220,7 +220,7 @@ struct ScanView: View {
                 .progressViewStyle(.circular)
                 .tint(.white)
             Text("Looking up \(barcode)…")
-                .font(.system(size: 13, weight: .medium, design: .default))
+                .font(AppFont.chipLabel)
                 .foregroundStyle(Color.white.opacity(0.75))
         }
     }
@@ -249,22 +249,22 @@ struct ScanView: View {
                 .frame(width: 48, height: 48)
                 .overlay(
                     Text(initials(for: food.name))
-                        .font(.system(size: 17, weight: .semibold, design: .default))
+                        .font(AppFont.headline)
                         .foregroundStyle(.white)
                 )
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel)")
-                    .font(.system(size: 11, weight: .semibold, design: .default))
+                    .font(AppFont.eyebrow)
                     .kerning(0.5)
                     .foregroundStyle(AppColor.accentCarbs)
                     .textCase(.uppercase)
                 Text(food.name)
-                    .font(.system(size: 17, weight: .semibold, design: .default))
+                    .font(AppFont.headline)
                     .kerning(-0.43)
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 Text(detectedSubline(food: food))
-                    .font(.system(size: 13, weight: .regular, design: .default))
+                    .font(AppFont.footnote)
                     .foregroundStyle(Color.white.opacity(0.7))
             }
             Spacer(minLength: 0)
@@ -277,7 +277,7 @@ struct ScanView: View {
                 handleCancelDetected()
             } label: {
                 Text("Cancel")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .background(
@@ -290,7 +290,7 @@ struct ScanView: View {
                 handleLogToDiary(food: food)
             } label: {
                 Text("Log to \(meal.displayName)")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .background(
@@ -338,7 +338,7 @@ struct ScanView: View {
                 .progressViewStyle(.circular)
                 .tint(.white)
             Text("Preparing camera…")
-                .font(.system(size: 13, weight: .medium, design: .default))
+                .font(AppFont.chipLabel)
                 .foregroundStyle(Color.white.opacity(0.75))
         }
     }
@@ -346,10 +346,10 @@ struct ScanView: View {
     private var permissionDeniedCenter: some View {
         VStack(spacing: 16) {
             Text("Camera access is off")
-                .font(.system(size: 20, weight: .semibold, design: .default))
+                .font(AppFont.title3)
                 .foregroundStyle(.white)
             Text("Enable camera access in Settings to scan barcodes.")
-                .font(.system(size: 14, weight: .regular, design: .default))
+                .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
@@ -357,7 +357,7 @@ struct ScanView: View {
                 handleOpenSettings()
             } label: {
                 Text("Open Settings")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
@@ -371,7 +371,7 @@ struct ScanView: View {
                 handleQuickAddFallback()
             } label: {
                 Text("Use Quick Add instead")
-                    .font(.system(size: 13, weight: .medium, design: .default))
+                    .font(AppFont.chipLabel)
                     .foregroundStyle(Color.white.opacity(0.75))
             }
             .buttonStyle(.plain)
@@ -382,17 +382,17 @@ struct ScanView: View {
     private var unsupportedCenter: some View {
         VStack(spacing: 16) {
             Text("Scanning isn't available on this device")
-                .font(.system(size: 18, weight: .semibold, design: .default))
+                .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
             Text("Try Quick Add to log this food.")
-                .font(.system(size: 14, weight: .regular, design: .default))
+                .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
             Button {
                 handleQuickAddFallback()
             } label: {
                 Text("Use Quick Add")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
@@ -411,18 +411,18 @@ struct ScanView: View {
         VStack(spacing: 16) {
             BarcodeViewfinderIcon(size: 36, color: .white.opacity(0.85))
             Text("Couldn't find \(barcode)")
-                .font(.system(size: 18, weight: .semibold, design: .default))
+                .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
             Text("Open Food Facts has no entry for this code. Add it manually to log it.")
-                .font(.system(size: 14, weight: .regular, design: .default))
+                .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
             Button {
                 handleQuickAddFallback()
             } label: {
                 Text("Add Manually")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(
@@ -436,7 +436,7 @@ struct ScanView: View {
                 handleScanAgain()
             } label: {
                 Text("Scan Again")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(
@@ -454,10 +454,10 @@ struct ScanView: View {
         VStack(spacing: 16) {
             ExclamationTriangleIcon(size: 36, color: AppColor.accentWarn)
             Text("Can't use this product")
-                .font(.system(size: 18, weight: .semibold, design: .default))
+                .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
             Text(message)
-                .font(.system(size: 14, weight: .regular, design: .default))
+                .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
@@ -465,7 +465,7 @@ struct ScanView: View {
                 handleQuickAddFallback()
             } label: {
                 Text("Add Manually")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(
@@ -479,7 +479,7 @@ struct ScanView: View {
                 handleScanAgain()
             } label: {
                 Text("Scan Again")
-                    .font(.system(size: 15, weight: .semibold, design: .default))
+                    .font(AppFont.rowTitle)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(

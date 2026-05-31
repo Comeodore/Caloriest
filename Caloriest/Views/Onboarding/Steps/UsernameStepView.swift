@@ -81,7 +81,7 @@ struct UsernameStepView: View {
                 .lineSpacing(12 * 0.55)
                 .foregroundStyle(AppColor.Onb.textSec)
             Text("Can be changed later")
-                .font(.system(size: 12, weight: .semibold, design: .default))
+                .font(AppFont.inlineBadge)
                 .tracking(-0.08)
                 .foregroundStyle(AppColor.Onb.text)
         }

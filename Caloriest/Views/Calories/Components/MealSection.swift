@@ -61,7 +61,7 @@ struct MealSection: View {
         HStack(alignment: .center, spacing: 0) {
             HStack(alignment: .center, spacing: 6) {
                 Text(meal.displayName)
-                    .font(.system(size: 22, weight: .bold, design: .default))
+                    .font(AppFont.title2)
                     .kerning(0.35)
                     .foregroundStyle(AppColor.textPrimary)
                 if hasItems {
@@ -88,16 +88,18 @@ struct MealSection: View {
     }
 
     private var kcalTotal: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(KcalFormat.plain(totalKcal))
-                .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .contentTransition(.numericText(value: Double(totalKcal)))
-                .animation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset), value: totalKcal)
-            Text("kcal")
-                .font(.system(size: 12, weight: .medium, design: .default))
-                .foregroundStyle(AppColor.textSecondary)
-        }
+        KcalValueLabel(
+            value: KcalFormat.plain(totalKcal),
+            valueKerning: 0,
+            unitFont: .system(size: 12, weight: .medium, design: .default),
+            valueTransition: AnyView(
+                Text(KcalFormat.plain(totalKcal))
+                    .font(AppFont.mealKcal)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .contentTransition(.numericText(value: Double(totalKcal)))
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset), value: totalKcal)
+            )
+        )
     }
 
     private var cardBody: some View {

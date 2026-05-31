@@ -17,7 +17,7 @@ struct ActionChip<Icon: View>: View {
                 }
                 .frame(width: 36, height: 36)
                 Text(label)
-                    .font(.system(size: 13, weight: .medium, design: .default))
+                    .font(AppFont.chipLabel)
                     .foregroundStyle(AppColor.textPrimary)
             }
             .frame(maxWidth: .infinity)

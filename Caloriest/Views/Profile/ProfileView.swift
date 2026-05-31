@@ -113,7 +113,7 @@ struct ProfileView: View {
                         .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
                     Text(usernameHandle)
-                        .font(.system(size: 14, weight: .regular, design: .default))
+                        .font(AppFont.secondaryNote)
                         .kerning(-0.08)
                         .foregroundStyle(AppColor.textSecondary)
                         .lineLimit(1)
@@ -137,7 +137,7 @@ struct ProfileView: View {
                     )
                 )
             Text(initials)
-                .font(.system(size: 22, weight: .bold, design: .default))
+                .font(AppFont.title2)
                 .kerning(-0.4)
                 .foregroundStyle(AppColor.textPrimary)
         }
@@ -159,7 +159,7 @@ struct ProfileView: View {
         glassCard(padding: 0, radius: Radius.listGroupCard) {
             Button(action: handleSignOutTap) {
                 Text("Sign out")
-                    .font(.system(size: 17, weight: .semibold, design: .default))
+                    .font(AppFont.headline)
                     .kerning(-0.43)
                     .foregroundStyle(AppColor.destructive)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -178,7 +178,7 @@ struct ProfileView: View {
         glassCard(padding: 0, radius: Radius.listGroupCard) {
             Button(action: handleDeleteAccountTap) {
                 Text("Delete account")
-                    .font(.system(size: 17, weight: .semibold, design: .default))
+                    .font(AppFont.headline)
                     .kerning(-0.43)
                     .foregroundStyle(AppColor.destructive)
                     .frame(maxWidth: .infinity, alignment: .center)
