@@ -51,6 +51,6 @@ final class UsernameScreen: BaseOnboardingScreen {
         logger.step("Tap Username continue → About") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return AboutScreen(app)
+        return AboutScreen()
     }
 }

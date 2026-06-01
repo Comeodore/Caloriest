@@ -8,7 +8,7 @@ final class AppLaunchSmokeTests: BaseUITest {
     }
 
     func test_welcome_isDisplayed_onCleanLaunch() {
-        let welcome = WelcomeScreen(app)
+        let welcome = WelcomeScreen()
         assertHittable(welcome.rootElement)
         softAssertTrue(welcome.continueButtonIsHittable, message: "Continue button should be hittable on a clean launch")
     }
@@ -29,7 +29,7 @@ final class CaloriesTabSmokeTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_isDisplayed_whenMockSignedIn() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement)
         softAssertTrue(calories.heroIsDisplayed, message: "Hero card should be visible on Calories tab")
     }

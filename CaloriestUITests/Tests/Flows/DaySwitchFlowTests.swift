@@ -20,7 +20,7 @@ final class DaySwitchFlowTests: MockSignedInUITest {
     }
 
     func test_daySwitchToNonToday_titleChanges_sectionsRemainExpanded_perCaloriesView() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be hittable before day switch per CLAUDE.md §7.1"
@@ -67,7 +67,7 @@ final class DaySwitchFlowTests: MockSignedInUITest {
     }
 
     func test_daySwitchThenJumpToToday_pillDisappears_andTodayContentRestores_perCaloriesView() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be hittable at test start per CLAUDE.md §7.1"

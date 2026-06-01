@@ -24,13 +24,13 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_swipeDeleteRow_showsUndoToastWithFoodName_perSkillContract() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be visible per CLAUDE.md §7.1"
         )
 
-        let breakfast = MealSectionScreen(app, meal: .breakfast)
+        let breakfast = MealSectionScreen(meal: .breakfast)
         assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be visible before swipe-delete per caloriest-undo-delete skill"
@@ -45,13 +45,13 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_swipeDeleteThenUndo_restoresRow_perSkillContract() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be visible per CLAUDE.md §7.1"
         )
 
-        let breakfast = MealSectionScreen(app, meal: .breakfast)
+        let breakfast = MealSectionScreen(meal: .breakfast)
         assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be visible before swipe-delete per caloriest-undo-delete skill"
@@ -77,13 +77,13 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_deleteOneOfThreeRows_sectionRemainsInteractive_noGapRegression() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be hittable before no-gap regression test per CLAUDE.md §7.1"
         )
 
-        let breakfast = MealSectionScreen(app, meal: .breakfast)
+        let breakfast = MealSectionScreen(meal: .breakfast)
         assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be hittable; fixture seeds 3 rows per UITestEnvironment.diaryFixture"
@@ -113,13 +113,13 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_swipeDeleteWindowExpires_rowStaysGone_perSkillContract() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be visible per CLAUDE.md §7.1"
         )
 
-        let breakfast = MealSectionScreen(app, meal: .breakfast)
+        let breakfast = MealSectionScreen(meal: .breakfast)
         assertHittable(
             breakfast.rootElement,
             message: "Breakfast section must be visible before swipe-delete per caloriest-undo-delete skill"

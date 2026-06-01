@@ -20,12 +20,12 @@ final class AddFoodSheetSmokeTests: MockSignedInUITest {
     }
 
     func test_addFoodSheet_presentsFromMealAdd_perSchema7_2() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(
             sheet.rootElement,
             timeout: Wait.defaultTimeout,
@@ -44,12 +44,12 @@ final class AddFoodSheetSmokeTests: MockSignedInUITest {
     }
 
     func test_addFoodSheet_dismissReturnsToCalories_perSchema7_2() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(
             sheet.rootElement,
             timeout: Wait.defaultTimeout,
@@ -70,12 +70,12 @@ final class AddFoodSheetSmokeTests: MockSignedInUITest {
     }
 
     func test_searchSubScreen_threeTabsHittable_perSchema7_2_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout, message: "Sheet must be visible per CLAUDE.md §7.2")
 
         let search = sheet.searchScreen()

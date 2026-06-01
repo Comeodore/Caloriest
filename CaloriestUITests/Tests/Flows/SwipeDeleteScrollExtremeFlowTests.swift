@@ -24,7 +24,7 @@ final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
     }
 
     func test_swipeDeleteAtScrollBottom_showsUndoToast() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be hittable before scroll-extreme swipe test"
@@ -35,7 +35,7 @@ final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
             message: "Hero card must load before scroll-bottom swipe test"
         )
 
-        let otherSection = MealSectionScreen(app, meal: .other)
+        let otherSection = MealSectionScreen(meal: .other)
         _ = app.swipeUpUntil(otherSection.row(at: 4), maxSwipes: 8)
         _ = otherSection.row(at: 4).waitForExistence(timeout: Wait.longTimeout)
 
@@ -48,7 +48,7 @@ final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
     }
 
     func test_swipeDeleteAtScrollTop_showsUndoToast() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(
             calories.rootElement,
             message: "Calories tab must be hittable before scroll-extreme swipe test"
@@ -59,7 +59,7 @@ final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
             message: "Hero card must load before scroll-top swipe test"
         )
 
-        let breakfast = MealSectionScreen(app, meal: .breakfast)
+        let breakfast = MealSectionScreen(meal: .breakfast)
         _ = app.swipeDownUntil(breakfast.row(at: 0), maxSwipes: 5)
         _ = breakfast.row(at: 0).waitForExistence(timeout: Wait.longTimeout)
 

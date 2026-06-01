@@ -30,7 +30,7 @@ final class GoalScreen: BaseOnboardingScreen {
         logger.step("Tap Goal continue → Pace") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return PaceScreen(app)
+        return PaceScreen()
     }
 
     @discardableResult
@@ -38,6 +38,6 @@ final class GoalScreen: BaseOnboardingScreen {
         logger.step("Tap Goal continue (maintain) → Reveal") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return RevealScreen(app)
+        return RevealScreen()
     }
 }

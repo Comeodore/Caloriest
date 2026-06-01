@@ -16,7 +16,7 @@ final class ProfileSmokeTests: MockSignedInUITest {
     }
 
     func test_profile_isDisplayed_whenMockSignedIn_perSchema7_3() {
-        let profile = ProfileScreen(app)
+        let profile = ProfileScreen()
         profile.tapProfileTab()
         assertHittable(profile.rootElement, message: "Profile view must be visible per CLAUDE.md §7.3")
         softAssertTrue(
@@ -30,7 +30,7 @@ final class ProfileSmokeTests: MockSignedInUITest {
     }
 
     func test_profile_appearanceSegmentedHittable() {
-        let profile = ProfileScreen(app)
+        let profile = ProfileScreen()
         profile.tapProfileTab()
         assertHittable(profile.rootElement, message: "Profile view must be visible")
         softAssertTrue(

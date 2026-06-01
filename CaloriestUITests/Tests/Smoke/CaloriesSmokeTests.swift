@@ -20,13 +20,13 @@ final class CaloriesSmokeTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_fourMealSectionsRenderInFixedOrder_perSchema7_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.1")
 
-        let breakfast = MealSectionScreen(app, meal: .breakfast)
-        let lunch = MealSectionScreen(app, meal: .lunch)
-        let dinner = MealSectionScreen(app, meal: .dinner)
-        let other = MealSectionScreen(app, meal: .other)
+        let breakfast = MealSectionScreen(meal: .breakfast)
+        let lunch = MealSectionScreen(meal: .lunch)
+        let dinner = MealSectionScreen(meal: .dinner)
+        let other = MealSectionScreen(meal: .other)
 
         softAssertTrue(
             breakfast.isDisplayed,
@@ -65,7 +65,7 @@ final class CaloriesSmokeTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_tapTitleExpandsCalendarDisclosure_perSchema7_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.1")
 
         calories.tapCalendarToggle()
@@ -81,7 +81,7 @@ final class CaloriesSmokeTests: MockSignedInUITest {
     }
 
     func test_caloriesTab_weekNavCurrentDayCellIsVisibleAndHighlighted_perSchema7_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.1")
 
         calories.tapCalendarToggle()

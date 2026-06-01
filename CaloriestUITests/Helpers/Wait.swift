@@ -7,11 +7,10 @@ struct Wait {
     static let longTimeout: TimeInterval = 15
     static let absenceTimeout: TimeInterval = 8
 
-    let app: XCUIApplication
+    let app: XCUIApplication = TestApp.shared
     var timeout: TimeInterval = Wait.defaultTimeout
 
-    init(_ app: XCUIApplication, timeout: TimeInterval = Wait.defaultTimeout) {
-        self.app = app
+    init(timeout: TimeInterval = Wait.defaultTimeout) {
         self.timeout = timeout
     }
 

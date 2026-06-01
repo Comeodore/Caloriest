@@ -118,6 +118,6 @@ final class QuickAddScreen: BaseScreen {
         logger.step("Tap Quick Add header Save → commits and dismisses sheet") { _ in
             _ = saveButton.tapWhenHittable()
         }
-        return CaloriesTabScreen(app)
+        return CaloriesTabScreen()
     }
 }

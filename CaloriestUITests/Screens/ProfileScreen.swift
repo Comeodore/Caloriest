@@ -51,7 +51,7 @@ final class ProfileScreen: BaseScreen {
         logger.step("Tap Calories tab") { _ in
             _ = self.caloriestTab.tapWhenHittable()
         }
-        return CaloriesTabScreen(app)
+        return CaloriesTabScreen()
     }
 
     @discardableResult
@@ -69,7 +69,7 @@ final class ProfileScreen: BaseScreen {
             _ = signOutAlert.waitForExistence(timeout: Wait.defaultTimeout)
             signOutAlert.buttons["Sign out"].tap()
         }
-        return WelcomeScreen(app)
+        return WelcomeScreen()
     }
 
     @discardableResult

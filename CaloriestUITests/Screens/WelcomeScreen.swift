@@ -14,7 +14,7 @@ final class WelcomeScreen: BaseScreen {
         logger.step("Tap Welcome 'Continue with Google' → Username") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return UsernameScreen(app)
+        return UsernameScreen()
     }
 
     var continueButtonIsHittable: Bool {

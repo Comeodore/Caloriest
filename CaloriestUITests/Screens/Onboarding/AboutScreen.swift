@@ -57,6 +57,6 @@ final class AboutScreen: BaseOnboardingScreen {
         logger.step("Tap About continue → Body") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return BodyScreen(app)
+        return BodyScreen()
     }
 }

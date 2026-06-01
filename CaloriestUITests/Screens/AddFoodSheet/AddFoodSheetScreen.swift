@@ -18,10 +18,10 @@ final class AddFoodSheetScreen: BaseScreen {
         logger.step("Tap AddFoodSheet dismiss button → returns to Calories") { _ in
             _ = dismissButtonElement.tapWhenHittable()
         }
-        return CaloriesTabScreen(app)
+        return CaloriesTabScreen()
     }
 
     func searchScreen() -> SearchScreen {
-        SearchScreen(app)
+        SearchScreen()
     }
 }

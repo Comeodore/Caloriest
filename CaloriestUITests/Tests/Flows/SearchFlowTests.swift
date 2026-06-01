@@ -20,11 +20,11 @@ final class SearchFlowTests: MockSignedInUITest {
     }
 
     func test_search_typingDoesNotFireQuery_perSchema7_2_1_searchOnlyOnTap() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
@@ -39,11 +39,11 @@ final class SearchFlowTests: MockSignedInUITest {
     }
 
     func test_search_submitTriggersQuery_perSchema7_2_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
@@ -62,11 +62,11 @@ final class SearchFlowTests: MockSignedInUITest {
     }
 
     func test_search_clearResetsTypedAndResults_perSchema7_2_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()
@@ -90,11 +90,11 @@ final class SearchFlowTests: MockSignedInUITest {
     }
 
     func test_search_tabSwitchToRecent_hidesOFFOverlay_perSchema7_2_1() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
 
         let search = sheet.searchScreen()

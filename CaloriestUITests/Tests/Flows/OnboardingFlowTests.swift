@@ -12,7 +12,7 @@ final class OnboardingFlowTests: OnboardingUITest {
     }
 
     func test_onboarding_loseFlow_endsOnCaloriesTab_perSchema5_3_5_4() {
-        let calories = UsernameScreen(app)
+        let calories = UsernameScreen()
             .enterUsername("uitestflow1")
             .waitForPillAvailable()
             .tapContinue()
@@ -51,7 +51,7 @@ final class OnboardingFlowTests: OnboardingUITest {
     }
 
     func test_onboarding_maintainSkipsPaceForwardAndBackward_perSchema5_3() {
-        let goal = UsernameScreen(app)
+        let goal = UsernameScreen()
             .enterUsername("uitestflow2")
             .waitForPillAvailable()
             .tapContinue()
@@ -75,7 +75,7 @@ final class OnboardingFlowTests: OnboardingUITest {
             message: "Reveal must appear directly after maintain goal per CLAUDE.md §5.3 'maintain skips Pace'"
         )
 
-        let pace = PaceScreen(app)
+        let pace = PaceScreen()
         softAssertTrue(
             pace.rootIsAbsent,
             message: "Pace screen must NOT be in hierarchy when goal is maintain per CLAUDE.md §5.3"
@@ -89,13 +89,13 @@ final class OnboardingFlowTests: OnboardingUITest {
             message: "Back from Reveal with maintain must return to Goal per CLAUDE.md §5.3 router.goBack"
         )
         softAssertTrue(
-            PaceScreen(app).rootIsAbsent,
+            PaceScreen().rootIsAbsent,
             message: "Pace screen must remain absent after back-navigation from Reveal with maintain per CLAUDE.md §5.3"
         )
     }
 
     func test_onboarding_gainFlow_endsOnCaloriesTab_perSchema5_3() {
-        let calories = UsernameScreen(app)
+        let calories = UsernameScreen()
             .enterUsername("uitestflow3")
             .waitForPillAvailable()
             .tapContinue()

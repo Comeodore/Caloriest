@@ -20,12 +20,12 @@ final class QuickAddFlowTests: MockSignedInUITest {
     }
 
     func test_quickAdd_endToEnd_filledForm_dismisses_to_diary_with_new_row() {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible before logging per CLAUDE.md §7.2")
 
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout, message: "AddFoodSheet must be visible per CLAUDE.md §7.2")
 
         let quickAdd = sheet.searchScreen().tapQuickChip()

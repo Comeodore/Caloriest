@@ -16,7 +16,7 @@ final class SignOutFlowTests: MockSignedInUITest {
     }
 
     func test_signOut_confirmTakesUserToWelcome_perSchema5_6() {
-        let profile = ProfileScreen(app)
+        let profile = ProfileScreen()
         profile.tapProfileTab()
         assertHittable(profile.rootElement, message: "Profile must be visible before sign-out")
 
@@ -39,7 +39,7 @@ final class SignOutFlowTests: MockSignedInUITest {
     }
 
     func test_signOut_cancelKeepsUserOnProfile_perSchema5_6() {
-        let profile = ProfileScreen(app)
+        let profile = ProfileScreen()
         profile.tapProfileTab()
         assertHittable(profile.rootElement, message: "Profile must be visible before sign-out")
 

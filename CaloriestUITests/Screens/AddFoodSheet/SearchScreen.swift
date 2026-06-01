@@ -83,7 +83,7 @@ final class SearchScreen: BaseScreen {
         logger.step("Tap Scan action chip → Scan sub-screen") { _ in
             _ = scanChip.tapWhenHittable()
         }
-        return ScanScreen(app)
+        return ScanScreen()
     }
 
     var quickChipIsHittable: Bool {
@@ -95,7 +95,7 @@ final class SearchScreen: BaseScreen {
         logger.step("Tap Quick action chip → Quick Add sub-screen") { _ in
             _ = quickChip.tapWhenHittable()
         }
-        return QuickAddScreen(app)
+        return QuickAddScreen()
     }
 
     @discardableResult

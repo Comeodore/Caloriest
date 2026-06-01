@@ -32,6 +32,6 @@ final class PaceScreen: BaseOnboardingScreen {
         logger.step("Tap Pace continue → Reveal") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return RevealScreen(app)
+        return RevealScreen()
     }
 }

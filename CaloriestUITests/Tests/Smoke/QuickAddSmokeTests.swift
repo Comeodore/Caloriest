@@ -20,11 +20,11 @@ final class QuickAddSmokeTests: MockSignedInUITest {
     }
 
     private func openQuickAdd() -> QuickAddScreen {
-        let calories = CaloriesTabScreen(app)
+        let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2")
         calories.tapAdd(to: .breakfast)
 
-        let sheet = AddFoodSheetScreen(app)
+        let sheet = AddFoodSheetScreen()
         assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout, message: "AddFoodSheet must be visible per CLAUDE.md §7.2")
         return sheet.searchScreen().tapQuickChip()
     }

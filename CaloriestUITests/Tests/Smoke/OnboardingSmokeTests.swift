@@ -12,7 +12,7 @@ final class OnboardingSmokeTests: OnboardingUITest {
     }
 
     func test_username_smokeReachable_textFieldAndContinueAndProgressStripVisible() {
-        let username = UsernameScreen(app)
+        let username = UsernameScreen()
         assertHittable(username.rootElement)
         softAssertTrue(username.usernameFieldIsVisible, message: "Username text field should be visible")
         softAssertTrue(
@@ -79,7 +79,7 @@ final class OnboardingSmokeTests: OnboardingUITest {
 extension OnboardingSmokeTests {
 
     private func navigateToAbout() -> AboutScreen {
-        UsernameScreen(app)
+        UsernameScreen()
             .enterUsername("uitestsmoke\(Int.random(in: 1000...9999))")
             .waitForPillAvailable()
             .tapContinue()

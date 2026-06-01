@@ -3,20 +3,18 @@ import XCTest
 
 class BaseScreen {
 
-    let app: XCUIApplication
+    let app: XCUIApplication = TestApp.shared
     var logger: TestLogger {
         TestLogger.shared
     }
 
-    lazy var wait = Wait(app)
+    lazy var wait = Wait()
 
     var screenIdentifier: String {
         ""
     }
 
-    init(_ app: XCUIApplication) {
-        self.app = app
-    }
+    init() {}
 
     var rootElement: XCUIElement {
         guard !screenIdentifier.isEmpty else { return app }

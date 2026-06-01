@@ -34,6 +34,6 @@ final class ActivityScreen: BaseOnboardingScreen {
         logger.step("Tap Activity continue → Goal") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return GoalScreen(app)
+        return GoalScreen()
     }
 }

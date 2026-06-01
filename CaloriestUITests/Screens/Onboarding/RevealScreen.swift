@@ -38,7 +38,7 @@ final class RevealScreen: BaseOnboardingScreen {
         logger.step("Tap Reveal 'Start tracking' → Calories tab") { _ in
             _ = self.startButton.tapWhenHittable()
         }
-        return CaloriesTabScreen(app)
+        return CaloriesTabScreen()
     }
 
     @discardableResult
@@ -46,7 +46,7 @@ final class RevealScreen: BaseOnboardingScreen {
         logger.step("Tap Reveal back chevron → Goal (maintain path)") { _ in
             self.header.tapBack()
         }
-        return GoalScreen(app)
+        return GoalScreen()
     }
 
     @discardableResult
@@ -54,6 +54,6 @@ final class RevealScreen: BaseOnboardingScreen {
         logger.step("Tap Reveal back chevron → Pace (lose/gain path)") { _ in
             self.header.tapBack()
         }
-        return PaceScreen(app)
+        return PaceScreen()
     }
 }

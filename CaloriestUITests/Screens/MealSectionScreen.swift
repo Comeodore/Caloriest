@@ -5,9 +5,9 @@ final class MealSectionScreen: BaseScreen {
 
     private let meal: Meal
 
-    init(_ app: XCUIApplication, meal: Meal) {
+    init(meal: Meal) {
         self.meal = meal
-        super.init(app)
+        super.init()
     }
 
     override var screenIdentifier: String {

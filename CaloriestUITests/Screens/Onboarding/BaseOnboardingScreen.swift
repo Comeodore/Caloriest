@@ -2,7 +2,7 @@ import XCTest
 
 class BaseOnboardingScreen: BaseScreen {
 
-    lazy var header = OnboardingHeader(app)
+    lazy var header = OnboardingHeader()
 
     func enterNumericField(_ field: XCUIElement, value: String) {
         field.tapWhenHittable()

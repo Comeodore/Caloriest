@@ -3,12 +3,15 @@ import XCTest
 
 class BaseUITest: XCTestCase {
 
-    var app: XCUIApplication!
+    var app: XCUIApplication {
+        TestApp.shared
+    }
+
     var logger: TestLogger {
         TestLogger.shared
     }
 
-    lazy var wait = Wait(app)
+    lazy var wait = Wait()
 
     var launchArguments: [UITestLaunchArgument] {
         [.uiTesting, .resetState, .disableAnimations, .bypassFirebase]
@@ -41,19 +44,17 @@ class BaseUITest: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = continueAfterFailureDefault
-        app = XCUIApplication()
         configureLaunch()
         launchApp()
     }
 
     override func tearDown() {
-        if let app, testRun?.failureCount ?? 0 > 0 {
+        if testRun?.failureCount ?? 0 > 0 {
             captureFailureArtifacts(on: app)
         }
         if terminateOnTearDown {
-            app?.terminate()
+            app.terminate()
         }
-        app = nil
         super.tearDown()
     }
 
@@ -66,7 +67,10 @@ class BaseUITest: XCTestCase {
     func relaunchApp(extraArguments: [UITestLaunchArgument] = []) {
         logger.step("Relaunch app") { _ in
             app.terminate()
-            extraArguments.forEach { app.launchArguments.append($0.rawValue) }
+            var args: [String] = launchArguments.map(\.rawValue)
+            args.append(contentsOf: extraArguments.map(\.rawValue))
+            args.append(contentsOf: ["-AppleLanguages", "(\(locale.prefix(2)))", "-AppleLocale", locale])
+            app.launchArguments = args
             app.launch()
         }
     }
@@ -74,8 +78,9 @@ class BaseUITest: XCTestCase {
     private func configureLaunch() {
         var args: [String] = launchArguments.map(\.rawValue)
         args.append(contentsOf: ["-AppleLanguages", "(\(locale.prefix(2)))", "-AppleLocale", locale])
-        app.launchArguments.append(contentsOf: args)
+        app.launchArguments = args
 
+        app.launchEnvironment = [:]
         for (key, value) in launchEnvironment {
             app.launchEnvironment[key.rawValue] = value
         }
