@@ -34,14 +34,14 @@ final class QuickAddFlowTests: MockSignedInUITest {
         quickAdd
             .typeName("Trail mix")
             .setKcal(300)
-            .tapKeyboardDone()
+            .dismissKeyboard()
 
         softAssertTrue(
-            quickAdd.addButtonIsEnabled,
-            message: "Header 'Add' must enable once name + kcal are filled per CLAUDE.md §7.2.3"
+            quickAdd.saveButtonIsEnabled,
+            message: "Header Save must enable once name + kcal are filled per CLAUDE.md §7.2.3"
         )
 
-        let caloriesAfter = quickAdd.tapAdd()
+        let caloriesAfter = quickAdd.tapSave()
 
         assertHittable(
             caloriesAfter.rootElement,
@@ -59,33 +59,6 @@ final class QuickAddFlowTests: MockSignedInUITest {
             newRow,
             timeout: Wait.longTimeout,
             message: "The Quick Add entry must appear immediately in the Breakfast diary section (optimistic UI) per CLAUDE.md §7.2.3"
-        )
-    }
-
-    func test_quickAdd_toolbarNavigation_walksFieldsForward() {
-        let calories = CaloriesTabScreen(app)
-        assertHittable(calories.rootElement, message: "Calories tab must be visible before logging per CLAUDE.md §7.2")
-
-        calories.tapAdd(to: .breakfast)
-
-        let sheet = AddFoodSheetScreen(app)
-        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout, message: "AddFoodSheet must be visible per CLAUDE.md §7.2")
-
-        let quickAdd = sheet.searchScreen().tapQuickChip()
-        assertHittable(quickAdd.rootElement, timeout: Wait.defaultTimeout, message: "Quick Add must be reachable per CLAUDE.md §7.2.3")
-
-        quickAdd
-            .setKcal(200)
-            .tapKeyboardNext()
-            .tapKeyboardNext()
-            .tapKeyboardNext()
-            .tapKeyboardNext()
-            .typeName("Granola bar")
-            .tapKeyboardDone()
-
-        softAssertTrue(
-            quickAdd.addButtonIsEnabled,
-            message: "Header 'Add' must enable after all required fields filled via toolbar navigation per CLAUDE.md §7.2.3"
         )
     }
 }

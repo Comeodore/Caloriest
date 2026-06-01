@@ -63,14 +63,14 @@ final class QuickAddSmokeTests: MockSignedInUITest {
             message: "numberPad keyboard is up while editing kcal"
         )
 
-        quickAdd.tapKeyboardDone()
+        quickAdd.dismissKeyboard()
         softAssertTrue(
             quickAdd.keyboardIsHidden,
-            message: "The toolbar Done checkmark dismisses the keyboard per CLAUDE.md §7.2.3 UIKit toolbar contract"
+            message: "The keyboard 'Done' accessory dismisses the keyboard per CLAUDE.md §7.2.3"
         )
     }
 
-    func test_quickAdd_addButton_disabled_when_kcal_zero_and_name_empty() {
+    func test_quickAdd_save_disabled_when_kcal_zero_and_name_empty() {
         let quickAdd = openQuickAdd()
         assertHittable(
             quickAdd.rootElement,
@@ -78,32 +78,8 @@ final class QuickAddSmokeTests: MockSignedInUITest {
             message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
         )
         softAssertTrue(
-            quickAdd.addButtonIsDisabled,
-            message: "Header 'Add' is disabled until canSave (kcal > 0 && name non-empty) per CLAUDE.md §7.2.3"
-        )
-    }
-
-    func test_quickAdd_addButton_enabled_after_filling_required_fields() {
-        let quickAdd = openQuickAdd()
-        assertHittable(
-            quickAdd.rootElement,
-            timeout: Wait.defaultTimeout,
-            message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
-        )
-
-        softAssertTrue(
-            quickAdd.addButtonIsDisabled,
-            message: "Header 'Add' starts disabled when kcal == 0 and name empty per CLAUDE.md §7.2.3"
-        )
-
-        quickAdd
-            .typeName("Greek Yogurt")
-            .setKcal(100)
-            .tapKeyboardDone()
-
-        softAssertTrue(
-            quickAdd.addButtonIsEnabled,
-            message: "Header 'Add' must enable once name non-empty and kcal > 0 per CLAUDE.md §7.2.3"
+            quickAdd.saveButtonIsDisabled,
+            message: "Header Save is disabled until canSave (kcal > 0 && name non-empty) per CLAUDE.md §7.2.3"
         )
     }
 }

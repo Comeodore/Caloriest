@@ -37,8 +37,6 @@ extension AccessibilityID {
             public static let carbsField = "addFoodSheet.quickAdd.carbs"
             public static let saveButton = "addFoodSheet.quickAdd.save"
             public static let keyboardDoneButton = "addFoodSheet.quickAdd.keyboardDone"
-            public static let keyboardPreviousButton = "addFoodSheet.quickAdd.keyboardPrevious"
-            public static let keyboardNextButton = "addFoodSheet.quickAdd.keyboardNext"
         }
 
         public enum Portion {
