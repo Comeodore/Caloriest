@@ -39,3 +39,10 @@ extension AccessibilityID.Calories {
         "\(AccessibilityID.MealSection.rowPrefix).\(meal.rawValue).\(index)"
     }
 }
+
+extension AccessibilityID.Calories.WeekNav {
+
+    public static func dayCell(column: Int) -> String {
+        "calories.weekNav.day.\(column)"
+    }
+}

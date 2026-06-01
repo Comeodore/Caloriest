@@ -16,6 +16,9 @@ struct CaloriesView: View {
     @State private var addTapCount: Int = 0
     @State private var dayViewModel = CaloriesDayViewModel()
     @State private var didInitialLoad: Bool = false
+    @State private var displayedDay: CalendarDay = .today()
+    @State private var displayedEntries: [DiaryEntry] = []
+    @State private var slideForward: Bool = true
 
     private var todayDay: CalendarDay {
         .today()
@@ -60,12 +63,11 @@ struct CaloriesView: View {
         .task(id: selectedDay) {
             await dayViewModel.start(uid: uid, day: selectedDay)
         }
-        .onChange(of: dayViewModel.phase) { _, newPhase in
-            guard !didInitialLoad, newPhase == .loaded else { return }
-            Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(selectedDay.iso, privacy: .public)")
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
-                didInitialLoad = true
-            }
+        .onChange(of: dayViewModel.phase) { _, _ in
+            reconcileDisplayedDay()
+        }
+        .onChange(of: dayViewModel.entries) { _, _ in
+            reconcileDisplayedDay()
         }
         .onAppear {
             Self.logger
@@ -78,21 +80,58 @@ struct CaloriesView: View {
 
     @ViewBuilder private var dayContent: some View {
         if didInitialLoad {
-            VStack(spacing: 0) {
-                HeroCardLoader(day: selectedDay, entries: dayViewModel.entries)
-                    .padding(.top, 4)
-                    .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
-                DiaryMealsView(
-                    uid: uid,
-                    day: selectedDay,
-                    entries: dayViewModel.entries,
-                    onAddToMeal: handleAddTap
-                )
-            }
-            .transition(.opacity)
+            pagedContent
         } else {
             CaloriesSkeleton()
                 .transition(.opacity)
+        }
+    }
+
+    private var pagedContent: some View {
+        ZStack(alignment: .top) {
+            CaloriesDayPage(
+                uid: uid,
+                day: displayedDay,
+                entries: displayedEntries,
+                onAddToMeal: handleAddTap
+            )
+            .id(displayedDay)
+            .transition(pageTransition)
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .clipped()
+    }
+
+    private var pageTransition: AnyTransition {
+        .asymmetric(
+            insertion: .move(edge: slideForward ? .trailing : .leading),
+            removal: .move(edge: slideForward ? .leading : .trailing)
+        )
+    }
+
+    private func reconcileDisplayedDay() {
+        guard dayViewModel.loadedDay == selectedDay else { return }
+        if !didInitialLoad {
+            displayedDay = selectedDay
+            displayedEntries = dayViewModel.entries
+            Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(selectedDay.iso, privacy: .public)")
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+                didInitialLoad = true
+            }
+            return
+        }
+        if displayedDay == selectedDay {
+            displayedEntries = dayViewModel.entries
+            return
+        }
+        slideForward = selectedDay > displayedDay
+        Self.logger
+            .info(
+                "[Diary] CaloriesView.pageSlide \(displayedDay.iso, privacy: .public) → \(selectedDay.iso, privacy: .public) forward=\(slideForward, privacy: .public)"
+            )
+        withAnimation(AppMotion.standard(duration: AppMotion.Duration.dayPageSlide)) {
+            displayedDay = selectedDay
+            displayedEntries = dayViewModel.entries
         }
     }
 
@@ -216,19 +255,11 @@ struct CaloriesView: View {
     private func handleDaySelect(_ day: CalendarDay) {
         Self.logger
             .info("[Diary] CaloriesView.daySelect day=\(day.iso, privacy: .public)")
+        selectedDay = day
+        weekAnchor = day
         if calendarOpen {
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
                 calendarOpen = false
-            } completion: {
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
-                    selectedDay = day
-                    weekAnchor = day
-                }
-            }
-        } else {
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
-                selectedDay = day
-                weekAnchor = day
             }
         }
     }
@@ -260,17 +291,10 @@ struct CaloriesView: View {
         withTransaction(snapTxn) {
             weekAnchor = target
         }
+        selectedDay = target
         if calendarOpen {
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
                 calendarOpen = false
-            } completion: {
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
-                    selectedDay = target
-                }
-            }
-        } else {
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
-                selectedDay = target
             }
         }
     }

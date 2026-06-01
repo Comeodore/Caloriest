@@ -7,12 +7,13 @@ final class CaloriesTabScreen: BaseScreen {
         AccessibilityID.Calories.view
     }
 
-    private lazy var heroCard = element(AccessibilityID.Calories.heroCard)
+    lazy var heroCard = element(AccessibilityID.Calories.heroCard)
     private lazy var titleRow = element(AccessibilityID.Calories.titleRow)
     private lazy var weekNav = element(AccessibilityID.Calories.weekNav)
     private lazy var undoToast = element(AccessibilityID.Calories.undoToast)
     private lazy var undoButton = button(AccessibilityID.Calories.undoButton)
     private lazy var currentDayCell = element(AccessibilityID.Calories.WeekNav.currentDayCell)
+    private lazy var jumpToTodayButton = app.buttons.element(matching: Predicate.labelEquals("Jump to today").nsPredicate)
 
     var heroIsDisplayed: Bool {
         wait.forHittable(heroCard)
@@ -43,6 +44,30 @@ final class CaloriesTabScreen: BaseScreen {
             _ = self.titleRow.tapWhenHittable()
         }
         return self
+    }
+
+    func dayCell(column: Int) -> XCUIElement {
+        element(AccessibilityID.Calories.WeekNav.dayCell(column: column))
+    }
+
+    @discardableResult
+    func tapDayCell(column: Int) -> Self {
+        logger.step("Tap week-nav day cell column \(column)") { _ in
+            _ = self.dayCell(column: column).tapWhenHittable()
+        }
+        return self
+    }
+
+    @discardableResult
+    func tapJumpToToday() -> Self {
+        logger.step("Tap 'Jump to today' pill") { _ in
+            _ = self.jumpToTodayButton.tapWhenHittable()
+        }
+        return self
+    }
+
+    var jumpToTodayIsDisplayed: Bool {
+        wait.forHittable(jumpToTodayButton, timeout: Wait.defaultTimeout)
     }
 
     var calendarIsExpanded: Bool {

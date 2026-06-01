@@ -21,6 +21,7 @@ enum AppMotion {
         static let ringDashoffset: Double = 0.54
         static let macroBarFill: Double = 0.54
         static let weekStripSlide: Double = 0.32
+        static let dayPageSlide: Double = 0.4
         static let disclosureGrid: Double = 0.36
         static let segmentedThumb: Double = 0.22
         static let onbSexSegThumb: Double = 0.28

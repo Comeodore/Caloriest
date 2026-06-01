@@ -116,15 +116,18 @@ struct WeekNav: View {
 
     private var dayRow: some View {
         HStack(spacing: 0) {
-            ForEach(weekDays, id: \.iso) { day in
-                dayChip(for: day)
+            ForEach(Array(weekDays.enumerated()), id: \.element.iso) { offset, day in
+                dayChip(for: day, column: offset + 1)
             }
         }
     }
 
-    private func dayChip(for day: CalendarDay) -> some View {
+    private func dayChip(for day: CalendarDay, column: Int) -> some View {
         let isSelected = day == selected
         let isToday = day == today
+        let accessibilityID = isToday
+            ? AccessibilityID.Calories.WeekNav.currentDayCell
+            : AccessibilityID.Calories.WeekNav.dayCell(column: column)
         return Button {
             Self.logger
                 .info("[Diary] WeekNav.dayChip tap day=\(day.iso, privacy: .public) isToday=\(isToday, privacy: .public)")
@@ -153,7 +156,7 @@ struct WeekNav: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(isToday ? AccessibilityID.Calories.WeekNav.currentDayCell : "")
+        .accessibilityIdentifier(accessibilityID)
     }
 
     private var stripTransition: AnyTransition {

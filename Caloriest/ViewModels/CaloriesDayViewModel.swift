@@ -16,6 +16,7 @@ final nonisolated class CaloriesDayViewModel {
 
     private(set) var entries: [DiaryEntry] = []
     private(set) var phase: Phase = .loading
+    private(set) var loadedDay: CalendarDay?
 
     private let observe: ObserveEntries
     private let safetyTimeout: Duration
@@ -36,6 +37,7 @@ final nonisolated class CaloriesDayViewModel {
                 .info("[Diary] CaloriesDayViewModel.uiTestStore day=\(day.iso, privacy: .public)")
             for await snapshot in UITestDiaryStore.shared.stream(day: day.iso) {
                 entries = snapshot
+                loadedDay = day
                 phase = .loaded
             }
             return
@@ -52,6 +54,7 @@ final nonisolated class CaloriesDayViewModel {
                 Self.logger
                     .notice("[Diary] CaloriesDayViewModel.safetyTimeout reveal empty day=\(day.iso, privacy: .public)")
                 entries = []
+                loadedDay = day
                 phase = .loaded
             }
         }
@@ -64,6 +67,7 @@ final nonisolated class CaloriesDayViewModel {
                 continue
             }
             entries = snapshot.entries
+            loadedDay = day
             if phase == .loading {
                 Self.logger
                     .info(

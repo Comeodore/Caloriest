@@ -17,8 +17,7 @@ struct DiaryMealsView: View {
                 MealSection(
                     meal: meal,
                     entries: displayedEntries(for: meal),
-                    uid: uid,
-                    day: day
+                    uid: uid
                 ) {
                     onAddToMeal(meal)
                 }

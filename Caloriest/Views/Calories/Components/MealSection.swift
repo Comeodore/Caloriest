@@ -10,7 +10,6 @@ struct MealSection: View {
     let meal: Meal
     let entries: [DiaryEntry]
     let uid: String
-    let day: CalendarDay
     let onAdd: () -> Void
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
@@ -48,14 +47,6 @@ struct MealSection: View {
         .sensoryFeedback(.impact(weight: .light), trigger: open)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Calories.mealSectionID(for: meal))
-        .onChange(of: day) { _, newDay in
-            guard hasItems else { return }
-            Self.logger
-                .info("[Diary] MealSection.collapseOnDayChange meal=\(meal.rawValue, privacy: .public) day=\(newDay.iso, privacy: .public)")
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-                open = false
-            }
-        }
         .onChange(of: visibleEntries.count) { _, newCount in
             Self.logger
                 .info("[Diary] MealSection.rowsChanged meal=\(meal.rawValue, privacy: .public) visible=\(newCount, privacy: .public)")
