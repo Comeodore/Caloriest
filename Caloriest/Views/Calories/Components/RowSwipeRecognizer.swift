@@ -37,6 +37,8 @@ struct RowSwipeRecognizer: UIViewRepresentable {
         var onChanged: (CGFloat) -> Void
         var onEnded: (CGFloat, CGFloat) -> Void
 
+        private weak var lockedScrollView: UIScrollView?
+
         init(onChanged: @escaping (CGFloat) -> Void, onEnded: @escaping (CGFloat, CGFloat) -> Void) {
             self.onChanged = onChanged
             self.onEnded = onEnded
@@ -46,14 +48,38 @@ struct RowSwipeRecognizer: UIViewRepresentable {
         func handlePan(_ recognizer: UIPanGestureRecognizer) {
             let translationX = recognizer.translation(in: recognizer.view).x
             switch recognizer.state {
+            case .began:
+                lockEnclosingScroll(from: recognizer.view)
+                onChanged(translationX)
             case .changed:
                 onChanged(translationX)
             case .ended, .cancelled, .failed:
+                unlockEnclosingScroll()
                 let velocityX = recognizer.velocity(in: recognizer.view).x
                 onEnded(translationX, velocityX)
             default:
                 break
             }
+        }
+
+        private func lockEnclosingScroll(from view: UIView?) {
+            var ancestor = view?.superview
+            while let current = ancestor {
+                if let scrollView = current as? UIScrollView {
+                    scrollView.isScrollEnabled = false
+                    lockedScrollView = scrollView
+                    Self.logger.info("[Diary] RowSwipe lockScroll")
+                    return
+                }
+                ancestor = current.superview
+            }
+        }
+
+        private func unlockEnclosingScroll() {
+            guard let scrollView = lockedScrollView else { return }
+            scrollView.isScrollEnabled = true
+            lockedScrollView = nil
+            Self.logger.info("[Diary] RowSwipe unlockScroll")
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -68,7 +94,11 @@ struct RowSwipeRecognizer: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
-            true
+            !isScrollViewPan(otherGestureRecognizer)
+        }
+
+        private func isScrollViewPan(_ recognizer: UIGestureRecognizer) -> Bool {
+            recognizer is UIPanGestureRecognizer && recognizer.view is UIScrollView
         }
     }
 }
