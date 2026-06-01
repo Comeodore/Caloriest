@@ -15,7 +15,7 @@ final class QuickAddScreen: BaseScreen {
     private lazy var fatField = element(AccessibilityID.AddFoodSheet.QuickAdd.fatField)
     private lazy var carbsField = element(AccessibilityID.AddFoodSheet.QuickAdd.carbsField)
     private lazy var saveButton = element(AccessibilityID.AddFoodSheet.QuickAdd.saveButton)
-    private lazy var keyboardDoneButton = element(AccessibilityID.AddFoodSheet.QuickAdd.keyboardDoneButton)
+    private lazy var macrosDisclosure = element(AccessibilityID.AddFoodSheet.QuickAdd.macrosDisclosure)
 
     var kcalFieldIsVisible: Bool {
         wait.forHittable(kcalField)
@@ -32,6 +32,34 @@ final class QuickAddScreen: BaseScreen {
     var saveButtonIsDisabled: Bool {
         guard saveButton.waitForExistence(timeout: Wait.defaultTimeout) else { return false }
         return !saveButton.isEnabled
+    }
+
+    var proteinFieldIsVisible: Bool {
+        wait.forHittable(proteinField, timeout: Wait.defaultTimeout)
+    }
+
+    var proteinFieldIsAbsent: Bool {
+        !proteinField.waitForExistence(timeout: Wait.shortTimeout)
+    }
+
+    var kcalValue: String {
+        kcalField.value as? String ?? ""
+    }
+
+    var proteinValue: String {
+        proteinField.value as? String ?? ""
+    }
+
+    var nameValue: String {
+        nameField.value as? String ?? ""
+    }
+
+    @discardableResult
+    func expandMacros() -> Self {
+        logger.step("Expand the collapsible Macros section") { _ in
+            _ = macrosDisclosure.tapWhenHittable()
+        }
+        return self
     }
 
     var keyboardIsVisible: Bool {
@@ -81,16 +109,6 @@ final class QuickAddScreen: BaseScreen {
     func tapDecrement() -> Self {
         logger.step("Tap Quick Add kcal decrement") { _ in
             _ = kcalDecrement.tapWhenHittable()
-        }
-        return self
-    }
-
-    @discardableResult
-    func dismissKeyboard() -> Self {
-        logger.step("Dismiss the keyboard via the accessory Done button") { _ in
-            if keyboardDoneButton.waitForExistence(timeout: Wait.shortTimeout) {
-                _ = keyboardDoneButton.tapWhenHittable(timeout: Wait.shortTimeout)
-            }
         }
         return self
     }

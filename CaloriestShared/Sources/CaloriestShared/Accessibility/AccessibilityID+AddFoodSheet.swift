@@ -32,11 +32,11 @@ extension AccessibilityID {
             public static let kcalField = "addFoodSheet.quickAdd.kcal"
             public static let kcalDecrement = "addFoodSheet.quickAdd.kcal.minus"
             public static let kcalIncrement = "addFoodSheet.quickAdd.kcal.plus"
+            public static let macrosDisclosure = "addFoodSheet.quickAdd.macrosDisclosure"
             public static let proteinField = "addFoodSheet.quickAdd.protein"
             public static let fatField = "addFoodSheet.quickAdd.fat"
             public static let carbsField = "addFoodSheet.quickAdd.carbs"
             public static let saveButton = "addFoodSheet.quickAdd.save"
-            public static let keyboardDoneButton = "addFoodSheet.quickAdd.keyboardDone"
         }
 
         public enum Portion {

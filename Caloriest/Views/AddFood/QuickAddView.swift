@@ -1,6 +1,7 @@
 import CaloriestShared
 import OSLog
 import SwiftUI
+import UIKit
 
 struct QuickAddView: View {
 
@@ -12,12 +13,12 @@ struct QuickAddView: View {
     let onClose: () -> Void
 
     @State private var vm: QuickAddViewModel
+    @State private var macrosExpanded = false
+    @State private var kcalText = ""
+    @State private var proteinText = ""
+    @State private var fatText = ""
+    @State private var carbsText = ""
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var focusedField: Field?
-
-    enum Field: Hashable {
-        case kcal, protein, fat, carbs, name
-    }
 
     init(meal: Meal, uid: String, route: Binding<[AddSheetRoute]>, onClose: @escaping () -> Void) {
         self.meal = meal
@@ -41,8 +42,11 @@ struct QuickAddView: View {
                 VStack(spacing: 0) {
                     calorieCard
                         .padding(.top, 8)
-                    sectionEyebrow("Macros · optional")
-                    macrosCard
+                    macrosDisclosureHeader
+                    if macrosExpanded {
+                        macrosCard
+                            .transition(.opacity)
+                    }
                     sectionEyebrow("Name")
                     nameCard
                 }
@@ -54,16 +58,6 @@ struct QuickAddView: View {
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") {
-                    Self.logger.info("[AddFood] QuickAddView.keyboardDone meal=\(meal.rawValue, privacy: .public)")
-                    focusedField = nil
-                }
-                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.keyboardDoneButton)
-            }
-        }
         .onAppear {
             Self.logger.info("[AddFood] QuickAddView.appear meal=\(meal.rawValue, privacy: .public)")
         }
@@ -86,16 +80,24 @@ struct QuickAddView: View {
                     ) {
                         vm.adjustKcal(by: -10)
                     }
-                    TextField("0", text: kcalBinding)
+                    TextField("0", text: $kcalText)
                         .font(AppFont.quickAddKcal)
                         .kerning(-1.6)
                         .foregroundStyle(AppColor.textPrimary)
                         .multilineTextAlignment(.center)
                         .keyboardType(.numberPad)
-                        .focused($focusedField, equals: .kcal)
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel("Calories")
                         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.kcalField)
+                        .onChange(of: kcalText) { _, newValue in
+                            let sanitized = Self.sanitize(newValue, maxDigits: Self.maxKcalDigits)
+                            if sanitized != newValue { kcalText = sanitized }
+                            vm.setKcal(Int(sanitized) ?? 0)
+                        }
+                        .onChange(of: vm.kcal) { _, newValue in
+                            let text = newValue == 0 ? "" : String(newValue)
+                            if kcalText != text { kcalText = text }
+                        }
                     stepperButton(
                         decrement: false,
                         identifier: AccessibilityID.AddFoodSheet.QuickAdd.kcalIncrement
@@ -120,25 +122,25 @@ struct QuickAddView: View {
                 macroRow(
                     tint: AppColor.accentProtein,
                     label: "Protein",
-                    binding: macroBinding(\.proteinG, set: vm.setProtein),
+                    text: $proteinText,
+                    commit: vm.setProtein,
                     identifier: AccessibilityID.AddFoodSheet.QuickAdd.proteinField,
-                    field: .protein,
                     showsSeparator: false
                 )
                 macroRow(
                     tint: AppColor.accentFat,
                     label: "Fat",
-                    binding: macroBinding(\.fatG, set: vm.setFat),
+                    text: $fatText,
+                    commit: vm.setFat,
                     identifier: AccessibilityID.AddFoodSheet.QuickAdd.fatField,
-                    field: .fat,
                     showsSeparator: true
                 )
                 macroRow(
                     tint: AppColor.accentCarbs,
                     label: "Carbs",
-                    binding: macroBinding(\.carbsG, set: vm.setCarbs),
+                    text: $carbsText,
+                    commit: vm.setCarbs,
                     identifier: AccessibilityID.AddFoodSheet.QuickAdd.carbsField,
-                    field: .carbs,
                     showsSeparator: true
                 )
             }
@@ -149,14 +151,8 @@ struct QuickAddView: View {
         CaloriesCardSurface(padding: 0) {
             HStack(spacing: 8) {
                 PencilIcon(size: 17, color: AppColor.textSecondary)
-                TextField("Required — e.g. Trail mix", text: $vm.name, axis: .vertical)
-                    .lineLimit(1...4)
-                    .font(AppFont.body)
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .focused($focusedField, equals: .name)
-                    .accessibilityLabel("Name")
-                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.nameField)
+                QuickAddNameField(text: $vm.name, placeholder: "Required — e.g. Trail mix")
+                    .frame(maxWidth: .infinity)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -165,12 +161,48 @@ struct QuickAddView: View {
 
     private var tapOutsideDismissLayer: some View {
         AppColor.bgBase
+            .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture {
-                if focusedField != nil {
-                    focusedField = nil
-                }
+                dismissKeyboard()
             }
+    }
+
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder),
+            to: nil,
+            from: nil,
+            for: nil
+        )
+    }
+
+    private var macrosDisclosureHeader: some View {
+        Button {
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                macrosExpanded.toggle()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text("Macros · optional")
+                    .font(AppFont.eyebrow)
+                    .kerning(0.6)
+                    .foregroundStyle(AppColor.textSecondary)
+                Spacer(minLength: 0)
+                ChevronDownIcon(size: 14, color: AppColor.textSecondary)
+                    .rotationEffect(.degrees(macrosExpanded ? 0 : -90))
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.chevronRotate), value: macrosExpanded)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Macros, optional")
+        .accessibilityHint(macrosExpanded ? "Collapse" : "Expand")
+        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.macrosDisclosure)
     }
 
     private func sectionEyebrow(_ text: String) -> some View {
@@ -208,9 +240,9 @@ struct QuickAddView: View {
     private func macroRow(
         tint: Color,
         label: String,
-        binding: Binding<String>,
+        text: Binding<String>,
+        commit: @escaping (Int) -> Void,
         identifier: String,
-        field: Field,
         showsSeparator: Bool
     ) -> some View {
         HStack(spacing: 12) {
@@ -222,12 +254,11 @@ struct QuickAddView: View {
                 .kerning(-0.24)
                 .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TextField("0", text: binding)
+            TextField("0", text: text)
                 .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
                 .multilineTextAlignment(.trailing)
                 .keyboardType(.numberPad)
-                .focused($focusedField, equals: field)
                 .frame(width: 64)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -237,6 +268,11 @@ struct QuickAddView: View {
                 )
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier)
+                .onChange(of: text.wrappedValue) { _, newValue in
+                    let sanitized = Self.sanitize(newValue, maxDigits: Self.maxMacroDigits)
+                    if sanitized != newValue { text.wrappedValue = sanitized }
+                    commit(Int(sanitized) ?? 0)
+                }
             Text("g")
                 .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
@@ -250,33 +286,16 @@ struct QuickAddView: View {
         }
     }
 
-    private var kcalBinding: Binding<String> {
-        Binding(
-            get: { vm.kcal == 0 ? "" : String(vm.kcal) },
-            set: { vm.setKcal(Self.parseInt($0)) }
-        )
-    }
+    private static let maxKcalDigits = 4
+    private static let maxMacroDigits = 3
 
-    private func macroBinding(
-        _ keyPath: KeyPath<QuickAddViewModel, Int>,
-        set: @escaping (Int) -> Void
-    ) -> Binding<String> {
-        Binding(
-            get: {
-                let value = vm[keyPath: keyPath]
-                return value == 0 ? "" : String(value)
-            },
-            set: { set(Self.parseInt($0)) }
-        )
-    }
-
-    private static func parseInt(_ raw: String) -> Int {
-        Int(raw.digitsOnly) ?? 0
+    private static func sanitize(_ raw: String, maxDigits: Int) -> String {
+        String(raw.digitsOnly.prefix(maxDigits))
     }
 
     private func handleBack() {
         Self.logger.info("[AddFood] QuickAddView.back meal=\(meal.rawValue, privacy: .public)")
-        focusedField = nil
+        dismissKeyboard()
         if route.isEmpty {
             dismiss()
         } else {
@@ -286,7 +305,7 @@ struct QuickAddView: View {
 
     private func handleCommit() {
         guard vm.canSave else { return }
-        focusedField = nil
+        dismissKeyboard()
         Self.logger.info("[AddFood] QuickAddView.commit tap meal=\(meal.rawValue, privacy: .public)")
         Task {
             let didCommit = await vm.commit(uid: uid)

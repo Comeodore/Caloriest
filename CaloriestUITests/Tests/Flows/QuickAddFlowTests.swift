@@ -34,7 +34,6 @@ final class QuickAddFlowTests: MockSignedInUITest {
         quickAdd
             .typeName("Trail mix")
             .setKcal(300)
-            .dismissKeyboard()
 
         softAssertTrue(
             quickAdd.saveButtonIsEnabled,
