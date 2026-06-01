@@ -130,6 +130,7 @@ struct CaloriesView: View {
                 "[Diary] CaloriesView.pageSlide \(displayedDay.iso, privacy: .public) → \(selectedDay.iso, privacy: .public) forward=\(slideForward, privacy: .public)"
             )
         withAnimation(AppMotion.standard(duration: AppMotion.Duration.dayPageSlide)) {
+            calendarOpen = false
             displayedDay = selectedDay
             displayedEntries = dayViewModel.entries
         }
@@ -255,13 +256,14 @@ struct CaloriesView: View {
     private func handleDaySelect(_ day: CalendarDay) {
         Self.logger
             .info("[Diary] CaloriesView.daySelect day=\(day.iso, privacy: .public)")
-        selectedDay = day
-        weekAnchor = day
-        if calendarOpen {
+        guard day != selectedDay else {
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
                 calendarOpen = false
             }
+            return
         }
+        selectedDay = day
+        weekAnchor = day
     }
 
     private func shiftWeek(by weeks: Int) {
@@ -292,11 +294,6 @@ struct CaloriesView: View {
             weekAnchor = target
         }
         selectedDay = target
-        if calendarOpen {
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-                calendarOpen = false
-            }
-        }
     }
 
     private func handleAddTap(_ meal: Meal) {

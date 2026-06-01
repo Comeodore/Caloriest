@@ -17,6 +17,7 @@ final nonisolated class CaloriesDayViewModel {
     private(set) var entries: [DiaryEntry] = []
     private(set) var phase: Phase = .loading
     private(set) var loadedDay: CalendarDay?
+    private var hasRevealedOnce: Bool = false
 
     private let observe: ObserveEntries
     private let safetyTimeout: Duration
@@ -56,14 +57,15 @@ final nonisolated class CaloriesDayViewModel {
                 entries = []
                 loadedDay = day
                 phase = .loaded
+                hasRevealedOnce = true
             }
         }
         defer { timeout.cancel() }
 
         for await snapshot in observe(uid, day) {
-            guard !snapshot.isFromCache || !snapshot.entries.isEmpty else {
+            guard hasRevealedOnce || !snapshot.isFromCache || !snapshot.entries.isEmpty else {
                 Self.logger
-                    .info("[Diary] CaloriesDayViewModel.ignoreEmptyCache day=\(day.iso, privacy: .public)")
+                    .info("[Diary] CaloriesDayViewModel.ignoreEmptyColdCache day=\(day.iso, privacy: .public)")
                 continue
             }
             entries = snapshot.entries
@@ -74,6 +76,7 @@ final nonisolated class CaloriesDayViewModel {
                         "[Diary] CaloriesDayViewModel.reveal day=\(day.iso, privacy: .public) cached=\(snapshot.isFromCache, privacy: .public) count=\(snapshot.entries.count, privacy: .public)"
                     )
                 phase = .loaded
+                hasRevealedOnce = true
                 timeout.cancel()
             }
         }
