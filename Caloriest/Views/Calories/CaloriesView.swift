@@ -206,7 +206,7 @@ struct CaloriesView: View {
 
     private var trailingPills: some View {
         HStack(spacing: 8) {
-            if selectedDay != todayDay {
+            if displayedDay != todayDay {
                 todayPill
             }
         }
@@ -233,7 +233,7 @@ struct CaloriesView: View {
     }
 
     private var titleText: String {
-        if selectedDay == todayDay {
+        if displayedDay == todayDay {
             return "Today"
         }
         let formatter = DateFormatter()
@@ -243,14 +243,14 @@ struct CaloriesView: View {
         formatter.dateFormat = "EEE, d MMMM"
         let cal = AppCalendar.shared
         let comps = DateComponents(
-            year: selectedDay.year,
-            month: selectedDay.month,
-            day: selectedDay.day
+            year: displayedDay.year,
+            month: displayedDay.month,
+            day: displayedDay.day
         )
         if let date = cal.date(from: comps) {
             return formatter.string(from: date)
         }
-        return selectedDay.iso
+        return displayedDay.iso
     }
 
     private func handleDaySelect(_ day: CalendarDay) {
