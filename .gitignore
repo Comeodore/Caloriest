@@ -33,6 +33,13 @@ firebase/tests/node_modules/
 # Snapshot test references (generated on first run)
 CaloriestTests/__Snapshots__/
 
+# fastlane
+fastlane/test_output/
+fastlane/report.xml
+fastlane/Preview.html
+.bundle/
+vendor/bundle/
+
 # OS / IDE
 .vscode/
 .idea/
