@@ -16,7 +16,7 @@ final class SearchFlowTests: MockSignedInUITest {
     }
 
     override var extraArguments: [UITestLaunchArgument] {
-        [.seedDiaryFixture, .mockOffSearchResults]
+        [.seedDiaryFixture, .mockFoodSearchResults]
     }
 
     func test_search_typingDoesNotFireQuery_perSchema7_2_1_searchOnlyOnTap() {
@@ -58,7 +58,7 @@ final class SearchFlowTests: MockSignedInUITest {
             "Results list must appear after tapping Search per CLAUDE.md §7.2.1 runSearch()"
         )
 
-        search.assertResultRowVisible("Mock OFF Apple")
+        search.assertResultRowVisible("Mock Apple")
     }
 
     func test_search_clearResetsTypedAndResults_perSchema7_2_1() {

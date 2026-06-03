@@ -120,6 +120,18 @@ final class SearchScreen: BaseScreen {
     }
 
     @discardableResult
+    func tapResultRow(_ name: String) -> PortionScreen {
+        logger.step("Tap search result row '\(name)' → portion picker") { _ in
+            _ = self.wait.forExists(self.resultsList, timeout: Wait.longTimeout)
+            let row = self.app.staticTexts.element(
+                matching: Predicate.labelContains(name).nsPredicate
+            )
+            _ = row.tapWhenHittable()
+        }
+        return PortionScreen()
+    }
+
+    @discardableResult
     func assertResultRowAbsent(_ name: String) -> Self {
         logger.step("Assert result row with name '\(name)' is absent") { _ in
             let row = self.app.staticTexts.element(

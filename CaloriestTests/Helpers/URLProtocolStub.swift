@@ -69,7 +69,6 @@ extension URLProtocolStub {
         config.protocolClasses = [URLProtocolStub.self]
         return Session(
             configuration: config,
-            interceptor: OFFInterceptor(),
             eventMonitors: monitors
         )
     }

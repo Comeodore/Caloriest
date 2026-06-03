@@ -16,7 +16,7 @@ final class ScanSmokeTests: MockSignedInUITest {
     }
 
     override var extraArguments: [UITestLaunchArgument] {
-        [.seedDiaryFixture, .mockOffSearchResults]
+        [.seedDiaryFixture, .mockFoodSearchResults]
     }
 
     func test_scanSubScreen_reachableFromSearchChip_perSchema7_2_2() {

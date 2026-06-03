@@ -16,7 +16,7 @@ final class AddFoodSheetSmokeTests: MockSignedInUITest {
     }
 
     override var extraArguments: [UITestLaunchArgument] {
-        [.seedDiaryFixture, .mockOffSearchResults]
+        [.seedDiaryFixture, .mockFoodSearchResults]
     }
 
     func test_addFoodSheet_presentsFromMealAdd_perSchema7_2() {

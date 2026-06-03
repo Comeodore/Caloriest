@@ -1,0 +1,348 @@
+import CaloriestShared
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class PortionViewModelTests: BaseTestCase {
+
+    private let fixedDate: Date = {
+        var comps = DateComponents()
+        comps.year = 2026
+        comps.month = 6
+        comps.day = 3
+        guard let date = Calendar(identifier: .gregorian).date(from: comps) else {
+            fatalError("PortionViewModelTests: fixedDate calendar arithmetic failed for 2026-06-03")
+        }
+        return date
+    }()
+
+    private func makeVM(
+        selected: SelectedFood = SelectedFood.makeMockOwnLibrary(),
+        meal: Meal = .breakfast,
+        diaryRepo: MockDiaryRepository = MockDiaryRepository(),
+        foodRepo: MockFoodRepository = MockFoodRepository(),
+        now: Date? = nil
+    ) -> PortionViewModel {
+        let date = now ?? fixedDate
+        let clock = date
+        return PortionViewModel(
+            selected: selected,
+            meal: meal,
+            diaryRepository: diaryRepo,
+            foodRepository: foodRepo
+        ) { clock }
+    }
+
+    func test_computedMacros_grams100_equalsExactlyPer100g_perSchema7_2_4() {
+        let per100g = CachedMacros(kcal: 362.0, p: 7.0, f: 2.0, c: 76.0)
+        let selected = SelectedFood.makeMockOwnLibrary(per100g: per100g, defaultServingG: 100)
+        let vm = makeVM(selected: selected)
+        vm.grams = 100
+        XCTAssertEqual(vm.computedMacros.kcal, 362.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: computedMacros = grams / 100 × per100g. " +
+                           "At grams=100, factor=1.0, kcal=362.0. Spec: 'kcal: selected.per100g.kcal * factor'")
+        XCTAssertEqual(vm.computedMacros.p, 7.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: at grams=100, p = 7.0 × 1.0 = 7.0")
+        XCTAssertEqual(vm.computedMacros.f, 2.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: at grams=100, f = 2.0 × 1.0 = 2.0")
+        XCTAssertEqual(vm.computedMacros.c, 76.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: at grams=100, c = 76.0 × 1.0 = 76.0")
+    }
+
+    func test_computedMacros_grams50_isHalfOfPer100g_perSchema7_2_4() {
+        let per100g = CachedMacros(kcal: 362.0, p: 7.0, f: 2.0, c: 76.0)
+        let selected = SelectedFood.makeMockOwnLibrary(per100g: per100g)
+        let vm = makeVM(selected: selected)
+        vm.grams = 50
+        XCTAssertEqual(vm.computedMacros.kcal, 181.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=50 → factor=0.5 → kcal=362.0 × 0.5 = 181.0")
+        XCTAssertEqual(vm.computedMacros.p, 3.5, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=50 → p = 7.0 × 0.5 = 3.5")
+        XCTAssertEqual(vm.computedMacros.f, 1.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=50 → f = 2.0 × 0.5 = 1.0")
+        XCTAssertEqual(vm.computedMacros.c, 38.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=50 → c = 76.0 × 0.5 = 38.0")
+    }
+
+    func test_computedMacros_grams200_isDoublePer100g_perSchema7_2_4() {
+        let per100g = CachedMacros(kcal: 100.0, p: 10.0, f: 5.0, c: 8.0)
+        let selected = SelectedFood.makeMockOwnLibrary(per100g: per100g)
+        let vm = makeVM(selected: selected)
+        vm.grams = 200
+        XCTAssertEqual(vm.computedMacros.kcal, 200.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=200 → factor=2.0 → kcal=100.0 × 2.0 = 200.0")
+        XCTAssertEqual(vm.computedMacros.p, 20.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=200 → p = 10.0 × 2.0 = 20.0")
+        XCTAssertEqual(vm.computedMacros.f, 10.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=200 → f = 5.0 × 2.0 = 10.0")
+        XCTAssertEqual(vm.computedMacros.c, 16.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=200 → c = 8.0 × 2.0 = 16.0")
+    }
+
+    func test_computedMacros_gramsArbitraryFraction_perSchema7_2_4() {
+        let per100g = CachedMacros(kcal: 547.0, p: 25.0, f: 33.0, c: 38.0)
+        let selected = SelectedFood.makeMockOwnLibrary(per100g: per100g)
+        let vm = makeVM(selected: selected)
+        vm.grams = 150
+        let factor = 150.0 / 100.0
+        XCTAssertEqual(vm.computedMacros.kcal, 547.0 * factor, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: grams=150 → factor=1.5 → kcal=547.0 × 1.5 = 820.5. " +
+                           "Hand-computed: 547 * 1.5 = 820.5")
+        XCTAssertEqual(vm.computedMacros.p, 25.0 * factor, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: p = 25.0 × 1.5 = 37.5")
+        XCTAssertEqual(vm.computedMacros.f, 33.0 * factor, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: f = 33.0 × 1.5 = 49.5")
+        XCTAssertEqual(vm.computedMacros.c, 38.0 * factor, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: c = 38.0 × 1.5 = 57.0")
+    }
+
+    func test_init_gramsPrefilledFromDefaultServingG_perSchema7_2_4() {
+        let selected = SelectedFood.makeMockOwnLibrary(defaultServingG: 80)
+        let vm = makeVM(selected: selected)
+        XCTAssertEqual(vm.grams, 80,
+                       "CLAUDE.md §7.2.4: 'grams stepper pre-filled with defaultServingG ?? 100'. " +
+                           "When defaultServingG=80, grams must initialise to 80.")
+    }
+
+    func test_init_gramsPrefilledTo100_whenDefaultServingGNil_perSchema7_2_4() {
+        let selected = SelectedFood.makeMockOwnLibrary(defaultServingG: nil)
+        let vm = makeVM(selected: selected)
+        XCTAssertEqual(vm.grams, 100,
+                       "CLAUDE.md §7.2.4: grams defaults to 100 when defaultServingG is nil. " +
+                           "Spec: 'grams = Int((selected.defaultServingG ?? 100).rounded())'")
+    }
+
+    func test_setGrams_clampsToMin1_perSchema7_2_4() {
+        let vm = makeVM()
+        vm.setGrams(0)
+        XCTAssertEqual(vm.grams, 1,
+                       "CLAUDE.md §7.2.4: 'Range 1–2000 g' — grams is clamped to minimum 1. " +
+                           "Spec source: 'static let minGrams = 1' in PortionViewModel.")
+    }
+
+    func test_setGrams_clampsToMax2000_perSchema7_2_4() {
+        let vm = makeVM()
+        vm.setGrams(2001)
+        XCTAssertEqual(vm.grams, 2000,
+                       "CLAUDE.md §7.2.4: 'Range 1–2000 g' — grams is clamped to maximum 2000. " +
+                           "Spec source: 'static let maxGrams = 2000' in PortionViewModel.")
+    }
+
+    func test_setGrams_above2000_setsSoftCapToast_perSchema7_2_4() {
+        let vm = makeVM()
+        vm.setGrams(2500)
+        XCTAssertTrue(vm.showsSoftCapToast,
+                      "CLAUDE.md §7.2.4: 'soft-cap toast above 2000' — setGrams with value > maxGrams must set showsSoftCapToast=true. " +
+                          "Spec source: 'if value > Self.maxGrams { showsSoftCapToast = true }'")
+    }
+
+    func test_setGrams_inRange_doesNotSetSoftCapToast() {
+        let vm = makeVM()
+        vm.setGrams(150)
+        XCTAssertFalse(vm.showsSoftCapToast,
+                       "CLAUDE.md §7.2.4: in-range setGrams must not set showsSoftCapToast")
+    }
+
+    func test_setGrams_exactly2000_doesNotSetSoftCapToast() {
+        let vm = makeVM()
+        vm.setGrams(2000)
+        XCTAssertFalse(vm.showsSoftCapToast,
+                       "CLAUDE.md §7.2.4: grams=2000 is the boundary — exactly maxGrams does not exceed the cap (> not >=)")
+        XCTAssertEqual(vm.grams, 2000,
+                       "CLAUDE.md §7.2.4: grams=2000 must not be clamped further")
+    }
+
+    func test_commit_ownLibrary_callsAddEntry_perSchema7_2_4() async {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary(foodId: "food-abc")
+        let vm = makeVM(selected: selected, meal: .lunch, diaryRepo: diaryRepo)
+        vm.grams = 150
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: commit(.ownLibrary) must return true on success")
+        XCTAssertEqual(diaryRepo.addEntryCallCount, 1,
+                       "CLAUDE.md §7.2.4: '.ownLibrary(foodId)' branch calls diaryRepository.addEntry exactly once")
+        XCTAssertEqual(diaryRepo.addEntryLastEntry?.meal, .lunch,
+                       "CLAUDE.md §7.2.4: the diary entry carries the meal injected at init")
+        XCTAssertEqual(diaryRepo.addEntryLastEntry?.grams ?? -1, 150.0, accuracy: 0.001,
+                       "CLAUDE.md §7.2.4: the diary entry carries the current grams value")
+        XCTAssertEqual(diaryRepo.addEntryLastUid, "uid-test",
+                       "CLAUDE.md §7.2.4: uid is forwarded to addEntry")
+    }
+
+    func test_commit_ownLibrary_savingFlipsToFalseAfterSuccess() async {
+        let diaryRepo = MockDiaryRepository()
+        let vm = makeVM(diaryRepo: diaryRepo)
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success)
+        XCTAssertFalse(vm.saving,
+                       "CLAUDE.md §7.2.4: saving must reset to false after a successful commit")
+    }
+
+    func test_commit_ownLibrary_dayFieldIsISO8601_perSchema6() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary()
+        let vm = makeVM(selected: selected, diaryRepo: diaryRepo)
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(entry.day, "2026-06-03",
+                       "CLAUDE.md §6: 'Day field — timezone-safe. Stored as ISO 8601 YYYY-MM-DD'. " +
+                           "The VM uses AppCalendar + now() clock for the day field. " +
+                           "Fixture date is 2026-06-03 as injected via the now closure.")
+    }
+
+    func test_commit_ownLibrary_foodIdHasFoodsPrefix_perSchema6() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary(foodId: "my-food-id")
+        let vm = makeVM(selected: selected, diaryRepo: diaryRepo)
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(entry.foodId, "foods/my-food-id",
+                       "CLAUDE.md §6 + §7.2.4: diary entry foodId carries relative reference 'foods/{foodId}'. " +
+                           "Spec source: PortionViewModel.commit code 'foodId: \"foods/\\(foodId)\"'")
+    }
+
+    func test_commit_ownLibrary_throwingDiaryRepo_setsSavingFalseAndCommitError() async {
+        let diaryRepo = MockDiaryRepository()
+        struct FakeError: Error, LocalizedError {
+            var errorDescription: String? {
+                "Fake diary error"
+            }
+        }
+        diaryRepo.addEntryHandler = { _, _ in throw FakeError() }
+        let vm = makeVM(diaryRepo: diaryRepo)
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertFalse(success,
+                       "CLAUDE.md §7.2.4: commit returns false when diaryRepository.addEntry throws")
+        XCTAssertFalse(vm.saving,
+                       "CLAUDE.md §7.2.4: saving resets to false even on error")
+        XCTAssertNotNil(vm.commitError,
+                        "CLAUDE.md §7.2.4: commitError is set on failure")
+    }
+
+    func test_commit_remote_withBarcode_existingInLibrary_callsAddEntryNotMaterialize_perSchema7_2_4() async {
+        let diaryRepo = MockDiaryRepository()
+        let foodRepo = MockFoodRepository()
+        var existingFood = Food.makeMock(name: "Cached Food", barcode: "4820000001234")
+        existingFood.id = "existing-food-id"
+        foodRepo.findByBarcodeHandler = { _, _ in existingFood }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "cached-food-slug",
+            barcode: "4820000001234",
+            name: "Cached Food"
+        )
+        let vm = makeVM(selected: selected, diaryRepo: diaryRepo, foodRepo: foodRepo)
+        vm.grams = 120
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4 commit .remote: barcode re-check finds the food in the library → addEntry path")
+        XCTAssertEqual(diaryRepo.addEntryCallCount, 1,
+                       "CLAUDE.md §7.2.4: .remote with existing barcode match calls addEntry (not materializeAndLog)")
+        XCTAssertEqual(foodRepo.materializeAndLogCallCount, 0,
+                       "CLAUDE.md §7.2.4: materializeAndLog is NOT called when the food is already in the library via the barcode re-check. " +
+                           "Spec source: 'if let existing = try await foodRepository.findByBarcode(barcode, uid:) { addEntry(…) return }'")
+        XCTAssertEqual(diaryRepo.addEntryLastEntry?.foodId, "foods/existing-food-id",
+                       "CLAUDE.md §7.2.4: the reused food doc id is used in the diary entry with 'foods/' prefix")
+    }
+
+    func test_commit_remote_withBarcode_noLibraryMatch_callsMaterializeAndLog_perSchema7_2_4() async {
+        let diaryRepo = MockDiaryRepository()
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "new-product-slug",
+            barcode: "9999999999999",
+            name: "New TK Product",
+            brand: "TK Brand",
+            per100g: CachedMacros(kcal: 421, p: 9, f: 5, c: 84)
+        )
+        let vm = makeVM(selected: selected, diaryRepo: diaryRepo, foodRepo: foodRepo)
+        vm.grams = 80
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: .remote with no library match → materializeAndLog path must succeed")
+        XCTAssertEqual(foodRepo.materializeAndLogCallCount, 1,
+                       "CLAUDE.md §7.2.4: materializeAndLog is called when the barcode is not in the library. " +
+                           "Spec source: 'commitRemote → foodRepository.materializeAndLog(food:diaryEntry:uid:)'")
+        XCTAssertEqual(diaryRepo.addEntryCallCount, 0,
+                       "CLAUDE.md §7.2.4: diaryRepository.addEntry is NOT called on the materialize path " +
+                           "(materializeAndLog handles both writes atomically via a single WriteBatch)")
+    }
+
+    func test_commit_remote_materializeAndLog_foodSourceIsTkProxy_perSchema7_2_4() async throws {
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(slug: "tk-slug", barcode: "1234567890123")
+        let vm = makeVM(selected: selected, foodRepo: foodRepo)
+        vm.grams = 100
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let materializedFood = try XCTUnwrap(foodRepo.materializeAndLogLastFood)
+        XCTAssertEqual(materializedFood.source, .tkProxy,
+                       "CLAUDE.md §6 + food-data-source.md: food materialised from the proxy carries source:.tkProxy. " +
+                           "Spec source: 'Food(source: .tkProxy)' in PortionViewModel.commitRemote.")
+    }
+
+    func test_commit_remote_withNilBarcode_skipsLibraryCheck_callsMaterializeAndLog_perSchema7_2_4() async {
+        let diaryRepo = MockDiaryRepository()
+        let foodRepo = MockFoodRepository()
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "search-only-slug",
+            barcode: nil,
+            name: "Search-Only Product"
+        )
+        let vm = makeVM(selected: selected, diaryRepo: diaryRepo, foodRepo: foodRepo)
+        vm.grams = 100
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: .remote with nil barcode must succeed via materializeAndLog")
+        XCTAssertEqual(foodRepo.findByBarcodeCallCount, 0,
+                       "CLAUDE.md §7.2.4: nil barcode skips the findByBarcode re-check entirely. " +
+                           "Spec source: 'if let barcode, let existing = try await foodRepository.findByBarcode(barcode, uid:)'")
+        XCTAssertEqual(foodRepo.materializeAndLogCallCount, 1,
+                       "CLAUDE.md §7.2.4: nil-barcode .remote path goes straight to materializeAndLog")
+    }
+
+    func test_commit_guardsSaving_preventsDoubleSubmit() async {
+        let diaryRepo = MockDiaryRepository()
+        diaryRepo.addEntryHandler = { _, _ in
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        let vm = makeVM(diaryRepo: diaryRepo)
+
+        let firstTask = Task { await vm.commit(uid: "uid-test") }
+        while !vm.saving {
+            await Task.yield()
+        }
+        let second = await vm.commit(uid: "uid-test")
+        let firstResult = await firstTask.value
+
+        XCTAssertTrue(firstResult,
+                      "CLAUDE.md §7.2.4: the first commit attempt must succeed")
+        XCTAssertFalse(second,
+                       "CLAUDE.md §7.2.4: 'guard !saving else { return false }' — a concurrent commit while saving returns false")
+        XCTAssertEqual(diaryRepo.addEntryCallCount, 1,
+                       "CLAUDE.md §7.2.4: double-submit guard must prevent addEntry from being called twice")
+    }
+}

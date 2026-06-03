@@ -139,35 +139,20 @@ extension SelectedFood {
         )
     }
 
-    static func makeMockOFF(
-        barcode: String = "1234567890123",
-        name: String = "Mock OFF Food",
-        brand: String? = "Mock OFF Brand",
+    static func makeMockRemote(
+        slug: String = "mock-slug",
+        barcode: String? = "1234567890123",
+        name: String = "Mock Remote Food",
+        brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
         defaultServingG: Double? = 150
     ) -> SelectedFood {
-        let offProduct = OFFProduct(
-            code: barcode,
-            productName: name,
-            productNameEn: name,
-            productNameLocalized: nil,
-            brands: brand,
-            nutriments: OFFNutriments(
-                energyKcal100g: per100g.kcal,
-                proteins100g: per100g.p,
-                fat100g: per100g.f,
-                carbohydrates100g: per100g.c
-            ),
-            servingSize: nil,
-            servingQuantity: defaultServingG,
-            imageSmallUrl: nil
-        )
-        return SelectedFood(
+        SelectedFood(
             name: name,
             brand: brand,
             per100g: per100g,
             defaultServingG: defaultServingG,
-            provenance: .openFoodFacts(barcode: barcode, payload: offProduct)
+            provenance: .remote(slug: slug, barcode: barcode)
         )
     }
 }

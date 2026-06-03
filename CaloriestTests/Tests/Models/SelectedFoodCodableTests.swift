@@ -1,6 +1,6 @@
-@testable import Caloriest
 import CaloriestShared
 import XCTest
+@testable import Caloriest
 
 @MainActor
 final class SelectedFoodCodableTests: BaseTestCase {
@@ -9,24 +9,38 @@ final class SelectedFoodCodableTests: BaseTestCase {
         let foodA = SelectedFood.makeMockOwnLibrary(foodId: "food-001")
         let foodB = SelectedFood.makeMockOwnLibrary(foodId: "food-002")
         XCTAssertNotEqual(foodA, foodB,
-            "CLAUDE.md §7.2: ownLibrary provenance must be distinguished by foodId — different IDs must not be equal")
+                          "CLAUDE.md §7.2: ownLibrary provenance must be distinguished by foodId — different IDs must not be equal")
         var seen = Set<SelectedFood>()
         seen.insert(foodA)
         seen.insert(foodB)
         XCTAssertEqual(seen.count, 2,
-            "SelectedFood with different foodIds must hash to distinct buckets")
+                       "SelectedFood with different foodIds must hash to distinct buckets")
     }
 
-    func test_selectedFood_provenance_openFoodFactsCase_distinguishedByBarcode() {
-        let foodX = SelectedFood.makeMockOFF(barcode: "1234567890123")
-        let foodY = SelectedFood.makeMockOFF(barcode: "9876543210987")
+    func test_selectedFood_provenance_remoteCase_distinguishedBySlug() {
+        let foodX = SelectedFood.makeMockRemote(slug: "slug-alpha", barcode: "1234567890123")
+        let foodY = SelectedFood.makeMockRemote(slug: "slug-beta", barcode: "9876543210987")
         XCTAssertNotEqual(foodX, foodY,
-            "CLAUDE.md §7.2: openFoodFacts provenance must be distinguished by barcode — different barcodes must not be equal")
+                          "CLAUDE.md §7.2: remote provenance must be distinguished by slug — different slugs must not be equal")
         var seen = Set<SelectedFood>()
         seen.insert(foodX)
         seen.insert(foodY)
         XCTAssertEqual(seen.count, 2,
-            "SelectedFood with different barcodes must hash to distinct buckets")
+                       "SelectedFood with different slugs must hash to distinct buckets")
+    }
+
+    func test_selectedFood_provenance_remote_barcodeNil_isAllowed_perSchema7_2() {
+        let food = SelectedFood.makeMockRemote(slug: "no-barcode-slug", barcode: nil)
+        if case let .remote(slug, barcode) = food.provenance {
+            XCTAssertEqual(slug, "no-barcode-slug",
+                           "CLAUDE.md §7.2: remote provenance slug must match the initialised value")
+            XCTAssertNil(barcode,
+                         "CLAUDE.md §7.2: SelectedFood.Provenance.remote(slug:barcode:) allows nil barcode — " +
+                             "a proxy search hit may have no barcode until the user taps a scanned item. " +
+                             "Spec source: 'enum Provenance { case remote(slug: String, barcode: String?) }' in SelectedFood.swift.")
+        } else {
+            XCTFail("Expected .remote provenance, got \(food.provenance)")
+        }
     }
 
     func test_selectedFood_equality_sameProvenanceAndFields_isEqual() {
@@ -45,22 +59,22 @@ final class SelectedFoodCodableTests: BaseTestCase {
             defaultServingG: 100
         )
         XCTAssertEqual(foodA, foodB,
-            "CLAUDE.md §7.2: two SelectedFood values with identical provenance and all fields must be equal")
+                       "CLAUDE.md §7.2: two SelectedFood values with identical provenance and all fields must be equal")
     }
 
     func test_selectedFood_provenanceKinds_areNotEqual_perSchema7_2() {
         let ownLibrary = SelectedFood.makeMockOwnLibrary(foodId: "shared-id")
-        let offFood = SelectedFood.makeMockOFF(barcode: "shared-id")
-        XCTAssertNotEqual(ownLibrary, offFood,
-            "CLAUDE.md §7.2: ownLibrary and openFoodFacts provenance cases are always distinct even if the id/barcode strings match")
+        let remote = SelectedFood.makeMockRemote(slug: "shared-id")
+        XCTAssertNotEqual(ownLibrary, remote,
+                          "CLAUDE.md §7.2: ownLibrary and remote provenance cases are always distinct even if the id/slug strings match")
     }
 
     func test_selectedFood_isNotCodable_perProductionDeclaration() {
         XCTAssertFalse(
             SelectedFood.self is any Encodable.Type,
-            "SelectedFood is nonisolated struct with Hashable only (not Codable). " +
-            "Provenance carries OFFProduct payload which is Codable, but SelectedFood itself does not conform. " +
-            "This test documents the production declaration and prevents silent Codable adoption without a spec update."
+            "CLAUDE.md §7.2: SelectedFood is nonisolated struct with Hashable only (not Codable). " +
+                "Provenance uses value-type cases with no payload requiring serialisation. " +
+                "This test documents the production declaration and prevents silent Codable adoption without a spec update."
         )
     }
 
@@ -70,6 +84,18 @@ final class SelectedFoodCodableTests: BaseTestCase {
         seen.insert(food)
         seen.insert(food)
         XCTAssertEqual(seen.count, 1,
-            "Identical SelectedFood inserted twice must yield a set of exactly 1 element")
+                       "Identical SelectedFood inserted twice must yield a set of exactly 1 element")
+    }
+
+    func test_selectedFood_provenance_remote_sameSlugSameBarcode_hashesEqual() {
+        let foodA = SelectedFood.makeMockRemote(slug: "duplicate-slug", barcode: "0000000000000")
+        let foodB = SelectedFood.makeMockRemote(slug: "duplicate-slug", barcode: "0000000000000")
+        XCTAssertEqual(foodA, foodB,
+                       "CLAUDE.md §7.2: two .remote SelectedFood values with the same slug and barcode must be equal")
+        var seen = Set<SelectedFood>()
+        seen.insert(foodA)
+        seen.insert(foodB)
+        XCTAssertEqual(seen.count, 1,
+                       "Identical .remote SelectedFood values must deduplicate in a Set")
     }
 }
