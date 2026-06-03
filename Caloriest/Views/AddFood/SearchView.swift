@@ -78,9 +78,13 @@ private struct SearchViewBody: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
 
-                    AddFoodSegmented(options: SearchTab.allCases, selection: tabBinding)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 12)
+                    GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+                        AddFoodSegmented(options: SearchTab.allCases, selection: tabBinding)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
 
                     contentSection
                         .padding(.horizontal, 16)
@@ -113,14 +117,14 @@ private struct SearchViewBody: View {
     private var searchRow: some View {
         HStack(spacing: 6) {
             MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
-            TextField("Search foods", text: $vm.typed)
+            TextField("Search products", text: $vm.typed)
                 .font(AppFont.body)
                 .kerning(-0.43)
                 .foregroundStyle(AppColor.textPrimary)
                 .submitLabel(.search)
                 .focused($searchFocused)
                 .onSubmit { handleSearchSubmit() }
-                .accessibilityLabel("Search foods")
+                .accessibilityLabel("Search products")
                 .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.field)
             if !vm.typed.isEmpty {
                 Button {
@@ -166,8 +170,15 @@ private struct SearchViewBody: View {
         }
     }
 
-    @ViewBuilder
     private var contentSection: some View {
+        tabContent
+            .id(vm.tab)
+            .transition(.opacity)
+            .animation(AppMotion.ease(duration: 0.2), value: vm.tab)
+    }
+
+    @ViewBuilder
+    private var tabContent: some View {
         switch vm.tab {
         case .library: libraryTab
         case .recent: recentTab
@@ -208,7 +219,7 @@ private struct SearchViewBody: View {
             ContentUnavailableView(
                 "No foods yet",
                 systemImage: "book.closed",
-                description: Text("Search for a food or use Quick Add.")
+                description: Text("Search products or use Quick Add.")
             )
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
