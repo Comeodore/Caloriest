@@ -51,7 +51,7 @@ final class SearchFlowTests: MockSignedInUITest {
 
         search
             .enterQuery("apple")
-            .tapSubmit()
+            .submitViaKeyboard()
 
         XCTAssertTrue(
             search.resultsListIsVisible,
@@ -74,7 +74,7 @@ final class SearchFlowTests: MockSignedInUITest {
 
         search
             .enterQuery("apple")
-            .tapSubmit()
+            .submitViaKeyboard()
 
         XCTAssertTrue(
             search.resultsListIsVisible,
@@ -102,7 +102,7 @@ final class SearchFlowTests: MockSignedInUITest {
 
         search
             .enterQuery("apple")
-            .tapSubmit()
+            .submitViaKeyboard()
 
         XCTAssertTrue(
             search.resultsListIsVisible,

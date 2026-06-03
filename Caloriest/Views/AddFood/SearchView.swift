@@ -132,23 +132,6 @@ private struct SearchViewBody: View {
                 .accessibilityLabel("Clear search text")
                 .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.clearButton)
             }
-            Button {
-                handleSearchSubmit()
-            } label: {
-                Text(vm.searchLoading ? "…" : "Search")
-                    .font(.system(size: 13, weight: .semibold, design: .default))
-                    .foregroundStyle(searchButtonForeground)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(searchButtonBackground)
-                    )
-            }
-            .buttonStyle(.plain)
-            .disabled(!canSearch)
-            .accessibilityLabel("Run search")
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.submitButton)
         }
         .padding(.horizontal, 10)
         .frame(height: 40)
@@ -156,14 +139,6 @@ private struct SearchViewBody: View {
             RoundedRectangle(cornerRadius: Radius.searchRow, style: .continuous)
                 .fill(AppColor.bgTint)
         )
-    }
-
-    private var searchButtonForeground: Color {
-        canSearch ? AppColor.textOnAccent : AppColor.textSecondary
-    }
-
-    private var searchButtonBackground: Color {
-        canSearch ? AppColor.accentSystem : AppColor.bgTintStrong
     }
 
     private var canSearch: Bool {
@@ -200,26 +175,35 @@ private struct SearchViewBody: View {
         }
     }
 
-    @ViewBuilder
     private var libraryTab: some View {
+        libraryTabContent
+            .animation(AppMotion.ease(duration: 0.2), value: spinnerVisible)
+            .animation(AppMotion.ease(duration: 0.2), value: vm.remoteResults)
+    }
+
+    @ViewBuilder
+    private var libraryTabContent: some View {
         if spinnerVisible {
-            cardContainer {
-                SearchingPlaceholder()
-            }
+            searchSpinner
+                .transition(.opacity)
         } else if vm.searched, noMatchMessageVisible {
             noMatchState
+                .transition(.opacity)
         } else if vm.searched, !vm.remoteResults.isEmpty {
             cardContainer {
                 remoteResultsList
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.resultsList)
+            .transition(.opacity)
         } else if vm.searched, vm.searchError != nil {
             errorBanner
+                .transition(.opacity)
         } else if vm.searched, vm.remoteResults.isEmpty, vm.searchError == nil, !vm.searchLoading {
             ContentUnavailableView.search(text: vm.committedQuery)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
+                .transition(.opacity)
         } else if libraryFoods.isEmpty {
             ContentUnavailableView(
                 "No foods yet",
@@ -234,6 +218,14 @@ private struct SearchViewBody: View {
                 libraryList
             }
         }
+    }
+
+    private var searchSpinner: some View {
+        ProgressView()
+            .progressViewStyle(.circular)
+            .tint(AppColor.textSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 48)
     }
 
     @ViewBuilder

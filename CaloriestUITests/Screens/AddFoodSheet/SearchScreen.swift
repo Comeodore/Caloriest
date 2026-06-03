@@ -8,7 +8,6 @@ final class SearchScreen: BaseScreen {
     }
 
     private lazy var searchField = element(AccessibilityID.AddFoodSheet.Search.field)
-    private lazy var submitButton = element(AccessibilityID.AddFoodSheet.Search.submitButton)
     private lazy var clearButton = element(AccessibilityID.AddFoodSheet.Search.clearButton)
     private lazy var resultsList = element(AccessibilityID.AddFoodSheet.Search.resultsList)
     private lazy var libraryTab = element(AccessibilityID.AddFoodSheet.Search.tabLibrary)
@@ -23,10 +22,6 @@ final class SearchScreen: BaseScreen {
 
     var fieldIsVisible: Bool {
         wait.forHittable(searchField)
-    }
-
-    var submitButtonIsHittable: Bool {
-        wait.forHittable(submitButton)
     }
 
     var clearButtonIsVisible: Bool {
@@ -63,9 +58,9 @@ final class SearchScreen: BaseScreen {
     }
 
     @discardableResult
-    func tapSubmit() -> Self {
-        logger.step("Tap Search submit button") { _ in
-            _ = submitButton.tapWhenHittable()
+    func submitViaKeyboard() -> Self {
+        logger.step("Submit search via keyboard Return key") { _ in
+            searchField.typeText("\n")
         }
         return self
     }

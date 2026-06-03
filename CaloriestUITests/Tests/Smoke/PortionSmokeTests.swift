@@ -43,7 +43,7 @@ final class PortionSmokeTests: MockSignedInUITest {
 
         search
             .enterQuery("apple")
-            .tapSubmit()
+            .submitViaKeyboard()
 
         assertExists(
             search.element(AccessibilityID.AddFoodSheet.Search.resultsList),

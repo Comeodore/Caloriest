@@ -44,7 +44,7 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
 
         search
             .enterQuery("apple")
-            .tapSubmit()
+            .submitViaKeyboard()
 
         assertExists(
             search.element(AccessibilityID.AddFoodSheet.Search.resultsList),
@@ -118,7 +118,7 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
 
         search
             .enterQuery("banana")
-            .tapSubmit()
+            .submitViaKeyboard()
 
         assertExists(
             search.element(AccessibilityID.AddFoodSheet.Search.resultsList),

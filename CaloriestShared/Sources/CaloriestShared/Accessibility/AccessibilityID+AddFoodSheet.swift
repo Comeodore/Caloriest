@@ -6,7 +6,6 @@ extension AccessibilityID {
 
         public enum Search {
             public static let field = "addFoodSheet.search.field"
-            public static let submitButton = "addFoodSheet.search.submit"
             public static let clearButton = "addFoodSheet.search.clear"
             public static let tabLibrary = "addFoodSheet.search.tab.library"
             public static let tabRecent = "addFoodSheet.search.tab.recent"
