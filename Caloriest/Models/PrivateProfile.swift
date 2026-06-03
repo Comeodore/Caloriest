@@ -10,7 +10,6 @@ struct PrivateProfile: Codable, Equatable {
     var heightCm: Double
     var activity: ActivityLevel
     var goal: Goal
-    var pacePerWeekKg: Double?
     var targetKg: Double?
     var deficitPct: Double?
     var macroSplit: MacroSplit
@@ -28,19 +27,14 @@ extension PrivateProfile {
 
         let targetKg: Double? = (goal == .maintain) ? nil : draft.targetKg
 
-        let pacePerWeekKg: Double?
-        let deficitPct: Double?
-        switch goal {
+        let deficitPct: Double? = switch goal {
         case .maintain:
-            pacePerWeekKg = nil
-            deficitPct = nil
+            nil
         case .lose, .gain:
             if let tdee = draft.tdee, tdee > 0 {
-                pacePerWeekKg = PaceKcal.pacePerWeekKg(fraction: draft.paceFraction, tdee: tdee)
-                deficitPct = goal == .lose ? -draft.paceFraction : draft.paceFraction
+                goal == .lose ? -draft.paceFraction : draft.paceFraction
             } else {
-                pacePerWeekKg = nil
-                deficitPct = nil
+                nil
             }
         }
 
@@ -51,7 +45,6 @@ extension PrivateProfile {
             heightCm: heightCm,
             activity: activity,
             goal: goal,
-            pacePerWeekKg: pacePerWeekKg,
             targetKg: targetKg,
             deficitPct: deficitPct,
             macroSplit: draft.macroSplit,

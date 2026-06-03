@@ -6,46 +6,38 @@ import XCTest
 @MainActor
 final class PrivateProfileCodableTests: FirestoreTestCase {
 
-    func test_privateProfile_roundTrip_maintainGoal_paceAndTargetAreNil_perSchema5_3() throws {
+    func test_privateProfile_roundTrip_maintainGoal_targetAndDeficitAreNil_perSchema6() throws {
         let decoded = try firestoreRoundTrip(PrivateProfile.makeMockMaintain())
         XCTAssertEqual(decoded.goal, .maintain,
             "CLAUDE.md §6: goal must survive round-trip")
-        XCTAssertNil(decoded.pacePerWeekKg,
-            "CLAUDE.md §5.3 / §6: pacePerWeekKg is nil for maintain goal")
         XCTAssertNil(decoded.targetKg,
             "CLAUDE.md §6: targetKg is nil for maintain goal")
         XCTAssertNil(decoded.deficitPct,
             "CLAUDE.md §6: deficitPct is nil for maintain goal")
     }
 
-    func test_privateProfile_roundTrip_loseGoal_paceAndTargetAndDeficitArePresent() throws {
+    func test_privateProfile_roundTrip_loseGoal_targetAndDeficitArePresent() throws {
         let original = PrivateProfile.makeMock(
             goal: .lose,
-            pacePerWeekKg: 0.42,
             targetKg: 70.0,
             deficitPct: -0.15
         )
         let decoded = try firestoreRoundTrip(original)
         XCTAssertEqual(decoded.goal, .lose)
-        XCTAssertNotNil(decoded.pacePerWeekKg,
-            "CLAUDE.md §6: pacePerWeekKg must be present for lose goal")
         XCTAssertNotNil(decoded.targetKg,
             "CLAUDE.md §6: targetKg must be present for lose goal")
         XCTAssertNotNil(decoded.deficitPct,
             "CLAUDE.md §6: deficitPct must be present for lose goal")
     }
 
-    func test_privateProfile_roundTrip_gainGoal_paceAndTargetAndDeficitArePresent() throws {
+    func test_privateProfile_roundTrip_gainGoal_targetAndDeficitArePresent() throws {
         let original = PrivateProfile.makeMock(
             goal: .gain,
-            pacePerWeekKg: 0.21,
             targetKg: 85.0,
             deficitPct: 0.10
         )
         let decoded = try firestoreRoundTrip(original)
         XCTAssertEqual(decoded.goal, .gain)
-        XCTAssertNotNil(decoded.pacePerWeekKg,
-            "CLAUDE.md §6: pacePerWeekKg must be present for gain goal")
         XCTAssertNotNil(decoded.targetKg,
             "CLAUDE.md §6: targetKg must be present for gain goal")
         XCTAssertNotNil(decoded.deficitPct,
@@ -55,7 +47,6 @@ final class PrivateProfileCodableTests: FirestoreTestCase {
     func test_privateProfile_deficitPct_negativeForLose_perSchema6() throws {
         let original = PrivateProfile.makeMock(
             goal: .lose,
-            pacePerWeekKg: 0.42,
             targetKg: 70.0,
             deficitPct: -0.15
         )
@@ -70,7 +61,6 @@ final class PrivateProfileCodableTests: FirestoreTestCase {
     func test_privateProfile_deficitPct_positiveForGain_perSchema6() throws {
         let original = PrivateProfile.makeMock(
             goal: .gain,
-            pacePerWeekKg: 0.21,
             targetKg: 85.0,
             deficitPct: 0.10
         )
@@ -112,5 +102,31 @@ final class PrivateProfileCodableTests: FirestoreTestCase {
             "CLAUDE.md §6: sex field must survive Firestore encode/decode round-trip")
         XCTAssertEqual(decoded.activity, .veryActive,
             "CLAUDE.md §6: activity field must survive Firestore encode/decode round-trip")
+    }
+
+    func test_privateProfile_decodesLegacyDocWithPacePerWeekKey_ignoresIt_perSchema6() throws {
+        let legacyDict: [String: Any] = [
+            "sex": "male",
+            "dateOfBirth": Timestamp(date: Date(timeIntervalSince1970: 0)),
+            "heightCm": 180.0,
+            "activity": "moderate",
+            "goal": "lose",
+            "targetKg": 75.0,
+            "deficitPct": -0.15,
+            "pacePerWeekKg": 0.42,
+            "macroSplit": ["p": 0.30, "f": 0.30, "c": 0.40],
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(legacyDict, as: PrivateProfile.self)
+        XCTAssertEqual(decoded.goal, .lose,
+            "CLAUDE.md §6: schema change — pacePerWeekKg is no longer stored; decode of legacy doc with the old key must not throw")
+        let deficitPct = try XCTUnwrap(decoded.deficitPct,
+            "CLAUDE.md §6: deficitPct is the sole persisted pace field; legacy doc value -0.15 must decode intact even when pacePerWeekKg key is present")
+        XCTAssertEqual(deficitPct, -0.15, accuracy: 0.001,
+            "CLAUDE.md §6: deficitPct == -0.15 must survive legacy-doc decode")
+        let targetKg = try XCTUnwrap(decoded.targetKg,
+            "CLAUDE.md §6: targetKg must decode intact from legacy doc")
+        XCTAssertEqual(targetKg, 75.0, accuracy: 0.001,
+            "CLAUDE.md §6: targetKg == 75.0 must survive legacy-doc decode")
     }
 }

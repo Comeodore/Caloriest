@@ -28,7 +28,6 @@ extension PrivateProfile {
         heightCm: Double = 175,
         activity: ActivityLevel = .moderate,
         goal: Goal = .lose,
-        pacePerWeekKg: Double? = 0.21,
         targetKg: Double? = 75.0,
         deficitPct: Double? = -0.15,
         macroSplit: MacroSplit = .default
@@ -40,7 +39,6 @@ extension PrivateProfile {
             heightCm: heightCm,
             activity: activity,
             goal: goal,
-            pacePerWeekKg: pacePerWeekKg,
             targetKg: targetKg,
             deficitPct: deficitPct,
             macroSplit: macroSplit,
@@ -61,7 +59,6 @@ extension PrivateProfile {
             heightCm: heightCm,
             activity: activity,
             goal: .maintain,
-            pacePerWeekKg: nil,
             targetKg: nil,
             deficitPct: nil,
             macroSplit: .default,
