@@ -53,68 +53,74 @@ enum UITestEnvironment {
         argument(.mockUsernameAvailable)
     }
 
-    static var shouldMockOffSearchResults: Bool {
-        argument(.mockOffSearchResults)
+    static var shouldMockFoodSearchResults: Bool {
+        argument(.mockFoodSearchResults)
     }
 
-    static var offSearchFixture: OFFSearchResponse {
-        let products: [OFFProduct] = [
-            OFFProduct(
-                code: "fixture-off-0",
-                productName: "Mock OFF Apple",
-                productNameEn: "Mock OFF Apple",
-                productNameLocalized: nil,
-                brands: "MockBrand",
-                nutriments: OFFNutriments(
-                    energyKcal100g: 52,
-                    proteins100g: 0.3,
-                    fat100g: 0.2,
-                    carbohydrates100g: 14
-                ),
-                servingSize: nil,
-                servingQuantity: 100,
-                imageSmallUrl: nil
+    static var foodSearchHitFixture: [FoodSearchHit] {
+        [
+            FoodSearchHit(
+                id: "fixture-food-0",
+                slug: "mock-apple",
+                name: "Mock Apple",
+                brand: "MockBrand",
+                kcal100: 52,
+                unit: "g",
+                isLiquid: false,
+                hasImage: false
             ),
-            OFFProduct(
-                code: "fixture-off-1",
-                productName: "Mock OFF Banana",
-                productNameEn: "Mock OFF Banana",
-                productNameLocalized: nil,
-                brands: "MockBrand",
-                nutriments: OFFNutriments(
-                    energyKcal100g: 89,
-                    proteins100g: 1.1,
-                    fat100g: 0.3,
-                    carbohydrates100g: 23
-                ),
-                servingSize: nil,
-                servingQuantity: 100,
-                imageSmallUrl: nil
+            FoodSearchHit(
+                id: "fixture-food-1",
+                slug: "mock-banana",
+                name: "Mock Banana",
+                brand: "MockBrand",
+                kcal100: 89,
+                unit: "g",
+                isLiquid: false,
+                hasImage: false
             ),
-            OFFProduct(
-                code: "fixture-off-2",
-                productName: "Mock OFF Chocolate Bar",
-                productNameEn: "Mock OFF Chocolate Bar",
-                productNameLocalized: nil,
-                brands: "MockBrand",
-                nutriments: OFFNutriments(
-                    energyKcal100g: 546,
-                    proteins100g: 5,
-                    fat100g: 31,
-                    carbohydrates100g: 60
-                ),
-                servingSize: nil,
-                servingQuantity: 40,
-                imageSmallUrl: nil
+            FoodSearchHit(
+                id: "fixture-food-2",
+                slug: "mock-chocolate-bar",
+                name: "Mock Chocolate Bar",
+                brand: "MockBrand",
+                kcal100: 546,
+                unit: "g",
+                isLiquid: false,
+                hasImage: false
             )
         ]
-        return OFFSearchResponse(
-            count: products.count,
-            page: 1,
-            pageSize: 20,
-            pageCount: 1,
-            products: products,
-            skip: 0
+    }
+
+    static func foodProductFixture(slug: String, name: String?, brand: String?) -> FoodProduct {
+        let hit = foodSearchHitFixture.first { $0.slug == slug }
+        return FoodProduct(
+            found: true,
+            cached: true,
+            source: "tk",
+            barcode: nil,
+            slug: slug,
+            name: name ?? hit?.name ?? "Mock Food",
+            brand: brand ?? hit?.brand,
+            per100g: ProxyMacros(
+                kcal: hit?.kcal100 ?? 100,
+                protein: 1,
+                fat: 1,
+                carbs: 20
+            )
+        )
+    }
+
+    static func foodProductFixture(barcode: String) -> FoodProduct {
+        FoodProduct(
+            found: true,
+            cached: true,
+            source: "tk",
+            barcode: barcode,
+            slug: "mock-scanned-product",
+            name: "Mock Scanned Product",
+            brand: "MockBrand",
+            per100g: ProxyMacros(kcal: 250, protein: 8, fat: 12, carbs: 28)
         )
     }
 

@@ -4,7 +4,7 @@ nonisolated struct SelectedFood: Hashable {
 
     enum Provenance: Hashable {
         case ownLibrary(foodId: String)
-        case openFoodFacts(barcode: String, payload: OFFProduct)
+        case remote(slug: String, barcode: String?)
     }
 
     var name: String

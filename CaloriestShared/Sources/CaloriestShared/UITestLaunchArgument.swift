@@ -11,7 +11,7 @@ public enum UITestLaunchArgument: String, CaseIterable, Sendable {
     case seedDiaryFixture = "--seed-diary-fixture"
     case seedDiaryFixtureLarge = "--seed-diary-fixture-large"
     case mockUsernameAvailable = "--mock-username-available"
-    case mockOffSearchResults = "--mock-off-search-results"
+    case mockFoodSearchResults = "--mock-food-search-results"
 }
 
 public enum UITestLaunchEnvironment: String, CaseIterable, Sendable {

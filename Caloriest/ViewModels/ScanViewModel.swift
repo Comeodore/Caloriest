@@ -22,15 +22,15 @@ final nonisolated class ScanViewModel {
     var stage: Stage = .checkingPermission
 
     private let foodRepository: FoodRepositoryProtocol
-    private let client: OpenFoodFactsClientProtocol
+    private let client: FoodSearchClientProtocol
     private let uid: String
     private var lastHandled: String?
     private(set) var lookupTask: Task<Void, Never>?
 
     init(
         uid: String,
-        foodRepository: FoodRepositoryProtocol = FoodRepository(),
-        client: OpenFoodFactsClientProtocol = OpenFoodFactsClient()
+        foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository(),
+        client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
     ) {
         self.uid = uid
         self.foodRepository = foodRepository
@@ -151,32 +151,39 @@ final nonisolated class ScanViewModel {
         }
 
         do {
-            let response = try await client.product(barcode: barcode)
+            let product = try await client.barcode(barcode)
             try Task.checkCancellation()
-            guard response.status == 1, let product = response.product else {
+            guard let product, product.found else {
                 transition(to: .notFound(barcode: barcode))
                 return
             }
-            guard let selected = OFFProduct.toSelectedFood(barcode: barcode, product: product) else {
-                Self.logger.warning("[Scan] OFF hit rejected (no kcal data) barcode=\(barcode, privacy: .public)")
-                transition(to: .error(message: OFFError.noKcalData.errorDescription ?? "No kcal data"))
-                return
-            }
+            let selected = Self.makeSelectedFood(barcode: barcode, product: product)
             transition(to: .detected(selected))
         } catch is CancellationError {
             return
-        } catch let off as OFFError {
-            switch off {
-            case let .notFound(barcode):
-                transition(to: .notFound(barcode: barcode))
-            default:
-                Self.logger.warning("[Scan] OFF lookup OFFError: \(String(describing: off), privacy: .public)")
-                transition(to: .error(message: off.errorDescription ?? "Couldn't reach Open Food Facts"))
-            }
+        } catch let food as FoodSearchError {
+            Self.logger.warning("[Scan] barcode lookup FoodSearchError: \(String(describing: food), privacy: .public)")
+            transition(to: .error(message: food.errorDescription ?? "Couldn't reach the food service"))
         } catch {
-            Self.logger.error("[Scan] OFF lookup transport error: \(error.localizedDescription, privacy: .public)")
+            Self.logger.error("[Scan] barcode lookup error: \(error.localizedDescription, privacy: .public)")
             transition(to: .error(message: error.localizedDescription))
         }
+    }
+
+    nonisolated static func makeSelectedFood(barcode: String, product: FoodProduct) -> SelectedFood {
+        let macros = CachedMacros(
+            kcal: product.per100g.kcal ?? 0,
+            p: product.per100g.protein ?? 0,
+            f: product.per100g.fat ?? 0,
+            c: product.per100g.carbs ?? 0
+        )
+        return SelectedFood(
+            name: product.name ?? "Untitled product",
+            brand: product.brand,
+            per100g: macros,
+            defaultServingG: nil,
+            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode)
+        )
     }
 
     @MainActor

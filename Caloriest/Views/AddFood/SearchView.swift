@@ -25,7 +25,10 @@ private struct SearchViewBody: View {
     let onCancel: () -> Void
 
     @State private var vm = SearchViewModel()
-    @State private var client = OpenFoodFactsClient()
+    @State private var client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
+    @State private var spinnerVisible = false
+    @State private var resolvingSlug: String?
+    @State private var noMatchMessageVisible = false
     @FocusState private var searchFocused: Bool
     @FirestoreQuery private var libraryFoods: [Food]
     @FirestoreQuery private var favoriteFoods: [Food]
@@ -89,6 +92,9 @@ private struct SearchViewBody: View {
         }
         .background(AppColor.bgBase)
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: vm.searchLoading) { _, loading in
+            handleLoadingChange(loading)
+        }
         .onAppear {
             Self.logger.info("[AddFood] SearchView.appear meal=\(meal.rawValue, privacy: .public)")
         }
@@ -107,14 +113,14 @@ private struct SearchViewBody: View {
     private var searchRow: some View {
         HStack(spacing: 6) {
             MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
-            TextField("Search Open Food Facts", text: $vm.typed)
+            TextField("Search foods", text: $vm.typed)
                 .font(AppFont.body)
                 .kerning(-0.43)
                 .foregroundStyle(AppColor.textPrimary)
                 .submitLabel(.search)
                 .focused($searchFocused)
                 .onSubmit { handleSearchSubmit() }
-                .accessibilityLabel("Search Open Food Facts")
+                .accessibilityLabel("Search foods")
                 .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.field)
             if !vm.typed.isEmpty {
                 Button {
@@ -129,7 +135,7 @@ private struct SearchViewBody: View {
             Button {
                 handleSearchSubmit()
             } label: {
-                Text(vm.offLoading ? "…" : "Search")
+                Text(vm.searchLoading ? "…" : "Search")
                     .font(.system(size: 13, weight: .semibold, design: .default))
                     .foregroundStyle(searchButtonForeground)
                     .padding(.horizontal, 12)
@@ -196,19 +202,21 @@ private struct SearchViewBody: View {
 
     @ViewBuilder
     private var libraryTab: some View {
-        if vm.offLoading {
+        if spinnerVisible {
             cardContainer {
                 SearchingPlaceholder()
             }
-        } else if vm.searched, !vm.offResults.isEmpty {
+        } else if vm.searched, noMatchMessageVisible {
+            noMatchState
+        } else if vm.searched, !vm.remoteResults.isEmpty {
             cardContainer {
-                offResultsList
+                remoteResultsList
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.resultsList)
-        } else if vm.searched, vm.offError != nil {
+        } else if vm.searched, vm.searchError != nil {
             errorBanner
-        } else if vm.searched, vm.offResults.isEmpty, vm.offError == nil {
+        } else if vm.searched, vm.remoteResults.isEmpty, vm.searchError == nil, !vm.searchLoading {
             ContentUnavailableView.search(text: vm.committedQuery)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
@@ -216,10 +224,11 @@ private struct SearchViewBody: View {
             ContentUnavailableView(
                 "No foods yet",
                 systemImage: "book.closed",
-                description: Text("Search Open Food Facts or use Quick Add.")
+                description: Text("Search for a food or use Quick Add.")
             )
             .frame(maxWidth: .infinity)
             .padding(.vertical, 32)
+            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.emptyState)
         } else {
             cardContainer {
                 libraryList
@@ -299,19 +308,29 @@ private struct SearchViewBody: View {
         }
     }
 
-    private var offResultsList: some View {
-        ForEach(Array(vm.offResults.enumerated()), id: \.offset) { index, product in
+    private var remoteResultsList: some View {
+        ForEach(Array(vm.remoteResults.enumerated()), id: \.element) { index, hit in
             FoodRowDisplay(
-                name: product.resolvedDisplayName(),
-                brand: product.resolvedBrand(),
-                kcalPer100g: product.nutriments?.energyKcal100g,
-                proteinPer100g: product.nutriments?.proteins100g,
-                foodId: product.code
+                name: hit.name,
+                brand: hit.brand,
+                kcalPer100g: hit.kcal100,
+                proteinPer100g: nil,
+                foodId: hit.id
             ) {
-                handleOFFTap(product: product)
+                handleRemoteTap(hit: hit)
             }
-            .hairlineBelow(index < vm.offResults.count - 1)
+            .hairlineBelow(index < vm.remoteResults.count - 1)
         }
+    }
+
+    private var noMatchState: some View {
+        ContentUnavailableView(
+            "Couldn't find that",
+            systemImage: "questionmark.circle",
+            description: Text("No match for «\(vm.committedQuery)». Add it manually with Quick Add.")
+        )
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
     }
 
     private var errorBanner: some View {
@@ -321,7 +340,7 @@ private struct SearchViewBody: View {
                 Text("Couldn't load results")
                     .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textPrimary)
-                if let message = vm.offError?.errorDescription {
+                if let message = vm.searchError?.message {
                     Text(message)
                         .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
@@ -372,15 +391,30 @@ private struct SearchViewBody: View {
         return aggregated
     }
 
+    private func handleLoadingChange(_ loading: Bool) {
+        if loading {
+            noMatchMessageVisible = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                if vm.searchLoading { spinnerVisible = true }
+            }
+        } else {
+            spinnerVisible = false
+        }
+    }
+
     private func handleSearchSubmit() {
         guard canSearch else { return }
         Self.logger.info("[AddFood] SearchView.search submit length=\(vm.typed.count, privacy: .public)")
         searchFocused = false
+        noMatchMessageVisible = false
         vm.runSearch(client: client)
     }
 
     private func handleClearTap() {
         Self.logger.info("[AddFood] SearchView.clear tap")
+        spinnerVisible = false
+        noMatchMessageVisible = false
         vm.clear()
     }
 
@@ -434,19 +468,21 @@ private struct SearchViewBody: View {
         route.append(.portion(selected))
     }
 
-    private func handleOFFTap(product: OFFProduct) {
-        let barcode = product.code ?? ""
-        guard !barcode.isEmpty else {
-            Self.logger.warning("[AddFood] SearchView.off tap missing barcode name=\(product.resolvedDisplayName(), privacy: .public)")
-            return
+    private func handleRemoteTap(hit: FoodSearchHit) {
+        guard resolvingSlug == nil else { return }
+        Self.logger.info("[AddFood] SearchView.remote tap slug=\(hit.slug, privacy: .public)")
+        resolvingSlug = hit.slug
+        noMatchMessageVisible = false
+        Task {
+            let selected = await vm.selectRemote(hit: hit, client: client)
+            resolvingSlug = nil
+            if let selected {
+                route.append(.portion(selected))
+            } else {
+                noMatchMessageVisible = true
+                Self.logger.info("[AddFood] SearchView.remote tap surfaced add-manually slug=\(hit.slug, privacy: .public)")
+            }
         }
-        guard let selected = OFFProduct.toSelectedFood(barcode: barcode, product: product) else {
-            Self.logger.warning("[AddFood] SearchView.off tap rejected (no kcal data) barcode=\(barcode, privacy: .public)")
-            vm.offError = .noKcalData
-            return
-        }
-        Self.logger.info("[AddFood] SearchView.off tap barcode=\(barcode, privacy: .public)")
-        route.append(.portion(selected))
     }
 
     private func handleDone() {

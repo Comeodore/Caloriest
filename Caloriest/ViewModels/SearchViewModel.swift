@@ -1,7 +1,31 @@
-@preconcurrency import Alamofire
 import CaloriestShared
 import Foundation
 import OSLog
+
+nonisolated enum SearchError: Error, Equatable {
+    case offline
+    case unreachable
+    case generic
+
+    init(_ source: FoodSearchError) {
+        switch source {
+        case .offline: self = .offline
+        case .proxyUnavailable: self = .unreachable
+        case .malformed, .unknown: self = .generic
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .offline:
+            "You're offline. Library, Recent, and Favorites still work."
+        case .unreachable:
+            "Couldn't reach the food service. Try again."
+        case .generic:
+            "Couldn't load results. Try again."
+        }
+    }
+}
 
 @Observable
 final nonisolated class SearchViewModel {
@@ -12,9 +36,9 @@ final nonisolated class SearchViewModel {
     var committedQuery: String = ""
     var searched: Bool = false
     var tab: SearchTab = .library
-    var offResults: [OFFProduct] = []
-    var offLoading: Bool = false
-    var offError: OFFError?
+    var remoteResults: [FoodSearchHit] = []
+    var searchLoading: Bool = false
+    var searchError: SearchError?
 
     private var searchTask: Task<Void, Never>?
 
@@ -28,8 +52,8 @@ final nonisolated class SearchViewModel {
         searchTask = nil
         typed = ""
         searched = false
-        offResults = []
-        offError = nil
+        remoteResults = []
+        searchError = nil
     }
 
     func onTabChange(_ next: SearchTab) {
@@ -38,15 +62,15 @@ final nonisolated class SearchViewModel {
         tab = next
     }
 
-    func runSearch(client: OpenFoodFactsClientProtocol) {
+    func runSearch(client: FoodSearchClientProtocol) {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
         searchTask?.cancel()
         committedQuery = trimmed
         searched = true
-        offLoading = true
-        offError = nil
+        searchLoading = true
+        searchError = nil
 
         Self.logger.info("[AddFood] SearchView.runSearch start query.length=\(trimmed.count, privacy: .public)")
 
@@ -55,25 +79,65 @@ final nonisolated class SearchViewModel {
         }
     }
 
-    private func executeSearch(client: OpenFoodFactsClientProtocol, query: String) async {
+    func selectRemote(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> SelectedFood? {
+        Self.logger.info("[AddFood] SearchView.selectRemote slug=\(hit.slug, privacy: .public)")
         do {
-            let response = try await client.search(query: query, pageSize: 20)
+            guard let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand) else {
+                Self.logger.info("[AddFood] SearchView.selectRemote miss slug=\(hit.slug, privacy: .public)")
+                return nil
+            }
+            guard product.found else {
+                Self.logger.info("[AddFood] SearchView.selectRemote not found slug=\(hit.slug, privacy: .public)")
+                return nil
+            }
+            return Self.makeSelectedFood(hit: hit, product: product)
+        } catch is CancellationError {
+            Self.logger.info("[AddFood] SearchView.selectRemote cancelled slug=\(hit.slug, privacy: .public)")
+            return nil
+        } catch {
+            Self.logger
+                .warning(
+                    "[AddFood] SearchView.selectRemote error slug=\(hit.slug, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            return nil
+        }
+    }
+
+    private func executeSearch(client: FoodSearchClientProtocol, query: String) async {
+        do {
+            let hits = try await client.search(query: query, page: 0)
             try Task.checkCancellation()
-            offResults = response.products
-            offLoading = false
-            Self.logger.info("[AddFood] SearchView.runSearch success count=\(response.products.count, privacy: .public)")
+            remoteResults = hits
+            searchLoading = false
+            Self.logger.info("[AddFood] SearchView.runSearch success count=\(hits.count, privacy: .public)")
         } catch is CancellationError {
             Self.logger.info("[AddFood] SearchView.runSearch cancelled")
-        } catch let off as OFFError {
-            offError = off
-            offResults = []
-            offLoading = false
-            Self.logger.warning("[AddFood] SearchView.runSearch OFFError: \(String(describing: off), privacy: .public)")
+        } catch let food as FoodSearchError {
+            searchError = SearchError(food)
+            remoteResults = []
+            searchLoading = false
+            Self.logger.warning("[AddFood] SearchView.runSearch FoodSearchError: \(String(describing: food), privacy: .public)")
         } catch {
-            offError = .transport(message: error.localizedDescription)
-            offResults = []
-            offLoading = false
-            Self.logger.error("[AddFood] SearchView.runSearch transport error: \(error.localizedDescription, privacy: .public)")
+            searchError = .generic
+            remoteResults = []
+            searchLoading = false
+            Self.logger.error("[AddFood] SearchView.runSearch error: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    nonisolated static func makeSelectedFood(hit: FoodSearchHit, product: FoodProduct) -> SelectedFood {
+        let macros = CachedMacros(
+            kcal: product.per100g.kcal ?? 0,
+            p: product.per100g.protein ?? 0,
+            f: product.per100g.fat ?? 0,
+            c: product.per100g.carbs ?? 0
+        )
+        return SelectedFood(
+            name: product.name ?? hit.name,
+            brand: product.brand ?? hit.brand,
+            per100g: macros,
+            defaultServingG: nil,
+            provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode)
+        )
     }
 }

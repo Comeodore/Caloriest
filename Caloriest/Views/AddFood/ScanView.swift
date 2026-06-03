@@ -307,8 +307,8 @@ struct ScanView: View {
         switch vm.stage {
         case let .detected(food):
             switch food.provenance {
-            case let .openFoodFacts(barcode, _):
-                barcode
+            case let .remote(_, barcode):
+                barcode ?? "Scanned"
             case let .ownLibrary(foodId):
                 foodId
             }
@@ -388,7 +388,7 @@ struct ScanView: View {
                 .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
-            Text("Open Food Facts has no entry for this code. Add it manually to log it.")
+            Text("No entry for this code. Add it manually to log it.")
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)

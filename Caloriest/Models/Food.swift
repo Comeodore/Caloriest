@@ -17,6 +17,21 @@ struct Food: Codable, Identifiable, Equatable {
 
 nonisolated enum FoodSource: String, Codable, CaseIterable {
     case userCreated
-    case openFoodFacts
+    case tkProxy
     case system
+
+    private static let legacyOpenFoodFacts = "openFoodFacts"
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        if raw == Self.legacyOpenFoodFacts {
+            self = .tkProxy
+            return
+        }
+        guard let resolved = FoodSource(rawValue: raw) else {
+            self = .system
+            return
+        }
+        self = resolved
+    }
 }

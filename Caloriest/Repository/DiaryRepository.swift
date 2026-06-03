@@ -5,6 +5,7 @@ import OSLog
 
 protocol DiaryRepositoryProtocol {
 
+    func addEntry(_ entry: DiaryEntry, uid: String) async throws
     func deleteEntry(id: String, uid: String) async throws
 }
 

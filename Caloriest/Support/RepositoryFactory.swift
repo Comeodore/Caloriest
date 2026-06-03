@@ -10,14 +10,18 @@ enum RepositoryFactory {
         isUITestBypassActive ? UITestFoodRepository() : FoodRepository()
     }
 
-    static var shouldUseUITestDiaryStore: Bool {
-        isUITestBypassActive
+    static func diaryRepository() -> DiaryRepositoryProtocol {
+        isUITestBypassActive ? UITestDiaryRepository() : DiaryRepository()
     }
 
-    static var offSearchOverride: OFFSearchResponse? {
-        guard UITestEnvironment.isRunningUITests, UITestEnvironment.shouldMockOffSearchResults else {
-            return nil
+    static func foodSearchClient() -> FoodSearchClientProtocol {
+        if isUITestBypassActive, UITestEnvironment.shouldMockFoodSearchResults {
+            return UITestFoodSearchClient()
         }
-        return UITestEnvironment.offSearchFixture
+        return FoodSearchClient()
+    }
+
+    static var shouldUseUITestDiaryStore: Bool {
+        isUITestBypassActive
     }
 }

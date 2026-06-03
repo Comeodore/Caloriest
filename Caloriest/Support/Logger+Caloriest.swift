@@ -14,7 +14,7 @@ nonisolated enum LogCategory: String {
     case repositoryDiary = "Repository.Diary"
     case repositoryFood = "Repository.Food"
     case repositoryUsername = "Repository.Username"
-    case networkingOFF = "Networking.OFF"
+    case networkingFood = "Networking.Food"
 }
 
 nonisolated extension Logger {
