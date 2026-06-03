@@ -3,34 +3,30 @@ import SwiftUI
 
 struct AddFoodSegmented: View {
 
+    private static let height: CGFloat = 32
+    private static let innerPadding: CGFloat = 2
+    private static let dividerHeight: CGFloat = 18
+    private static let dividerWidth: CGFloat = 1
+
     let options: [SearchTab]
     @Binding var selection: SearchTab
 
     var body: some View {
         GeometryReader { proxy in
-            let totalWidth = proxy.size.width
-            let inset: CGFloat = 2
-            let availableWidth = totalWidth - inset * 2
-            let optionWidth = availableWidth / CGFloat(options.count)
-
+            let trackWidth = proxy.size.width
+            let segmentWidth = (trackWidth - Self.innerPadding * 2) / CGFloat(options.count)
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: Radius.segmentedOuter, style: .continuous)
                     .fill(AppColor.bgTint)
 
-                RoundedRectangle(cornerRadius: Radius.segmentedThumb, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Radius.segmentedThumb, style: .continuous)
-                            .fill(AppColor.bgElevated)
+                dividers(segmentWidth: segmentWidth, trackHeight: proxy.size.height)
+
+                thumb(width: segmentWidth)
+                    .offset(x: Self.innerPadding + segmentWidth * CGFloat(activeIndex))
+                    .animation(
+                        AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
+                        value: selection
                     )
-                    .directionalBevel(
-                        cornerRadius: Radius.segmentedThumb,
-                        highlight: AppColor.borderGlass,
-                        shadow: AppColor.borderGlassDark
-                    )
-                    .shadow(color: Color.black.opacity(0.12), radius: 4, x: 0, y: 3)
-                    .frame(width: optionWidth, height: 28)
-                    .offset(x: inset + optionWidth * CGFloat(activeIndex), y: 2)
 
                 HStack(spacing: 0) {
                     ForEach(options) { option in
@@ -48,19 +44,56 @@ struct AddFoodSegmented: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .frame(width: segmentWidth)
                         .accessibilityLabel(option.displayName)
                         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.tabID(for: option))
                     }
                 }
+                .padding(.horizontal, Self.innerPadding)
             }
-            .frame(height: 32)
+            .clipShape(
+                RoundedRectangle(cornerRadius: Radius.segmentedOuter, style: .continuous)
+            )
         }
-        .frame(height: 32)
-        .animation(.timingCurve(0.4, 0, 0.2, 1, duration: AppMotion.Duration.segmentedThumb), value: selection)
+        .frame(height: Self.height)
     }
 
     private var activeIndex: Int {
         max(0, options.firstIndex(of: selection) ?? 0)
+    }
+
+    private func dividers(segmentWidth: CGFloat, trackHeight: CGFloat) -> some View {
+        ForEach(0..<(options.count - 1), id: \.self) { gap in
+            divider(gap: gap, segmentWidth: segmentWidth, trackHeight: trackHeight)
+        }
+    }
+
+    private func divider(gap: Int, segmentWidth: CGFloat, trackHeight: CGFloat) -> some View {
+        let boundaryX = Self.innerPadding + segmentWidth * CGFloat(gap + 1)
+        let neighbourSelected = activeIndex == gap || activeIndex == gap + 1
+        return Capsule(style: .continuous)
+            .fill(AppColor.separator)
+            .frame(width: Self.dividerWidth, height: Self.dividerHeight)
+            .opacity(neighbourSelected ? 0 : 0.9)
+            .position(x: boundaryX, y: trackHeight / 2)
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
+                value: selection
+            )
+            .allowsHitTesting(false)
+    }
+
+    private func thumb(width: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: Radius.segmentedThumb, style: .continuous)
+            .fill(AppColor.bgElevated)
+            .frame(width: width, height: Self.height - Self.innerPadding * 2)
+            .padding(.vertical, Self.innerPadding)
+            .directionalBevel(
+                cornerRadius: Radius.segmentedThumb,
+                highlight: AppColor.borderGlass,
+                shadow: AppColor.borderGlassDark
+            )
+            .shadow(color: Color.black.opacity(0.12), radius: 4, x: 0, y: 3)
     }
 
     private func handleTap(_ option: SearchTab) {

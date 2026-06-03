@@ -41,9 +41,9 @@ private struct BarcodeViewfinderShape: Shape {
         path.addArc(tangent1End: g.point(3, 21), tangent2End: g.point(3, 19), radius: 2 * g.sx)
         path.addLine(to: g.point(3, 16))
 
-        for x in [7, 10, 13, 16] {
-            path.move(to: g.point(CGFloat(x), 8))
-            path.addLine(to: g.point(CGFloat(x), 16))
+        for x in [7.5, 10.5, 13.5, 16.5] as [CGFloat] {
+            path.move(to: g.point(x, 8))
+            path.addLine(to: g.point(x, 16))
         }
 
         return path
