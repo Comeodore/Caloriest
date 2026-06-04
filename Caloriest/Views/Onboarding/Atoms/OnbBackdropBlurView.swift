@@ -17,7 +17,6 @@ struct OnbBackdropBlurView: UIViewRepresentable {
     final class Container: UIView {
 
         private let effectView = UIVisualEffectView(effect: nil)
-        private var animator: UIViewPropertyAnimator?
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -37,20 +36,13 @@ struct OnbBackdropBlurView: UIViewRepresentable {
         }
 
         func apply(style: UIBlurEffect.Style, fractionComplete: CGFloat) {
-            animator?.stopAnimation(true)
-            animator?.finishAnimation(at: .current)
             effectView.effect = nil
             let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) { [weak effectView] in
                 effectView?.effect = UIBlurEffect(style: style)
             }
             animator.fractionComplete = fractionComplete
-            animator.pausesOnCompletion = true
-            self.animator = animator
-        }
-
-        deinit {
-            animator?.stopAnimation(true)
-            animator?.finishAnimation(at: .current)
+            animator.stopAnimation(true)
+            animator.finishAnimation(at: .current)
         }
     }
 }

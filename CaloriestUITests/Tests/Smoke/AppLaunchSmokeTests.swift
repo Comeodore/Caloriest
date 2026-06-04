@@ -4,7 +4,7 @@ import XCTest
 final class AppLaunchSmokeTests: BaseUITest {
 
     override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedOut]
+        [.uiTesting, .resetState, .bypassFirebase, .mockSignedOut]
     }
 
     func test_welcome_isDisplayed_onCleanLaunch() {

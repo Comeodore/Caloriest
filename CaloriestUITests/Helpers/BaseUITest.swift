@@ -14,7 +14,7 @@ class BaseUITest: XCTestCase {
     lazy var wait = Wait()
 
     var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase]
+        [.uiTesting, .resetState, .bypassFirebase]
     }
 
     var launchEnvironment: [UITestLaunchEnvironment: String] {
@@ -119,7 +119,7 @@ class MockSignedInUITest: BaseUITest {
     }
 
     override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .skipOnboarding]
+        [.uiTesting, .resetState, .bypassFirebase, .mockSignedIn, .skipOnboarding]
             + extraArguments
     }
 
@@ -154,7 +154,7 @@ class OnboardingUITest: BaseUITest {
     }
 
     override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .disableAnimations, .bypassFirebase, .mockSignedIn, .mockUsernameAvailable]
+        [.uiTesting, .resetState, .bypassFirebase, .mockSignedIn, .mockUsernameAvailable]
             + extraArguments
     }
 
