@@ -40,28 +40,29 @@ final class LaunchCoordinatorTests: BaseTestCase {
         let coordinator = LaunchCoordinator(env: makeEnv(clock: clock))
         XCTAssertFalse(coordinator.appReady, "Pre-condition: overlay shown on cold launch (appReady starts false)")
 
-        clock.advance(by: .milliseconds(900))
+        clock.advance(by: .milliseconds(1500))
         coordinator.markReady(.today)
 
         XCTAssertTrue(coordinator.appReady,
-                      "CLAUDE.md §5.1 + LaunchCoordinator: cold-launch minimumDisplay is 900ms. " +
-                          "When markReady fires after the 900ms minimum-display window has already elapsed, " +
-                          "appReady flips synchronously (the immediate-flip branch `if elapsed >= minimumDisplay`). " +
-                          "Spec source: LaunchCoordinator.init seeds minimumDisplay = .milliseconds(900) for the non-UI-test branch.")
+                      "CLAUDE.md §5.1 + LaunchCoordinator: cold-launch minimumDisplay is one ring-spin cycle (1500ms = " +
+                          "AppMotion.Duration.launchSpin 1.5s), so at least one full 360deg revolution renders before dismiss. " +
+                          "When markReady fires after that window has already elapsed, appReady flips synchronously " +
+                          "(the immediate-flip branch `if elapsed >= minimumDisplay`). " +
+                          "Spec source: LaunchCoordinator.coldLaunchMinimumDisplay = launchSpin × 1000ms for the non-UI-test branch.")
     }
 
     func test_markReady_coldLaunchBeforeMinimumDisplay_defersFlip_thenFlipsAfterRemaining_perSchema51() async {
         let clock = MockLaunchClock()
         let coordinator = LaunchCoordinator(env: makeEnv(clock: clock))
 
-        clock.advance(by: .milliseconds(870))
+        clock.advance(by: .milliseconds(1470))
         coordinator.markReady(.today)
 
         XCTAssertFalse(coordinator.appReady,
-                       "LaunchCoordinator: when markReady fires 870ms into the 900ms minimum-display window, " +
-                           "appReady does NOT flip synchronously — the deferral branch schedules a Task to sleep the " +
+                       "LaunchCoordinator: when markReady fires 1470ms into the 1500ms (one spin cycle) minimum-display " +
+                           "window, appReady does NOT flip synchronously — the deferral branch schedules a Task to sleep the " +
                            "remaining 30ms first. Spec source: `let remaining = minimumDisplay - elapsed` then a deferred Task. " +
-                           "900ms minimum-display is the spec value seeded in LaunchCoordinator.init.")
+                           "1500ms minimum-display (one launchSpin cycle) is the spec value seeded in LaunchCoordinator.init.")
 
         try? await pollAppReady(coordinator, timeout: .seconds(1))
 
@@ -74,7 +75,7 @@ final class LaunchCoordinatorTests: BaseTestCase {
         let clock = MockLaunchClock()
         let coordinator = LaunchCoordinator(env: makeEnv(clock: clock))
 
-        clock.advance(by: .milliseconds(900))
+        clock.advance(by: .milliseconds(1500))
         coordinator.markReady(.onboarding)
         XCTAssertTrue(coordinator.appReady, "Pre-condition: first markReady flips appReady after min-display")
 
@@ -102,7 +103,7 @@ final class LaunchCoordinatorTests: BaseTestCase {
         let clock = MockLaunchClock()
         let coordinator = LaunchCoordinator(env: makeEnv(clock: clock, shouldHoldLaunch: true))
 
-        clock.advance(by: .milliseconds(900))
+        clock.advance(by: .milliseconds(1500))
         coordinator.markReady(.today)
 
         XCTAssertFalse(coordinator.appReady,
@@ -140,7 +141,7 @@ final class LaunchCoordinatorTests: BaseTestCase {
     func test_runSafetyTimeout_afterAlreadyReady_isNoOp_perSchema51() async {
         let clock = MockLaunchClock()
         let coordinator = LaunchCoordinator(env: makeEnv(clock: clock, safetyTimeout: .milliseconds(20)))
-        clock.advance(by: .milliseconds(900))
+        clock.advance(by: .milliseconds(1500))
         coordinator.markReady(.today)
         XCTAssertTrue(coordinator.appReady, "Pre-condition: appReady already true via markReady")
 
@@ -157,6 +158,18 @@ final class LaunchCoordinatorTests: BaseTestCase {
                        "LaunchCoordinator production safety timeout is 6 seconds — the documented force-flip ceiling. " +
                            "Spec source: LaunchEnvironment.live `safetyTimeout: .seconds(6)`; the call-site default " +
                            "(LaunchCoordinator() → .live) keeps production behaviour identical to before the clock seam landed.")
+    }
+
+    func test_coldLaunchMinimumDisplay_equalsOneRingSpinCycle_perSchema51() {
+        XCTAssertEqual(LaunchCoordinator.coldLaunchMinimumDisplay, .milliseconds(1500),
+                       "Owner directive: the launch overlay must render at least one full 360deg ring revolution before " +
+                           "it can dismiss, even if the destination's data arrived earlier. One revolution = " +
+                           "AppMotion.Duration.launchSpin (1.5s). 1.5s also lands the ring back at its start angle for a clean cut. " +
+                           "Spec source: README.md:68 (ring spin 1.5s) + the cold-launch min-display directive.")
+        XCTAssertEqual(LaunchCoordinator.coldLaunchMinimumDisplay,
+                       .milliseconds(Int(AppMotion.Duration.launchSpin * 1000)),
+                       "The cold-launch min-display is derived from the spin duration, not a magic 1500. " +
+                           "Spec source: LaunchCoordinator.coldLaunchMinimumDisplay = launchSpin × 1000ms.")
     }
 
     private func pollAppReady(_ coordinator: LaunchCoordinator, timeout: Duration) async throws {

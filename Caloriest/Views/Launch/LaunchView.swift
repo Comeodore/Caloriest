@@ -10,7 +10,6 @@ struct LaunchView: View {
 
     @State private var spinning: Bool = false
     @State private var breathing: Bool = false
-    @State private var textVisible: Bool = false
 
     private var motionDisabled: Bool {
         reduceMotion || UITestEnvironment.shouldDisableAnimations
@@ -63,8 +62,6 @@ struct LaunchView: View {
                 .tracking(0.2)
                 .foregroundStyle(AppColor.Launch.textMuted)
         }
-        .opacity(textVisible ? 1.0 : 0.0)
-        .offset(y: textVisible ? 0 : 8)
     }
 
     private func handleAppear() {
@@ -72,12 +69,10 @@ struct LaunchView: View {
             Self.logger.info("[App] LaunchView.appear reduceMotion/uiTest — static end state")
             spinning = false
             breathing = false
-            textVisible = true
             return
         }
-        Self.logger.info("[App] LaunchView.appear — spin + breathe + intro")
+        Self.logger.info("[App] LaunchView.appear — spin + breathe (static text)")
         withAnimation(AppMotion.Launch.spin) { spinning = true }
         withAnimation(AppMotion.Launch.breathe) { breathing = true }
-        withAnimation(AppMotion.Launch.intro) { textVisible = true }
     }
 }

@@ -27,6 +27,8 @@ final nonisolated class LaunchCoordinator {
 
     private static let logger: Logger = .caloriest(.appLifecycle)
 
+    nonisolated static let coldLaunchMinimumDisplay: Duration = .milliseconds(Int(AppMotion.Duration.launchSpin * 1000))
+
     private(set) var appReady: Bool = false
 
     private let env: LaunchEnvironment
@@ -42,8 +44,8 @@ final nonisolated class LaunchCoordinator {
             minimumDisplay = .zero
             Self.logger.info("[App] LaunchCoordinator init — UI-test mode, min-display 0, real signals dismiss overlay")
         } else {
-            minimumDisplay = .milliseconds(900)
-            Self.logger.info("[App] LaunchCoordinator init — cold launch, overlay shown")
+            minimumDisplay = Self.coldLaunchMinimumDisplay
+            Self.logger.info("[App] LaunchCoordinator init — cold launch, overlay shown, min-display one spin cycle")
         }
     }
 
