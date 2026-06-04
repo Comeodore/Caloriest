@@ -9,6 +9,7 @@ struct QuickAddView: View {
 
     let meal: Meal
     let uid: String
+    let day: CalendarDay
     @Binding var route: [AddSheetRoute]
     let onClose: () -> Void
 
@@ -20,12 +21,19 @@ struct QuickAddView: View {
     @State private var carbsText = ""
     @Environment(\.dismiss) private var dismiss
 
-    init(meal: Meal, uid: String, route: Binding<[AddSheetRoute]>, onClose: @escaping () -> Void) {
+    init(
+        meal: Meal,
+        uid: String,
+        day: CalendarDay,
+        route: Binding<[AddSheetRoute]>,
+        onClose: @escaping () -> Void
+    ) {
         self.meal = meal
         self.uid = uid
+        self.day = day
         self._route = route
         self.onClose = onClose
-        self._vm = State(initialValue: QuickAddViewModel(meal: meal))
+        self._vm = State(initialValue: QuickAddViewModel(meal: meal, day: day))
     }
 
     var body: some View {

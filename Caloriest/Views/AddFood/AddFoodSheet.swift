@@ -14,6 +14,7 @@ struct AddFoodSheet: View {
 
     let meal: Meal
     let uid: String
+    let day: CalendarDay
 
     @Environment(\.dismiss) private var dismiss
     @State private var route: [AddSheetRoute] = []
@@ -26,12 +27,13 @@ struct AddFoodSheet: View {
                     case .scan:
                         ScanView(meal: meal, uid: uid, route: $route)
                     case .quickAdd:
-                        QuickAddView(meal: meal, uid: uid, route: $route, onClose: handleCancel)
+                        QuickAddView(meal: meal, uid: uid, day: day, route: $route, onClose: handleCancel)
                     case let .portion(selected):
                         PortionPickerView(
                             selected: selected,
                             meal: meal,
                             uid: uid,
+                            day: day,
                             route: $route,
                             onCommitted: handleCancel
                         )

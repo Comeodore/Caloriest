@@ -9,6 +9,7 @@ struct PortionPickerView: View {
     let selected: SelectedFood
     let meal: Meal
     let uid: String
+    let day: CalendarDay
     @Binding var route: [AddSheetRoute]
     let onCommitted: () -> Void
 
@@ -20,15 +21,17 @@ struct PortionPickerView: View {
         selected: SelectedFood,
         meal: Meal,
         uid: String,
+        day: CalendarDay,
         route: Binding<[AddSheetRoute]>,
         onCommitted: @escaping () -> Void
     ) {
         self.selected = selected
         self.meal = meal
         self.uid = uid
+        self.day = day
         self._route = route
         self.onCommitted = onCommitted
-        self._vm = State(initialValue: PortionViewModel(selected: selected, meal: meal))
+        self._vm = State(initialValue: PortionViewModel(selected: selected, meal: meal, day: day))
     }
 
     var body: some View {

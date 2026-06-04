@@ -23,6 +23,7 @@ final nonisolated class PortionViewModel {
 
     let selected: SelectedFood
     let meal: Meal
+    let day: CalendarDay
 
     var grams: Int
     var saving: Bool = false
@@ -31,22 +32,24 @@ final nonisolated class PortionViewModel {
 
     private let diaryRepository: DiaryRepositoryProtocol
     private let foodRepository: FoodRepositoryProtocol
-    private let now: () -> Date
 
     init(
         selected: SelectedFood,
         meal: Meal,
+        day: CalendarDay,
         diaryRepository: DiaryRepositoryProtocol = RepositoryFactory.diaryRepository(),
-        foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository(),
-        now: @escaping () -> Date = { Date() }
+        foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository()
     ) {
         self.selected = selected
         self.meal = meal
+        self.day = day
         self.diaryRepository = diaryRepository
         self.foodRepository = foodRepository
-        self.now = now
         grams = Self.clampGrams(Int((selected.defaultServingG ?? 100).rounded()))
-        Self.logger.info("[AddFood] PortionViewModel.init meal=\(meal.rawValue, privacy: .public) grams=\(self.grams, privacy: .public)")
+        Self.logger
+            .info(
+                "[AddFood] PortionViewModel.init meal=\(meal.rawValue, privacy: .public) day=\(day.iso, privacy: .public) grams=\(self.grams, privacy: .public)"
+            )
     }
 
     var hasCommonServings: Bool {
@@ -87,18 +90,18 @@ final nonisolated class PortionViewModel {
         guard !saving else { return false }
         saving = true
         commitError = nil
-        let day = CalendarDay(date: now(), timeZone: .current).iso
+        let dayIso = day.iso
         let macros = computedMacros
         Self.logger
             .info(
-                "[AddFood] PortionViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) grams=\(self.grams, privacy: .public)"
+                "[AddFood] PortionViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) day=\(dayIso, privacy: .public) grams=\(self.grams, privacy: .public)"
             )
         do {
             switch selected.provenance {
             case let .ownLibrary(foodId):
                 let entry = DiaryEntry(
                     id: nil,
-                    day: day,
+                    day: dayIso,
                     meal: meal,
                     foodId: "foods/\(foodId)",
                     dishId: nil,
@@ -110,7 +113,7 @@ final nonisolated class PortionViewModel {
                 )
                 try await diaryRepository.addEntry(entry, uid: uid)
             case let .remote(slug, barcode):
-                try await commitRemote(slug: slug, barcode: barcode, day: day, macros: macros, uid: uid)
+                try await commitRemote(slug: slug, barcode: barcode, day: dayIso, macros: macros, uid: uid)
             }
             saving = false
             Self.logger.notice("[AddFood] PortionViewModel.commit success meal=\(self.meal.rawValue, privacy: .public)")

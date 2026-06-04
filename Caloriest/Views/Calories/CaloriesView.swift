@@ -70,7 +70,7 @@ struct CaloriesView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: titleTapCount)
         .sensoryFeedback(.impact(weight: .medium), trigger: addTapCount)
         .sheet(item: $addingMeal) { meal in
-            AddFoodSheet(meal: meal, uid: uid)
+            AddFoodSheet(meal: meal, uid: uid, day: selectedDay)
                 .presentationDetents([.large])
         }
         .task(id: selectedDay) {

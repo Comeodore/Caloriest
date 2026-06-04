@@ -5,32 +5,22 @@ import XCTest
 @MainActor
 final class PortionViewModelTests: BaseTestCase {
 
-    private let fixedDate: Date = {
-        var comps = DateComponents()
-        comps.year = 2026
-        comps.month = 6
-        comps.day = 3
-        guard let date = Calendar(identifier: .gregorian).date(from: comps) else {
-            fatalError("PortionViewModelTests: fixedDate calendar arithmetic failed for 2026-06-03")
-        }
-        return date
-    }()
+    private let defaultDay = CalendarDay(year: 2026, month: 6, day: 3)
 
     private func makeVM(
         selected: SelectedFood = SelectedFood.makeMockOwnLibrary(),
         meal: Meal = .breakfast,
+        day: CalendarDay? = nil,
         diaryRepo: MockDiaryRepository = MockDiaryRepository(),
-        foodRepo: MockFoodRepository = MockFoodRepository(),
-        now: Date? = nil
+        foodRepo: MockFoodRepository = MockFoodRepository()
     ) -> PortionViewModel {
-        let date = now ?? fixedDate
-        let clock = date
-        return PortionViewModel(
+        PortionViewModel(
             selected: selected,
             meal: meal,
+            day: day ?? defaultDay,
             diaryRepository: diaryRepo,
             foodRepository: foodRepo
-        ) { clock }
+        )
     }
 
     func test_computedMacros_grams100_equalsExactlyPer100g_perSchema7_2_4() {
@@ -186,15 +176,33 @@ final class PortionViewModelTests: BaseTestCase {
     func test_commit_ownLibrary_dayFieldIsISO8601_perSchema6() async throws {
         let diaryRepo = MockDiaryRepository()
         let selected = SelectedFood.makeMockOwnLibrary()
-        let vm = makeVM(selected: selected, diaryRepo: diaryRepo)
+        let vm = makeVM(selected: selected, day: CalendarDay(year: 2026, month: 6, day: 3), diaryRepo: diaryRepo)
 
         _ = await vm.commit(uid: "uid-test")
 
         let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
         XCTAssertEqual(entry.day, "2026-06-03",
                        "CLAUDE.md §6: 'Day field — timezone-safe. Stored as ISO 8601 YYYY-MM-DD'. " +
-                           "The VM uses AppCalendar + now() clock for the day field. " +
-                           "Fixture date is 2026-06-03 as injected via the now closure.")
+                           "The VM stamps DiaryEntry.day = day.iso where day is the CalendarDay injected at init. " +
+                           "CalendarDay(year:2026,month:6,day:3).iso == '2026-06-03'.")
+    }
+
+    func test_commit_ownLibrary_stampsInjectedDay_notToday_perSchema6() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary()
+        let pastDay = CalendarDay(year: 2026, month: 1, day: 2)
+        let vm = makeVM(selected: selected, day: pastDay, diaryRepo: diaryRepo)
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(
+            entry.day,
+            "2026-01-02",
+            "CLAUDE.md §6 + §7.2.4: DiaryEntry.day must equal the CalendarDay injected at PortionViewModel.init. " +
+                "CalendarDay(year:2026,month:1,day:2).iso == '2026-01-02'. " +
+                "Guards the regression where food was written to today regardless of the viewed day."
+        )
     }
 
     func test_commit_ownLibrary_foodIdHasFoodsPrefix_perSchema6() async throws {
@@ -252,8 +260,8 @@ final class PortionViewModelTests: BaseTestCase {
         XCTAssertEqual(diaryRepo.addEntryCallCount, 1,
                        "CLAUDE.md §7.2.4: .remote with existing barcode match calls addEntry (not materializeAndLog)")
         XCTAssertEqual(foodRepo.materializeAndLogCallCount, 0,
-                       "CLAUDE.md §7.2.4: materializeAndLog is NOT called when the food is already in the library via the barcode re-check. " +
-                           "Spec source: 'if let existing = try await foodRepository.findByBarcode(barcode, uid:) { addEntry(…) return }'")
+                       "CLAUDE.md §7.2.4: materializeAndLog is NOT called when food already in library via barcode re-check. " +
+                           "Spec: barcode hit → addEntry path, not materializeAndLog.")
         XCTAssertEqual(diaryRepo.addEntryLastEntry?.foodId, "foods/existing-food-id",
                        "CLAUDE.md §7.2.4: the reused food doc id is used in the diary entry with 'foods/' prefix")
     }
@@ -283,6 +291,27 @@ final class PortionViewModelTests: BaseTestCase {
         XCTAssertEqual(diaryRepo.addEntryCallCount, 0,
                        "CLAUDE.md §7.2.4: diaryRepository.addEntry is NOT called on the materialize path " +
                            "(materializeAndLog handles both writes atomically via a single WriteBatch)")
+    }
+
+    func test_commit_remote_noLibraryMatch_stampsInjectedDay_notToday_perSchema6() async throws {
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(slug: "remote-slug", barcode: "9999999999999")
+        let pastDay = CalendarDay(year: 2026, month: 1, day: 2)
+        let vm = makeVM(selected: selected, day: pastDay, foodRepo: foodRepo)
+        vm.grams = 100
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let entry = try XCTUnwrap(foodRepo.materializeAndLogLastDiaryEntry)
+        XCTAssertEqual(
+            entry.day,
+            "2026-01-02",
+            "CLAUDE.md §6 + §7.2.4: the diary entry passed to materializeAndLog must carry the CalendarDay injected at init. " +
+                "CalendarDay(year:2026,month:1,day:2).iso == '2026-01-02'. " +
+                "Guards the regression where food was written to today regardless of the viewed day."
+        )
     }
 
     func test_commit_remote_materializeAndLog_foodSourceIsTkProxy_perSchema7_2_4() async throws {

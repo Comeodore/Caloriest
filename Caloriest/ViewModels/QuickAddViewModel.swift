@@ -22,6 +22,7 @@ final nonisolated class QuickAddViewModel {
     static let maxMacroGrams = 999
 
     let meal: Meal
+    let day: CalendarDay
 
     var name: String = ""
     var kcal: Int = 0
@@ -32,17 +33,16 @@ final nonisolated class QuickAddViewModel {
     var saveError: SaveError?
 
     private let foodRepository: FoodRepositoryProtocol
-    private let now: () -> Date
 
     init(
         meal: Meal,
-        foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository(),
-        now: @escaping () -> Date = { Date() }
+        day: CalendarDay,
+        foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository()
     ) {
         self.meal = meal
+        self.day = day
         self.foodRepository = foodRepository
-        self.now = now
-        Self.logger.info("[AddFood] QuickAddViewModel.init meal=\(meal.rawValue, privacy: .public)")
+        Self.logger.info("[AddFood] QuickAddViewModel.init meal=\(meal.rawValue, privacy: .public) day=\(day.iso, privacy: .public)")
     }
 
     var trimmedName: String {
@@ -98,10 +98,9 @@ final nonisolated class QuickAddViewModel {
     }
 
     func buildDiaryEntry() -> DiaryEntry {
-        let day = CalendarDay(date: now(), timeZone: .current).iso
-        return DiaryEntry(
+        DiaryEntry(
             id: nil,
-            day: day,
+            day: day.iso,
             meal: meal,
             foodId: nil,
             dishId: nil,
@@ -125,7 +124,7 @@ final nonisolated class QuickAddViewModel {
         let entry = buildDiaryEntry()
         Self.logger
             .info(
-                "[AddFood] QuickAddViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) kcal=\(self.kcal, privacy: .public) p=\(self.proteinG, privacy: .public) f=\(self.fatG, privacy: .public) c=\(self.carbsG, privacy: .public)"
+                "[AddFood] QuickAddViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) day=\(self.day.iso, privacy: .public) kcal=\(self.kcal, privacy: .public) p=\(self.proteinG, privacy: .public) f=\(self.fatG, privacy: .public) c=\(self.carbsG, privacy: .public)"
             )
         do {
             _ = try await foodRepository.materializeAndLog(food: food, diaryEntry: entry, uid: uid)

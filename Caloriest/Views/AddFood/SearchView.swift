@@ -34,7 +34,12 @@ private struct SearchViewBody: View {
     @FirestoreQuery private var favoriteFoods: [Food]
     @FirestoreQuery private var recentDiary: [DiaryEntry]
 
-    init(meal: Meal, uid: String, route: Binding<[AddSheetRoute]>, onCancel: @escaping () -> Void) {
+    init(
+        meal: Meal,
+        uid: String,
+        route: Binding<[AddSheetRoute]>,
+        onCancel: @escaping () -> Void
+    ) {
         self.meal = meal
         self.uid = uid
         self._route = route

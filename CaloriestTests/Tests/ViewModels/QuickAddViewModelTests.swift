@@ -7,13 +7,14 @@ final class QuickAddViewModelTests: BaseTestCase {
 
     private struct MockError: Error {}
 
-    private let fixedNow = TestDates.fixedNow
+    private let defaultDay = CalendarDay(date: TestDates.fixedNow, timeZone: .current)
 
     private func makeVM(
         meal: Meal = .breakfast,
+        day: CalendarDay? = nil,
         repo: MockFoodRepository = MockFoodRepository()
     ) -> QuickAddViewModel {
-        QuickAddViewModel(meal: meal, foodRepository: repo) { self.fixedNow }
+        QuickAddViewModel(meal: meal, day: day ?? defaultDay, foodRepository: repo)
     }
 
     func test_canSave_emptyNameAndZeroKcal_isFalse() {
@@ -88,9 +89,8 @@ final class QuickAddViewModelTests: BaseTestCase {
         _ = await vm.commit(uid: "uid-quickadd")
 
         let entry = repo.materializeAndLogLastDiaryEntry
-        let expectedDay = CalendarDay(date: fixedNow, timeZone: .current).iso
         XCTAssertEqual(entry?.grams, 100, "CLAUDE.md §7.2.3: diary grams = 100 so grams/100 × per100g yields the typed totals")
-        XCTAssertEqual(entry?.day, expectedDay, "CLAUDE.md §6/§7.2.3: day is today's ISO from AppCalendar + TimeZone.current")
+        XCTAssertEqual(entry?.day, defaultDay.iso, "CLAUDE.md §6/§7.2.3: day equals the CalendarDay injected at init")
         XCTAssertEqual(entry?.meal, .breakfast, "CLAUDE.md §7.2.3: entry meal is the meal the sheet was opened for")
         XCTAssertEqual(
             entry?.cachedMacros,
@@ -98,6 +98,25 @@ final class QuickAddViewModelTests: BaseTestCase {
             "CLAUDE.md §7.2.3: cachedMacros equals the typed absolute values (grams = 100)"
         )
         XCTAssertEqual(entry?.name, "Trail mix", "Diary entry carries the typed name")
+    }
+
+    func test_commit_stampsInjectedDay_notToday_perSchema6() async throws {
+        let repo = MockFoodRepository()
+        let pastDay = CalendarDay(year: 2026, month: 1, day: 2)
+        let vm = makeVM(day: pastDay, repo: repo)
+        vm.name = "Trail mix"
+        vm.setKcal(300)
+
+        _ = await vm.commit(uid: "uid-quickadd")
+
+        let entry = try XCTUnwrap(repo.materializeAndLogLastDiaryEntry)
+        XCTAssertEqual(
+            entry.day,
+            "2026-01-02",
+            "CLAUDE.md §6 + §7.2.3: DiaryEntry.day must equal the CalendarDay injected at QuickAddViewModel.init. " +
+                "CalendarDay(year:2026,month:1,day:2).iso == '2026-01-02'. " +
+                "Guards the regression where food was written to today regardless of the viewed day."
+        )
     }
 
     func test_commit_callsMaterializeAndLogExactlyOnce() async {
