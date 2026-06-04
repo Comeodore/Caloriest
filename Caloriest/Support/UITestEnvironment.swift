@@ -49,6 +49,13 @@ enum UITestEnvironment {
         return .milliseconds(ms)
     }
 
+    static var coldDayDelayMs: Int {
+        guard let raw = environment(.coldDayDelayMs), let ms = Int(raw), ms > 0 else {
+            return 0
+        }
+        return ms
+    }
+
     static var mockUsernameAvailable: Bool {
         argument(.mockUsernameAvailable)
     }

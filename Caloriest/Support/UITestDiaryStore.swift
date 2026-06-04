@@ -11,6 +11,7 @@ final class UITestDiaryStore {
 
     private var entries: [DiaryEntry] = []
     private var seededDays: Set<String> = []
+    private var coldPendingDays: Set<String> = []
     private var observers: [UUID: (day: String, continuation: AsyncStream<[DiaryEntry]>.Continuation)] = [:]
 
     private init() {}
@@ -18,6 +19,7 @@ final class UITestDiaryStore {
     func reset() {
         entries = []
         seededDays = []
+        coldPendingDays = []
         for (_, observer) in observers {
             observer.continuation.finish()
         }
@@ -34,6 +36,23 @@ final class UITestDiaryStore {
         let fixture = wantLarge
             ? UITestEnvironment.diaryFixtureLarge(day: day)
             : UITestEnvironment.diaryFixture(day: day)
+
+        let coldDelayMs = UITestEnvironment.coldDayDelayMs
+        if coldDelayMs > 0 {
+            coldPendingDays.insert(day)
+            Self.logger
+                .info("[App] UITestDiaryStore.coldSeedScheduled day=\(day, privacy: .public) delayMs=\(coldDelayMs, privacy: .public)")
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(coldDelayMs))
+                self.coldPendingDays.remove(day)
+                self.entries.append(contentsOf: fixture)
+                Self.logger
+                    .info("[App] UITestDiaryStore.coldSeed day=\(day, privacy: .public) total=\(self.entries.count, privacy: .public)")
+                self.broadcast(day: day)
+            }
+            return
+        }
+
         entries.append(contentsOf: fixture)
         Self.logger
             .info("[App] UITestDiaryStore.seed day=\(day, privacy: .public) total=\(self.entries.count, privacy: .public)")
@@ -53,7 +72,9 @@ final class UITestDiaryStore {
         AsyncStream { continuation in
             let token = UUID()
             observers[token] = (day, continuation)
-            continuation.yield(snapshot(day: day))
+            if !coldPendingDays.contains(day) {
+                continuation.yield(snapshot(day: day))
+            }
             continuation.onTermination = { [weak self] _ in
                 Task { @MainActor in
                     self?.observers.removeValue(forKey: token)

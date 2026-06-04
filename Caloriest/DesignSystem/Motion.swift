@@ -21,7 +21,12 @@ enum AppMotion {
         static let ringDashoffset: Double = 0.54
         static let macroBarFill: Double = 0.54
         static let weekStripSlide: Double = 0.32
-        static let dayPageSlide: Double = 0.4
+        static let weekNavContentOpacity: Double = 0.22
+        static let weekNavContentTranslate: Double = 0.28
+        static let weekNavContentOpacityDelay: Double = 0.06
+        static let weekNavContentTranslateDelay: Double = 0.04
+        static let dayPageSlide: Double = 0.45
+        static let coldDayReveal: Double = 0.28
         static let disclosureGrid: Double = 0.36
         static let segmentedThumb: Double = 0.22
         static let onbSexSegThumb: Double = 0.28
@@ -38,6 +43,7 @@ enum AppMotion {
     static let ease: Animation = .timingCurve(0.4, 0, 0.2, 1, duration: 0.28)
     static let overshoot: Animation = .timingCurve(0.34, 1.56, 0.64, 1, duration: 0.54)
     static let smooth: Animation = .smooth(duration: 0.5, extraBounce: 0)
+    static let dayPage: Animation = .timingCurve(0.45, 0, 0.55, 1, duration: Duration.dayPageSlide)
 
     static func standard(duration: Double) -> Animation {
         .timingCurve(0.32, 0.72, 0, 1, duration: duration)

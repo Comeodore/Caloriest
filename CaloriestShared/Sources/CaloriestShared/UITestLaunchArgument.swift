@@ -21,4 +21,5 @@ public enum UITestLaunchEnvironment: String, CaseIterable, Sendable {
     case mockProfileCompleteRaw = "CALORIEST_MOCK_PROFILE_COMPLETE"
     case fixedNowISO = "CALORIEST_FIXED_NOW_ISO"
     case undoWindowMs = "CALORIEST_UNDO_WINDOW_MS"
+    case coldDayDelayMs = "CALORIEST_COLD_DAY_DELAY_MS"
 }

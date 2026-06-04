@@ -25,16 +25,22 @@ struct CalendarStrip: View {
             inner
                 .compositingGroup()
                 .opacity(isOpen ? 1 : 0)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.weekNavContentOpacity)
+                        .delay(AppMotion.Duration.weekNavContentOpacityDelay),
+                    value: isOpen
+                )
                 .offset(y: isOpen ? 0 : -6)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.weekNavContentTranslate)
+                        .delay(AppMotion.Duration.weekNavContentTranslateDelay),
+                    value: isOpen
+                )
                 .accessibilityHidden(!isOpen)
         }
         .frame(height: isOpen ? measuredHeight : 0, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
-        .animation(
-            AppMotion.ease(duration: AppMotion.Duration.disclosureGrid),
-            value: isOpen
-        )
         .onAppear {
             Self.logger.info("[Diary] CalendarStrip.appear isOpen=\(isOpen, privacy: .public)")
         }

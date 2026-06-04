@@ -4,6 +4,16 @@ import SwiftUI
 
 struct CaloriesView: View {
 
+    enum DayContent: Equatable {
+        case loading
+        case loaded([DiaryEntry])
+
+        var isLoading: Bool {
+            if case .loading = self { return true }
+            return false
+        }
+    }
+
     private static let logger: Logger = .caloriest(.diary)
 
     let uid: String
@@ -17,7 +27,8 @@ struct CaloriesView: View {
     @State private var dayViewModel = CaloriesDayViewModel()
     @State private var didInitialLoad: Bool = false
     @State private var displayedDay: CalendarDay = .today()
-    @State private var displayedEntries: [DiaryEntry] = []
+    @State private var displayedContent: DayContent = .loading
+    @State private var entriesByDay: [CalendarDay: [DiaryEntry]] = [:]
     @State private var slideForward: Bool = true
 
     private var todayDay: CalendarDay {
@@ -63,7 +74,10 @@ struct CaloriesView: View {
         .task(id: selectedDay) {
             await dayViewModel.start(uid: uid, day: selectedDay)
         }
-        .onChange(of: dayViewModel.phase) { _, _ in
+        .onChange(of: selectedDay) { oldDay, newDay in
+            slideToTappedDay(from: oldDay, to: newDay)
+        }
+        .onChange(of: dayViewModel.loadedDay) { _, _ in
             reconcileDisplayedDay()
         }
         .onChange(of: dayViewModel.entries) { _, _ in
@@ -89,51 +103,75 @@ struct CaloriesView: View {
 
     private var pagedContent: some View {
         ZStack(alignment: .top) {
-            CaloriesDayPage(
-                uid: uid,
-                day: displayedDay,
-                entries: displayedEntries,
-                onAddToMeal: handleAddTap
-            )
-            .id(displayedDay)
-            .transition(pageTransition)
+            dayBody(content: displayedContent)
+                .id(displayedDay)
+                .compositingGroup()
+                .transition(pageTransition)
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .clipped()
     }
 
+    private func dayBody(content: DayContent) -> some View {
+        ZStack(alignment: .top) {
+            switch content {
+            case .loading:
+                CaloriesSkeleton()
+                    .transition(.opacity)
+            case let .loaded(entries):
+                CaloriesDayPage(
+                    uid: uid,
+                    day: displayedDay,
+                    entries: entries,
+                    onAddToMeal: handleAddTap
+                )
+                .transition(.opacity)
+            }
+        }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.coldDayReveal), value: content.isLoading)
+    }
+
     private var pageTransition: AnyTransition {
         .asymmetric(
-            insertion: .move(edge: slideForward ? .trailing : .leading),
-            removal: .move(edge: slideForward ? .leading : .trailing)
+            insertion: .move(edge: slideForward ? .trailing : .leading).combined(with: .opacity),
+            removal: .move(edge: slideForward ? .leading : .trailing).combined(with: .opacity)
         )
     }
 
+    private func slideToTappedDay(from oldDay: CalendarDay, to newDay: CalendarDay) {
+        guard didInitialLoad else { return }
+        slideForward = newDay > oldDay
+        let cached = entriesByDay[newDay]
+        Self.logger
+            .info(
+                "[Diary] CaloriesView.pageSlide \(oldDay.iso, privacy: .public) → \(newDay.iso, privacy: .public) forward=\(slideForward, privacy: .public) cached=\(cached != nil, privacy: .public)"
+            )
+        withAnimation(AppMotion.dayPage) {
+            displayedDay = newDay
+            displayedContent = cached.map(DayContent.loaded) ?? .loading
+        }
+    }
+
     private func reconcileDisplayedDay() {
-        guard dayViewModel.loadedDay == selectedDay else { return }
+        guard let loadedDay = dayViewModel.loadedDay, loadedDay == selectedDay else { return }
+        entriesByDay[loadedDay] = dayViewModel.entries
         if !didInitialLoad {
-            displayedDay = selectedDay
-            displayedEntries = dayViewModel.entries
-            Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(selectedDay.iso, privacy: .public)")
+            displayedDay = loadedDay
+            displayedContent = .loaded(dayViewModel.entries)
+            Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(loadedDay.iso, privacy: .public)")
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
                 didInitialLoad = true
             }
             return
         }
-        if displayedDay == selectedDay {
-            displayedEntries = dayViewModel.entries
-            return
+        guard displayedDay == loadedDay else { return }
+        if case .loading = displayedContent {
+            Self.logger
+                .info(
+                    "[Diary] CaloriesView.coldDayReveal day=\(loadedDay.iso, privacy: .public) count=\(dayViewModel.entries.count, privacy: .public)"
+                )
         }
-        slideForward = selectedDay > displayedDay
-        Self.logger
-            .info(
-                "[Diary] CaloriesView.pageSlide \(displayedDay.iso, privacy: .public) → \(selectedDay.iso, privacy: .public) forward=\(slideForward, privacy: .public)"
-            )
-        withAnimation(AppMotion.standard(duration: AppMotion.Duration.dayPageSlide)) {
-            calendarOpen = false
-            displayedDay = selectedDay
-            displayedEntries = dayViewModel.entries
-        }
+        displayedContent = .loaded(dayViewModel.entries)
     }
 
     private var titleRow: some View {
@@ -152,13 +190,7 @@ struct CaloriesView: View {
             handleTitleTap()
         } label: {
             HStack(alignment: .center, spacing: 8) {
-                Text(titleText)
-                    .font(AppFont.dateTitle)
-                    .kerning(0.36)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .contentTransition(.opacity)
+                titleDateText
                 chevronCircle
             }
             .contentShape(Rectangle())
@@ -166,6 +198,28 @@ struct CaloriesView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(titleAccessibilityLabel)
         .accessibilityIdentifier(AccessibilityID.Calories.titleRow)
+    }
+
+    private var titleDateText: some View {
+        ZStack(alignment: .leading) {
+            Text(titleText)
+                .id(displayedDay)
+                .transition(titleTransition)
+        }
+        .font(AppFont.dateTitle)
+        .kerning(0.36)
+        .foregroundStyle(AppColor.textPrimary)
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .fixedSize(horizontal: true, vertical: false)
+        .clipped()
+    }
+
+    private var titleTransition: AnyTransition {
+        .asymmetric(
+            insertion: .offset(x: slideForward ? 30 : -30).combined(with: .opacity),
+            removal: .offset(x: slideForward ? -30 : 30).combined(with: .opacity)
+        )
     }
 
     private var titleAccessibilityLabel: String {
@@ -208,6 +262,7 @@ struct CaloriesView: View {
         HStack(spacing: 8) {
             if displayedDay != todayDay {
                 todayPill
+                    .transition(.opacity)
             }
         }
     }
@@ -262,8 +317,8 @@ struct CaloriesView: View {
             }
             return
         }
-        selectedDay = day
         weekAnchor = day
+        selectedDay = day
     }
 
     private func shiftWeek(by weeks: Int) {

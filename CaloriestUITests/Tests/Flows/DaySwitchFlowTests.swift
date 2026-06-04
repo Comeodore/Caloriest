@@ -56,13 +56,43 @@ final class DaySwitchFlowTests: MockSignedInUITest {
         let breakfastSection = calories.mealSection(.breakfast)
         softAssertTrue(
             wait.forHittable(breakfastSection, timeout: Wait.defaultTimeout),
-            message: "Breakfast section must remain hittable after day switch — sections stay expanded per new CaloriesView behavior (MealSection.onChange collapse removed)"
+            message: "Breakfast section must remain hittable after day switch; sections stay expanded (collapse removed)"
         )
 
         let lunchSection = calories.mealSection(.lunch)
         softAssertTrue(
             wait.forHittable(lunchSection, timeout: Wait.defaultTimeout),
             message: "Lunch section must remain hittable after day switch per CaloriesView §7.1 fixed order"
+        )
+    }
+
+    func test_daySwitchWhileCalendarOpen_calendarStaysExpanded_perCaloriesView() {
+        let calories = CaloriesTabScreen()
+        assertHittable(
+            calories.rootElement,
+            message: "Calories tab must be hittable before day switch per CLAUDE.md §7.1"
+        )
+
+        calories.tapCalendarToggle()
+
+        softAssertTrue(
+            calories.calendarIsExpanded,
+            message: "Calendar must expand after title tap per CLAUDE.md §7.1"
+        )
+
+        let nextWeekButton = app.buttons["Next week"]
+        _ = nextWeekButton.tapWhenHittable()
+
+        calories.tapDayCell(column: 1)
+
+        softAssertTrue(
+            calories.jumpToTodayIsDisplayed,
+            message: "Jump to today pill must appear when a non-today day is selected per CLAUDE.md §7.1"
+        )
+
+        softAssertTrue(
+            calories.calendarIsExpanded,
+            message: "Calendar stays expanded after a day-select; only chevron/same-day tap collapses it per CaloriesView.handleDaySelect"
         )
     }
 

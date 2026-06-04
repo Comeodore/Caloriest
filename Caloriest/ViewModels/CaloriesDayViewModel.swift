@@ -60,14 +60,22 @@ final nonisolated class CaloriesDayViewModel {
         }
         defer { timeout.cancel() }
 
+        var hasRevealedNonEmpty = false
+
         for await snapshot in observe(uid, day) {
-            guard !(snapshot.isFromCache && snapshot.entries.isEmpty) else {
+            let isEmptyFromCache = snapshot.isFromCache && snapshot.entries.isEmpty
+            if isEmptyFromCache, hasRevealedNonEmpty {
                 Self.logger
                     .info("[Diary] CaloriesDayViewModel.ignoreEmptyCache day=\(day.iso, privacy: .public)")
                 continue
             }
+
             entries = snapshot.entries
             loadedDay = day
+            if !snapshot.entries.isEmpty {
+                hasRevealedNonEmpty = true
+            }
+
             if phase == .loading {
                 Self.logger
                     .info(
