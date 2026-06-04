@@ -4,10 +4,10 @@
       "color": {
         "color-space": "srgb",
         "components": {
-          "alpha": "0.720",
-          "blue": "0xFF",
-          "green": "0xFF",
-          "red": "0xFF"
+          "alpha": "1.000",
+          "blue": "0xFA",
+          "green": "0xF8",
+          "red": "0xF8"
         }
       },
       "idiom": "universal"
@@ -22,7 +22,7 @@
       "color": {
         "color-space": "srgb",
         "components": {
-          "alpha": "0.620",
+          "alpha": "1.000",
           "blue": "0x31",
           "green": "0x2E",
           "red": "0x2E"
@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: --bg-elevated (palette-wellness.css:14 / 57)"
+    "description": "source: --bg-elevated (colors_and_type.css:20 / 64) — opaque bake of the prototype translucent Liquid Glass surface sampled over --scenery; was rgba(255,255,255,0.60)/(30,30,30,0.60) + .ultraThinMaterial, now solid #F8F8FA light / #2E2E31 dark"
   }
 }

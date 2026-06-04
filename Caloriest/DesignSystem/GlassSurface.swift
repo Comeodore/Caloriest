@@ -62,12 +62,8 @@ private struct GlassSurfaceBackground: ViewModifier {
     }
 
     private var surface: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(style.fill)
-        }
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(style.fill)
     }
 }
 
