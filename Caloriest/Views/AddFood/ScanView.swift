@@ -45,7 +45,6 @@ struct ScanView: View {
                 Task { await vm.recheckPermissionFromForeground() }
             }
         }
-        .sensoryFeedback(.success, trigger: lookingBarcodeTrigger)
         .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: stageOrder)
     }
 
@@ -59,15 +58,6 @@ struct ScanView: View {
         case .detected: 5
         case .notFound: 6
         case .error: 7
-        }
-    }
-
-    private var lookingBarcodeTrigger: String {
-        switch vm.stage {
-        case let .looking(barcode):
-            barcode
-        default:
-            ""
         }
     }
 

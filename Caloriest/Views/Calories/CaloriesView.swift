@@ -25,7 +25,6 @@ struct CaloriesView: View {
     @State private var calendarOpen: Bool = false
     @State private var addingMeal: Meal?
     @State private var titleTapCount: Int = 0
-    @State private var addTapCount: Int = 0
     @State private var dayViewModel = CaloriesDayViewModel()
     @State private var didInitialLoad: Bool = false
     @State private var displayedDay: CalendarDay = .today()
@@ -68,7 +67,6 @@ struct CaloriesView: View {
                 .padding(.bottom, 12)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: titleTapCount)
-        .sensoryFeedback(.impact(weight: .medium), trigger: addTapCount)
         .sheet(item: $addingMeal) { meal in
             AddFoodSheet(meal: meal, uid: uid, day: selectedDay)
                 .presentationDetents([.large])
@@ -360,7 +358,6 @@ struct CaloriesView: View {
     private func handleAddTap(_ meal: Meal) {
         Self.logger
             .info("[Diary] CaloriesView.addTap meal=\(meal.rawValue, privacy: .public) day=\(selectedDay.iso, privacy: .public)")
-        addTapCount &+= 1
         addingMeal = meal
     }
 
