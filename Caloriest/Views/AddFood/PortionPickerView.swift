@@ -220,7 +220,7 @@ struct PortionPickerView: View {
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(AppColor.accentSystem)
+                        .fill(AppColor.accentCta)
                 )
         }
         .buttonStyle(.plain)

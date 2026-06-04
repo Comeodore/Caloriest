@@ -234,14 +234,7 @@ struct ScanView: View {
 
     private func detectedHeader(food: SelectedFood) -> some View {
         HStack(spacing: 12) {
-            Circle()
-                .fill(Color.white.opacity(0.18))
-                .frame(width: 48, height: 48)
-                .overlay(
-                    Text(initials(for: food.name))
-                        .font(AppFont.headline)
-                        .foregroundStyle(.white)
-                )
+            FoodThumb(foodId: nil, name: food.name, size: 48, radius: 12)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel)")
                     .font(AppFont.eyebrow)
@@ -285,7 +278,7 @@ struct ScanView: View {
                     .frame(maxWidth: .infinity, minHeight: 36)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(AppColor.accentSystem)
+                            .fill(AppColor.accentCta)
                     )
             }
             .buttonStyle(.plain)
@@ -314,12 +307,6 @@ struct ScanView: View {
         let protein = MacroFormat.grams(food.per100g.p * factor)
         let servingLabel = MacroFormat.grams(serving)
         return "\(servingLabel) g · \(kcal) kcal · \(protein) g P"
-    }
-
-    private func initials(for name: String) -> String {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard let first = trimmed.first else { return "?" }
-        return String(first).uppercased()
     }
 
     private var checkingCenter: some View {
@@ -456,7 +443,7 @@ private struct ScanPrimaryButton: View {
             label
                 .background(
                     Capsule(style: .continuous)
-                        .fill(AppColor.accentSystem)
+                        .fill(AppColor.accentCta)
                 )
         }
         .buttonStyle(.plain)

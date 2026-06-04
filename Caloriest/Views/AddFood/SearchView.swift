@@ -135,7 +135,9 @@ private struct SearchViewBody: View {
                 Button {
                     handleClearTap()
                 } label: {
-                    XmarkCircleFillIcon(size: 17, fillColor: AppColor.textSecondary)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
