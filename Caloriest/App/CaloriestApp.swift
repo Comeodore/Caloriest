@@ -1,4 +1,3 @@
-import FirebaseAppCheck
 import FirebaseCore
 import GoogleSignIn
 import OSLog
@@ -25,14 +24,7 @@ struct CaloriestApp: App {
             UITestDiaryStore.shared.reset()
         }
 
-        #if DEBUG
-        let factory: AppCheckProviderFactory = AppCheckDebugProviderFactory()
-        Self.logger.info("[App] App Check provider set: AppCheckDebugProviderFactory")
-        #else
-        let factory: AppCheckProviderFactory = AppAttestProviderFactory()
-        Self.logger.info("[App] App Check provider set: AppAttestProviderFactory")
-        #endif
-        AppCheck.setAppCheckProviderFactory(factory)
+        Self.logger.notice("[App] App Check provider not set — deferred until launch (CLAUDE.md §10)")
 
         FirebaseApp.configure()
         Self.logger.info("[App] FirebaseApp.configure() done")
