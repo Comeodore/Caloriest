@@ -16,6 +16,8 @@ struct CaloriesView: View {
 
     private static let logger: Logger = .caloriest(.diary)
 
+    @Environment(LaunchCoordinator.self) private var launch
+
     let uid: String
 
     @State private var selectedDay: CalendarDay = .today()
@@ -159,6 +161,7 @@ struct CaloriesView: View {
             displayedDay = loadedDay
             displayedContent = .loaded(dayViewModel.entries)
             Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(loadedDay.iso, privacy: .public)")
+            launch.markReady(.today)
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
                 didInitialLoad = true
             }

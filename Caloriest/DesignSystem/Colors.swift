@@ -71,4 +71,12 @@ enum AppColor {
             blue: 15.0 / 255.0
         ).opacity(0.36)
     }
+
+    enum Launch {
+
+        static let ringArc = Color("launch.ringArc")
+        static let track = Color("launch.track")
+        static let endDot = Color("launch.endDot")
+        static let textMuted = Color("launch.textMuted")
+    }
 }

@@ -7,6 +7,7 @@ struct WelcomeView: View {
     private static let logger: Logger = .caloriest(.onboarding)
 
     @Environment(AuthCoordinator.self) private var auth
+    @Environment(LaunchCoordinator.self) private var launch
 
     @State private var phase: WelcomePhase = .idle
     @State private var brandDotTriggered: Bool = false
@@ -32,6 +33,7 @@ struct WelcomeView: View {
         .onAppear {
             Self.logger.info("[Onb] Welcome.appear")
             brandDotTriggered.toggle()
+            launch.markReady(.welcome)
         }
         .onDisappear {
             Self.logger.info("[Onb] Welcome.disappear")

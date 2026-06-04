@@ -10,6 +10,7 @@ struct CaloriestApp: App {
     private static let logger: Logger = .caloriest(.appLifecycle)
 
     @State private var authCoordinator: AuthCoordinator
+    @State private var launchCoordinator: LaunchCoordinator
 
     init() {
         Self.logger.info("[App] CaloriestApp.init starting")
@@ -46,13 +47,15 @@ struct CaloriestApp: App {
         }
 
         _authCoordinator = State(initialValue: AuthCoordinator())
-        Self.logger.info("[App] AuthCoordinator wired")
+        _launchCoordinator = State(initialValue: LaunchCoordinator())
+        Self.logger.info("[App] AuthCoordinator + LaunchCoordinator wired")
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(authCoordinator)
+                .environment(launchCoordinator)
                 .onOpenURL { url in
                     Self.logger.info("[App] onOpenURL handing to GIDSignIn")
                     GIDSignIn.sharedInstance.handle(url)

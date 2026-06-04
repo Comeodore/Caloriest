@@ -1,0 +1,41 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0xF7",
+          "green": "0xF4",
+          "red": "0xF5"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0x19",
+          "green": "0x18",
+          "red": "0x18"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "description": "source: launch base background (design_handoff_launch_screen/README.md:87 / 102); owner decision uses the app token #f5f4f7 light / #181819 dark (matches onb.bg / bg.base) instead of README dark #141416 for a seamless handoff into Welcome/MainTab. Named alias for the static LaunchScreen.storyboard background which cannot reference onb.bg by accessor."
+  }
+}

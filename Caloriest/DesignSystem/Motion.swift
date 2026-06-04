@@ -33,6 +33,20 @@ enum AppMotion {
         static let chevronRotate: Double = 0.28
         static let backButtonPress: Double = 0.14
         static let authRoute: Double = 0.5
+        static let launchSpin: Double = 1.5
+        static let launchBreatheHalf: Double = 1.4
+        static let launchIntro: Double = 0.54
+        static let launchOverlayFade: Double = 0.5
+    }
+
+    enum Launch {
+
+        static let spin: Animation = .timingCurve(0.6, 0.1, 0.4, 0.9, duration: Duration.launchSpin)
+            .repeatForever(autoreverses: false)
+        static let breathe: Animation = .easeInOut(duration: Duration.launchBreatheHalf)
+            .repeatForever(autoreverses: true)
+        static let intro: Animation = .easeInOut(duration: Duration.launchIntro)
+        static let overlayFade: Animation = .smooth(duration: Duration.launchOverlayFade, extraBounce: 0)
     }
 
     static let standard: Animation = .timingCurve(0.32, 0.72, 0, 1, duration: 0.36)

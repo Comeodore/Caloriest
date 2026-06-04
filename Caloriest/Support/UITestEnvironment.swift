@@ -34,6 +34,10 @@ enum UITestEnvironment {
         argument(.bypassFirebase)
     }
 
+    static var shouldHoldLaunch: Bool {
+        argument(.holdLaunch)
+    }
+
     static var shouldSeedDiaryFixture: Bool {
         argument(.seedDiaryFixture)
     }

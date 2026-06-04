@@ -6,9 +6,41 @@ struct RootView: View {
     private static let logger: Logger = .caloriest(.appLifecycle)
 
     @Environment(AuthCoordinator.self) private var auth
+    @Environment(LaunchCoordinator.self) private var launch
     @AppStorage("appearance") private var appearance: String = "system"
 
     var body: some View {
+        ZStack {
+            routeContent
+
+            if !launch.appReady {
+                LaunchView()
+                    .transition(.opacity.combined(with: .scale(scale: 1.02)))
+                    .zIndex(1)
+            }
+        }
+        .animation(AppMotion.Launch.overlayFade, value: launch.appReady)
+        .preferredColorScheme(preferredColorScheme)
+        .transaction { txn in
+            if UITestEnvironment.shouldDisableAnimations {
+                txn.animation = nil
+            }
+        }
+        .task { await auth.observe() }
+        .task { await launch.runSafetyTimeout() }
+        .onChange(of: auth.state) { _, newState in
+            switch newState {
+            case .loading:
+                Self.logger.info("[App] RootView route: loading")
+            case .signedOut:
+                Self.logger.info("[App] RootView route: signedOut")
+            case let .signedIn(uid):
+                Self.logger.info("[App] RootView route: signedIn uid=\(uid, privacy: .private)")
+            }
+        }
+    }
+
+    private var routeContent: some View {
         Group {
             switch auth.state {
             case .loading:
@@ -21,23 +53,6 @@ struct RootView: View {
         }
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
         .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: auth.state)
-        .preferredColorScheme(preferredColorScheme)
-        .transaction { txn in
-            if UITestEnvironment.shouldDisableAnimations {
-                txn.animation = nil
-            }
-        }
-        .task { await auth.observe() }
-        .onChange(of: auth.state) { _, newState in
-            switch newState {
-            case .loading:
-                Self.logger.info("[App] RootView route: loading")
-            case .signedOut:
-                Self.logger.info("[App] RootView route: signedOut")
-            case let .signedIn(uid):
-                Self.logger.info("[App] RootView route: signedIn uid=\(uid, privacy: .private)")
-            }
-        }
     }
 
     private var preferredColorScheme: ColorScheme? {

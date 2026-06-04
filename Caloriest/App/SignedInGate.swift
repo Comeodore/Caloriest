@@ -9,6 +9,7 @@ struct SignedInGate: View {
     let uid: String
 
     @Environment(AuthCoordinator.self) private var auth
+    @Environment(LaunchCoordinator.self) private var launch
     @State private var profileComplete: Bool?
     @State private var diaryDeletionCoordinator = DiaryDeletionCoordinator()
 
@@ -19,6 +20,7 @@ struct SignedInGate: View {
                 MainTabView(uid: uid)
             case .some(false):
                 OnboardingFlowView(uid: uid) { profileComplete = true }
+                    .onAppear { launch.markReady(.onboarding) }
             case .none:
                 SignedInGatePlaceholder()
             }

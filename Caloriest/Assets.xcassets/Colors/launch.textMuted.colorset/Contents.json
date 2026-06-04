@@ -1,0 +1,41 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "0.420",
+          "blue": "0x1F",
+          "green": "0x1F",
+          "red": "0x1F"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "0.500",
+          "blue": "0xF7",
+          "green": "0xF4",
+          "red": "0xF5"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "description": "source: launch textMuted (design_handoff_launch_screen/README.md:95 / 108) — rgba(31,31,31,0.42) light / rgba(245,244,247,0.50) dark"
+  }
+}
