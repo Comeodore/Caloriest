@@ -291,8 +291,11 @@ struct CaloriesView: View {
     }
 
     private var titleText: String {
-        if displayedDay == todayDay {
-            return "Today"
+        switch RelativeDayLabel.of(displayedDay, relativeTo: todayDay) {
+        case .today: return "Today"
+        case .yesterday: return "Yesterday"
+        case .tomorrow: return "Tomorrow"
+        case nil: break
         }
         let formatter = DateFormatter()
         formatter.calendar = AppCalendar.shared
