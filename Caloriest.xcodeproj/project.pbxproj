@@ -10,7 +10,6 @@
 		409D79C22FB76BFC00BF7BFB /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A1 /* FirebaseAuth */; };
 		409D79C32FB76BFC00BF7BFB /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A2 /* FirebaseFirestore */; };
 		409D79C42FB76BFC00BF7BFB /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A3 /* FirebaseStorage */; };
-		409D79C52FB76BFC00BF7BFB /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A4 /* FirebaseAppCheck */; };
 		409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A5 /* GoogleSignIn */; };
 		409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A6 /* GoogleSignInSwift */; };
 		40A35CBF2FC64570008956DC /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CBE2FC64570008956DC /* Alamofire */; };
@@ -90,7 +89,6 @@
 				409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */,
 				40A35CBF2FC64570008956DC /* Alamofire in Frameworks */,
 				409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */,
-				409D79C52FB76BFC00BF7BFB /* FirebaseAppCheck in Frameworks */,
 				409D79C42FB76BFC00BF7BFB /* FirebaseStorage in Frameworks */,
 				409D79C32FB76BFC00BF7BFB /* FirebaseFirestore in Frameworks */,
 				409D79C22FB76BFC00BF7BFB /* FirebaseAuth in Frameworks */,
@@ -175,7 +173,6 @@
 				A1B7660001000000000000A1 /* FirebaseAuth */,
 				A1B7660001000000000000A2 /* FirebaseFirestore */,
 				A1B7660001000000000000A3 /* FirebaseStorage */,
-				A1B7660001000000000000A4 /* FirebaseAppCheck */,
 				A1B7660001000000000000A5 /* GoogleSignIn */,
 				A1B7660001000000000000A6 /* GoogleSignInSwift */,
 				40A35CBE2FC64570008956DC /* Alamofire */,
@@ -699,11 +696,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseStorage;
-		};
-		A1B7660001000000000000A4 /* FirebaseAppCheck */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAppCheck;
 		};
 		A1B7660001000000000000A5 /* GoogleSignIn */ = {
 			isa = XCSwiftPackageProductDependency;
