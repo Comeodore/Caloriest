@@ -145,8 +145,10 @@ struct ScanView: View {
             permissionDeniedCenter
         case .unsupported:
             unsupportedCenter
-        case .detected:
-            EmptyView()
+        case let .detected(food):
+            detectedCard(food: food)
+                .padding(.horizontal, 16)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
         case let .notFound(barcode):
             notFoundCenter(barcode: barcode)
                 .padding(.horizontal, 16)
@@ -165,11 +167,6 @@ struct ScanView: View {
         case let .looking(barcode):
             lookingHint(barcode: barcode)
                 .padding(.bottom, 60)
-        case let .detected(food):
-            detectedCard(food: food)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 40)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
         default:
             Color.clear.frame(height: 60)
         }
@@ -275,27 +272,28 @@ struct ScanView: View {
                 Text("Cancel")
                     .font(AppFont.rowTitle)
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: 44)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.white.opacity(0.12))
                     )
             }
             .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
             Button {
                 handleLogToDiary(food: food)
             } label: {
                 Text("Log to \(meal.displayName)")
                     .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
-                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(AppColor.accentCta)
                     )
             }
             .buttonStyle(.plain)
-            .layoutPriority(1)
         }
     }
 
