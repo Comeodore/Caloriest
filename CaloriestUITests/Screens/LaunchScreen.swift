@@ -7,7 +7,7 @@ final class LaunchScreen: BaseScreen {
         AccessibilityID.Launch.view
     }
 
-    private lazy var wordmark = staticText(AccessibilityID.Launch.wordmark)
+    private lazy var wordmark = image(AccessibilityID.Launch.wordmark)
 
     var isDisplayed: Bool {
         wait.forExists(rootElement)

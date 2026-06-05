@@ -1,7 +1,7 @@
 {
   "images" : [
     {
-      "filename" : "block-light.png",
+      "filename" : "word-light.png",
       "idiom" : "universal",
       "scale" : "3x"
     },
@@ -12,7 +12,7 @@
           "value" : "dark"
         }
       ],
-      "filename" : "block-dark.png",
+      "filename" : "word-dark.png",
       "idiom" : "universal",
       "scale" : "3x"
     }

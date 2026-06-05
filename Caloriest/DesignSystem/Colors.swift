@@ -77,6 +77,5 @@ enum AppColor {
         static let ringArc = Color("launch.ringArc")
         static let track = Color("launch.track")
         static let endDot = Color("launch.endDot")
-        static let textMuted = Color("launch.textMuted")
     }
 }

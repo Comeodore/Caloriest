@@ -8,7 +8,9 @@ nonisolated struct LaunchRingGeometry: Equatable {
     static let nominalStroke: CGFloat = 120
     static let nominalCenter: CGFloat = 512
     static let dotRadiusFactor: CGFloat = 0.18
-    static let defaultSweep: CGFloat = 0.72
+    static let defaultSweep: CGFloat = 0.64
+    static let nudgeDegrees: Double = 2
+    static let groupRotationDegrees: Double = -90
 
     let size: CGFloat
     let sweep: CGFloat
@@ -43,6 +45,10 @@ nonisolated struct LaunchRingGeometry: Equatable {
         sweep
     }
 
+    var arcRotationDegrees: Double {
+        LaunchRingGeometry.groupRotationDegrees + LaunchRingGeometry.nudgeDegrees
+    }
+
     var scaledCenter: CGPoint {
         let c = LaunchRingGeometry.nominalCenter * scale
         return CGPoint(x: c, y: c)
@@ -53,7 +59,7 @@ nonisolated struct LaunchRingGeometry: Equatable {
     }
 
     var dotAngleRadians: CGFloat {
-        sweep * 2 * .pi - .pi / 2
+        (CGFloat(LaunchRingGeometry.nudgeDegrees) / 360 + sweep) * 2 * .pi - .pi / 2
     }
 
     var scaledDotPoint: CGPoint {

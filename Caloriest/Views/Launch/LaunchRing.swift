@@ -2,7 +2,7 @@ import SwiftUI
 
 struct LaunchRing: View {
 
-    var size: CGFloat = 116
+    var size: CGFloat = 130
     var sweep: CGFloat = LaunchRingGeometry.defaultSweep
 
     private var geometry: LaunchRingGeometry {
@@ -22,7 +22,7 @@ struct LaunchRing: View {
                     style: StrokeStyle(lineWidth: geometry.scaledStroke, lineCap: .round)
                 )
                 .frame(width: geometry.scaledRadius * 2, height: geometry.scaledRadius * 2)
-                .rotationEffect(.degrees(-90))
+                .rotationEffect(.degrees(geometry.arcRotationDegrees))
 
             Circle()
                 .fill(AppColor.Launch.endDot)

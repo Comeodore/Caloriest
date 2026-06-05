@@ -13,16 +13,16 @@ struct RootView: View {
         ZStack {
             routeContent
 
-            if !launch.appReady {
+            if !launch.overlayDismissed {
                 LaunchView()
-                    .transition(.opacity.combined(with: .scale(scale: 1.02)))
+                    .transition(.opacity)
                     .zIndex(1)
             }
         }
-        .animation(AppMotion.Launch.overlayFade, value: launch.appReady)
+        .animation(AppMotion.Launch.overlayFade, value: launch.overlayDismissed)
         .preferredColorScheme(preferredColorScheme)
         .transaction { txn in
-            if UITestEnvironment.shouldDisableAnimations {
+            if UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild {
                 txn.animation = nil
             }
         }
