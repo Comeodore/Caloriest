@@ -26,6 +26,8 @@ struct CaloriestApp: App {
 
         Self.logger.notice("[App] App Check provider not set — deferred until launch (CLAUDE.md §10)")
 
+        Self.configureFrostedTabBarForLegacyOS()
+
         FirebaseApp.configure()
         Self.logger.info("[App] FirebaseApp.configure() done")
 
@@ -41,6 +43,16 @@ struct CaloriestApp: App {
         _authCoordinator = State(initialValue: AuthCoordinator())
         _launchCoordinator = State(initialValue: LaunchCoordinator())
         Self.logger.info("[App] AuthCoordinator + LaunchCoordinator wired")
+    }
+
+    private static func configureFrostedTabBarForLegacyOS() {
+        if #unavailable(iOS 26.0) {
+            let frosted = UITabBarAppearance()
+            frosted.configureWithDefaultBackground()
+            UITabBar.appearance().standardAppearance = frosted
+            UITabBar.appearance().scrollEdgeAppearance = frosted
+            Self.logger.info("[App] Frosted tab bar appearance configured for pre-iOS 26")
+        }
     }
 
     var body: some Scene {
