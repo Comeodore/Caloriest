@@ -45,7 +45,17 @@ struct ScanView: View {
                 Task { await vm.recheckPermissionFromForeground() }
             }
         }
+        .sensoryFeedback(.success, trigger: lookingBarcodeTrigger)
         .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: stageOrder)
+    }
+
+    private var lookingBarcodeTrigger: String {
+        switch vm.stage {
+        case let .looking(barcode):
+            barcode
+        default:
+            ""
+        }
     }
 
     private var stageOrder: Int {
@@ -135,10 +145,8 @@ struct ScanView: View {
             permissionDeniedCenter
         case .unsupported:
             unsupportedCenter
-        case let .detected(food):
-            detectedCard(food: food)
-                .padding(.horizontal, 16)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+        case .detected:
+            EmptyView()
         case let .notFound(barcode):
             notFoundCenter(barcode: barcode)
                 .padding(.horizontal, 16)
@@ -157,6 +165,11 @@ struct ScanView: View {
         case let .looking(barcode):
             lookingHint(barcode: barcode)
                 .padding(.bottom, 60)
+        case let .detected(food):
+            detectedCard(food: food)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 40)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
         default:
             Color.clear.frame(height: 60)
         }
