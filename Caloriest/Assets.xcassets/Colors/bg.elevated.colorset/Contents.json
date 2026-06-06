@@ -5,9 +5,9 @@
         "color-space": "srgb",
         "components": {
           "alpha": "1.000",
-          "blue": "0xFA",
-          "green": "0xF8",
-          "red": "0xF8"
+          "blue": "0xFD",
+          "green": "0xFC",
+          "red": "0xFC"
         }
       },
       "idiom": "universal"
@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: --bg-elevated (colors_and_type.css:20 / 64) — opaque bake of the prototype translucent Liquid Glass surface sampled over --scenery; was rgba(255,255,255,0.60)/(30,30,30,0.60) + .ultraThinMaterial, now solid #F8F8FA light / #2E2E31 dark"
+    "description": "source: --bg-elevated (docs/design_handoff_caloriest_category_animation/source/palette-wellness.css:11 light / 56 dark) — opaque bake of the prototype translucent Liquid Glass surface. Light #FCFCFD = composite of rgba(255,255,255,0.72) over --bg-base #F5F4F7 (0.72*255 + 0.28*[245,244,247] = [252.2,251.9,252.8]). Dark #2E2E31 unchanged."
   }
 }
