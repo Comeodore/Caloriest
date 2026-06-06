@@ -83,7 +83,7 @@ struct AppearanceSegmented: View {
 
     private func thumb(width: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: Radius.segmentedThumb, style: .continuous)
-            .fill(AppColor.bgElevated)
+            .fill(AppColor.segmentThumb)
             .frame(width: width, height: Self.height - Self.innerPadding * 2)
             .padding(.vertical, Self.innerPadding)
             .directionalBevel(
