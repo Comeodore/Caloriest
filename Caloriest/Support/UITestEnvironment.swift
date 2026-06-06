@@ -176,11 +176,16 @@ enum UITestEnvironment {
         let meal: Meal
         let name: String
         let macros: CachedMacros
+        var brand: String?
+        var grams: Double = 100
     }
 
     static func diaryFixture(day: String) -> [DiaryEntry] {
         let specs: [FixtureSpec] = [
-            FixtureSpec(id: "fixture-b1", meal: .breakfast, name: "Mock Oats", macros: CachedMacros(kcal: 290, p: 10, f: 5, c: 52)),
+            FixtureSpec(
+                id: "fixture-b1", meal: .breakfast, name: "Mock Oats",
+                macros: CachedMacros(kcal: 290, p: 10, f: 5, c: 52), brand: "MockBrand", grams: 80
+            ),
             FixtureSpec(id: "fixture-b2", meal: .breakfast, name: "Mock Eggs", macros: CachedMacros(kcal: 155, p: 13, f: 11, c: 1)),
             FixtureSpec(id: "fixture-b3", meal: .breakfast, name: "Mock Yoghurt", macros: CachedMacros(kcal: 120, p: 8, f: 5, c: 12)),
             FixtureSpec(id: "fixture-l1", meal: .lunch, name: "Mock Chicken", macros: CachedMacros(kcal: 250, p: 20, f: 8, c: 25)),
@@ -251,9 +256,10 @@ extension DiaryEntry {
             meal: spec.meal,
             foodId: nil,
             dishId: nil,
-            grams: 100,
+            grams: spec.grams,
             cachedMacros: spec.macros,
             name: spec.name,
+            brand: spec.brand,
             createdAt: nil,
             updatedAt: nil
         )

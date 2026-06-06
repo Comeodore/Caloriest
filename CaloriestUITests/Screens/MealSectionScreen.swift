@@ -51,6 +51,11 @@ final class MealSectionScreen: BaseScreen {
         wait.forHidden(diaryRow(named: name), timeout: timeout)
     }
 
+    func diaryRowSubtitleIsVisible(_ subtitle: String, timeout: TimeInterval = Wait.defaultTimeout) -> Bool {
+        let label = app.staticTexts.element(matching: Predicate.labelEquals(subtitle).nsPredicate)
+        return wait.forExists(label, timeout: timeout)
+    }
+
     @discardableResult
     func scrollToRow(at index: Int, maxSwipes: Int = 12) -> Self {
         logger.step("Scroll down to row \(index) in \(meal.rawValue)") { _ in

@@ -75,7 +75,8 @@ extension DiaryEntry {
         foodId: String? = "mock-food-1",
         grams: Double = 100,
         cachedMacros: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
-        name: String? = nil
+        name: String? = nil,
+        brand: String? = nil
     ) -> DiaryEntry {
         DiaryEntry(
             id: nil,
@@ -86,6 +87,7 @@ extension DiaryEntry {
             grams: grams,
             cachedMacros: cachedMacros,
             name: name,
+            brand: brand,
             createdAt: nil,
             updatedAt: nil
         )

@@ -34,6 +34,23 @@ final class CaloriesSmokeTests: MockSignedInUITest {
         )
     }
 
+    func test_caloriesTab_diaryRowSubtitle_showsBrandAndLoggedWeight_perDiaryRowSpec() {
+        let calories = CaloriesTabScreen()
+        assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.1")
+
+        let breakfast = MealSectionScreen(meal: .breakfast)
+        softAssertTrue(
+            breakfast.diaryRowIsVisible(named: "Mock Oats", timeout: Wait.longTimeout),
+            message: "Seeded Breakfast row 'Mock Oats' must be visible per CLAUDE.md §7.1"
+        )
+
+        softAssertTrue(
+            breakfast.diaryRowSubtitleIsVisible("MockBrand · 80 g"),
+            message: "Diary row subtitle shows brand + logged weight (not macros). " +
+                "Fixture seeds 'Mock Oats' brand='MockBrand' grams=80 → subtitle 'MockBrand · 80 g'."
+        )
+    }
+
     func test_caloriesTab_tapTitleExpandsCalendarDisclosure_perSchema7_1() {
         let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.1")

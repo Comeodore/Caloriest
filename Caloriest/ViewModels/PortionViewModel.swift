@@ -122,6 +122,7 @@ final nonisolated class PortionViewModel {
                     grams: Double(grams),
                     cachedMacros: macros,
                     name: selected.name,
+                    brand: selected.brand,
                     createdAt: nil,
                     updatedAt: nil
                 )
@@ -159,6 +160,7 @@ final nonisolated class PortionViewModel {
                 grams: Double(grams),
                 cachedMacros: macros,
                 name: selected.name,
+                brand: selected.brand,
                 createdAt: nil,
                 updatedAt: nil
             )
@@ -187,6 +189,7 @@ final nonisolated class PortionViewModel {
             grams: Double(grams),
             cachedMacros: macros,
             name: selected.name,
+            brand: selected.brand,
             createdAt: nil,
             updatedAt: nil
         )

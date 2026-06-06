@@ -12,6 +12,7 @@ struct DiaryEntry: Codable, Identifiable, Equatable {
     var grams: Double
     var cachedMacros: CachedMacros
     var name: String?
+    var brand: String?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
 }

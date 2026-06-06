@@ -42,7 +42,7 @@ struct MealRow: View {
                     .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text(macroSubtitle)
+                Text(infoSubtitle)
                     .font(.system(size: 12, weight: .regular, design: .default).monospacedDigit())
                     .foregroundStyle(AppColor.textSecondary)
                     .lineLimit(1)
@@ -122,12 +122,12 @@ struct MealRow: View {
         }
     }
 
-    private var macroSubtitle: String {
-        let macros = entry.cachedMacros
-        let proteinPart = "\(MacroFormat.grams(macros.p))P"
-        let fatPart = "\(MacroFormat.grams(macros.f))F"
-        let carbsPart = "\(MacroFormat.grams(macros.c))C"
-        return "\(proteinPart) · \(fatPart) · \(carbsPart)"
+    private var infoSubtitle: String {
+        let weight = "\(MacroFormat.grams(entry.grams)) g"
+        if let brand = entry.brand?.trimmingCharacters(in: .whitespacesAndNewlines), !brand.isEmpty {
+            return "\(brand) · \(weight)"
+        }
+        return weight
     }
 
     private var kcalTrailing: some View {
