@@ -72,7 +72,7 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
 
         softAssertTrue(
             MealSectionScreen(meal: .breakfast).diaryRowIsVisible(named: "Mock Apple", timeout: Wait.longTimeout),
-            message: "The logged portion must appear in the Breakfast diary section via UITestDiaryStore write-back per caloriest-add-food-sheet §7"
+            message: "The logged portion must appear in Breakfast via UITestDiaryStore write-back per caloriest-add-food-sheet §7"
         )
     }
 

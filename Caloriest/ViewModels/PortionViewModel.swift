@@ -62,6 +62,10 @@ final nonisolated class PortionViewModel {
             .map { Self.clampGrams(Int((base * $0).rounded())) }
     }
 
+    var canCommit: Bool {
+        grams >= Self.minGrams
+    }
+
     var computedMacros: CachedMacros {
         let factor = Double(grams) / 100.0
         return CachedMacros(
@@ -73,7 +77,7 @@ final nonisolated class PortionViewModel {
     }
 
     func adjustGrams(by delta: Int) {
-        setGrams(grams + delta)
+        setGrams(max(Self.minGrams, grams) + delta)
     }
 
     func setGrams(_ value: Int) {
@@ -83,6 +87,16 @@ final nonisolated class PortionViewModel {
             Self.logger.info("[AddFood] PortionViewModel.softCap requested=\(value, privacy: .public)")
         }
         grams = clamped
+    }
+
+    func setGramsFromText(_ value: Int) {
+        if value > Self.maxGrams {
+            showsSoftCapToast = true
+            Self.logger.info("[AddFood] PortionViewModel.softCap requested=\(value, privacy: .public)")
+            grams = Self.maxGrams
+        } else {
+            grams = max(0, value)
+        }
     }
 
     @MainActor

@@ -31,7 +31,9 @@ struct PortionPickerView: View {
         self.day = day
         self._route = route
         self.onCommitted = onCommitted
-        self._vm = State(initialValue: PortionViewModel(selected: selected, meal: meal, day: day))
+        let model = PortionViewModel(selected: selected, meal: meal, day: day)
+        self._vm = State(initialValue: model)
+        self._gramsText = State(initialValue: String(model.grams))
     }
 
     var body: some View {
@@ -39,8 +41,10 @@ struct PortionPickerView: View {
             AddFoodSheetHeader(
                 title: "Portion",
                 leading: .back { handleBack() },
-                doneEnabled: false,
-                onDone: handleNoop
+                doneTitle: "Add",
+                doneIdentifier: AccessibilityID.AddFoodSheet.Portion.addButton,
+                doneEnabled: vm.canCommit && !vm.saving,
+                onDone: handleCommit
             )
             ScrollView {
                 VStack(spacing: 0) {
@@ -60,7 +64,6 @@ struct PortionPickerView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            ctaBar
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -72,8 +75,9 @@ struct PortionPickerView: View {
             Self.logger.info("[AddFood] PortionPickerView.disappear meal=\(meal.rawValue, privacy: .public)")
         }
         .onChange(of: vm.grams) { _, newValue in
-            let text = String(newValue)
-            if gramsText != text { gramsText = text }
+            if (Int(gramsText) ?? -1) != newValue {
+                gramsText = newValue == 0 ? "" : String(newValue)
+            }
         }
         .alert("That's a large portion", isPresented: softCapBinding) {
             Button("OK", role: .cancel) {}
@@ -126,7 +130,7 @@ struct PortionPickerView: View {
                         .onChange(of: gramsText) { _, newValue in
                             let sanitized = String(newValue.digitsOnly.prefix(4))
                             if sanitized != newValue { gramsText = sanitized }
-                            vm.setGrams(Int(sanitized) ?? 0)
+                            vm.setGramsFromText(Int(sanitized) ?? 0)
                         }
                     stepperButton(
                         decrement: false,
@@ -208,27 +212,6 @@ struct PortionPickerView: View {
                 .foregroundStyle(AppColor.textPrimary)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var ctaBar: some View {
-        Button {
-            handleCommit()
-        } label: {
-            Text("Add to \(meal.displayName)")
-                .font(AppFont.headline)
-                .foregroundStyle(AppColor.textOnAccent)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(AppColor.accentCta)
-                )
-        }
-        .buttonStyle(.plain)
-        .disabled(vm.saving)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Portion.addButton)
     }
 
     private var tapOutsideDismissLayer: some View {
@@ -324,6 +307,4 @@ struct PortionPickerView: View {
             }
         }
     }
-
-    private func handleNoop() {}
 }

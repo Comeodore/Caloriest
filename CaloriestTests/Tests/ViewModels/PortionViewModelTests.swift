@@ -142,6 +142,43 @@ final class PortionViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.4: grams=2000 must not be clamped further")
     }
 
+    func test_canCommit_defaultPrefilledGrams_isTrue_perPortionCtaGate() {
+        let vm = makeVM(selected: SelectedFood.makeMockOwnLibrary(defaultServingG: 100))
+        XCTAssertTrue(vm.canCommit,
+                      "Portion CTA gate: canCommit == grams >= minGrams(1). " +
+                          "The amount is pre-filled (100), a valid entry, so the Add CTA is enabled on open.")
+    }
+
+    func test_canCommit_afterClearingAmountToEmpty_isFalse_perPortionCtaGate() {
+        let vm = makeVM()
+        vm.setGramsFromText(0)
+        XCTAssertEqual(vm.grams, 0,
+                       "setGramsFromText(0) represents a cleared/empty field — grams may be 0 (unlike the " +
+                           "stepper path which floors at minGrams=1).")
+        XCTAssertFalse(vm.canCommit,
+                       "Portion CTA gate: a cleared amount (grams=0 < minGrams) disables the Add CTA. " +
+                           "Owner: 'Add must not be active if nothing is entered.'")
+    }
+
+    func test_canCommit_afterTypingValidAmount_isTrue_perPortionCtaGate() {
+        let vm = makeVM()
+        vm.setGramsFromText(0)
+        vm.setGramsFromText(150)
+        XCTAssertEqual(vm.grams, 150,
+                       "setGramsFromText(150) sets a valid amount.")
+        XCTAssertTrue(vm.canCommit,
+                      "Portion CTA gate: a valid typed amount (grams >= minGrams) enables the Add CTA.")
+    }
+
+    func test_setGramsFromText_above2000_clampsAndSetsSoftCap_perSchema7_2_4() {
+        let vm = makeVM()
+        vm.setGramsFromText(2500)
+        XCTAssertEqual(vm.grams, 2000,
+                       "CLAUDE.md §7.2.4: 'Range 1–2000 g' — the text path clamps to maxGrams=2000.")
+        XCTAssertTrue(vm.showsSoftCapToast,
+                      "CLAUDE.md §7.2.4: 'soft-cap toast above 2000' applies on the text-entry path too.")
+    }
+
     func test_commit_ownLibrary_callsAddEntry_perSchema7_2_4() async {
         let diaryRepo = MockDiaryRepository()
         let selected = SelectedFood.makeMockOwnLibrary(foodId: "food-abc")
