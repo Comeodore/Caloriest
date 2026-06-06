@@ -90,11 +90,11 @@ struct MealSection: View {
             valueKerning: 0,
             unitFont: .system(size: 12, weight: .medium, design: .default),
             valueTransition: AnyView(
-                Text(KcalFormat.plain(totalKcal))
-                    .font(AppFont.mealKcal)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .contentTransition(.numericText(value: Double(totalKcal)))
-                    .animation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset), value: totalKcal)
+                AnimatedNumber(
+                    value: Double(totalKcal),
+                    font: AppFont.mealKcal,
+                    color: AppColor.textPrimary
+                ) { KcalFormat.plain(Int($0.rounded())) }
             )
         )
     }
@@ -108,18 +108,20 @@ struct MealSection: View {
 
     private var topAddRow: some View {
         HStack(alignment: .center, spacing: 0) {
-            Text(itemCountOrEmpty)
-                .font(.system(size: 15, weight: .regular, design: .default).monospacedDigit())
-                .foregroundStyle(AppColor.textSecondary)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    guard hasItems else { return }
-                    Self.logger
-                        .info("[Diary] MealSection.itemCount tap → toggle meal=\(meal.rawValue, privacy: .public)")
-                    withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-                        open.toggle()
-                    }
+            AnimatedCountLabel(
+                text: itemCountOrEmpty,
+                font: .system(size: 15, weight: .regular, design: .default),
+                color: AppColor.textSecondary
+            )
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard hasItems else { return }
+                Self.logger
+                    .info("[Diary] MealSection.itemCount tap → toggle meal=\(meal.rawValue, privacy: .public)")
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                    open.toggle()
                 }
+            }
             Spacer(minLength: 0)
             Button {
                 Self.logger
@@ -139,7 +141,14 @@ struct MealSection: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
-        .hairlineBelow(hasItems && open)
+        .overlay(alignment: .bottom) {
+            HairlineSeparator()
+                .opacity(hasItems && open ? 1 : 0)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.sectionSeparator),
+                    value: hasItems && open
+                )
+        }
     }
 
     private var itemCountOrEmpty: String {
@@ -175,6 +184,6 @@ struct MealSection: View {
                     .transition(.collapsingRow)
             }
         }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: visibleEntries.count)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse), value: visibleEntries.count)
     }
 }

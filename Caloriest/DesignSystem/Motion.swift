@@ -17,6 +17,15 @@ enum AppMotion {
         static let sheetUp: Double = 0.28
         static let sheetDown: Double = 0.26
         static let toastIn: Double = 0.28
+        static let swipeSettle: Double = 0.52
+        static let deleteBrightness: Double = 0.18
+        static let rowCollapse: Double = 0.44
+        static let rowInsertSlide: Double = 0.46
+        static let sectionSeparator: Double = 0.28
+        static let countTween: Double = 0.68
+        static let countTweenShort: Double = 0.56
+        static let countLabelSlide: Double = 0.36
+        static let undoPlateIn: Double = 0.48
         static let ringRadius: Double = 0.42
         static let ringDashoffset: Double = 0.54
         static let macroBarFill: Double = 0.54
@@ -55,6 +64,8 @@ enum AppMotion {
     static let overshoot: Animation = .timingCurve(0.34, 1.56, 0.64, 1, duration: 0.54)
     static let smooth: Animation = .smooth(duration: 0.5, extraBounce: 0)
     static let dayPage: Animation = .timingCurve(0.45, 0, 0.55, 1, duration: Duration.dayPageSlide)
+    static let countTween: Animation = .timingCurve(0.215, 0.61, 0.355, 1, duration: Duration.countTween)
+    static let countTweenShort: Animation = .timingCurve(0.215, 0.61, 0.355, 1, duration: Duration.countTweenShort)
 
     static func standard(duration: Double) -> Animation {
         .timingCurve(0.32, 0.72, 0, 1, duration: duration)

@@ -6,10 +6,6 @@ struct MealRow: View {
 
     private static let logger: Logger = .caloriest(.diaryDelete)
 
-    private static let deleteActionWidth: CGFloat = 80
-    private static let revealThreshold: CGFloat = 56
-    private static let closedRubberBandFactor: CGFloat = 0.25
-
     let entry: DiaryEntry
     let uid: String
 
@@ -22,9 +18,9 @@ struct MealRow: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            deleteActionBackground
+            deleteAction
             rowContent
-                .background(AppColor.bgElevated)
+                .background(AppColor.rowSolid)
                 .overlay {
                     RowSwipeRecognizer(
                         onChanged: handleSwipeChanged,
@@ -60,33 +56,36 @@ struct MealRow: View {
         .contentShape(Rectangle())
     }
 
-    private var deleteActionBackground: some View {
+    private var deleteAction: some View {
         Button {
             handleDelete()
         } label: {
-            VStack(spacing: 4) {
-                TrashIcon(size: 18, color: AppColor.textOnAccent)
+            VStack(spacing: 2) {
+                TrashIcon(size: 20, color: AppColor.textOnAccent)
                 Text("Delete")
                     .font(AppFont.inlineBadge)
+                    .kerning(-0.08)
                     .foregroundStyle(AppColor.textOnAccent)
             }
-            .frame(width: Self.deleteActionWidth)
+            .frame(width: SwipeGeometry.reveal)
+            .opacity(SwipeGeometry.actionContentOpacity(reveal: revealWidth))
+            .frame(width: revealWidth, alignment: .trailing)
             .frame(maxHeight: .infinity)
+            .background(AppColor.destructive)
+            .clipped()
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .background(AppColor.destructive)
+        .buttonStyle(DeletePressBrightnessStyle())
         .accessibilityLabel("Delete \(entry.name ?? "item")")
-        .offset(x: Self.deleteActionWidth + visibleOffset)
     }
 
     private var visibleOffset: CGFloat {
-        let base: CGFloat = isRevealed ? -Self.deleteActionWidth : 0
-        let combined = base + dragTranslation
-        if combined > 0 {
-            return combined * Self.closedRubberBandFactor
-        }
-        return max(combined, -Self.deleteActionWidth)
+        let base: CGFloat = isRevealed ? -SwipeGeometry.reveal : 0
+        return SwipeGeometry.visibleOffset(base: base, drag: dragTranslation)
+    }
+
+    private var revealWidth: CGFloat {
+        SwipeGeometry.reveal(forOffset: visibleOffset)
     }
 
     private func handleSwipeChanged(_ translationX: CGFloat) {
@@ -98,15 +97,9 @@ struct MealRow: View {
     }
 
     private func handleDragEnd(dx: CGFloat) {
-        if isRevealed {
-            if dx > Self.revealThreshold {
-                snapBack()
-            } else {
-                snapToRevealed()
-            }
-            return
-        }
-        if dx < -Self.revealThreshold {
+        let base: CGFloat = isRevealed ? -SwipeGeometry.reveal : 0
+        let settledOffset = SwipeGeometry.visibleOffset(base: base, drag: dx)
+        if SwipeGeometry.settlesOpen(drag: settledOffset) {
             snapToRevealed()
         } else {
             snapBack()
@@ -114,14 +107,16 @@ struct MealRow: View {
     }
 
     private func snapBack() {
-        withAnimation(AppMotion.standard(duration: AppMotion.Duration.disclosureGrid)) {
+        Self.logger.info("[Diary] MealRow.swipeSettle closed")
+        withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = false
         }
     }
 
     private func snapToRevealed() {
-        withAnimation(AppMotion.standard(duration: AppMotion.Duration.disclosureGrid)) {
+        Self.logger.info("[Diary] MealRow.swipeSettle open")
+        withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = true
         }
@@ -159,7 +154,7 @@ struct MealRow: View {
             isRevealed = false
             dragTranslation = 0
         }
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             coordinator.scheduleDeletion(
                 of: entry,
                 foodName: entry.name ?? "",
@@ -168,5 +163,14 @@ struct MealRow: View {
                 window: window
             )
         }
+    }
+}
+
+private struct DeletePressBrightnessStyle: ButtonStyle {
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .colorMultiply(Color(white: configuration.isPressed ? 0.9 : 1.0))
+            .animation(.easeInOut(duration: AppMotion.Duration.deleteBrightness), value: configuration.isPressed)
     }
 }

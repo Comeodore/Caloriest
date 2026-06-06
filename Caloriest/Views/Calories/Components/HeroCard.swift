@@ -26,10 +26,6 @@ struct HeroCard: View {
         )
     }
 
-    private var consumedKcalText: String {
-        KcalFormat.plain(totals.kcal)
-    }
-
     private var goalKcalText: String {
         KcalFormat.plain(goalKcal)
     }
@@ -109,23 +105,34 @@ struct HeroCard: View {
                 unitFont: .system(size: 16, weight: .medium, design: .default),
                 unitKerning: -0.43,
                 valueTransition: AnyView(
-                    Text(remainingKcalText)
-                        .font(AppFont.heroRemaining)
-                        .kerning(-0.6)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .contentTransition(.numericText())
+                    AnimatedNumber(
+                        value: Double(remainingKcal),
+                        font: AppFont.heroRemaining,
+                        color: AppColor.textPrimary,
+                        kerning: -0.6
+                    ) { KcalFormat.plain(Int($0.rounded())) }
                         .lineLimit(1)
                 )
             )
             .padding(.top, 4)
-            Text("\(consumedKcalText) eaten of \(goalKcalText) goal")
-                .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
-                .foregroundStyle(AppColor.textSecondary)
+            eatenOfGoalLine
                 .padding(.top, 6)
-                .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset), value: remainingKcal)
+    }
+
+    private var eatenOfGoalLine: some View {
+        HStack(spacing: 0) {
+            AnimatedNumber(
+                value: totals.kcal,
+                font: .system(size: 13, weight: .regular, design: .default),
+                color: AppColor.textSecondary
+            ) { KcalFormat.plain(Int($0.rounded())) }
+            Text(" eaten of \(goalKcalText) goal")
+                .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .lineLimit(1)
     }
 
     private var macroDisclosure: some View {

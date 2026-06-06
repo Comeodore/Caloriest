@@ -7,8 +7,8 @@ struct MacroDetail: View {
     let consumed: Double?
     let goalGrams: Double
 
-    private var displayConsumed: String {
-        "\(MacroFormat.grams(consumed))"
+    private var consumedValue: Double {
+        consumed ?? 0
     }
 
     private var fillFraction: Double {
@@ -40,10 +40,13 @@ struct MacroDetail: View {
 
     private var valueRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(displayConsumed)
-                .font(.system(size: 17, weight: .bold, design: .rounded).monospacedDigit())
-                .kerning(-0.4)
-                .foregroundStyle(AppColor.textPrimary)
+            AnimatedNumber(
+                value: consumedValue,
+                animation: AppMotion.countTweenShort,
+                font: .system(size: 17, weight: .bold, design: .rounded),
+                color: AppColor.textPrimary,
+                kerning: -0.4
+            ) { "\(MacroFormat.grams($0))" }
             Text("of \(MacroFormat.grams(goalGrams)) g")
                 .font(.system(size: 12, weight: .medium, design: .default))
                 .kerning(-0.08)
