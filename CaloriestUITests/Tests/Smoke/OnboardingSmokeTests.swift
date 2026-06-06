@@ -3,14 +3,6 @@ import XCTest
 
 final class OnboardingSmokeTests: OnboardingUITest {
 
-    override var mockUid: String {
-        "uitest-onboarding-uid"
-    }
-
-    override var mockDisplayName: String {
-        "UITest User"
-    }
-
     func test_username_smokeReachable_textFieldAndContinueAndProgressStripVisible() {
         let username = UsernameScreen()
         assertHittable(username.rootElement)

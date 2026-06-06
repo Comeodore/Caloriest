@@ -3,14 +3,6 @@ import XCTest
 
 final class OnboardingFlowTests: OnboardingUITest {
 
-    override var mockUid: String {
-        "uitest-flow-uid"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Flow User"
-    }
-
     func test_onboarding_loseFlow_endsOnCaloriesTab_perSchema5_3_5_4() {
         let calories = UsernameScreen()
             .enterUsername("uitestflow1")

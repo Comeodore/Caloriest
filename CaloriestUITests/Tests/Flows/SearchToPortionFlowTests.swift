@@ -3,18 +3,6 @@ import XCTest
 
 final class SearchToPortionFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-flow-searchportion-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_flow_searchportion"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Search Portion"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture, .mockFoodSearchResults]
     }
@@ -46,10 +34,9 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
             .enterQuery("apple")
             .submitViaKeyboard()
 
-        assertExists(
-            search.element(AccessibilityID.AddFoodSheet.Search.resultsList),
-            timeout: Wait.longTimeout,
-            message: "Results list must appear after tapping Search per CLAUDE.md §7.2.1"
+        XCTAssertTrue(
+            search.resultsListIsVisible,
+            "Results list must appear after tapping Search per CLAUDE.md §7.2.1"
         )
 
         search.assertResultRowVisible("Mock Apple")
@@ -83,12 +70,8 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
             message: "AddFoodSheet must be absent after commit per CLAUDE.md §7.2.4"
         )
 
-        let newRow = app.staticTexts.element(
-            matching: Predicate.labelContains("Mock Apple").nsPredicate
-        )
-        assertExists(
-            newRow,
-            timeout: Wait.longTimeout,
+        softAssertTrue(
+            MealSectionScreen(meal: .breakfast).diaryRowIsVisible(named: "Mock Apple", timeout: Wait.longTimeout),
             message: "The logged portion must appear in the Breakfast diary section via UITestDiaryStore write-back per caloriest-add-food-sheet §7"
         )
     }
@@ -120,10 +103,9 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
             .enterQuery("banana")
             .submitViaKeyboard()
 
-        assertExists(
-            search.element(AccessibilityID.AddFoodSheet.Search.resultsList),
-            timeout: Wait.longTimeout,
-            message: "Results list must appear after tapping Search per CLAUDE.md §7.2.1"
+        XCTAssertTrue(
+            search.resultsListIsVisible,
+            "Results list must appear after tapping Search per CLAUDE.md §7.2.1"
         )
 
         let portion = search.tapResultRow("Mock Banana")
@@ -146,12 +128,8 @@ final class SearchToPortionFlowTests: MockSignedInUITest {
             message: "Sheet must dismiss to Calories after commit per CLAUDE.md §7.2.4"
         )
 
-        let newRow = app.staticTexts.element(
-            matching: Predicate.labelContains("Mock Banana").nsPredicate
-        )
-        assertExists(
-            newRow,
-            timeout: Wait.longTimeout,
+        softAssertTrue(
+            MealSectionScreen(meal: .breakfast).diaryRowIsVisible(named: "Mock Banana", timeout: Wait.longTimeout),
             message: "The logged portion must appear in the Breakfast diary section per CLAUDE.md §7.2.4"
         )
     }

@@ -3,18 +3,6 @@ import XCTest
 
 final class ScanSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-smoke-scan-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_smoke_scan"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Scan"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture, .mockFoodSearchResults]
     }

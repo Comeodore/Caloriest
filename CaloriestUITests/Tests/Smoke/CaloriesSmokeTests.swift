@@ -3,18 +3,6 @@ import XCTest
 
 final class CaloriesSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-smoke-cal-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_smoke"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Smoke"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture]
     }
@@ -23,44 +11,26 @@ final class CaloriesSmokeTests: MockSignedInUITest {
         let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.1")
 
-        let breakfast = MealSectionScreen(meal: .breakfast)
-        let lunch = MealSectionScreen(meal: .lunch)
-        let dinner = MealSectionScreen(meal: .dinner)
-        let other = MealSectionScreen(meal: .other)
-
         softAssertTrue(
-            breakfast.isDisplayed,
-            message: "Breakfast section must be visible per CLAUDE.md §7.1 fixed order"
+            MealSectionScreen(meal: .breakfast).isDisplayed,
+            message: "Breakfast section must be visible per CLAUDE.md §7.1"
         )
         softAssertTrue(
-            lunch.isDisplayed,
-            message: "Lunch section must be visible per CLAUDE.md §7.1 fixed order"
+            MealSectionScreen(meal: .lunch).isDisplayed,
+            message: "Lunch section must be visible per CLAUDE.md §7.1"
         )
         softAssertTrue(
-            dinner.isDisplayed,
-            message: "Dinner section must be visible per CLAUDE.md §7.1 fixed order"
+            MealSectionScreen(meal: .dinner).isDisplayed,
+            message: "Dinner section must be visible per CLAUDE.md §7.1"
         )
         softAssertTrue(
-            other.rootElement.exists && other.rootElement.frame.width > 0,
-            message: "Other (Snacks) section must render in the layout in fixed order per CLAUDE.md §7.1 — fourth slot is 'other' not 'snacks'"
+            MealSectionScreen(meal: .other).isRenderedInLayout,
+            message: "Other (Snacks) section must render in the layout per CLAUDE.md §7.1 — fourth slot is 'other' not 'snacks'"
         )
 
-        let breakfastFrame = breakfast.rootElement.frame
-        let lunchFrame = lunch.rootElement.frame
-        let dinnerFrame = dinner.rootElement.frame
-        let otherFrame = other.rootElement.frame
-
         softAssertTrue(
-            breakfastFrame.minY < lunchFrame.minY,
-            message: "Breakfast must appear above Lunch per CLAUDE.md §7.1 fixed order"
-        )
-        softAssertTrue(
-            lunchFrame.minY < dinnerFrame.minY,
-            message: "Lunch must appear above Dinner per CLAUDE.md §7.1 fixed order"
-        )
-        softAssertTrue(
-            dinnerFrame.minY < otherFrame.minY,
-            message: "Dinner must appear above Other per CLAUDE.md §7.1 fixed order"
+            calories.mealSectionsAreInFixedOrder,
+            message: "Sections must read top-to-bottom Breakfast → Lunch → Dinner → Other per CLAUDE.md §7.1 fixed order"
         )
     }
 

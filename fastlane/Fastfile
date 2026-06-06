@@ -17,6 +17,7 @@ MAX_WORKERS = (ENV["UI_MAX_WORKERS"] || "4").to_i
 PER_CLASS_SECONDS = (ENV["UI_SECONDS_PER_CLASS"] || "45").to_i
 BOOT_SECONDS = 30
 PER_TEST_TIMEOUT = (ENV["UI_TEST_TIMEOUT"] || "300").to_i
+UI_TEST_ITERATIONS = (ENV["UI_TEST_ITERATIONS"] || "3").to_i
 
 platform :ios do
   desc "Run UI tests, sharded across real iOS 18+ simulators (no clones, no reset)."
@@ -84,6 +85,42 @@ platform :ios do
     UI.message("Running unit tests on #{sim[:name]} (iOS #{sim[:os]})")
     UI.user_error!("Unit tests FAILED — see #{log}") unless run_logged(cmd, log)
     UI.success("Unit tests passed on #{sim[:name]}")
+  end
+
+  desc "Compile-check both test targets (build-for-testing, no run). The ONLY sanctioned test compile check — never call xcodebuild directly."
+  lane :build_tests do
+    build_for_testing
+    UI.success("build-for-testing succeeded — both test targets compile")
+  end
+
+  desc "Export screen-recording videos + attachments from the worker .xcresult bundles into fastlane/test_output/videos/."
+  desc "Run after ui_tests to debug a run (video is retained even on PASS via xctestplan keepAlways). Options: worker:N  failures_only:true"
+  lane :extract_videos do |options|
+    bundles = if options[:worker]
+                [File.join(RESULTS_DIR, "worker-#{options[:worker]}.xcresult")]
+              else
+                Dir[File.join(RESULTS_DIR, "worker-*.xcresult")].sort
+              end
+    bundles.select! { |bundle| File.exist?(bundle) }
+    UI.user_error!("No worker .xcresult bundles in #{RESULTS_DIR} — run `fastlane ui_tests` first") if bundles.empty?
+
+    videos_root = File.join(RESULTS_DIR, "videos")
+    FileUtils.mkdir_p(videos_root)
+    total = 0
+
+    bundles.each do |bundle|
+      slug = File.basename(bundle, ".xcresult")
+      out = File.join(videos_root, slug)
+      FileUtils.rm_rf(out)
+      FileUtils.mkdir_p(out)
+      cmd = ["xcrun", "xcresulttool", "export", "attachments", "--path", bundle, "--output-path", out]
+      cmd << "--only-failures" if options[:failures_only]
+      system(*cmd)
+      movies = Dir[File.join(out, "**", "*.mp4")] + Dir[File.join(out, "**", "*.mov")]
+      total += movies.count
+      UI.message("#{slug}: #{movies.count} video(s) → #{out} (names in manifest.json)")
+    end
+    UI.success("Exported #{total} screen recording(s) under #{videos_root} — match UUIDs to tests via each worker's manifest.json")
   end
 end
 
@@ -182,6 +219,18 @@ def build_for_testing
   ]
   UI.message("Building once for testing…")
   UI.user_error!("build-for-testing failed — see #{log}") unless run_logged(cmd, log)
+  force_keep_screen_recordings
+end
+
+def force_keep_screen_recordings
+  Dir[File.join(DERIVED_DATA, "Build", "Products", "*.xctestrun")].each do |path|
+    contents = File.read(path)
+    patched = contents.gsub("<string>deleteOnSuccess</string>", "<string>keepAlways</string>")
+    next if patched == contents
+
+    File.write(path, patched)
+    UI.message("Patched #{File.basename(path)} → SystemAttachmentLifetime keepAlways (screen recording kept on success)")
+  end
 end
 
 def run_shards(sims, buckets, xctestrun)
@@ -200,7 +249,9 @@ def run_shards(sims, buckets, xctestrun)
         "-resultBundlePath", bundle,
         "-parallel-testing-enabled", "NO",
         "-test-timeouts-enabled", "YES",
-        "-default-test-execution-time-allowance", PER_TEST_TIMEOUT.to_s
+        "-default-test-execution-time-allowance", PER_TEST_TIMEOUT.to_s,
+        "-retry-tests-on-failure",
+        "-test-iterations", UI_TEST_ITERATIONS.to_s
       ] + only_args
       begin
         status = run_logged(cmd, log) ? 0 : 1

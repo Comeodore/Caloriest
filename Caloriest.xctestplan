@@ -19,6 +19,7 @@
     "maximumTestExecutionTimeAllowance" : 600,
     "testExecutionOrdering" : "random",
     "preferredScreenCaptureFormat" : "screenRecording",
+    "systemAttachmentLifetime" : "keepAlways",
     "testTimeoutsEnabled" : true,
     "userAttachmentLifetime" : "keepAlways"
   },

@@ -3,18 +3,6 @@ import XCTest
 
 final class PortionSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-smoke-portion-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_smoke_portion"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Portion"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture, .mockFoodSearchResults]
     }
@@ -45,10 +33,9 @@ final class PortionSmokeTests: MockSignedInUITest {
             .enterQuery("apple")
             .submitViaKeyboard()
 
-        assertExists(
-            search.element(AccessibilityID.AddFoodSheet.Search.resultsList),
-            timeout: Wait.longTimeout,
-            message: "Results list must appear after tapping Search per CLAUDE.md §7.2.1"
+        XCTAssertTrue(
+            search.resultsListIsVisible,
+            "Results list must appear after tapping Search per CLAUDE.md §7.2.1"
         )
 
         return search.tapResultRow("Mock Apple")

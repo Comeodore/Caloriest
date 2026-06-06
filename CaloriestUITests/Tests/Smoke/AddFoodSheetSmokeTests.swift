@@ -3,18 +3,6 @@ import XCTest
 
 final class AddFoodSheetSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-smoke-sheet-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_smoke_sheet"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Sheet"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture, .mockFoodSearchResults]
     }

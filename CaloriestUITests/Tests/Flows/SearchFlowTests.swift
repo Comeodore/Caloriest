@@ -3,18 +3,6 @@ import XCTest
 
 final class SearchFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-search-flow-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_search_flow"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Search"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture, .mockFoodSearchResults]
     }

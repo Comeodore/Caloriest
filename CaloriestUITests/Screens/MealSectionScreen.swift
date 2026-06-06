@@ -21,6 +21,12 @@ final class MealSectionScreen: BaseScreen {
         wait.forHittable(rootElement)
     }
 
+    var isRenderedInLayout: Bool {
+        guard wait.forExists(rootElement, timeout: Wait.defaultTimeout) else { return false }
+        let frame = rootElement.frame
+        return frame.width > 0 && frame.height > 0
+    }
+
     var addButtonIsHittable: Bool {
         wait.forHittable(addButton)
     }
@@ -31,6 +37,34 @@ final class MealSectionScreen: BaseScreen {
 
     var firstRowIsVisible: Bool {
         wait.forHittable(row(at: 0), timeout: Wait.defaultTimeout)
+    }
+
+    func diaryRow(named name: String) -> XCUIElement {
+        staticText(labelContaining: name)
+    }
+
+    func diaryRowIsVisible(named name: String, timeout: TimeInterval = Wait.defaultTimeout) -> Bool {
+        wait.forExists(diaryRow(named: name), timeout: timeout)
+    }
+
+    func diaryRowIsHidden(named name: String, timeout: TimeInterval = Wait.absenceTimeout) -> Bool {
+        wait.forHidden(diaryRow(named: name), timeout: timeout)
+    }
+
+    @discardableResult
+    func scrollToRow(at index: Int, maxSwipes: Int = 12) -> Self {
+        logger.step("Scroll down to row \(index) in \(meal.rawValue)") { _ in
+            _ = self.app.swipeUpUntil(self.row(at: index), maxSwipes: maxSwipes)
+        }
+        return self
+    }
+
+    @discardableResult
+    func scrollUpToRow(at index: Int, maxSwipes: Int = 12) -> Self {
+        logger.step("Scroll up to row \(index) in \(meal.rawValue)") { _ in
+            _ = self.app.swipeDownUntil(self.row(at: index), maxSwipes: maxSwipes)
+        }
+        return self
     }
 
     @discardableResult
@@ -72,6 +106,7 @@ final class MealSectionScreen: BaseScreen {
         return self
     }
 
+    @discardableResult
     func assertRowVisible(at index: Int) -> Self {
         logger.step("Assert row \(index) visible in \(meal.rawValue)") { _ in
             _ = self.wait.forHittable(self.row(at: index), timeout: Wait.defaultTimeout)
@@ -79,6 +114,7 @@ final class MealSectionScreen: BaseScreen {
         return self
     }
 
+    @discardableResult
     func assertRowAbsent(at index: Int) -> Self {
         logger.step("Assert row \(index) absent in \(meal.rawValue)") { _ in
             _ = self.wait.forHidden(self.row(at: index), timeout: Wait.absenceTimeout)

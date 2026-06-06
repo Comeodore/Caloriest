@@ -33,6 +33,24 @@ Options: only:Class1,Class2  workers:N  per_class_seconds:N
 
 Run unit tests (CaloriestTests) on iPhone 17 Pro / iOS 26.2 per CLAUDE.md §12.6.
 
+### ios build_tests
+
+```sh
+[bundle exec] fastlane ios build_tests
+```
+
+Compile-check both test targets (build-for-testing, no run). The ONLY sanctioned test compile check — never call xcodebuild directly.
+
+### ios extract_videos
+
+```sh
+[bundle exec] fastlane ios extract_videos
+```
+
+Export screen-recording videos + attachments from the worker .xcresult bundles into fastlane/test_output/videos/.
+
+Run after ui_tests to debug a run (video is retained even on PASS via xctestplan keepAlways). Options: worker:N  failures_only:true
+
 ----
 
 This README.md is auto-generated and will be re-generated every time [_fastlane_](https://fastlane.tools) is run.

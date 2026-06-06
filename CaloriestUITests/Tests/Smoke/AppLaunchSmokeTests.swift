@@ -16,18 +16,6 @@ final class AppLaunchSmokeTests: BaseUITest {
 
 final class CaloriesTabSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-uid-1"
-    }
-
-    override var mockUsername: String {
-        "uitest_user"
-    }
-
-    override var mockDisplayName: String {
-        "UITest User"
-    }
-
     func test_caloriesTab_isDisplayed_whenMockSignedIn() {
         let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement)

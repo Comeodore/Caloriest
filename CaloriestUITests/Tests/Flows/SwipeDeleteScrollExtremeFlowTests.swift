@@ -3,18 +3,6 @@ import XCTest
 
 final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-swipe-extreme-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_swipe"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Swipe"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixtureLarge]
     }
@@ -36,8 +24,7 @@ final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
         )
 
         let otherSection = MealSectionScreen(meal: .other)
-        _ = app.swipeUpUntil(otherSection.row(at: 4), maxSwipes: 8)
-        _ = otherSection.row(at: 4).waitForExistence(timeout: Wait.longTimeout)
+        otherSection.scrollToRow(at: 4)
 
         otherSection.coordinateSwipeRowToDelete(at: 4)
 
@@ -60,8 +47,7 @@ final class SwipeDeleteScrollExtremeFlowTests: MockSignedInUITest {
         )
 
         let breakfast = MealSectionScreen(meal: .breakfast)
-        _ = app.swipeDownUntil(breakfast.row(at: 0), maxSwipes: 5)
-        _ = breakfast.row(at: 0).waitForExistence(timeout: Wait.longTimeout)
+        breakfast.scrollUpToRow(at: 0)
 
         breakfast.coordinateSwipeRowToDelete(at: 0)
 

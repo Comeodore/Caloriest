@@ -3,14 +3,6 @@ import XCTest
 
 final class ProfileSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-profile-smoke-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_profile"
-    }
-
     override var mockDisplayName: String {
         "UITest Profile User"
     }

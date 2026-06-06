@@ -3,18 +3,6 @@ import XCTest
 
 final class ColdDayRevealFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-flow-coldday-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_coldday"
-    }
-
-    override var mockDisplayName: String {
-        "UITest ColdDay"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixtureLarge]
     }
@@ -37,8 +25,7 @@ final class ColdDayRevealFlowTests: MockSignedInUITest {
             message: "Calendar must expand before navigating to a cold day per CLAUDE.md §7.1"
         )
 
-        let nextWeekButton = app.buttons["Next week"]
-        _ = nextWeekButton.tapWhenHittable()
+        calories.tapNextWeek()
 
         calories.tapDayCell(column: 2)
 

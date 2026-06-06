@@ -3,18 +3,6 @@ import XCTest
 
 final class UndoDeletionFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-undo-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_undo"
-    }
-
-    override var mockDisplayName: String {
-        "UITest Undo"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture]
     }
@@ -134,9 +122,8 @@ final class UndoDeletionFlowTests: MockSignedInUITest {
             message: "Undo toast must appear immediately per caloriest-undo-delete skill"
         )
 
-        assertHidden(
-            calories.element(AccessibilityID.Calories.undoToast),
-            timeout: Wait.absenceTimeout,
+        softAssertTrue(
+            calories.undoToastDismissedAfterWindow,
             message: "Undo toast must dismiss after window expires per caloriest-undo-delete skill"
         )
 

@@ -14,6 +14,8 @@ final class CaloriesTabScreen: BaseScreen {
     private lazy var undoButton = button(AccessibilityID.Calories.undoButton)
     private lazy var currentDayCell = element(AccessibilityID.Calories.WeekNav.currentDayCell)
     private lazy var jumpToTodayButton = app.buttons.element(matching: Predicate.labelEquals("Jump to today").nsPredicate)
+    private lazy var nextWeekButton = app.buttons.element(matching: Predicate.labelEquals("Next week").nsPredicate)
+    private lazy var previousWeekButton = app.buttons.element(matching: Predicate.labelEquals("Previous week").nsPredicate)
 
     var heroIsDisplayed: Bool {
         wait.forHittable(heroCard)
@@ -68,6 +70,37 @@ final class CaloriesTabScreen: BaseScreen {
 
     var jumpToTodayIsDisplayed: Bool {
         wait.forHittable(jumpToTodayButton, timeout: Wait.defaultTimeout)
+    }
+
+    var jumpToTodayIsHidden: Bool {
+        wait.forHidden(jumpToTodayButton, timeout: Wait.absenceTimeout)
+    }
+
+    var undoToastDismissedAfterWindow: Bool {
+        wait.forHidden(undoToast, timeout: Wait.absenceTimeout)
+    }
+
+    var mealSectionsAreInFixedOrder: Bool {
+        let sections = [Meal.breakfast, .lunch, .dinner, .other].map(mealSection)
+        guard sections.allSatisfy({ wait.forExists($0, timeout: Wait.defaultTimeout) }) else { return false }
+        let tops = sections.map(\.frame.minY)
+        return zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }
+    }
+
+    @discardableResult
+    func tapNextWeek() -> Self {
+        logger.step("Tap WeekNav 'Next week'") { _ in
+            _ = self.nextWeekButton.tapWhenHittable()
+        }
+        return self
+    }
+
+    @discardableResult
+    func tapPreviousWeek() -> Self {
+        logger.step("Tap WeekNav 'Previous week'") { _ in
+            _ = self.previousWeekButton.tapWhenHittable()
+        }
+        return self
     }
 
     var calendarIsExpanded: Bool {

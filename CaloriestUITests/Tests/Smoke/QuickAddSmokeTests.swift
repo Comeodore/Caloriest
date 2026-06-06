@@ -3,18 +3,6 @@ import XCTest
 
 final class QuickAddSmokeTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-smoke-quickadd-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_smoke_quickadd"
-    }
-
-    override var mockDisplayName: String {
-        "UITest QuickAdd"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture]
     }

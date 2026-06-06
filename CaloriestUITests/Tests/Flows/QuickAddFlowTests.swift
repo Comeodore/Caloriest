@@ -3,18 +3,6 @@ import XCTest
 
 final class QuickAddFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-flow-quickadd-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_flow_quickadd"
-    }
-
-    override var mockDisplayName: String {
-        "UITest QuickAdd Flow"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixture]
     }
@@ -53,10 +41,8 @@ final class QuickAddFlowTests: MockSignedInUITest {
             message: "AddFoodSheet must be absent after a successful Quick Add commit per CLAUDE.md §7.2.3"
         )
 
-        let newRow = app.staticTexts.element(matching: Predicate.labelContains("Trail mix").nsPredicate)
-        assertExists(
-            newRow,
-            timeout: Wait.longTimeout,
+        softAssertTrue(
+            MealSectionScreen(meal: .breakfast).diaryRowIsVisible(named: "Trail mix", timeout: Wait.longTimeout),
             message: "The Quick Add entry must appear immediately in the Breakfast diary section (optimistic UI) per CLAUDE.md §7.2.3"
         )
     }

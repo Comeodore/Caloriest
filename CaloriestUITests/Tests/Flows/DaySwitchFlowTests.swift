@@ -3,18 +3,6 @@ import XCTest
 
 final class DaySwitchFlowTests: MockSignedInUITest {
 
-    override var mockUid: String {
-        "uitest-flow-dayswitch-uid"
-    }
-
-    override var mockUsername: String {
-        "uitest_dayswitch"
-    }
-
-    override var mockDisplayName: String {
-        "UITest DaySwitch"
-    }
-
     override var extraArguments: [UITestLaunchArgument] {
         [.seedDiaryFixtureLarge]
     }
@@ -38,8 +26,7 @@ final class DaySwitchFlowTests: MockSignedInUITest {
             message: "Calendar must expand after title tap per CLAUDE.md §7.1"
         )
 
-        let nextWeekButton = app.buttons["Next week"]
-        _ = nextWeekButton.tapWhenHittable()
+        calories.tapNextWeek()
 
         calories.tapDayCell(column: 1)
 
@@ -80,8 +67,7 @@ final class DaySwitchFlowTests: MockSignedInUITest {
             message: "Calendar must expand after title tap per CLAUDE.md §7.1"
         )
 
-        let nextWeekButton = app.buttons["Next week"]
-        _ = nextWeekButton.tapWhenHittable()
+        calories.tapNextWeek()
 
         calories.tapDayCell(column: 1)
 
@@ -110,8 +96,7 @@ final class DaySwitchFlowTests: MockSignedInUITest {
             message: "Calendar must be open before day tap"
         )
 
-        let nextWeekButton = app.buttons["Next week"]
-        _ = nextWeekButton.tapWhenHittable()
+        calories.tapNextWeek()
 
         calories.tapDayCell(column: 1)
 
@@ -127,12 +112,8 @@ final class DaySwitchFlowTests: MockSignedInUITest {
 
         calories.tapJumpToToday()
 
-        let pillHidden = wait.forHidden(
-            app.buttons.element(matching: Predicate.labelEquals("Jump to today").nsPredicate),
-            timeout: Wait.defaultTimeout
-        )
         XCTAssertTrue(
-            pillHidden,
+            calories.jumpToTodayIsHidden,
             "Jump to today pill must disappear after tapping it — title must read 'Today' per CLAUDE.md §7.1 titleText rule"
         )
 
