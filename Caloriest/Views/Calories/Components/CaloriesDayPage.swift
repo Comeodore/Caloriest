@@ -13,7 +13,7 @@ struct CaloriesDayPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HeroCardLoader(day: day, entries: entries)
+            HeroCardLoader(uid: uid, day: day, entries: entries)
                 .padding(.top, 4)
                 .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
             DiaryMealsView(
