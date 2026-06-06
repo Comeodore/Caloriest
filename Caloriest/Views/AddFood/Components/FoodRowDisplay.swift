@@ -3,21 +3,24 @@ import SwiftUI
 struct FoodRowDisplay: View {
 
     let name: String
+    let brand: String?
     let kcalPer100g: Double?
-    let macrosPer100g: CachedMacros?
+    let servingText: String
     let foodId: String?
     let onTap: () -> Void
 
     init(
         name: String,
+        brand: String? = nil,
         kcalPer100g: Double? = nil,
-        macrosPer100g: CachedMacros? = nil,
+        servingText: String = "100 g",
         foodId: String? = nil,
         onTap: @escaping () -> Void
     ) {
         self.name = name
+        self.brand = brand
         self.kcalPer100g = kcalPer100g
-        self.macrosPer100g = macrosPer100g
+        self.servingText = servingText
         self.foodId = foodId
         self.onTap = onTap
     }
@@ -33,13 +36,11 @@ struct FoodRowDisplay: View {
                         .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    if let macroLine {
-                        Text(macroLine)
-                            .font(AppFont.caption1.monospacedDigit())
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
+                    Text(subtitle)
+                        .font(AppFont.caption1.monospacedDigit())
+                        .foregroundStyle(AppColor.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let kcalPer100g {
@@ -53,12 +54,11 @@ struct FoodRowDisplay: View {
         .buttonStyle(.plain)
     }
 
-    private var macroLine: String? {
-        guard let macrosPer100g else { return nil }
-        return "\(grams(macrosPer100g.p))P · \(grams(macrosPer100g.f))F · \(grams(macrosPer100g.c))C"
-    }
-
-    private func grams(_ value: Double) -> Int {
-        Int(value.rounded())
+    private var subtitle: String {
+        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let trimmedBrand, !trimmedBrand.isEmpty {
+            return "\(trimmedBrand) · \(servingText)"
+        }
+        return servingText
     }
 }

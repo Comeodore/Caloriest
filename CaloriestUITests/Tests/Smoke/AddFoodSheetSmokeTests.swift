@@ -80,32 +80,4 @@ final class AddFoodSheetSmokeTests: MockSignedInUITest {
             message: "Favorites tab must be hittable per CLAUDE.md §7.2.1 three local tab sources"
         )
     }
-
-    func test_searchSubmitButton_isVisible_perSchema7_2_1() {
-        let calories = CaloriesTabScreen()
-        assertHittable(
-            calories.rootElement,
-            message: "Calories tab must be visible before opening sheet per CLAUDE.md §7.2"
-        )
-
-        calories.tapAdd(to: .breakfast)
-
-        let sheet = AddFoodSheetScreen()
-        assertHittable(
-            sheet.rootElement,
-            timeout: Wait.defaultTimeout,
-            message: "Sheet must be visible per CLAUDE.md §7.2"
-        )
-
-        let search = sheet.searchScreen()
-        assertHittable(
-            search.rootElement,
-            message: "Search field must be visible as default landing per CLAUDE.md §7.2"
-        )
-
-        softAssertTrue(
-            search.submitButtonIsDisabled,
-            message: "Search submit button must be disabled when query is empty per CLAUDE.md §7.2.1 'disabled when trimmed query is empty'"
-        )
-    }
 }

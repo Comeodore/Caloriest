@@ -131,13 +131,12 @@ private struct SearchViewBody: View {
                 Button {
                     handleClearTap()
                 } label: {
-                    XmarkCircleFillIcon(size: 17, color: AppColor.textSecondary)
+                    XmarkCircleFillIcon(size: 17, color: AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
                 .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.clearButton)
             }
-            searchButton
         }
         .padding(.horizontal, 10)
         .frame(height: 40)
@@ -145,27 +144,6 @@ private struct SearchViewBody: View {
             RoundedRectangle(cornerRadius: Radius.searchRow, style: .continuous)
                 .fill(AppColor.bgTint)
         )
-    }
-
-    private var searchButton: some View {
-        Button {
-            handleSearchSubmit()
-        } label: {
-            Text("Search")
-                .font(.system(size: 13, weight: .semibold, design: .default))
-                .foregroundStyle(canSearch ? AppColor.textOnAccent : AppColor.textSecondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(canSearch ? AppColor.accentSystem : AppColor.bgTintStrong)
-                )
-                .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(!canSearch)
-        .accessibilityLabel("Search")
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.submitButton)
     }
 
     private var canSearch: Bool {
@@ -279,7 +257,6 @@ private struct SearchViewBody: View {
                     FoodRowDisplay(
                         name: entry.displayName,
                         kcalPer100g: entry.kcalDisplay,
-                        macrosPer100g: entry.macrosDisplay,
                         foodId: entry.entry.foodId
                     ) {
                         handleRecentTap(entry: entry.entry)
@@ -305,8 +282,8 @@ private struct SearchViewBody: View {
                 ForEach(Array(favoriteFoods.enumerated()), id: \.element.id) { index, food in
                     FoodRowDisplay(
                         name: food.name,
+                        brand: food.brand,
                         kcalPer100g: food.per100g.kcal,
-                        macrosPer100g: food.per100g,
                         foodId: food.id
                     ) {
                         handleLibraryTap(food: food)
@@ -321,8 +298,8 @@ private struct SearchViewBody: View {
         ForEach(Array(libraryFoods.enumerated()), id: \.element.id) { index, food in
             FoodRowDisplay(
                 name: food.name,
+                brand: food.brand,
                 kcalPer100g: food.per100g.kcal,
-                macrosPer100g: food.per100g,
                 foodId: food.id
             ) {
                 handleLibraryTap(food: food)
@@ -335,8 +312,8 @@ private struct SearchViewBody: View {
         ForEach(Array(vm.remoteResults.enumerated()), id: \.element) { index, hit in
             FoodRowDisplay(
                 name: hit.name,
+                brand: hit.brand,
                 kcalPer100g: hit.kcal100,
-                macrosPer100g: nil,
                 foodId: hit.id
             ) {
                 handleRemoteTap(hit: hit)
@@ -385,7 +362,6 @@ private struct SearchViewBody: View {
         let entry: DiaryEntry
         let displayName: String
         let kcalDisplay: Double?
-        let macrosDisplay: CachedMacros?
         var id: String {
             entry.id ?? UUID().uuidString
         }
@@ -403,17 +379,11 @@ private struct SearchViewBody: View {
             guard !seen.contains(key) else { continue }
             seen.insert(key)
             let factor = entry.grams > 0 ? (100.0 / entry.grams) : 1.0
-            let macrosPer100 = CachedMacros(
-                kcal: entry.cachedMacros.kcal * factor,
-                p: entry.cachedMacros.p * factor,
-                f: entry.cachedMacros.f * factor,
-                c: entry.cachedMacros.c * factor
-            )
+            let kcalPer100 = entry.cachedMacros.kcal * factor
             aggregated.append(RecentEntry(
                 entry: entry,
                 displayName: entry.name ?? "Untitled food",
-                kcalDisplay: macrosPer100.kcal > 0 ? macrosPer100.kcal : nil,
-                macrosDisplay: macrosPer100
+                kcalDisplay: kcalPer100 > 0 ? kcalPer100 : nil
             ))
             if aggregated.count >= 30 { break }
         }

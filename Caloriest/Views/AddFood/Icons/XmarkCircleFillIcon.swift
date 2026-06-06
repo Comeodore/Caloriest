@@ -15,8 +15,10 @@ struct XmarkCircleFillIcon: View {
             XmarkCircleFillCircleShape()
                 .fill(color)
             XmarkCircleFillCrossShape()
-                .stroke(AppColor.textOnAccent, style: .viewBox24Round(size: size))
+                .stroke(Color.black, style: .viewBox24Round(size: size))
+                .blendMode(.destinationOut)
         }
+        .compositingGroup()
         .frame(width: size, height: size)
     }
 }

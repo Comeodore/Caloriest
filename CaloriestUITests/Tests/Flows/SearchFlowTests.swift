@@ -49,6 +49,27 @@ final class SearchFlowTests: MockSignedInUITest {
         search.assertResultRowVisible("Mock Apple")
     }
 
+    func test_search_resultRow_showsBrandAndGramBasis_perRowSubtitleSpec() {
+        let calories = CaloriesTabScreen()
+        assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
+        calories.tapAdd(to: .breakfast)
+
+        let sheet = AddFoodSheetScreen()
+        assertHittable(sheet.rootElement, timeout: Wait.defaultTimeout)
+
+        let search = sheet.searchScreen()
+        XCTAssertTrue(search.fieldIsVisible, "Search field must be visible per CLAUDE.md §7.2 Search default landing")
+
+        search
+            .enterQuery("apple")
+            .submitViaKeyboard()
+
+        XCTAssertTrue(search.resultsListIsVisible, "Results must appear before asserting subtitle per CLAUDE.md §7.2.1")
+        search.assertResultRowVisible("Mock Apple")
+
+        search.assertResultSubtitleVisible("MockBrand · 100 g")
+    }
+
     func test_search_clearResetsTypedAndResults_perSchema7_2_1() {
         let calories = CaloriesTabScreen()
         assertHittable(calories.rootElement, message: "Calories tab must be visible per CLAUDE.md §7.2")
