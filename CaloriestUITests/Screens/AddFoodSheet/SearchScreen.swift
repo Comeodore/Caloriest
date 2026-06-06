@@ -9,12 +9,21 @@ final class SearchScreen: BaseScreen {
 
     private lazy var searchField = element(AccessibilityID.AddFoodSheet.Search.field)
     private lazy var clearButton = element(AccessibilityID.AddFoodSheet.Search.clearButton)
+    private lazy var submitButtonElement = element(AccessibilityID.AddFoodSheet.Search.submitButton)
     private lazy var resultsList = element(AccessibilityID.AddFoodSheet.Search.resultsList)
     private lazy var libraryTab = element(AccessibilityID.AddFoodSheet.Search.tabLibrary)
     private lazy var recentTab = element(AccessibilityID.AddFoodSheet.Search.tabRecent)
     private lazy var favoritesTab = element(AccessibilityID.AddFoodSheet.Search.tabFavorites)
     private lazy var scanChip = element(AccessibilityID.AddFoodSheet.Search.chipScan)
     private lazy var quickChip = element(AccessibilityID.AddFoodSheet.Search.chipQuick)
+
+    var submitButtonIsHittable: Bool {
+        wait.forHittable(submitButtonElement)
+    }
+
+    var submitButtonIsDisabled: Bool {
+        wait.forExists(submitButtonElement) && !submitButtonElement.isEnabled
+    }
 
     var scanChipIsHittable: Bool {
         wait.forHittable(scanChip)
@@ -61,6 +70,14 @@ final class SearchScreen: BaseScreen {
     func submitViaKeyboard() -> Self {
         logger.step("Submit search via keyboard Return key") { _ in
             searchField.typeText("\n")
+        }
+        return self
+    }
+
+    @discardableResult
+    func tapSubmit() -> Self {
+        logger.step("Tap Search submit button (accent pill)") { _ in
+            _ = self.submitButtonElement.tapWhenHittable()
         }
         return self
     }

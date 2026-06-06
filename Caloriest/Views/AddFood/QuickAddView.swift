@@ -168,7 +168,7 @@ struct QuickAddView: View {
     }
 
     private var tapOutsideDismissLayer: some View {
-        AppColor.bgBase
+        SheetBackground()
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture {
