@@ -49,7 +49,7 @@ struct UndoToastOverlay: View {
             Button {
                 Self.logger
                     .info("[Diary] UndoToast.undo tap id=\(pending.entryId, privacy: .private)")
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
                     coordinator.undo(entryId: pending.entryId)
                 }
             } label: {

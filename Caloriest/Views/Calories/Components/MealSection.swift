@@ -15,12 +15,42 @@ struct MealSection: View {
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
 
     @State private var open: Bool = true
-    @State private var entriesMeasuredHeight: CGFloat = 0
+    @State private var rowHeights: [String: CGFloat] = [:]
+
+    private struct DisplayRow: Identifiable {
+
+        let entry: DiaryEntry
+        let collapsed: Bool
+        let visibleIndex: Int?
+        let isLastVisible: Bool
+
+        var id: String {
+            entry.id ?? UUID().uuidString
+        }
+    }
+
+    private func isPending(_ entry: DiaryEntry) -> Bool {
+        guard let id = entry.id else { return false }
+        return coordinator.pending[id] != nil
+    }
 
     private var visibleEntries: [DiaryEntry] {
-        entries.filter { entry in
-            guard let id = entry.id else { return true }
-            return coordinator.pending[id] == nil
+        entries.filter { !isPending($0) }
+    }
+
+    private var displayRows: [DisplayRow] {
+        let lastVisibleId = visibleEntries.last?.id
+        var visibleCursor = 0
+        return entries.map { entry in
+            let collapsed = isPending(entry)
+            let visibleIndex: Int? = collapsed ? nil : visibleCursor
+            if !collapsed { visibleCursor += 1 }
+            return DisplayRow(
+                entry: entry,
+                collapsed: collapsed,
+                visibleIndex: visibleIndex,
+                isLastVisible: !collapsed && entry.id == lastVisibleId
+            )
         }
     }
 
@@ -157,39 +187,39 @@ struct MealSection: View {
     }
 
     private var entriesBody: some View {
-        let expanded = hasItems && open
-        return ZStack(alignment: .top) {
-            entryRows
-                .fixedSize(horizontal: false, vertical: true)
-                .measuredHeight($entriesMeasuredHeight)
-                .hidden()
-                .accessibilityHidden(true)
-            entryRows
-                .opacity(expanded ? 1 : 0)
-                .offset(y: expanded ? 0 : -4)
-                .accessibilityHidden(!expanded)
+        VStack(spacing: 0) {
+            if hasItems && open {
+                entryRows
+                    .transition(.sectionReveal)
+            }
         }
-        .frame(height: collapseHeight(expanded: expanded), alignment: .top)
-        .frame(maxWidth: .infinity)
-        .clipped()
-        .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: open)
-    }
-
-    private func collapseHeight(expanded: Bool) -> CGFloat? {
-        guard expanded else { return 0 }
-        return entriesMeasuredHeight > 0 ? entriesMeasuredHeight : nil
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     private var entryRows: some View {
         VStack(spacing: 0) {
-            ForEach(Array(visibleEntries.enumerated()), id: \.element.id) { index, entry in
-                MealRow(entry: entry, uid: uid)
-                    .hairlineBelow(index < visibleEntries.count - 1)
+            ForEach(displayRows) { row in
+                MealRow(entry: row.entry, uid: uid)
+                    .hairlineBelow(!row.collapsed && !row.isLastVisible)
                     .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AccessibilityID.Calories.mealRowID(in: meal, at: index))
+                    .accessibilityIdentifier(rowIdentifier(row))
+                    .accessibilityHidden(row.collapsed)
+                    .collapsibleHeight(
+                        collapsed: row.collapsed,
+                        measuredNaturalHeight: rowHeights[row.id] ?? 0
+                    ) { height in
+                        rowHeights[row.id] = height
+                    }
                     .transition(.collapsingRow)
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse), value: visibleEntries.count)
+    }
+
+    private func rowIdentifier(_ row: DisplayRow) -> String {
+        guard let index = row.visibleIndex else {
+            return AccessibilityID.Calories.mealRowID(in: meal, at: -1)
+        }
+        return AccessibilityID.Calories.mealRowID(in: meal, at: index)
     }
 }

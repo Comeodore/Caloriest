@@ -20,7 +20,6 @@ enum AppMotion {
         static let swipeSettle: Double = 0.52
         static let deleteBrightness: Double = 0.18
         static let rowCollapse: Double = 0.44
-        static let rowInsertSlide: Double = 0.46
         static let sectionSeparator: Double = 0.28
         static let countTween: Double = 0.68
         static let countTweenShort: Double = 0.56
