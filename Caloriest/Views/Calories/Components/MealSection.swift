@@ -158,20 +158,26 @@ struct MealSection: View {
 
     private var entriesBody: some View {
         let expanded = hasItems && open
-        return entryRows
-            .measuredHeight($entriesMeasuredHeight)
-            .opacity(expanded ? 1 : 0)
-            .offset(y: expanded ? 0 : -4)
-            .frame(maxHeight: accordionMaxHeight(expanded: expanded), alignment: .top)
-            .frame(maxWidth: .infinity)
-            .clipped()
-            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: open)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: entriesMeasuredHeight)
+        return ZStack(alignment: .top) {
+            entryRows
+                .fixedSize(horizontal: false, vertical: true)
+                .measuredHeight($entriesMeasuredHeight)
+                .hidden()
+                .accessibilityHidden(true)
+            entryRows
+                .opacity(expanded ? 1 : 0)
+                .offset(y: expanded ? 0 : -4)
+                .accessibilityHidden(!expanded)
+        }
+        .frame(height: collapseHeight(expanded: expanded), alignment: .top)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: open)
     }
 
-    private func accordionMaxHeight(expanded: Bool) -> CGFloat {
+    private func collapseHeight(expanded: Bool) -> CGFloat? {
         guard expanded else { return 0 }
-        return entriesMeasuredHeight > 0 ? entriesMeasuredHeight : .infinity
+        return entriesMeasuredHeight > 0 ? entriesMeasuredHeight : nil
     }
 
     private var entryRows: some View {
