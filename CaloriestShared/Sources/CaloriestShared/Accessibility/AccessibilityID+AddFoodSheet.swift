@@ -29,6 +29,7 @@ extension AccessibilityID {
         public enum QuickAdd {
             public static let nameField = "addFoodSheet.quickAdd.name"
             public static let kcalField = "addFoodSheet.quickAdd.kcal"
+            public static let weightField = "addFoodSheet.quickAdd.weight"
             public static let kcalDecrement = "addFoodSheet.quickAdd.kcal.minus"
             public static let kcalIncrement = "addFoodSheet.quickAdd.kcal.plus"
             public static let macrosDisclosure = "addFoodSheet.quickAdd.macrosDisclosure"

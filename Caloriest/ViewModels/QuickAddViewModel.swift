@@ -20,6 +20,9 @@ final nonisolated class QuickAddViewModel {
 
     static let maxKcal = 9999
     static let maxMacroGrams = 999
+    static let minServingG = 1
+    static let maxServingG = 2000
+    static let defaultServingG = 100
 
     let meal: Meal
     let day: CalendarDay
@@ -29,6 +32,7 @@ final nonisolated class QuickAddViewModel {
     var proteinG: Int = 0
     var fatG: Int = 0
     var carbsG: Int = 0
+    var grams: Int = defaultServingG
     var saving: Bool = false
     var saveError: SaveError?
 
@@ -82,14 +86,28 @@ final nonisolated class QuickAddViewModel {
         carbsG = min(max(0, value), Self.maxMacroGrams)
     }
 
+    func setGrams(_ value: Int) {
+        grams = min(max(Self.minServingG, value), Self.maxServingG)
+    }
+
+    private var per100g: CachedMacros {
+        let factor = 100.0 / Double(max(Self.minServingG, grams))
+        return CachedMacros(
+            kcal: Double(kcal) * factor,
+            p: Double(proteinG) * factor,
+            f: Double(fatG) * factor,
+            c: Double(carbsG) * factor
+        )
+    }
+
     func buildFood() -> Food {
         Food(
             id: nil,
             name: trimmedName,
             brand: nil,
             barcode: nil,
-            per100g: macros,
-            defaultServingG: 100,
+            per100g: per100g,
+            defaultServingG: Double(grams),
             source: .userCreated,
             isFavorite: nil,
             createdAt: nil,
@@ -104,7 +122,7 @@ final nonisolated class QuickAddViewModel {
             meal: meal,
             foodId: nil,
             dishId: nil,
-            grams: 100,
+            grams: Double(grams),
             cachedMacros: macros,
             name: trimmedName,
             createdAt: nil,
@@ -124,7 +142,7 @@ final nonisolated class QuickAddViewModel {
         let entry = buildDiaryEntry()
         Self.logger
             .info(
-                "[AddFood] QuickAddViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) day=\(self.day.iso, privacy: .public) kcal=\(self.kcal, privacy: .public) p=\(self.proteinG, privacy: .public) f=\(self.fatG, privacy: .public) c=\(self.carbsG, privacy: .public)"
+                "[AddFood] QuickAddViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) day=\(self.day.iso, privacy: .public) grams=\(self.grams, privacy: .public) kcal=\(self.kcal, privacy: .public) p=\(self.proteinG, privacy: .public) f=\(self.fatG, privacy: .public) c=\(self.carbsG, privacy: .public)"
             )
         do {
             _ = try await foodRepository.materializeAndLog(food: food, diaryEntry: entry, uid: uid)

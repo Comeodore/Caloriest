@@ -98,6 +98,21 @@ final class QuickAddSmokeTests: MockSignedInUITest {
         )
     }
 
+    func test_quickAdd_weightField_isVisible_perSchema7_2_3() {
+        let quickAdd = openQuickAdd()
+        assertHittable(
+            quickAdd.rootElement,
+            timeout: Wait.defaultTimeout,
+            message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
+        )
+        softAssertTrue(
+            quickAdd.weightFieldIsVisible,
+            message: "Weight field must be visible on Quick Add per CLAUDE.md §7.2.3 (June 2026 — user-entered weight). " +
+                "The field defaults to an empty placeholder '100' (untouched ⇒ grams = defaultServingG = 100, " +
+                "covered by QuickAddViewModelTests.test_grams_defaultIs100_perSpec)."
+        )
+    }
+
     func test_quickAdd_name_input_capped_to_40_chars() {
         let quickAdd = openQuickAdd()
         assertHittable(

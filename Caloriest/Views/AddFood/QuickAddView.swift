@@ -16,6 +16,7 @@ struct QuickAddView: View {
     @State private var vm: QuickAddViewModel
     @State private var macrosExpanded = false
     @State private var kcalText = ""
+    @State private var gramsText = ""
     @State private var proteinText = ""
     @State private var fatText = ""
     @State private var carbsText = ""
@@ -39,7 +40,7 @@ struct QuickAddView: View {
     var body: some View {
         VStack(spacing: 0) {
             AddFoodSheetHeader(
-                title: "Quick Add",
+                title: "Quick add",
                 leading: .back { handleBack() },
                 doneTitle: "Save",
                 doneIdentifier: AccessibilityID.AddFoodSheet.QuickAdd.saveButton,
@@ -50,6 +51,8 @@ struct QuickAddView: View {
                 VStack(spacing: 0) {
                     calorieCard
                         .padding(.top, 8)
+                    sectionEyebrow("Weight")
+                    weightCard
                     macrosDisclosureHeader
                     if macrosExpanded {
                         macrosCard
@@ -152,6 +155,45 @@ struct QuickAddView: View {
                     showsSeparator: true
                 )
             }
+        }
+    }
+
+    private var weightCard: some View {
+        CaloriesCardSurface(padding: 0) {
+            HStack(spacing: 12) {
+                Text("Weight")
+                    .font(AppFont.subhead)
+                    .kerning(-0.24)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                TextField("100", text: $gramsText)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(AppColor.textPrimary)
+                    .multilineTextAlignment(.trailing)
+                    .keyboardType(.numberPad)
+                    .frame(width: 64)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(AppColor.bgTint)
+                    )
+                    .accessibilityLabel("Weight")
+                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.weightField)
+                    .onChange(of: gramsText) { _, newValue in
+                        var sanitized = Self.sanitize(newValue, maxDigits: Self.maxWeightDigits)
+                        if let typed = Int(sanitized), typed > QuickAddViewModel.maxServingG {
+                            sanitized = String(QuickAddViewModel.maxServingG)
+                        }
+                        if sanitized != newValue { gramsText = sanitized }
+                        vm.setGrams(Int(sanitized) ?? QuickAddViewModel.defaultServingG)
+                    }
+                Text("g")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
     }
 
@@ -296,6 +338,7 @@ struct QuickAddView: View {
 
     private static let maxKcalDigits = 4
     private static let maxMacroDigits = 3
+    private static let maxWeightDigits = 4
 
     private static func sanitize(_ raw: String, maxDigits: Int) -> String {
         String(raw.digitsOnly.prefix(maxDigits))

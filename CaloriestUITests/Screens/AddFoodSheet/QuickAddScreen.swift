@@ -11,6 +11,7 @@ final class QuickAddScreen: BaseScreen {
     private lazy var kcalField = element(AccessibilityID.AddFoodSheet.QuickAdd.kcalField)
     private lazy var kcalDecrement = element(AccessibilityID.AddFoodSheet.QuickAdd.kcalDecrement)
     private lazy var kcalIncrement = element(AccessibilityID.AddFoodSheet.QuickAdd.kcalIncrement)
+    private lazy var weightField = element(AccessibilityID.AddFoodSheet.QuickAdd.weightField)
     private lazy var proteinField = element(AccessibilityID.AddFoodSheet.QuickAdd.proteinField)
     private lazy var fatField = element(AccessibilityID.AddFoodSheet.QuickAdd.fatField)
     private lazy var carbsField = element(AccessibilityID.AddFoodSheet.QuickAdd.carbsField)
@@ -19,6 +20,10 @@ final class QuickAddScreen: BaseScreen {
 
     var kcalFieldIsVisible: Bool {
         wait.forHittable(kcalField)
+    }
+
+    var weightFieldIsVisible: Bool {
+        wait.forHittable(weightField)
     }
 
     var nameFieldIsVisible: Bool {
@@ -68,6 +73,15 @@ final class QuickAddScreen: BaseScreen {
 
     var keyboardIsHidden: Bool {
         wait.forHidden(app.keyboards.element, timeout: Wait.defaultTimeout)
+    }
+
+    @discardableResult
+    func setWeight(_ value: Int) -> Self {
+        logger.step("Set Quick Add weight to \(value) g") { _ in
+            _ = self.weightField.tapWhenHittable()
+            self.weightField.typeText("\(value)")
+        }
+        return self
     }
 
     @discardableResult

@@ -55,7 +55,7 @@ final class QuickAddViewModelTests: BaseTestCase {
         )
     }
 
-    func test_commit_buildsFoodWithPer100gEqualToTypedValues() async {
+    func test_commit_buildsFoodWithPer100gEqualToTypedValues_whenGramsIs100() async throws {
         let repo = MockFoodRepository()
         let vm = makeVM(repo: repo)
         vm.name = "Trail mix"
@@ -66,15 +66,32 @@ final class QuickAddViewModelTests: BaseTestCase {
 
         _ = await vm.commit(uid: "uid-quickadd")
 
-        let food = repo.materializeAndLogLastFood
-        XCTAssertEqual(food?.per100g.kcal, 300, "CLAUDE.md §7.2.3: per100g kcal is the literal typed kcal")
-        XCTAssertEqual(food?.per100g.p, 12, "CLAUDE.md §7.2.3: per100g protein is the literal typed grams")
-        XCTAssertEqual(food?.per100g.f, 18, "CLAUDE.md §7.2.3: per100g fat is the literal typed grams")
-        XCTAssertEqual(food?.per100g.c, 24, "CLAUDE.md §7.2.3: per100g carbs is the literal typed grams")
-        XCTAssertEqual(food?.defaultServingG, 100, "CLAUDE.md §7.2.3: defaultServingG = 100 keeps per-100g invariant")
-        XCTAssertEqual(food?.source, .userCreated, "CLAUDE.md §7.2.3: Quick Add food source is userCreated")
-        XCTAssertEqual(food?.name, "Trail mix", "Food name is the trimmed typed name")
-        XCTAssertNil(food?.barcode, "CLAUDE.md §6: a Quick Add food has no barcode")
+        let food = try XCTUnwrap(repo.materializeAndLogLastFood)
+        XCTAssertEqual(
+            food.per100g.kcal, 300, accuracy: 0.001,
+            "CLAUDE.md §7.2.3 (June 2026): per100g = typed × (100/grams). " +
+                "grams=100 → factor=1.0 → per100g.kcal = 300 × 1.0 = 300. " +
+                "Catches a regression where the factor is applied when grams==defaultServingG."
+        )
+        XCTAssertEqual(
+            food.per100g.p, 12, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: grams=100 → per100g.p = 12 × 1.0 = 12"
+        )
+        XCTAssertEqual(
+            food.per100g.f, 18, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: grams=100 → per100g.f = 18 × 1.0 = 18"
+        )
+        XCTAssertEqual(
+            food.per100g.c, 24, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: grams=100 → per100g.c = 24 × 1.0 = 24"
+        )
+        XCTAssertEqual(
+            food.defaultServingG, 100,
+            "CLAUDE.md §7.2.3: defaultServingG equals the entered weight (100 g at default)"
+        )
+        XCTAssertEqual(food.source, .userCreated, "CLAUDE.md §7.2.3: Quick Add food source is userCreated")
+        XCTAssertEqual(food.name, "Trail mix", "Food name is the trimmed typed name")
+        XCTAssertNil(food.barcode, "CLAUDE.md §6: a Quick Add food has no barcode")
     }
 
     func test_commit_buildsDiaryEntryWithGramsEqualTo100AndMatchingDay() async {
@@ -89,7 +106,11 @@ final class QuickAddViewModelTests: BaseTestCase {
         _ = await vm.commit(uid: "uid-quickadd")
 
         let entry = repo.materializeAndLogLastDiaryEntry
-        XCTAssertEqual(entry?.grams, 100, "CLAUDE.md §7.2.3: diary grams = 100 so grams/100 × per100g yields the typed totals")
+        XCTAssertEqual(
+            entry?.grams, 100,
+            "CLAUDE.md §7.2.3: diary grams = user-entered weight (100 at default); " +
+                "grams/100 × per100g then recovers the typed totals"
+        )
         XCTAssertEqual(entry?.day, defaultDay.iso, "CLAUDE.md §6/§7.2.3: day equals the CalendarDay injected at init")
         XCTAssertEqual(entry?.meal, .breakfast, "CLAUDE.md §7.2.3: entry meal is the meal the sheet was opened for")
         XCTAssertEqual(
@@ -161,6 +182,151 @@ final class QuickAddViewModelTests: BaseTestCase {
 
         XCTAssertFalse(didCommit, "commit is a no-op while canSave is false")
         XCTAssertEqual(repo.materializeAndLogCallCount, 0, "no write happens when the form is invalid")
+    }
+
+    func test_grams_defaultIs100_perSpec() {
+        let vm = makeVM()
+        XCTAssertEqual(
+            vm.grams,
+            QuickAddViewModel.defaultServingG,
+            "CLAUDE.md §7.2.3: grams initialises to defaultServingG = 100. " +
+                "Catches a regression where grams is initialised to 0 or a different sentinel."
+        )
+        XCTAssertEqual(
+            vm.grams, 100,
+            "Spec constant: QuickAddViewModel.defaultServingG == 100"
+        )
+    }
+
+    func test_setGrams_belowMin_clampsTo1() {
+        let vm = makeVM()
+        vm.setGrams(0)
+        XCTAssertEqual(
+            vm.grams, QuickAddViewModel.minServingG,
+            "CLAUDE.md §7.2.3: setGrams clamps to [minServingG, maxServingG]; " +
+                "0 is below minServingG=1 → must clamp to 1. " +
+                "Catches an off-by-one where setGrams(0) yields 0 (division-by-zero in per100g factor)."
+        )
+    }
+
+    func test_setGrams_aboveMax_clampsTo2000() {
+        let vm = makeVM()
+        vm.setGrams(2001)
+        XCTAssertEqual(
+            vm.grams, QuickAddViewModel.maxServingG,
+            "CLAUDE.md §7.2.3: setGrams(2001) exceeds maxServingG=2000 → must clamp to 2000. " +
+                "Catches a missing upper-bound guard."
+        )
+    }
+
+    func test_setGrams_atBoundaryMin_stays1() {
+        let vm = makeVM()
+        vm.setGrams(1)
+        XCTAssertEqual(vm.grams, 1, "CLAUDE.md §7.2.3: setGrams(1) is exactly at minServingG — must not be clamped further")
+    }
+
+    func test_setGrams_atBoundaryMax_stays2000() {
+        let vm = makeVM()
+        vm.setGrams(2000)
+        XCTAssertEqual(vm.grams, 2000, "CLAUDE.md §7.2.3: setGrams(2000) is exactly at maxServingG — must not be clamped further")
+    }
+
+    func test_commit_grams150_buildsFoodWith_per100gScaledByFactor() async throws {
+        let repo = MockFoodRepository()
+        let vm = makeVM(repo: repo)
+        vm.name = "Porridge"
+        vm.setKcal(300)
+        vm.setProtein(12)
+        vm.setFat(18)
+        vm.setCarbs(24)
+        vm.setGrams(150)
+
+        _ = await vm.commit(uid: "uid-quickadd")
+
+        let food = try XCTUnwrap(repo.materializeAndLogLastFood)
+        XCTAssertEqual(
+            food.per100g.kcal, 200, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: per100g.kcal = typed_kcal × (100 / grams) = 300 × (100/150) = 200.0. " +
+                "Catches a regression where the factor is not applied (returns 300 instead of 200)."
+        )
+        XCTAssertEqual(
+            food.per100g.p, 8, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: per100g.p = 12 × (100/150) = 8.0"
+        )
+        XCTAssertEqual(
+            food.per100g.f, 12, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: per100g.f = 18 × (100/150) = 12.0"
+        )
+        XCTAssertEqual(
+            food.per100g.c, 16, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: per100g.c = 24 × (100/150) = 16.0"
+        )
+        XCTAssertEqual(
+            food.defaultServingG, 150,
+            "CLAUDE.md §7.2.3: defaultServingG must equal the user-entered weight (150). " +
+                "Catches a regression where defaultServingG is hardcoded to 100."
+        )
+    }
+
+    func test_commit_grams150_buildsDiaryEntryWith_typedTotalsAsCachedMacros_and150grams() async {
+        let repo = MockFoodRepository()
+        let vm = makeVM(meal: .lunch, repo: repo)
+        vm.name = "Porridge"
+        vm.setKcal(300)
+        vm.setProtein(12)
+        vm.setFat(18)
+        vm.setCarbs(24)
+        vm.setGrams(150)
+
+        _ = await vm.commit(uid: "uid-quickadd")
+
+        let entry = repo.materializeAndLogLastDiaryEntry
+        XCTAssertEqual(
+            entry?.grams, 150,
+            "CLAUDE.md §7.2.3: diary entry grams must equal the user-entered weight (150). " +
+                "Catches a regression where grams is hardcoded to 100 in buildDiaryEntry."
+        )
+        XCTAssertEqual(
+            entry?.cachedMacros,
+            CachedMacros(kcal: 300, p: 12, f: 18, c: 24),
+            "CLAUDE.md §7.2.3: cachedMacros stores the typed absolute totals, not per-100 g values. " +
+                "Catches a regression where per100g values are written to cachedMacros."
+        )
+    }
+
+    func test_commit_grams150_gramsDividedBy100_timesPerHundredG_recoversTypedTotals() async throws {
+        let repo = MockFoodRepository()
+        let vm = makeVM(repo: repo)
+        vm.name = "Porridge"
+        vm.setKcal(300)
+        vm.setProtein(12)
+        vm.setFat(18)
+        vm.setCarbs(24)
+        vm.setGrams(150)
+
+        _ = await vm.commit(uid: "uid-quickadd")
+
+        let food = try XCTUnwrap(repo.materializeAndLogLastFood)
+        let entry = try XCTUnwrap(repo.materializeAndLogLastDiaryEntry)
+        let factor = entry.grams / 100.0
+
+        XCTAssertEqual(
+            factor * food.per100g.kcal, 300, accuracy: 0.1,
+            "CLAUDE.md §7.2.3 invariant: grams/100 × per100g.kcal must recover the typed kcal total (300). " +
+                "Catches a mismatch between buildFood and buildDiaryEntry — e.g. grams stored as 100 but per100g scaled."
+        )
+        XCTAssertEqual(
+            factor * food.per100g.p, 12, accuracy: 0.1,
+            "CLAUDE.md §7.2.3 invariant: grams/100 × per100g.p must recover typed protein (12)"
+        )
+        XCTAssertEqual(
+            factor * food.per100g.f, 18, accuracy: 0.1,
+            "CLAUDE.md §7.2.3 invariant: grams/100 × per100g.f must recover typed fat (18)"
+        )
+        XCTAssertEqual(
+            factor * food.per100g.c, 24, accuracy: 0.1,
+            "CLAUDE.md §7.2.3 invariant: grams/100 × per100g.c must recover typed carbs (24)"
+        )
     }
 
     func test_setKcal_negativeValue_clampsToZero() {
