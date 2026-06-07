@@ -5,7 +5,7 @@ struct CaloriesSkeleton: View {
 
     private static let logger: Logger = .caloriest(.diary)
 
-    private static let mealTitles = ["Breakfast", "Lunch", "Dinner", "Snacks"]
+    private static let mealTitles = ["Breakfast", "Lunch", "Dinner", "Snacks/Other"]
 
     var body: some View {
         VStack(spacing: 0) {

@@ -30,7 +30,7 @@ public enum Meal: String, Codable, CaseIterable, Identifiable, Sendable {
         case .breakfast: "Breakfast"
         case .lunch: "Lunch"
         case .dinner: "Dinner"
-        case .other: "Snacks"
+        case .other: "Snacks/Other"
         }
     }
 
