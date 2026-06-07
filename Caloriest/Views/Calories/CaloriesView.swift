@@ -1,4 +1,5 @@
 import CaloriestShared
+import FirebaseFirestore
 import OSLog
 import SwiftUI
 
@@ -14,11 +15,16 @@ struct CaloriesView: View {
         }
     }
 
+    static let fallbackDailyKcal: Int = 2000
+
     private static let logger: Logger = .caloriest(.diary)
 
     @Environment(LaunchCoordinator.self) private var launch
 
     let uid: String
+
+    @FirestoreQuery private var profiles: [PrivateProfile]
+    @FirestoreQuery private var latestWeights: [WeightEntry]
 
     @State private var selectedDay: CalendarDay = .today()
     @State private var weekAnchor: CalendarDay = .today()
@@ -31,12 +37,63 @@ struct CaloriesView: View {
     @State private var entriesByDay: [CalendarDay: [DiaryEntry]] = [:]
     @State private var slideForward: Bool = true
 
+    init(uid: String) {
+        self.uid = uid
+        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private")
+        self._latestWeights = FirestoreQuery(
+            collectionPath: "users/\(uid)/weights",
+            predicates: [
+                .order(by: "updatedAt", descending: true),
+                .limit(to: 1)
+            ]
+        )
+    }
+
     private var todayDay: CalendarDay {
         .today()
     }
 
     private var weekDays: [CalendarDay] {
         CaloriesView.mondayWeek(containing: weekAnchor)
+    }
+
+    private var profile: PrivateProfile? {
+        profiles.first
+    }
+
+    private var latestWeightKg: Double? {
+        latestWeights.first?.kg
+    }
+
+    private var computedGoalKcal: Int? {
+        guard let profile, let latestWeightKg else { return nil }
+        let dob = profile.dateOfBirth.dateValue()
+        guard let age = AppCalendar.shared.dateComponents([.year], from: dob, to: Date()).year else {
+            return nil
+        }
+        return DailyTarget.kcal(
+            DailyTarget.Inputs(
+                sex: profile.sex,
+                weightKg: latestWeightKg,
+                heightCm: profile.heightCm,
+                age: age,
+                activity: profile.activity,
+                goal: profile.goal,
+                deficitPct: profile.deficitPct
+            )
+        )
+    }
+
+    private var goalKcal: Int {
+        computedGoalKcal ?? CaloriesView.fallbackDailyKcal
+    }
+
+    private var goalSplit: MacroSplit {
+        profile?.macroSplit ?? MacroSplit.default
+    }
+
+    private var goalMacros: MacroGrams {
+        MacroGrams.from(dailyKcal: Double(goalKcal), split: goalSplit)
     }
 
     var body: some View {
@@ -81,6 +138,12 @@ struct CaloriesView: View {
         .onChange(of: dayViewModel.entries) { _, _ in
             reconcileDisplayedDay()
         }
+        .onChange(of: computedGoalKcal) { _, newValue in
+            Self.logger
+                .info(
+                    "[Diary] CaloriesView.goalResolved goalKcal=\(goalKcal, privacy: .public) computed=\(newValue != nil, privacy: .public)"
+                )
+        }
         .onAppear {
             Self.logger
                 .info("[Diary] CaloriesView.appear uid=\(uid, privacy: .private) selectedDay=\(selectedDay.iso, privacy: .public)")
@@ -121,6 +184,8 @@ struct CaloriesView: View {
                     uid: uid,
                     day: displayedDay,
                     entries: entries,
+                    goalKcal: goalKcal,
+                    goalMacros: goalMacros,
                     onAddToMeal: handleAddTap
                 )
                 .transition(.opacity)

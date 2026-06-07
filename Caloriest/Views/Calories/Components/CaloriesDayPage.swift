@@ -9,11 +9,13 @@ struct CaloriesDayPage: View {
     let uid: String
     let day: CalendarDay
     let entries: [DiaryEntry]
+    let goalKcal: Int
+    let goalMacros: MacroGrams
     let onAddToMeal: (Meal) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            HeroCardLoader(uid: uid, day: day, entries: entries)
+            HeroCardLoader(day: day, entries: entries, goalKcal: goalKcal, goalMacros: goalMacros)
                 .padding(.top, 4)
                 .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
             DiaryMealsView(
