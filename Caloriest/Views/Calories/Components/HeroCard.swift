@@ -11,6 +11,7 @@ struct HeroCard: View {
     let goalMacros: MacroGrams
 
     @State private var expanded: Bool = false
+    @State private var renderExpanded: Bool = false
     @State private var macroSectionMeasuredHeight: CGFloat = 0
 
     private var remainingKcal: Int {
@@ -48,6 +49,12 @@ struct HeroCard: View {
         .padding(.horizontal, 16)
         .onAppear {
             Self.logger.info("[Diary] HeroCard.appear expanded=\(expanded, privacy: .public)")
+        }
+        .onChange(of: expanded) { _, newValue in
+            Self.logger.info("[Diary] HeroCard.detailsHeightToggle expanded=\(newValue, privacy: .public)")
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight)) {
+                renderExpanded = newValue
+            }
         }
     }
 
@@ -158,16 +165,14 @@ struct HeroCard: View {
                 )
                 .accessibilityHidden(!expanded)
         }
-        .frame(
-            height: expanded ? macroSectionMeasuredHeight : 0,
-            alignment: .top
-        )
+        .frame(height: macroSectionHeight, alignment: .top)
         .frame(maxWidth: .infinity, alignment: .top)
         .clipped()
-        .animation(
-            AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
-            value: expanded
-        )
+    }
+
+    private var macroSectionHeight: CGFloat? {
+        guard macroSectionMeasuredHeight > 0 else { return renderExpanded ? nil : 0 }
+        return renderExpanded ? macroSectionMeasuredHeight : 0
     }
 
     private var macroSection: some View {
