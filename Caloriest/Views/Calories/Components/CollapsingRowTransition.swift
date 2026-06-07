@@ -70,40 +70,54 @@ extension View {
     }
 }
 
-private struct SectionRevealModifier: ViewModifier {
+private struct SectionCollapseModifier: ViewModifier {
 
-    let progress: CGFloat
-    let translateOffset: CGFloat
+    let collapsed: Bool
 
+    @State private var renderCollapsed: Bool
+    @State private var animating = false
     @State private var naturalHeight: CGFloat = 0
+
+    init(collapsed: Bool) {
+        self.collapsed = collapsed
+        _renderCollapsed = State(initialValue: collapsed)
+    }
 
     func body(content: Content) -> some View {
         content
             .background(
                 GeometryReader { proxy in
                     Color.clear.preference(
-                        key: CollapsingRowHeightKey.self,
+                        key: SectionCollapseHeightKey.self,
                         value: proxy.size.height
                     )
                 }
             )
-            .onPreferenceChange(CollapsingRowHeightKey.self) { value in
-                if value > 0 { naturalHeight = value }
+            .onPreferenceChange(SectionCollapseHeightKey.self) { value in
+                if value > 0, !renderCollapsed, !animating { naturalHeight = value }
             }
             .frame(height: resolvedHeight, alignment: .top)
             .clipped()
-            .opacity(Double(progress))
-            .offset(y: translateOffset)
+            .opacity(renderCollapsed ? 0 : 1)
+            .offset(y: renderCollapsed ? -4 : 0)
+            .onChange(of: collapsed) { _, newValue in
+                animating = true
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+                    renderCollapsed = newValue
+                } completion: {
+                    animating = false
+                }
+            }
     }
 
     private var resolvedHeight: CGFloat? {
-        if progress >= 0.999 { return nil }
-        guard naturalHeight > 0 else { return 0 }
-        return naturalHeight * progress
+        if renderCollapsed { return 0 }
+        if animating { return naturalHeight > 0 ? naturalHeight : nil }
+        return nil
     }
 }
 
-private struct CollapsingRowHeightKey: PreferenceKey {
+private struct SectionCollapseHeightKey: PreferenceKey {
 
     static let defaultValue: CGFloat = 0
 
@@ -120,11 +134,11 @@ extension AnyTransition {
             removal: .opacity
         )
     }
+}
 
-    static var sectionReveal: AnyTransition {
-        .modifier(
-            active: SectionRevealModifier(progress: 0, translateOffset: -4),
-            identity: SectionRevealModifier(progress: 1, translateOffset: 0)
-        )
+extension View {
+
+    func sectionCollapse(collapsed: Bool) -> some View {
+        modifier(SectionCollapseModifier(collapsed: collapsed))
     }
 }

@@ -74,7 +74,6 @@ struct MealSection: View {
         }
         .padding(.top, 20)
         .padding(.horizontal, 16)
-        .sensoryFeedback(.impact(weight: .light), trigger: open)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Calories.mealSectionID(for: meal))
         .onChange(of: visibleEntries.count) { _, newCount in
@@ -108,7 +107,7 @@ struct MealSection: View {
             guard hasItems else { return }
             Self.logger
                 .info("[Diary] MealSection.toggle meal=\(meal.rawValue, privacy: .public) willOpen=\(!open, privacy: .public)")
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
                 open.toggle()
             }
         }
@@ -148,7 +147,7 @@ struct MealSection: View {
                 guard hasItems else { return }
                 Self.logger
                     .info("[Diary] MealSection.itemCount tap → toggle meal=\(meal.rawValue, privacy: .public)")
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
                     open.toggle()
                 }
             }
@@ -187,13 +186,9 @@ struct MealSection: View {
     }
 
     private var entriesBody: some View {
-        VStack(spacing: 0) {
-            if hasItems && open {
-                entryRows
-                    .transition(.sectionReveal)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
+        entryRows
+            .frame(maxWidth: .infinity, alignment: .top)
+            .sectionCollapse(collapsed: !(hasItems && open))
     }
 
     private var entryRows: some View {
