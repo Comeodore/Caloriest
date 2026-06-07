@@ -143,18 +143,29 @@ struct HeroCard: View {
                 .hidden()
                 .accessibilityHidden(true)
             macroSection
+                .fixedSize(horizontal: false, vertical: true)
                 .opacity(expanded ? 1 : 0)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.heroDetailsOpacity)
+                        .delay(AppMotion.Duration.heroDetailsOpacityDelay),
+                    value: expanded
+                )
                 .offset(y: expanded ? 0 : -4)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.heroDetailsTranslate)
+                        .delay(AppMotion.Duration.heroDetailsTranslateDelay),
+                    value: expanded
+                )
                 .accessibilityHidden(!expanded)
         }
         .frame(
             height: expanded ? macroSectionMeasuredHeight : 0,
             alignment: .top
         )
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .top)
         .clipped()
         .animation(
-            AppMotion.ease(duration: AppMotion.Duration.disclosureGrid),
+            AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
             value: expanded
         )
     }
@@ -193,8 +204,6 @@ struct HeroCard: View {
     private func handleDetailsToggle() {
         let willExpand = !expanded
         Self.logger.info("[Diary] HeroCard.detailsTap willExpand=\(willExpand, privacy: .public)")
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-            expanded.toggle()
-        }
+        expanded.toggle()
     }
 }

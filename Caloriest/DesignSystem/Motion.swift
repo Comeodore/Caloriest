@@ -20,6 +20,15 @@ enum AppMotion {
         static let swipeSettle: Double = 0.52
         static let deleteBrightness: Double = 0.18
         static let rowCollapse: Double = 0.44
+        static let sectionContentOpacity: Double = 0.26
+        static let sectionContentTranslate: Double = 0.36
+        static let sectionContentOpacityDelay: Double = 0.08
+        static let sectionContentTranslateDelay: Double = 0.06
+        static let heroDetailsHeight: Double = 0.36
+        static let heroDetailsOpacity: Double = 0.24
+        static let heroDetailsTranslate: Double = 0.32
+        static let heroDetailsOpacityDelay: Double = 0.10
+        static let heroDetailsTranslateDelay: Double = 0.08
         static let sectionSeparator: Double = 0.28
         static let countTween: Double = 0.68
         static let countTweenShort: Double = 0.56

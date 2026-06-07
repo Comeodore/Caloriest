@@ -43,6 +43,7 @@ struct CalendarStrip: View {
                 .hidden()
                 .accessibilityHidden(true)
             inner
+                .fixedSize(horizontal: false, vertical: true)
                 .compositingGroup()
                 .opacity(isOpen ? 1 : 0)
                 .animation(

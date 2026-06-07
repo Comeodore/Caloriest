@@ -85,6 +85,7 @@ private struct SectionCollapseModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .fixedSize(horizontal: false, vertical: true)
             .background(
                 GeometryReader { proxy in
                     Color.clear.preference(
@@ -96,10 +97,20 @@ private struct SectionCollapseModifier: ViewModifier {
             .onPreferenceChange(SectionCollapseHeightKey.self) { value in
                 if value > 0, !renderCollapsed, !animating { naturalHeight = value }
             }
+            .opacity(renderCollapsed ? 0 : 1)
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.sectionContentOpacity)
+                    .delay(AppMotion.Duration.sectionContentOpacityDelay),
+                value: renderCollapsed
+            )
+            .offset(y: renderCollapsed ? -4 : 0)
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate)
+                    .delay(AppMotion.Duration.sectionContentTranslateDelay),
+                value: renderCollapsed
+            )
             .frame(height: resolvedHeight, alignment: .top)
             .clipped()
-            .opacity(renderCollapsed ? 0 : 1)
-            .offset(y: renderCollapsed ? -4 : 0)
             .onChange(of: collapsed) { _, newValue in
                 animating = true
                 withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
