@@ -13,6 +13,12 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
     private(set) var materializeAndLogLastDiaryEntry: DiaryEntry?
     private(set) var materializeAndLogLastUid: String?
 
+    var applyIdentityEditHandler: ((String, String, String?, String) async throws -> Void)?
+    private(set) var applyIdentityEditCallCount = 0
+    private(set) var applyIdentityEditLastFoodIdPath: String?
+    private(set) var applyIdentityEditLastName: String?
+    private(set) var applyIdentityEditLastBrand: String?
+
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
         findByBarcodeCallCount += 1
         findByBarcodeLastArgs = (barcode, uid)
@@ -36,5 +42,20 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
             throw materializeAndLogError
         }
         return (foodId: "mock-food-id", entryId: "mock-entry-id")
+    }
+
+    func applyIdentityEdit(
+        foodIdPath: String,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws {
+        applyIdentityEditCallCount += 1
+        applyIdentityEditLastFoodIdPath = foodIdPath
+        applyIdentityEditLastName = name
+        applyIdentityEditLastBrand = brand
+        if let handler = applyIdentityEditHandler {
+            try await handler(foodIdPath, name, brand, uid)
+        }
     }
 }

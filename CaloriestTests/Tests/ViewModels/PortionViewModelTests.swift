@@ -411,4 +411,110 @@ final class PortionViewModelTests: BaseTestCase {
         XCTAssertEqual(diaryRepo.addEntryCallCount, 1,
                        "CLAUDE.md §7.2.4: double-submit guard must prevent addEntry from being called twice")
     }
+
+    func test_commit_ownLibrary_liquid_diaryEntryIsLiquidTrue_perSchema6() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary(foodId: "milk-id", isLiquid: true)
+        let vm = makeVM(selected: selected, meal: .breakfast, diaryRepo: diaryRepo)
+        vm.grams = 250
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: commit(.ownLibrary liquid) must succeed")
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(
+            entry.isLiquid,
+            true,
+            "CLAUDE.md §6 + isLiquid spec: PortionViewModel.commitOwnLibrary must write " +
+                "DiaryEntry.isLiquid = selected.isLiquid. " +
+                "selected.isLiquid=true → entry.isLiquid must be true. " +
+                "Catches: isLiquid hardcoded to nil/false in the DiaryEntry initialisation inside commitOwnLibrary"
+        )
+    }
+
+    func test_commit_ownLibrary_solid_diaryEntryIsLiquidFalse_perSchema6() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary(foodId: "oats-id", isLiquid: false)
+        let vm = makeVM(selected: selected, meal: .breakfast, diaryRepo: diaryRepo)
+        vm.grams = 80
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(
+            entry.isLiquid,
+            false,
+            "CLAUDE.md §6 + isLiquid spec: PortionViewModel.commitOwnLibrary must write " +
+                "DiaryEntry.isLiquid = selected.isLiquid. " +
+                "selected.isLiquid=false → entry.isLiquid must be false (not nil). " +
+                "Catches: ignoring selected.isLiquid and leaving the field nil for solid foods"
+        )
+    }
+
+    func test_commit_remote_liquid_noLibraryMatch_materializesFood_isLiquidTrue_perSchema7_2_4() async throws {
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "moloko-slug",
+            barcode: "4820000001111",
+            name: "Молоко 1%",
+            brand: "Галичина",
+            per100g: CachedMacros(kcal: 38, p: 3, f: 1, c: 5),
+            isLiquid: true
+        )
+        let vm = makeVM(selected: selected, foodRepo: foodRepo)
+        vm.grams = 200
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: commit(.remote liquid, no library match) must succeed")
+        let materializedFood = try XCTUnwrap(foodRepo.materializeAndLogLastFood)
+        XCTAssertEqual(
+            materializedFood.isLiquid,
+            true,
+            "CLAUDE.md §6 + isLiquid spec: PortionViewModel.commitRemote must pass selected.isLiquid " +
+                "to the materialized Food. Food.isLiquid must be true for a liquid remote product. " +
+                "Catches: Food created with isLiquid hardcoded to nil/false inside commitRemote"
+        )
+        let diaryEntry = try XCTUnwrap(foodRepo.materializeAndLogLastDiaryEntry)
+        XCTAssertEqual(
+            diaryEntry.isLiquid,
+            true,
+            "CLAUDE.md §6 + isLiquid spec: the DiaryEntry passed to materializeAndLog must also have " +
+                "isLiquid=true. Catches: entry constructed with nil/false while food is true — inconsistent atomicity"
+        )
+    }
+
+    func test_commit_remote_liquid_barcodeReuse_diaryEntryIsLiquidTrue_perSchema7_2_4() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let foodRepo = MockFoodRepository()
+        var existingMilk = Food.makeMock(name: "Молоко 1%", barcode: "4820000001111", isLiquid: true)
+        existingMilk.id = "milk-library-id"
+        foodRepo.findByBarcodeHandler = { _, _ in existingMilk }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "moloko-slug",
+            barcode: "4820000001111",
+            name: "Молоко 1%",
+            isLiquid: true
+        )
+        let vm = makeVM(selected: selected, diaryRepo: diaryRepo, foodRepo: foodRepo)
+        vm.grams = 250
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: commit(.remote liquid, barcode reuse path) must succeed")
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(
+            entry.isLiquid,
+            true,
+            "CLAUDE.md §6 + isLiquid spec: the barcode-reuse path in commitRemote must also write " +
+                "DiaryEntry.isLiquid = selected.isLiquid. " +
+                "Catches: isLiquid hardcoded to nil in the reuse DiaryEntry initialisation inside commitRemote"
+        )
+    }
 }

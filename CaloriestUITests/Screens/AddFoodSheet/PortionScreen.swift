@@ -8,6 +8,7 @@ final class PortionScreen: BaseScreen {
     }
 
     private lazy var gramsField = element(AccessibilityID.AddFoodSheet.Portion.gramsField)
+    private lazy var unitLabelElement = element(AccessibilityID.AddFoodSheet.Portion.unitLabel)
     private lazy var stepperMinus = element(AccessibilityID.AddFoodSheet.Portion.stepperMinus)
     private lazy var stepperPlus = element(AccessibilityID.AddFoodSheet.Portion.stepperPlus)
     private lazy var livePreview = element(AccessibilityID.AddFoodSheet.Portion.livePreview)
@@ -15,6 +16,17 @@ final class PortionScreen: BaseScreen {
 
     var gramsFieldIsVisible: Bool {
         wait.forHittable(gramsField)
+    }
+
+    var unitLabelIsVisible: Bool {
+        wait.forExists(unitLabelElement)
+    }
+
+    var unitLabelText: String {
+        XCTContext.runActivity(named: "Read portion unit label text") { _ in
+            _ = wait.forExists(unitLabelElement)
+            return unitLabelElement.label
+        }
     }
 
     var livePreviewIsVisible: Bool {

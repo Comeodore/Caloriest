@@ -12,6 +12,7 @@ struct CaloriesDayPage: View {
     let goalKcal: Int
     let goalMacros: MacroGrams
     let onAddToMeal: (Meal) -> Void
+    let onEditEntry: (DiaryEntry) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,7 +23,8 @@ struct CaloriesDayPage: View {
                 uid: uid,
                 day: day,
                 entries: entries,
-                onAddToMeal: onAddToMeal
+                onAddToMeal: onAddToMeal,
+                onEditEntry: onEditEntry
             )
         }
         .onAppear {

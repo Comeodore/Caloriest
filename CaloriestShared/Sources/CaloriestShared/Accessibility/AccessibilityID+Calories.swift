@@ -15,12 +15,24 @@ extension AccessibilityID {
         public enum WeekNav {
             public static let currentDayCell = "calories.weekNav.currentDay"
         }
+
+        public enum EditEntry {
+            public static let sheet = "calories.editEntry.sheet"
+            public static let nameField = "calories.editEntry.name"
+            public static let gramsField = "calories.editEntry.grams"
+            public static let unitLabel = "calories.editEntry.unit"
+            public static let stepperMinus = "calories.editEntry.minus"
+            public static let stepperPlus = "calories.editEntry.plus"
+            public static let livePreview = "calories.editEntry.preview"
+            public static let saveButton = "calories.editEntry.save"
+        }
     }
 
     public enum MealSection {
         public static let header = "mealSection.header"
         public static let addButton = "mealSection.add"
         public static let rowPrefix = "mealSection.row"
+        public static let rowSubtitlePrefix = "mealSection.rowSubtitle"
     }
 }
 

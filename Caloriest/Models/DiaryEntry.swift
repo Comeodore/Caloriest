@@ -13,6 +13,7 @@ struct DiaryEntry: Codable, Identifiable, Equatable {
     var cachedMacros: CachedMacros
     var name: String?
     var brand: String?
+    var isLiquid: Bool?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
 }

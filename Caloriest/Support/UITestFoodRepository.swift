@@ -30,4 +30,17 @@ final nonisolated class UITestFoodRepository: FoodRepositoryProtocol {
         }
         return (foodId: foodId, entryId: entryId)
     }
+
+    func applyIdentityEdit(
+        foodIdPath: String,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws {
+        Self.logger
+            .info("[Food] UITestFoodRepository.applyIdentityEdit foodId=\(foodIdPath, privacy: .private)")
+        await MainActor.run {
+            UITestDiaryStore.shared.applyFoodEdit(foodIdPath: foodIdPath, name: name, brand: brand)
+        }
+    }
 }

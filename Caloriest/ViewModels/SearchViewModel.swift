@@ -137,6 +137,7 @@ final nonisolated class SearchViewModel {
             brand: product.brand ?? hit.brand,
             per100g: macros,
             defaultServingG: nil,
+            isLiquid: product.isLiquid ?? hit.isLiquid ?? false,
             provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode)
         )
     }

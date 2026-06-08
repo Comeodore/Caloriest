@@ -139,4 +139,46 @@ final class DiaryEntryCodableTests: FirestoreTestCase {
                            "CLAUDE.md §6: meal '\(meal)' must round-trip correctly")
         }
     }
+
+    func test_diaryEntry_isLiquidTrue_roundTrips_perSchema6() throws {
+        let entry = DiaryEntry.makeMock(isLiquid: true)
+        let decoded = try firestoreRoundTrip(entry, documentPath: "users/uid/diary/liquid-entry")
+        XCTAssertEqual(
+            decoded.isLiquid,
+            true,
+            "CLAUDE.md §6 + isLiquid spec: DiaryEntry.isLiquid=true must survive Firestore round-trip. " +
+                "Catches: encoder omitting the field, decoder returning nil for explicit true"
+        )
+    }
+
+    func test_diaryEntry_isLiquidFalse_roundTrips_perSchema6() throws {
+        let entry = DiaryEntry.makeMock(isLiquid: false)
+        let decoded = try firestoreRoundTrip(entry, documentPath: "users/uid/diary/solid-entry")
+        let decodedValue = decoded.isLiquid
+        XCTAssertTrue(
+            decodedValue == nil || decodedValue == false,
+            "CLAUDE.md §6 + isLiquid spec: DiaryEntry.isLiquid=false must survive round-trip as false or nil. " +
+                "Absent ≡ solid/g per spec. " +
+                "Catches: decoder returning true for a stored false value"
+        )
+    }
+
+    func test_diaryEntry_isLiquidAbsent_decodesAsNil_perSchema6() throws {
+        let legacyDict: [String: Any] = [
+            "day": "2026-05-27",
+            "meal": "breakfast",
+            "grams": 100.0,
+            "cachedMacros": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 10.0],
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(legacyDict, as: DiaryEntry.self,
+                                              documentPath: "users/uid/diary/legacy-solid")
+        XCTAssertNil(
+            decoded.isLiquid,
+            "CLAUDE.md §6 + isLiquid spec: 'absent ≡ solid/g'. " +
+                "A DiaryEntry without the isLiquid key must decode to nil, not false or true. " +
+                "Catches: a default-value shim that forces false for missing key, breaking nil semantics"
+        )
+    }
 }

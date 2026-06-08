@@ -59,6 +59,41 @@ final class UITestDiaryStore {
         broadcast(day: day)
     }
 
+    func applyFoodEdit(foodIdPath: String, name: String, brand: String?) {
+        var touchedDays: Set<String> = []
+        for index in entries.indices where entries[index].foodId == foodIdPath {
+            entries[index].name = name
+            entries[index].brand = brand
+            touchedDays.insert(entries[index].day)
+        }
+        Self.logger.info("[App] UITestDiaryStore.applyFoodEdit foodId=\(foodIdPath, privacy: .private)")
+        for day in touchedDays {
+            broadcast(day: day)
+        }
+    }
+
+    func delete(entryId: String) {
+        let day = entries.first { $0.id == entryId }?.day ?? ""
+        entries.removeAll { $0.id == entryId }
+        Self.logger.info("[App] UITestDiaryStore.delete id=\(entryId, privacy: .private)")
+        if !day.isEmpty { broadcast(day: day) }
+    }
+
+    func update(entryId: String, grams: Double, cachedMacros: CachedMacros, name: String, brand: String?) {
+        for index in entries.indices where entries[index].id == entryId {
+            entries[index].grams = grams
+            entries[index].cachedMacros = cachedMacros
+            entries[index].name = name
+            entries[index].brand = brand
+        }
+        let day = entries.first { $0.id == entryId }?.day ?? ""
+        Self.logger
+            .info(
+                "[App] UITestDiaryStore.update id=\(entryId, privacy: .private) grams=\(grams, privacy: .public)"
+            )
+        if !day.isEmpty { broadcast(day: day) }
+    }
+
     func append(_ entry: DiaryEntry) {
         entries.append(entry)
         Self.logger

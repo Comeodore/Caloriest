@@ -137,6 +137,7 @@ final nonisolated class ScanViewModel {
                     brand: existing.brand,
                     per100g: existing.per100g,
                     defaultServingG: existing.defaultServingG,
+                    isLiquid: existing.isLiquid ?? false,
                     provenance: .ownLibrary(foodId: foodId)
                 )
                 transition(to: .detected(selected))
@@ -182,6 +183,7 @@ final nonisolated class ScanViewModel {
             brand: product.brand,
             per100g: macros,
             defaultServingG: nil,
+            isLiquid: product.isLiquid ?? false,
             provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode)
         )
     }

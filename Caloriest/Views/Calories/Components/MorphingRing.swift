@@ -7,6 +7,8 @@ struct MorphingRing: View {
     let expanded: Bool
     var size: CGFloat = 128
 
+    private static let kcalExtraStartDegrees: Double = 3
+
     private var ringSpec: RingSpec {
         RingSpec(size: size, expanded: expanded)
     }
@@ -23,7 +25,8 @@ struct MorphingRing: View {
                 trackColor: AppColor.ringTintCalories,
                 fillColor: AppColor.accentCalories,
                 fillFraction: fillFractions.kcal,
-                opacity: 1.0
+                opacity: 1.0,
+                startOffsetDegrees: expanded ? 0 : Self.kcalExtraStartDegrees
             )
             ringPair(
                 radius: ringSpec.proteinRadius,
@@ -71,15 +74,16 @@ struct MorphingRing: View {
         trackColor: Color,
         fillColor: Color,
         fillFraction: Double,
-        opacity: Double
+        opacity: Double,
+        startOffsetDegrees: Double = 0
     ) -> some View {
         ZStack {
-            ArcShape(radius: radius, sweepFraction: 1.0)
+            ArcShape(radius: radius, sweepFraction: 1.0, startOffsetDegrees: startOffsetDegrees)
                 .stroke(
                     trackColor,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .butt)
                 )
-            ArcShape(radius: radius, sweepFraction: fillFraction)
+            ArcShape(radius: radius, sweepFraction: fillFraction, startOffsetDegrees: startOffsetDegrees)
                 .stroke(
                     fillColor,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .round)
@@ -161,6 +165,7 @@ private struct ArcShape: Shape {
 
     var radius: CGFloat
     var sweepFraction: Double
+    var startOffsetDegrees: Double = 0
 
     var animatableData: AnimatablePair<CGFloat, Double> {
         get { AnimatablePair(radius, sweepFraction) }
@@ -175,8 +180,9 @@ private struct ArcShape: Shape {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let safeFraction = max(0, min(sweepFraction, 1))
         guard safeFraction > 0 else { return path }
-        let startAngle = Angle.degrees(-90)
-        let endAngle = Angle.degrees(-90 + 360 * safeFraction)
+        let base = -90 + LaunchRingGeometry.nudgeDegrees + startOffsetDegrees
+        let startAngle = Angle.degrees(base)
+        let endAngle = Angle.degrees(base + 360 * safeFraction)
         path.addArc(
             center: center,
             radius: radius,

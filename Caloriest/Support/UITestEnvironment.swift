@@ -113,6 +113,16 @@ enum UITestEnvironment {
                 unit: "g",
                 isLiquid: false,
                 hasImage: false
+            ),
+            FoodSearchHit(
+                id: "fixture-food-3",
+                slug: "mock-milk",
+                name: "Mock Milk",
+                brand: "MockBrand",
+                kcal100: 52,
+                unit: "мл",
+                isLiquid: true,
+                hasImage: false
             )
         ]
     }
@@ -127,6 +137,8 @@ enum UITestEnvironment {
             slug: slug,
             name: name ?? hit?.name ?? "Mock Food",
             brand: brand ?? hit?.brand,
+            isLiquid: hit?.isLiquid,
+            unit: hit?.unit,
             per100g: ProxyMacros(
                 kcal: hit?.kcal100 ?? 100,
                 protein: 1,
@@ -145,6 +157,8 @@ enum UITestEnvironment {
             slug: "mock-scanned-product",
             name: "Mock Scanned Product",
             brand: "MockBrand",
+            isLiquid: false,
+            unit: "г",
             per100g: ProxyMacros(kcal: 250, protein: 8, fat: 12, carbs: 28)
         )
     }
@@ -260,6 +274,7 @@ extension DiaryEntry {
             cachedMacros: spec.macros,
             name: spec.name,
             brand: spec.brand,
+            isLiquid: nil,
             createdAt: nil,
             updatedAt: nil
         )

@@ -53,4 +53,59 @@ final class KcalFormatTests: BaseTestCase {
     func test_grams_optionalValue_roundsLikeNonOptional() {
         XCTAssertEqual(MacroFormat.grams(Double?.some(149.5)), 150)
     }
+
+    func test_unitShort_liquidTrue_returnsMl_perKcalFormatSpec() {
+        XCTAssertEqual(
+            MacroFormat.unitShort(isLiquid: true),
+            "ml",
+            "CLAUDE.md §6 + isLiquid feature spec: MacroFormat.unitShort(isLiquid:true) must return 'ml'. " +
+                "Spec source: KcalFormat.swift MacroFormat.unitShort: 'isLiquid ? \"ml\" : \"g\"'. " +
+                "Catches: flipping return branches (true→'g', false→'ml')"
+        )
+    }
+
+    func test_unitShort_liquidFalse_returnsG_perKcalFormatSpec() {
+        XCTAssertEqual(
+            MacroFormat.unitShort(isLiquid: false),
+            "g",
+            "CLAUDE.md §6 + isLiquid feature spec: MacroFormat.unitShort(isLiquid:false) must return 'g'. " +
+                "Spec source: KcalFormat.swift MacroFormat.unitShort: 'isLiquid ? \"ml\" : \"g\"'. " +
+                "Catches: treating solid as liquid (wrong branch)"
+        )
+    }
+
+    func test_unitLong_liquidTrue_returnsMilliliters_perKcalFormatSpec() {
+        XCTAssertEqual(
+            MacroFormat.unitLong(isLiquid: true),
+            "milliliters",
+            "CLAUDE.md §6 + isLiquid feature spec: MacroFormat.unitLong(isLiquid:true) must return 'milliliters'. " +
+                "Spec source: KcalFormat.swift MacroFormat.unitLong: 'isLiquid ? \"milliliters\" : \"grams\"'. " +
+                "Catches: returning 'grams' for liquid, or returning short form 'ml' instead of long form"
+        )
+    }
+
+    func test_unitLong_liquidFalse_returnsGrams_perKcalFormatSpec() {
+        XCTAssertEqual(
+            MacroFormat.unitLong(isLiquid: false),
+            "grams",
+            "CLAUDE.md §6 + isLiquid feature spec: MacroFormat.unitLong(isLiquid:false) must return 'grams'. " +
+                "Spec source: KcalFormat.swift MacroFormat.unitLong: 'isLiquid ? \"milliliters\" : \"grams\"'. " +
+                "Catches: returning 'milliliters' for solid, or returning short form 'g' instead of long form"
+        )
+    }
+
+    func test_unitShort_andUnitLong_areDistinct_perKcalFormatSpec() {
+        XCTAssertNotEqual(
+            MacroFormat.unitShort(isLiquid: true),
+            MacroFormat.unitLong(isLiquid: true),
+            "isLiquid feature spec: short and long forms for liquid must differ ('ml' vs 'milliliters'). " +
+                "Catches: unitLong returning the short form"
+        )
+        XCTAssertNotEqual(
+            MacroFormat.unitShort(isLiquid: false),
+            MacroFormat.unitLong(isLiquid: false),
+            "isLiquid feature spec: short and long forms for solid must differ ('g' vs 'grams'). " +
+                "Catches: unitLong returning the short form"
+        )
+    }
 }

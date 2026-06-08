@@ -74,6 +74,8 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         slug: String = "mock-slug",
         name: String = "Mock Food",
         brand: String? = "Mock Brand",
+        isLiquid: Bool? = nil,
+        unit: String? = nil,
         kcal: Double = 250,
         protein: Double = 10,
         fat: Double = 8,
@@ -87,6 +89,8 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             slug: slug,
             name: name,
             brand: brand,
+            isLiquid: isLiquid,
+            unit: unit,
             per100g: ProxyMacros(kcal: kcal, protein: protein, fat: fat, carbs: carbs)
         )
     }
@@ -100,6 +104,8 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             slug: slug,
             name: nil,
             brand: nil,
+            isLiquid: nil,
+            unit: nil,
             per100g: ProxyMacros(kcal: nil, protein: nil, fat: nil, carbs: nil)
         )
     }

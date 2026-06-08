@@ -27,31 +27,35 @@ struct FoodRowDisplay: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: .center, spacing: 10) {
-                FoodThumb(foodId: foodId, name: name, size: 36, radius: 9)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name)
-                        .font(AppFont.rowTitle)
-                        .kerning(-0.24)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(subtitle)
-                        .font(AppFont.caption1.monospacedDigit())
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let kcalPer100g {
-                    KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .contentShape(Rectangle())
+            rowContent
         }
         .buttonStyle(.plain)
+    }
+
+    private var rowContent: some View {
+        HStack(alignment: .center, spacing: 10) {
+            FoodThumb(foodId: foodId, name: name, size: 36, radius: 9)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .font(AppFont.rowTitle)
+                    .kerning(-0.24)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Text(subtitle)
+                    .font(AppFont.caption1.monospacedDigit())
+                    .foregroundStyle(AppColor.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let kcalPer100g {
+                KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 
     private var subtitle: String {

@@ -29,6 +29,8 @@ CaloriestShared/.swiftpm/
 firebase/*.log
 firebase/.firebase/
 firebase/tests/node_modules/
+firebase/scripts/node_modules/
+firebase/scripts/package-lock.json
 
 # Snapshot test references (generated on first run)
 CaloriestTests/__Snapshots__/

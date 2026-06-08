@@ -134,4 +134,45 @@ final class FoodCodableTests: FirestoreTestCase {
                            "CLAUDE.md §6: FoodSource '\(source)' must round-trip correctly")
         }
     }
+
+    func test_food_isLiquidTrue_roundTrips_perSchema6() throws {
+        let food = Food.makeMock(isLiquid: true)
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/liquid-food")
+        XCTAssertEqual(
+            decoded.isLiquid,
+            true,
+            "CLAUDE.md §6 + isLiquid spec: Food.isLiquid=true must survive Firestore round-trip. " +
+                "Catches: encoder omitting the field, decoder returning nil for explicit true"
+        )
+    }
+
+    func test_food_isLiquidFalse_roundTrips_perSchema6() throws {
+        let food = Food.makeMock(isLiquid: false)
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/solid-food")
+        let decodedValue = decoded.isLiquid
+        XCTAssertTrue(
+            decodedValue == nil || decodedValue == false,
+            "CLAUDE.md §6 + isLiquid spec: Food.isLiquid=false must survive round-trip as false or nil. " +
+                "Firestore may omit false Bool? on encode; absent ≡ solid/g. " +
+                "Catches: decoder returning true for a stored false value"
+        )
+    }
+
+    func test_food_isLiquidAbsent_decodesAsNil_perSchema6() throws {
+        let dictWithoutIsLiquid: [String: Any] = [
+            "name": "Legacy Solid Food",
+            "per100g": ["kcal": 150.0, "p": 6.0, "f": 3.0, "c": 20.0],
+            "source": "userCreated",
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dictWithoutIsLiquid, as: Food.self,
+                                              documentPath: "users/uid/foods/legacy-food")
+        XCTAssertNil(
+            decoded.isLiquid,
+            "CLAUDE.md §6 + isLiquid spec: 'absent ≡ solid/g'. " +
+                "A Food document without the isLiquid key must decode to nil, not false or true. " +
+                "Catches: a default-value shim that forces false for missing key"
+        )
+    }
 }

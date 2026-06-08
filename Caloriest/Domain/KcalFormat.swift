@@ -24,4 +24,12 @@ nonisolated enum MacroFormat {
     static func grams(_ value: Double?) -> Int {
         grams(value ?? 0)
     }
+
+    static func unitShort(isLiquid: Bool) -> String {
+        isLiquid ? "ml" : "g"
+    }
+
+    static func unitLong(isLiquid: Bool) -> String {
+        isLiquid ? "milliliters" : "grams"
+    }
 }

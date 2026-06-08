@@ -1,0 +1,13 @@
+{
+  "name": "caloriest-firebase-scripts",
+  "version": "1.0.0",
+  "description": "One-off admin scripts for Caloriest Firestore (firebase-admin, Node 18+)",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "backfill-isliquid": "node backfill-isliquid.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}

@@ -257,6 +257,7 @@ private struct SearchViewBody: View {
                     FoodRowDisplay(
                         name: entry.displayName,
                         kcalPer100g: entry.kcalDisplay,
+                        servingText: "100 \(MacroFormat.unitShort(isLiquid: entry.entry.isLiquid ?? false))",
                         foodId: entry.entry.foodId
                     ) {
                         handleRecentTap(entry: entry.entry)
@@ -284,6 +285,7 @@ private struct SearchViewBody: View {
                         name: food.name,
                         brand: food.brand,
                         kcalPer100g: food.per100g.kcal,
+                        servingText: "100 \(MacroFormat.unitShort(isLiquid: food.isLiquid ?? false))",
                         foodId: food.id
                     ) {
                         handleLibraryTap(food: food)
@@ -295,16 +297,20 @@ private struct SearchViewBody: View {
     }
 
     private var libraryList: some View {
-        ForEach(Array(libraryFoods.enumerated()), id: \.element.id) { index, food in
-            FoodRowDisplay(
-                name: food.name,
-                brand: food.brand,
-                kcalPer100g: food.per100g.kcal,
-                foodId: food.id
-            ) {
-                handleLibraryTap(food: food)
+        VStack(spacing: 0) {
+            ForEach(Array(libraryFoods.enumerated()), id: \.element.id) { index, food in
+                FoodRowDisplay(
+                    name: food.name,
+                    brand: food.brand,
+                    kcalPer100g: food.per100g.kcal,
+                    servingText: "100 \(MacroFormat.unitShort(isLiquid: food.isLiquid ?? false))",
+                    foodId: food.id
+                ) {
+                    handleLibraryTap(food: food)
+                }
+                .hairlineBelow(index < libraryFoods.count - 1)
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.libraryRowID(at: index))
             }
-            .hairlineBelow(index < libraryFoods.count - 1)
         }
     }
 
@@ -314,6 +320,7 @@ private struct SearchViewBody: View {
                 name: hit.name,
                 brand: hit.brand,
                 kcalPer100g: hit.kcal100,
+                servingText: "100 \(MacroFormat.unitShort(isLiquid: hit.isLiquid ?? false))",
                 foodId: hit.id
             ) {
                 handleRemoteTap(hit: hit)
@@ -438,6 +445,7 @@ private struct SearchViewBody: View {
             brand: food.brand,
             per100g: food.per100g,
             defaultServingG: food.defaultServingG,
+            isLiquid: food.isLiquid ?? false,
             provenance: .ownLibrary(foodId: foodId)
         )
         route.append(.portion(selected))
@@ -462,6 +470,7 @@ private struct SearchViewBody: View {
             brand: nil,
             per100g: per100g,
             defaultServingG: entry.grams,
+            isLiquid: entry.isLiquid ?? false,
             provenance: .ownLibrary(foodId: foodId)
         )
         route.append(.portion(selected))

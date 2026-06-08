@@ -11,5 +11,6 @@ nonisolated struct SelectedFood: Hashable {
     var brand: String?
     var per100g: CachedMacros
     var defaultServingG: Double?
+    var isLiquid: Bool
     var provenance: Provenance
 }

@@ -24,8 +24,13 @@ final nonisolated class PortionViewModel {
     let selected: SelectedFood
     let meal: Meal
     let day: CalendarDay
+    let originalName: String
+    let originalBrand: String?
+    let per100g: CachedMacros
 
     var grams: Int
+    var name: String
+    var brand: String
     var saving: Bool = false
     var commitError: CommitError?
     var showsSoftCapToast: Bool = false
@@ -46,6 +51,11 @@ final nonisolated class PortionViewModel {
         self.diaryRepository = diaryRepository
         self.foodRepository = foodRepository
         grams = Self.clampGrams(Int((selected.defaultServingG ?? 100).rounded()))
+        name = selected.name
+        brand = selected.brand ?? ""
+        per100g = selected.per100g
+        originalName = selected.name
+        originalBrand = selected.brand
         Self.logger
             .info(
                 "[AddFood] PortionViewModel.init meal=\(meal.rawValue, privacy: .public) day=\(day.iso, privacy: .public) grams=\(self.grams, privacy: .public)"
@@ -63,16 +73,16 @@ final nonisolated class PortionViewModel {
     }
 
     var canCommit: Bool {
-        grams >= Self.minGrams
+        grams >= Self.minGrams && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var computedMacros: CachedMacros {
         let factor = Double(grams) / 100.0
         return CachedMacros(
-            kcal: selected.per100g.kcal * factor,
-            p: selected.per100g.p * factor,
-            f: selected.per100g.f * factor,
-            c: selected.per100g.c * factor
+            kcal: per100g.kcal * factor,
+            p: per100g.p * factor,
+            f: per100g.f * factor,
+            c: per100g.c * factor
         )
     }
 
@@ -106,6 +116,9 @@ final nonisolated class PortionViewModel {
         commitError = nil
         let dayIso = day.iso
         let macros = computedMacros
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedBrand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
+        let brandValue = trimmedBrand.isEmpty ? nil : trimmedBrand
         Self.logger
             .info(
                 "[AddFood] PortionViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) day=\(dayIso, privacy: .public) grams=\(self.grams, privacy: .public)"
@@ -113,22 +126,23 @@ final nonisolated class PortionViewModel {
         do {
             switch selected.provenance {
             case let .ownLibrary(foodId):
-                let entry = DiaryEntry(
-                    id: nil,
+                try await commitOwnLibrary(
+                    foodId: foodId,
                     day: dayIso,
-                    meal: meal,
-                    foodId: "foods/\(foodId)",
-                    dishId: nil,
-                    grams: Double(grams),
-                    cachedMacros: macros,
-                    name: selected.name,
-                    brand: selected.brand,
-                    createdAt: nil,
-                    updatedAt: nil
+                    macros: macros,
+                    name: trimmedName,
+                    brand: brandValue,
+                    uid: uid
                 )
-                try await diaryRepository.addEntry(entry, uid: uid)
-            case let .remote(slug, barcode):
-                try await commitRemote(slug: slug, barcode: barcode, day: dayIso, macros: macros, uid: uid)
+            case let .remote(_, barcode):
+                try await commitRemote(
+                    barcode: barcode,
+                    day: dayIso,
+                    macros: macros,
+                    name: trimmedName,
+                    brand: brandValue,
+                    uid: uid
+                )
             }
             saving = false
             Self.logger.notice("[AddFood] PortionViewModel.commit success meal=\(self.meal.rawValue, privacy: .public)")
@@ -141,11 +155,46 @@ final nonisolated class PortionViewModel {
         }
     }
 
+    private func commitOwnLibrary(
+        foodId: String,
+        day: String,
+        macros: CachedMacros,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws {
+        let entry = DiaryEntry(
+            id: nil,
+            day: day,
+            meal: meal,
+            foodId: "foods/\(foodId)",
+            dishId: nil,
+            grams: Double(grams),
+            cachedMacros: macros,
+            name: name,
+            brand: brand,
+            isLiquid: selected.isLiquid,
+            createdAt: nil,
+            updatedAt: nil
+        )
+        try await diaryRepository.addEntry(entry, uid: uid)
+        guard identityChanged(name: name, brand: brand) else { return }
+        Self.logger
+            .info("[AddFood] PortionViewModel.commit propagating identity edit foodId=\(foodId, privacy: .private)")
+        try await foodRepository.applyIdentityEdit(
+            foodIdPath: "foods/\(foodId)",
+            name: name,
+            brand: brand,
+            uid: uid
+        )
+    }
+
     private func commitRemote(
-        slug: String,
         barcode: String?,
         day: String,
         macros: CachedMacros,
+        name: String,
+        brand: String?,
         uid: String
     ) async throws {
         let reusableFoodId = try await existingFoodId(forBarcode: barcode, uid: uid)
@@ -159,8 +208,9 @@ final nonisolated class PortionViewModel {
                 dishId: nil,
                 grams: Double(grams),
                 cachedMacros: macros,
-                name: selected.name,
-                brand: selected.brand,
+                name: name,
+                brand: brand,
+                isLiquid: selected.isLiquid,
                 createdAt: nil,
                 updatedAt: nil
             )
@@ -170,13 +220,14 @@ final nonisolated class PortionViewModel {
 
         let food = Food(
             id: nil,
-            name: selected.name,
-            brand: selected.brand,
+            name: name,
+            brand: brand,
             barcode: barcode,
-            per100g: selected.per100g,
+            per100g: per100g,
             defaultServingG: selected.defaultServingG ?? Double(grams),
             source: .tkProxy,
             isFavorite: nil,
+            isLiquid: selected.isLiquid,
             createdAt: nil,
             updatedAt: nil
         )
@@ -188,13 +239,18 @@ final nonisolated class PortionViewModel {
             dishId: nil,
             grams: Double(grams),
             cachedMacros: macros,
-            name: selected.name,
-            brand: selected.brand,
+            name: name,
+            brand: brand,
+            isLiquid: selected.isLiquid,
             createdAt: nil,
             updatedAt: nil
         )
-        _ = slug
         _ = try await foodRepository.materializeAndLog(food: food, diaryEntry: entry, uid: uid)
+    }
+
+    private func identityChanged(name: String, brand: String?) -> Bool {
+        let normalizedOriginalBrand = (originalBrand?.isEmpty == true) ? nil : originalBrand
+        return name != originalName || brand != normalizedOriginalBrand
     }
 
     private func existingFoodId(forBarcode barcode: String?, uid: String) async throws -> String? {

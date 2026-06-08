@@ -30,6 +30,7 @@ struct CaloriesView: View {
     @State private var weekAnchor: CalendarDay = .today()
     @State private var calendarOpen: Bool = false
     @State private var addingMeal: Meal?
+    @State private var editingEntry: DiaryEntry?
     @State private var dayViewModel = CaloriesDayViewModel()
     @State private var didInitialLoad: Bool = false
     @State private var displayedDay: CalendarDay = .today()
@@ -126,6 +127,10 @@ struct CaloriesView: View {
             AddFoodSheet(meal: meal, uid: uid, day: selectedDay)
                 .presentationDetents([.large])
         }
+        .sheet(item: $editingEntry) { entry in
+            EditEntryView(entry: entry, uid: uid)
+                .presentationDetents([.large])
+        }
         .task(id: selectedDay) {
             await dayViewModel.start(uid: uid, day: selectedDay)
         }
@@ -186,7 +191,8 @@ struct CaloriesView: View {
                     entries: entries,
                     goalKcal: goalKcal,
                     goalMacros: goalMacros,
-                    onAddToMeal: handleAddTap
+                    onAddToMeal: handleAddTap,
+                    onEditEntry: handleEditTap
                 )
                 .transition(.opacity)
             }
@@ -421,6 +427,12 @@ struct CaloriesView: View {
         Self.logger
             .info("[Diary] CaloriesView.addTap meal=\(meal.rawValue, privacy: .public) day=\(selectedDay.iso, privacy: .public)")
         addingMeal = meal
+    }
+
+    private func handleEditTap(_ entry: DiaryEntry) {
+        Self.logger
+            .info("[Diary] CaloriesView.editTap id=\(entry.id ?? "—", privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)")
+        editingEntry = entry
     }
 
     private static func mondayWeek(containing day: CalendarDay) -> [CalendarDay] {

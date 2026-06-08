@@ -10,6 +10,7 @@ struct DiaryMealsView: View {
     let day: CalendarDay
     let entries: [DiaryEntry]
     let onAddToMeal: (Meal) -> Void
+    let onEditEntry: (DiaryEntry) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,10 +18,10 @@ struct DiaryMealsView: View {
                 MealSection(
                     meal: meal,
                     entries: displayedEntries(for: meal),
-                    uid: uid
-                ) {
-                    onAddToMeal(meal)
-                }
+                    uid: uid,
+                    onAdd: { onAddToMeal(meal) },
+                    onEdit: onEditEntry
+                )
             }
         }
         .onAppear {

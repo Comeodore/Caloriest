@@ -8,6 +8,7 @@ struct MealRow: View {
 
     let entry: DiaryEntry
     let uid: String
+    let onEdit: (DiaryEntry) -> Void
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
 
@@ -26,6 +27,9 @@ struct MealRow: View {
                         onChanged: handleSwipeChanged,
                         onEnded: handleSwipeEnded
                     )
+                }
+                .onTapGesture {
+                    handleRowTap()
                 }
                 .offset(x: visibleOffset)
         }
@@ -47,6 +51,7 @@ struct MealRow: View {
                     .foregroundStyle(AppColor.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .accessibilityIdentifier(AccessibilityID.MealSection.rowSubtitlePrefix)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             kcalTrailing
@@ -88,6 +93,17 @@ struct MealRow: View {
         SwipeGeometry.reveal(forOffset: visibleOffset)
     }
 
+    private func handleRowTap() {
+        if isRevealed {
+            Self.logger.info("[Diary] MealRow.tap closing swipe meal=\(entry.meal.rawValue, privacy: .public)")
+            snapBack()
+            return
+        }
+        Self.logger
+            .info("[Diary] MealRow.tap open editor id=\(entry.id ?? "—", privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)")
+        onEdit(entry)
+    }
+
     private func handleSwipeChanged(_ translationX: CGFloat) {
         dragTranslation = translationX
     }
@@ -123,7 +139,7 @@ struct MealRow: View {
     }
 
     private var infoSubtitle: String {
-        let weight = "\(MacroFormat.grams(entry.grams)) g"
+        let weight = "\(MacroFormat.grams(entry.grams)) \(MacroFormat.unitShort(isLiquid: entry.isLiquid ?? false))"
         if let brand = entry.brand?.trimmingCharacters(in: .whitespacesAndNewlines), !brand.isEmpty {
             return "\(brand) · \(weight)"
         }
@@ -163,14 +179,5 @@ struct MealRow: View {
                 window: window
             )
         }
-    }
-}
-
-private struct DeletePressBrightnessStyle: ButtonStyle {
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .colorMultiply(Color(white: configuration.isPressed ? 0.9 : 1.0))
-            .animation(.easeInOut(duration: AppMotion.Duration.deleteBrightness), value: configuration.isPressed)
     }
 }

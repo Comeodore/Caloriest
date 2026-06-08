@@ -13,6 +13,13 @@ protocol FoodRepositoryProtocol {
         diaryEntry: DiaryEntry,
         uid: String
     ) async throws -> (foodId: String, entryId: String)
+
+    func applyIdentityEdit(
+        foodIdPath: String,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws
 }
 
 struct FoodRepository: FoodRepositoryProtocol {
@@ -138,5 +145,76 @@ struct FoodRepository: FoodRepositoryProtocol {
                 )
             throw error
         }
+    }
+
+    func applyIdentityEdit(
+        foodIdPath: String,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws {
+        let bareFoodId = Self.bareFoodId(from: foodIdPath)
+        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasBrand = !(trimmedBrand?.isEmpty ?? true)
+        Self.logger
+            .info(
+                "[Food] applyIdentityEdit start: uid=\(uid, privacy: .private) foodId=\(bareFoodId, privacy: .private) name=\(name, privacy: .private) hasBrand=\(hasBrand, privacy: .public)"
+            )
+        do {
+            let foodRef = FirestorePaths.foods(db, uid).document(bareFoodId)
+            let foodSnapshot = try await foodRef.getDocument()
+            let foodExists = foodSnapshot.exists
+
+            let diarySnapshot = try await FirestorePaths.diary(db, uid)
+                .whereField("foodId", isEqualTo: foodIdPath)
+                .getDocuments()
+            let diaryRefs = diarySnapshot.documents.map(\.reference)
+
+            Self.logger
+                .info(
+                    "[Food] applyIdentityEdit targets foodExists=\(foodExists, privacy: .public) diaryCount=\(diaryRefs.count, privacy: .public)"
+                )
+
+            let brandValue: Any = hasBrand ? (trimmedBrand ?? "") : FieldValue.delete()
+            let identityPayload: [String: Any] = [
+                "name": name,
+                "brand": brandValue,
+                "updatedAt": FieldValue.serverTimestamp()
+            ]
+
+            if foodExists {
+                let foodBatch = db.batch()
+                foodBatch.updateData(identityPayload, forDocument: foodRef)
+                try await foodBatch.commit()
+            }
+
+            for chunk in stride(from: 0, to: diaryRefs.count, by: Self.maxBatchWrites) {
+                let slice = diaryRefs[chunk..<min(chunk + Self.maxBatchWrites, diaryRefs.count)]
+                let batch = db.batch()
+                for ref in slice {
+                    batch.updateData(identityPayload, forDocument: ref)
+                }
+                try await batch.commit()
+            }
+            Self.logger
+                .notice(
+                    "[Food] applyIdentityEdit success: foodId=\(bareFoodId, privacy: .private) foodExists=\(foodExists, privacy: .public) diaryWrites=\(diaryRefs.count, privacy: .public)"
+                )
+        } catch {
+            Self.logger
+                .error(
+                    "[Food] applyIdentityEdit failed: foodId=\(bareFoodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw error
+        }
+    }
+
+    private static let maxBatchWrites = 450
+
+    private static func bareFoodId(from path: String) -> String {
+        if let separator = path.lastIndex(of: "/") {
+            return String(path[path.index(after: separator)...])
+        }
+        return path
     }
 }

@@ -11,6 +11,7 @@ struct MealSection: View {
     let entries: [DiaryEntry]
     let uid: String
     let onAdd: () -> Void
+    let onEdit: (DiaryEntry) -> Void
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
 
@@ -194,7 +195,7 @@ struct MealSection: View {
     private var entryRows: some View {
         VStack(spacing: 0) {
             ForEach(displayRows) { row in
-                MealRow(entry: row.entry, uid: uid)
+                MealRow(entry: row.entry, uid: uid, onEdit: onEdit)
                     .hairlineBelow(!row.collapsed && !row.isLastVisible)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(rowIdentifier(row))

@@ -528,4 +528,130 @@ final class FoodSearchClientTests: BaseTestCase {
                 "caloriest-alamofire §4: .validate(statusCode:[200,404]) then statusCode==404 → nil"
         )
     }
+
+    func test_foodProduct_decode_liquidPayload_isLiquidTrueAndUnitMl_perProxyContract() throws {
+        let json = jsonData("""
+        {
+            "found": true,
+            "cached": true,
+            "source": "tk",
+            "slug": "moloko-1-galichyna",
+            "name": "Молоко 1% Галичина",
+            "brand": "Галичина",
+            "isLiquid": true,
+            "unit": "мл",
+            "per100g": {
+                "kcal": 38.0,
+                "protein": 3.0,
+                "fat": 1.0,
+                "carbs": 4.9
+            }
+        }
+        """)
+        let product = try XCTContext.runActivity(named: "Decode FoodProduct liquid payload from /v1/product") { _ in
+            try JSONDecoder().decode(FoodProduct.self, from: json)
+        }
+        XCTAssertEqual(
+            product.isLiquid,
+            true,
+            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.isLiquid must decode as true from liquid proxy payload. " +
+                "Catches: ignoring the isLiquid field, or returning false for a true value"
+        )
+        XCTAssertEqual(
+            product.unit,
+            "мл",
+            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.unit must decode from the proxy payload. " +
+                "Catches: unit field being lost in decoding"
+        )
+    }
+
+    func test_foodProduct_decode_solidPayload_isLiquidFalseAndUnitG_perProxyContract() throws {
+        let json = jsonData("""
+        {
+            "found": true,
+            "cached": true,
+            "source": "tk",
+            "slug": "ovsyanka-galicka",
+            "name": "Вівсянка Галицька",
+            "brand": "Галичина",
+            "isLiquid": false,
+            "unit": "г",
+            "per100g": {
+                "kcal": 352.0,
+                "protein": 11.0,
+                "fat": 7.0,
+                "carbs": 60.0
+            }
+        }
+        """)
+        let product = try JSONDecoder().decode(FoodProduct.self, from: json)
+        XCTAssertEqual(
+            product.isLiquid,
+            false,
+            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.isLiquid must decode as false from solid proxy payload. " +
+                "Catches: treating any isLiquid present as true"
+        )
+        XCTAssertEqual(
+            product.unit,
+            "г",
+            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.unit='г' must decode for a solid product"
+        )
+    }
+
+    func test_foodProduct_decode_legacyPayloadWithoutIsLiquidOrUnit_bothDecodedAsNil_perProxyContract() throws {
+        let json = jsonData("""
+        {
+            "found": true,
+            "cached": true,
+            "source": "tk",
+            "slug": "legacy-product",
+            "name": "Legacy Product",
+            "per100g": {
+                "kcal": 200.0,
+                "protein": 10.0,
+                "fat": 5.0,
+                "carbs": 25.0
+            }
+        }
+        """)
+        let product = try JSONDecoder().decode(FoodProduct.self, from: json)
+        XCTAssertNil(
+            product.isLiquid,
+            "CLAUDE.md §7.2.5 + isLiquid spec: absent isLiquid key in legacy proxy payload decodes as nil. " +
+                "Absent ≡ solid/g per spec. " +
+                "Catches: a default-false shim that overrides nil semantics"
+        )
+        XCTAssertNil(
+            product.unit,
+            "CLAUDE.md §7.2.5: absent unit key in legacy proxy payload decodes as nil. " +
+                "Catches: a hardcoded 'г' default replacing the optional nil"
+        )
+    }
+
+    func test_foodSearchHit_decode_isLiquidTrue_unit_ml_perProxyContract() throws {
+        let json = jsonData("""
+        {
+            "id": "7",
+            "slug": "kefir-25-galichyna",
+            "name": "Кефір 2.5%",
+            "brand": "Галичина",
+            "kcal100": 51.0,
+            "unit": "мл",
+            "isLiquid": true,
+            "hasImage": false
+        }
+        """)
+        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
+        XCTAssertEqual(
+            hit.isLiquid,
+            true,
+            "CLAUDE.md §7.2.5 + isLiquid spec: FoodSearchHit.isLiquid must decode as true for a liquid search hit. " +
+                "Catches: isLiquid being treated as nil/false for search results"
+        )
+        XCTAssertEqual(
+            hit.unit,
+            "мл",
+            "CLAUDE.md §7.2.5: FoodSearchHit.unit must decode 'мл' for a liquid product"
+        )
+    }
 }

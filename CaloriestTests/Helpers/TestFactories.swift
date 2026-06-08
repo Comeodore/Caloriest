@@ -76,7 +76,8 @@ extension DiaryEntry {
         grams: Double = 100,
         cachedMacros: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         name: String? = nil,
-        brand: String? = nil
+        brand: String? = nil,
+        isLiquid: Bool? = nil
     ) -> DiaryEntry {
         DiaryEntry(
             id: nil,
@@ -88,6 +89,7 @@ extension DiaryEntry {
             cachedMacros: cachedMacros,
             name: name,
             brand: brand,
+            isLiquid: isLiquid,
             createdAt: nil,
             updatedAt: nil
         )
@@ -103,7 +105,8 @@ extension Food {
         per100g: CachedMacros = CachedMacros(kcal: 250, p: 10, f: 5, c: 40),
         defaultServingG: Double? = 100,
         source: FoodSource = .userCreated,
-        isFavorite: Bool? = nil
+        isFavorite: Bool? = nil,
+        isLiquid: Bool? = nil
     ) -> Food {
         Food(
             id: nil,
@@ -114,6 +117,7 @@ extension Food {
             defaultServingG: defaultServingG,
             source: source,
             isFavorite: isFavorite,
+            isLiquid: isLiquid,
             createdAt: nil,
             updatedAt: nil
         )
@@ -140,13 +144,15 @@ extension SelectedFood {
         name: String = "Mock Library Food",
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 200, p: 8, f: 4, c: 30),
-        defaultServingG: Double? = 100
+        defaultServingG: Double? = 100,
+        isLiquid: Bool = false
     ) -> SelectedFood {
         SelectedFood(
             name: name,
             brand: brand,
             per100g: per100g,
             defaultServingG: defaultServingG,
+            isLiquid: isLiquid,
             provenance: .ownLibrary(foodId: foodId)
         )
     }
@@ -157,13 +163,15 @@ extension SelectedFood {
         name: String = "Mock Remote Food",
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
-        defaultServingG: Double? = 150
+        defaultServingG: Double? = 150,
+        isLiquid: Bool = false
     ) -> SelectedFood {
         SelectedFood(
             name: name,
             brand: brand,
             per100g: per100g,
             defaultServingG: defaultServingG,
+            isLiquid: isLiquid,
             provenance: .remote(slug: slug, barcode: barcode)
         )
     }

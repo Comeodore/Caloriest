@@ -11,6 +11,7 @@ struct Food: Codable, Identifiable, Equatable {
     var defaultServingG: Double?
     var source: FoodSource
     var isFavorite: Bool?
+    var isLiquid: Bool?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
 }

@@ -28,6 +28,8 @@ nonisolated struct FoodProduct: Codable, Hashable {
     let slug: String?
     let name: String?
     let brand: String?
+    let isLiquid: Bool?
+    let unit: String?
     let per100g: ProxyMacros
 }
 

@@ -14,6 +14,7 @@ extension AccessibilityID {
             public static let emptyState = "addFoodSheet.search.empty"
             public static let chipScan = "addFoodSheet.search.chip.scan"
             public static let chipQuick = "addFoodSheet.search.chip.quick"
+            public static let libraryRowPrefix = "addFoodSheet.search.libraryRow"
         }
 
         public enum Scan {
@@ -41,6 +42,7 @@ extension AccessibilityID {
 
         public enum Portion {
             public static let gramsField = "addFoodSheet.portion.grams"
+            public static let unitLabel = "addFoodSheet.portion.unit"
             public static let stepperMinus = "addFoodSheet.portion.minus"
             public static let stepperPlus = "addFoodSheet.portion.plus"
             public static let livePreview = "addFoodSheet.portion.preview"
@@ -57,5 +59,9 @@ extension AccessibilityID.AddFoodSheet.Search {
         case .recent: tabRecent
         case .favorites: tabFavorites
         }
+    }
+
+    public static func libraryRowID(at index: Int) -> String {
+        "\(libraryRowPrefix).\(index)"
     }
 }

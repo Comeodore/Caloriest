@@ -7,6 +7,14 @@ protocol DiaryRepositoryProtocol {
 
     func addEntry(_ entry: DiaryEntry, uid: String) async throws
     func deleteEntry(id: String, uid: String) async throws
+    func updateEntry(
+        id: String,
+        grams: Double,
+        cachedMacros: CachedMacros,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws
 }
 
 struct DiaryRepository: DiaryRepositoryProtocol {
@@ -100,6 +108,43 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         } catch {
             Self.logger
                 .error("[Diary] updateGrams failed: id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    func updateEntry(
+        id: String,
+        grams: Double,
+        cachedMacros: CachedMacros,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws {
+        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasBrand = !(trimmedBrand?.isEmpty ?? true)
+        Self.logger
+            .info(
+                "[Diary] updateEntry start: uid=\(uid, privacy: .private) id=\(id, privacy: .private) grams=\(grams, privacy: .public) name=\(name, privacy: .private) hasBrand=\(hasBrand, privacy: .public)"
+            )
+        let macrosMap: [String: Any] = [
+            "kcal": cachedMacros.kcal,
+            "p": cachedMacros.p,
+            "f": cachedMacros.f,
+            "c": cachedMacros.c
+        ]
+        var payload: [String: Any] = [
+            "grams": grams,
+            "cachedMacros": macrosMap,
+            "name": name,
+            "updatedAt": FieldValue.serverTimestamp()
+        ]
+        payload["brand"] = hasBrand ? (trimmedBrand ?? "") : FieldValue.delete()
+        do {
+            try await FirestorePaths.diary(db, uid).document(id).updateData(payload)
+            Self.logger.notice("[Diary] updateEntry success: id=\(id, privacy: .private)")
+        } catch {
+            Self.logger
+                .error("[Diary] updateEntry failed: id=\(id, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
             throw error
         }
     }

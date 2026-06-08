@@ -21,5 +21,31 @@ final nonisolated class UITestDiaryRepository: DiaryRepositoryProtocol {
 
     func deleteEntry(id: String, uid: String) async throws {
         Self.logger.info("[Diary] UITestDiaryRepository.deleteEntry id=\(id, privacy: .private)")
+        await MainActor.run {
+            UITestDiaryStore.shared.delete(entryId: id)
+        }
+    }
+
+    func updateEntry(
+        id: String,
+        grams: Double,
+        cachedMacros: CachedMacros,
+        name: String,
+        brand: String?,
+        uid: String
+    ) async throws {
+        Self.logger
+            .info(
+                "[Diary] UITestDiaryRepository.updateEntry id=\(id, privacy: .private) grams=\(grams, privacy: .public)"
+            )
+        await MainActor.run {
+            UITestDiaryStore.shared.update(
+                entryId: id,
+                grams: grams,
+                cachedMacros: cachedMacros,
+                name: name,
+                brand: brand
+            )
+        }
     }
 }

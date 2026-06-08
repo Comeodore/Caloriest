@@ -48,8 +48,10 @@ struct PortionPickerView: View {
             )
             ScrollView {
                 VStack(spacing: 0) {
-                    foodHeader
-                        .padding(.top, 8)
+                    sectionEyebrow("Name")
+                    nameCard
+                    sectionEyebrow("Brand")
+                    brandCard
                     sectionEyebrow("Amount")
                     gramsCard
                     if vm.hasCommonServings {
@@ -57,7 +59,7 @@ struct PortionPickerView: View {
                             .padding(.top, 12)
                     }
                     sectionEyebrow("This portion")
-                    previewCard
+                    nutritionCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -86,25 +88,22 @@ struct PortionPickerView: View {
         }
     }
 
-    private var foodHeader: some View {
+    private var nameCard: some View {
         CaloriesCardSurface(padding: 16) {
             HStack(spacing: 12) {
-                FoodThumb(foodId: nil, name: selected.name, size: 48, radius: 12)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(selected.name)
-                        .font(AppFont.rowTitle)
-                        .kerning(-0.24)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(2)
-                    if let brand = selected.brand, !brand.isEmpty {
-                        Text(brand)
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                FoodThumb(foodId: nil, name: vm.name, size: 48, radius: 12)
+                QuickAddNameField(text: $vm.name, placeholder: "Food name")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 24)
             }
+        }
+    }
+
+    private var brandCard: some View {
+        CaloriesCardSurface(padding: 16) {
+            QuickAddNameField(text: $vm.brand, placeholder: "Brand (optional)")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 24)
         }
     }
 
@@ -139,12 +138,13 @@ struct PortionPickerView: View {
                         vm.adjustGrams(by: 10)
                     }
                 }
-                Text("grams")
+                Text(MacroFormat.unitLong(isLiquid: selected.isLiquid))
                     .font(AppFont.caption1)
                     .kerning(0.4)
                     .foregroundStyle(AppColor.textTertiary)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
+                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Portion.unitLabel)
             }
         }
     }
@@ -170,7 +170,7 @@ struct PortionPickerView: View {
         }
     }
 
-    private var previewCard: some View {
+    private var nutritionCard: some View {
         CaloriesCardSurface(padding: 16) {
             VStack(spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {

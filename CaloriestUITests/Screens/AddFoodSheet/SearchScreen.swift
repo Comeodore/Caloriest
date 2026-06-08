@@ -149,4 +149,20 @@ final class SearchScreen: BaseScreen {
         }
         return self
     }
+
+    func libraryRow(at index: Int) -> XCUIElement {
+        element(AccessibilityID.AddFoodSheet.Search.libraryRowID(at: index))
+    }
+
+    func libraryRowIsVisible(at index: Int, timeout: TimeInterval = Wait.defaultTimeout) -> Bool {
+        wait.forExists(libraryRow(at: index), timeout: timeout)
+    }
+
+    @discardableResult
+    func assertLibraryRowVisible(at index: Int) -> Self {
+        logger.step("Assert library row \(index) is visible") { _ in
+            _ = self.wait.forExists(self.libraryRow(at: index), timeout: Wait.defaultTimeout)
+        }
+        return self
+    }
 }
