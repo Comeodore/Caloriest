@@ -112,6 +112,15 @@ final class QuickAddScreen: BaseScreen {
     }
 
     @discardableResult
+    func typeProteinDecimal(_ value: String) -> Self {
+        logger.step("Type Quick Add protein decimal '\(value)'") { _ in
+            _ = proteinField.tapWhenHittable()
+            proteinField.typeText(value)
+        }
+        return self
+    }
+
+    @discardableResult
     func tapIncrement() -> Self {
         logger.step("Tap Quick Add kcal increment") { _ in
             _ = kcalIncrement.tapWhenHittable()

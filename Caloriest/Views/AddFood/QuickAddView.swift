@@ -17,9 +17,6 @@ struct QuickAddView: View {
     @State private var macrosExpanded = false
     @State private var kcalText = ""
     @State private var gramsText = ""
-    @State private var proteinText = ""
-    @State private var fatText = ""
-    @State private var carbsText = ""
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -130,27 +127,24 @@ struct QuickAddView: View {
     private var macrosCard: some View {
         CaloriesCardSurface(padding: 0) {
             VStack(spacing: 0) {
-                macroRow(
+                QuickAddMacroField(
                     tint: AppColor.accentProtein,
                     label: "Protein",
-                    text: $proteinText,
-                    commit: vm.setProtein,
+                    value: Binding(get: { vm.proteinG }, set: { vm.setProtein($0) }),
                     identifier: AccessibilityID.AddFoodSheet.QuickAdd.proteinField,
                     showsSeparator: false
                 )
-                macroRow(
+                QuickAddMacroField(
                     tint: AppColor.accentFat,
                     label: "Fat",
-                    text: $fatText,
-                    commit: vm.setFat,
+                    value: Binding(get: { vm.fatG }, set: { vm.setFat($0) }),
                     identifier: AccessibilityID.AddFoodSheet.QuickAdd.fatField,
                     showsSeparator: true
                 )
-                macroRow(
+                QuickAddMacroField(
                     tint: AppColor.accentCarbs,
                     label: "Carbs",
-                    text: $carbsText,
-                    commit: vm.setCarbs,
+                    value: Binding(get: { vm.carbsG }, set: { vm.setCarbs($0) }),
                     identifier: AccessibilityID.AddFoodSheet.QuickAdd.carbsField,
                     showsSeparator: true
                 )
@@ -287,57 +281,7 @@ struct QuickAddView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func macroRow(
-        tint: Color,
-        label: String,
-        text: Binding<String>,
-        commit: @escaping (Int) -> Void,
-        identifier: String,
-        showsSeparator: Bool
-    ) -> some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(tint)
-                .frame(width: 8, height: 8)
-            Text(label)
-                .font(AppFont.subhead)
-                .kerning(-0.24)
-                .foregroundStyle(AppColor.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            TextField("0", text: text)
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.numberPad)
-                .frame(width: 64)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(AppColor.bgTint)
-                )
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(identifier)
-                .onChange(of: text.wrappedValue) { _, newValue in
-                    let sanitized = Self.sanitize(newValue, maxDigits: Self.maxMacroDigits)
-                    if sanitized != newValue { text.wrappedValue = sanitized }
-                    commit(Int(sanitized) ?? 0)
-                }
-            Text("g")
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .overlay(alignment: .top) {
-            if showsSeparator {
-                HairlineSeparator()
-            }
-        }
-    }
-
     private static let maxKcalDigits = 4
-    private static let maxMacroDigits = 3
     private static let maxWeightDigits = 4
 
     private static func sanitize(_ raw: String, maxDigits: Int) -> String {
@@ -364,5 +308,171 @@ struct QuickAddView: View {
                 onClose()
             }
         }
+    }
+}
+
+private struct QuickAddMacroField: View {
+
+    private static let logger: Logger = .caloriest(.addFood)
+    private static let precision = 2
+    private static let maxIntDigits = 3
+    private static let maximum: Double = 999
+    private static let invalidPulseDuration: Double = 0.55
+
+    let tint: Color
+    let label: String
+    @Binding var value: Double
+    let identifier: String
+    let showsSeparator: Bool
+
+    @State private var draft: String = ""
+    @State private var isInvalid: Bool = false
+    @State private var invalidPulseCount: Int = 0
+    @State private var pulseTask: Task<Void, Never>?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(tint)
+                .frame(width: 8, height: 8)
+            Text(label)
+                .font(AppFont.subhead)
+                .kerning(-0.24)
+                .foregroundStyle(AppColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            TextField("0", text: $draft)
+                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(AppColor.textPrimary)
+                .multilineTextAlignment(.trailing)
+                .keyboardType(.decimalPad)
+                .focused($focused)
+                .frame(width: 64)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(backgroundFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(borderColor, lineWidth: 1)
+                )
+                .animation(AppMotion.ease(duration: 0.32), value: isInvalid)
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier)
+                .onChange(of: draft) { _, _ in evaluateLive() }
+                .onChange(of: focused) { _, isFocused in
+                    if !isFocused { commit() }
+                }
+                .onSubmit { commit() }
+            Text("g")
+                .font(AppFont.footnote)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) {
+            if showsSeparator {
+                HairlineSeparator()
+            }
+        }
+        .sensoryFeedback(.warning, trigger: invalidPulseCount)
+        .onAppear {
+            draft = value > 0 ? format(value) : ""
+        }
+        .onDisappear {
+            pulseTask?.cancel()
+            pulseTask = nil
+        }
+        .onChange(of: value) { _, newValue in
+            if !focused {
+                draft = newValue > 0 ? format(newValue) : ""
+            }
+        }
+    }
+
+    private var backgroundFill: Color {
+        if isInvalid { return AppColor.destructive.opacity(0.14) }
+        return AppColor.bgTint
+    }
+
+    private var borderColor: Color {
+        isInvalid ? AppColor.destructive.opacity(0.55) : .clear
+    }
+
+    private func sanitize(_ raw: String) -> String {
+        let normalized = raw.replacingOccurrences(of: ",", with: ".")
+        let allowed = normalized.filter { $0.isNumber || $0 == "." }
+        if let dotIndex = allowed.firstIndex(of: ".") {
+            let head = String(allowed[..<dotIndex])
+                .digitsOnly
+                .prefix(Self.maxIntDigits)
+            let tail = String(allowed[allowed.index(after: dotIndex)...])
+                .digitsOnly
+                .prefix(Self.precision)
+            return String(head) + "." + String(tail)
+        }
+        return String(allowed.digitsOnly.prefix(Self.maxIntDigits))
+    }
+
+    private func evaluateLive() {
+        let sanitized = sanitize(draft)
+        if sanitized != draft {
+            draft = sanitized
+            return
+        }
+        if sanitized.isEmpty {
+            value = 0
+            if isInvalid { isInvalid = false }
+            return
+        }
+        guard let parsed = Double(sanitized) else {
+            value = 0
+            if isInvalid { isInvalid = false }
+            return
+        }
+        if parsed >= 0, parsed <= Self.maximum {
+            value = parsed
+            if isInvalid { isInvalid = false }
+        } else {
+            value = 0
+            if !isInvalid { isInvalid = true }
+        }
+    }
+
+    private func commit() {
+        if draft.isEmpty {
+            value = 0
+            if isInvalid { isInvalid = false }
+            return
+        }
+        if let parsed = Double(draft), parsed >= 0, parsed <= Self.maximum {
+            let factor = pow(10.0, Double(Self.precision))
+            let rounded = (parsed * factor).rounded() / factor
+            value = rounded
+            draft = rounded > 0 ? format(rounded) : ""
+            if isInvalid { isInvalid = false }
+            return
+        }
+        Self.logger.info(
+            "[AddFood] QuickAddMacroField.invalid label=\(label, privacy: .public) typed=\(draft, privacy: .public)"
+        )
+        invalidPulseCount &+= 1
+        pulseTask?.cancel()
+        pulseTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.invalidPulseDuration))
+            if Task.isCancelled { return }
+            if !focused {
+                draft = ""
+            }
+        }
+    }
+
+    private func format(_ n: Double) -> String {
+        if n == n.rounded() {
+            return String(Int(n))
+        }
+        return String(format: "%.\(Self.precision)f", n)
     }
 }

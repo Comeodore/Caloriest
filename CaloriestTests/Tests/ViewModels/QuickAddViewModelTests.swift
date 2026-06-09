@@ -341,4 +341,109 @@ final class QuickAddViewModelTests: BaseTestCase {
         vm.adjustKcal(by: -10)
         XCTAssertEqual(vm.kcal, 0, "Decrement step never drives kcal below 0 (prototype Math.max(0, k-10))")
     }
+
+    func test_setProtein_decimalValue_storesExact() {
+        let vm = makeVM()
+        vm.setProtein(2.01)
+        XCTAssertEqual(
+            vm.proteinG, 2.01, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setProtein(2.01) clamp = min(max(0, 2.01), 999.0) = 2.01. " +
+                "Catches a regression where proteinG is quantized to Int before storage."
+        )
+    }
+
+    func test_setFat_decimalValue_storesExact() {
+        let vm = makeVM()
+        vm.setFat(2.01)
+        XCTAssertEqual(
+            vm.fatG, 2.01, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setFat(2.01) clamp = min(max(0, 2.01), 999.0) = 2.01. " +
+                "Catches a field-swap bug or Int-cast regression on fatG."
+        )
+    }
+
+    func test_setCarbs_decimalValue_storesExact() {
+        let vm = makeVM()
+        vm.setCarbs(2.01)
+        XCTAssertEqual(
+            vm.carbsG, 2.01, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setCarbs(2.01) clamp = min(max(0, 2.01), 999.0) = 2.01. " +
+                "Catches a regression where carbsG is silently cast to Int."
+        )
+    }
+
+    func test_setProtein_negativeValue_clampsToZero() {
+        let vm = makeVM()
+        vm.setProtein(-5)
+        XCTAssertEqual(
+            vm.proteinG, 0, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3: setProtein(-5) clamp = min(max(0, -5), 999.0) = 0. " +
+                "Catches a missing lower-bound guard on the Double macro setter."
+        )
+    }
+
+    func test_setProtein_aboveMax_clampsToMaxMacroGrams() {
+        let vm = makeVM()
+        vm.setProtein(1000)
+        XCTAssertEqual(
+            vm.proteinG, Double(QuickAddViewModel.maxMacroGrams), accuracy: 0.0001,
+            "CLAUDE.md §7.2.3: setProtein(1000) clamp = min(max(0, 1000), Double(999)) = 999.0. " +
+                "Catches a missing upper-bound guard on the Double macro setter."
+        )
+    }
+
+    func test_setProtein_fractionalValueAboveMax_clampsToMaxMacroGrams() {
+        let vm = makeVM()
+        vm.setProtein(999.99)
+        XCTAssertEqual(
+            vm.proteinG, Double(QuickAddViewModel.maxMacroGrams), accuracy: 0.0001,
+            "CLAUDE.md §7.2.3: setProtein(999.99) clamp = min(max(0, 999.99), Double(999)=999.0) = 999.0. " +
+                "Catches an off-by-one where 999.99 sneaks above the 999.0 ceiling."
+        )
+    }
+
+    func test_macros_reflectsDecimalProtein_inCachedMacros() {
+        let vm = makeVM()
+        vm.name = "Test"
+        vm.setKcal(100)
+        vm.setProtein(2.01)
+        let entry = vm.buildDiaryEntry()
+        XCTAssertEqual(
+            entry.cachedMacros.p, 2.01, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): cachedMacros.p must equal the Double proteinG = 2.01 exactly. " +
+                "Catches a regression where macros are built from an Int cast of proteinG."
+        )
+    }
+
+    func test_per100g_withDecimalProteinAndGrams50_doublesProteinValue() async throws {
+        let repo = MockFoodRepository()
+        let vm = makeVM(repo: repo)
+        vm.name = "DecimalTest"
+        vm.setKcal(100)
+        vm.setProtein(2.01)
+        vm.setGrams(50)
+
+        _ = await vm.commit(uid: "uid-decimal")
+
+        let food = try XCTUnwrap(repo.materializeAndLogLastFood)
+        XCTAssertEqual(
+            food.per100g.p, 4.02, accuracy: 0.001,
+            "CLAUDE.md §7.2.3: per100g.p = proteinG × (100 / grams) = 2.01 × (100 / 50) = 2.01 × 2.0 = 4.02. " +
+                "Catches a regression where the factor uses Int division (100/50 → 2) correctly BUT " +
+                "where Double(proteinG) → Int cast would yield per100g.p = 4.0 instead of 4.02."
+        )
+    }
+
+    func test_canSave_remainsUnaffectedByDecimalMacroValues() {
+        let vm = makeVM()
+        vm.setProtein(2.01)
+        vm.setFat(1.5)
+        vm.setCarbs(10.75)
+        XCTAssertFalse(
+            vm.canSave,
+            "CLAUDE.md §7.2.3: canSave = kcal > 0 && name non-empty. " +
+                "Non-zero decimal macro values must not enable Save when kcal == 0 and name is empty. " +
+                "Catches a regression where any non-zero macro value incorrectly gates canSave."
+        )
+    }
 }

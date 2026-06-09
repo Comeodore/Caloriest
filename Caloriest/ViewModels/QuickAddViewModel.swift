@@ -29,9 +29,9 @@ final nonisolated class QuickAddViewModel {
 
     var name: String = ""
     var kcal: Int = 0
-    var proteinG: Int = 0
-    var fatG: Int = 0
-    var carbsG: Int = 0
+    var proteinG: Double = 0
+    var fatG: Double = 0
+    var carbsG: Double = 0
     var grams: Int = defaultServingG
     var saving: Bool = false
     var saveError: SaveError?
@@ -60,9 +60,9 @@ final nonisolated class QuickAddViewModel {
     private var macros: CachedMacros {
         CachedMacros(
             kcal: Double(kcal),
-            p: Double(proteinG),
-            f: Double(fatG),
-            c: Double(carbsG)
+            p: proteinG,
+            f: fatG,
+            c: carbsG
         )
     }
 
@@ -74,16 +74,16 @@ final nonisolated class QuickAddViewModel {
         kcal = min(max(0, kcal + delta), Self.maxKcal)
     }
 
-    func setProtein(_ value: Int) {
-        proteinG = min(max(0, value), Self.maxMacroGrams)
+    func setProtein(_ value: Double) {
+        proteinG = min(max(0, value), Double(Self.maxMacroGrams))
     }
 
-    func setFat(_ value: Int) {
-        fatG = min(max(0, value), Self.maxMacroGrams)
+    func setFat(_ value: Double) {
+        fatG = min(max(0, value), Double(Self.maxMacroGrams))
     }
 
-    func setCarbs(_ value: Int) {
-        carbsG = min(max(0, value), Self.maxMacroGrams)
+    func setCarbs(_ value: Double) {
+        carbsG = min(max(0, value), Double(Self.maxMacroGrams))
     }
 
     func setGrams(_ value: Int) {
@@ -94,9 +94,9 @@ final nonisolated class QuickAddViewModel {
         let factor = 100.0 / Double(max(Self.minServingG, grams))
         return CachedMacros(
             kcal: Double(kcal) * factor,
-            p: Double(proteinG) * factor,
-            f: Double(fatG) * factor,
-            c: Double(carbsG) * factor
+            p: proteinG * factor,
+            f: fatG * factor,
+            c: carbsG * factor
         )
     }
 

@@ -126,4 +126,25 @@ final class QuickAddSmokeTests: MockSignedInUITest {
             message: "Name input is capped at 40 chars so a long name fits the truncated MealRow per CLAUDE.md §7.2.3"
         )
     }
+
+    func test_quickAdd_protein_acceptsDecimalInput_showsDecimalValue() {
+        let quickAdd = openQuickAdd()
+        assertHittable(
+            quickAdd.rootElement,
+            timeout: Wait.defaultTimeout,
+            message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
+        )
+        quickAdd.expandMacros()
+        softAssertTrue(
+            quickAdd.proteinFieldIsVisible,
+            message: "Protein field must be visible after expanding Macros section per CLAUDE.md §7.2.3"
+        )
+        quickAdd.typeProteinDecimal("2.01")
+        softAssertTrue(
+            quickAdd.proteinValue == "2.01",
+            message: "CLAUDE.md §7.2.3 (Jun-2026 decimal input): typing '2.01' into the protein field must be " +
+                "accepted and shown as '2.01'. QuickAddMacroField uses .decimalPad. " +
+                "Catches a regression where the field quantizes to Int or rejects the decimal point."
+        )
+    }
 }
