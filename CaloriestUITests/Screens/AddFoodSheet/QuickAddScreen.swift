@@ -12,6 +12,7 @@ final class QuickAddScreen: BaseScreen {
     private lazy var kcalDecrement = element(AccessibilityID.AddFoodSheet.QuickAdd.kcalDecrement)
     private lazy var kcalIncrement = element(AccessibilityID.AddFoodSheet.QuickAdd.kcalIncrement)
     private lazy var weightField = element(AccessibilityID.AddFoodSheet.QuickAdd.weightField)
+    private lazy var weightHint = element(AccessibilityID.AddFoodSheet.QuickAdd.weightHint)
     private lazy var proteinField = element(AccessibilityID.AddFoodSheet.QuickAdd.proteinField)
     private lazy var fatField = element(AccessibilityID.AddFoodSheet.QuickAdd.fatField)
     private lazy var carbsField = element(AccessibilityID.AddFoodSheet.QuickAdd.carbsField)
@@ -24,6 +25,14 @@ final class QuickAddScreen: BaseScreen {
 
     var weightFieldIsVisible: Bool {
         wait.forHittable(weightField)
+    }
+
+    var weightFieldDraftValue: String {
+        weightField.value as? String ?? ""
+    }
+
+    var weightHintIsVisible: Bool {
+        wait.forExists(weightHint)
     }
 
     var nameFieldIsVisible: Bool {
@@ -80,6 +89,16 @@ final class QuickAddScreen: BaseScreen {
         logger.step("Set Quick Add weight to \(value) g") { _ in
             _ = self.weightField.tapWhenHittable()
             self.weightField.typeText("\(value)")
+        }
+        return self
+    }
+
+    @discardableResult
+    func typeWeight(_ digits: String) -> Self {
+        logger.step("Type '\(digits)' into weight field replacing existing content") { _ in
+            _ = self.weightField.tapWhenHittable()
+            self.weightField.clearTextByTriplePress()
+            self.weightField.typeText(digits)
         }
         return self
     }

@@ -16,7 +16,6 @@ struct QuickAddView: View {
     @State private var vm: QuickAddViewModel
     @State private var macrosExpanded = false
     @State private var kcalText = ""
-    @State private var gramsText = ""
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -154,40 +153,7 @@ struct QuickAddView: View {
 
     private var weightCard: some View {
         CaloriesCardSurface(padding: 0) {
-            HStack(spacing: 12) {
-                Text("Weight")
-                    .font(AppFont.subhead)
-                    .kerning(-0.24)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                TextField("100", text: $gramsText)
-                    .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(AppColor.textPrimary)
-                    .multilineTextAlignment(.trailing)
-                    .keyboardType(.numberPad)
-                    .frame(width: 64)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(AppColor.bgTint)
-                    )
-                    .accessibilityLabel("Weight")
-                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.weightField)
-                    .onChange(of: gramsText) { _, newValue in
-                        var sanitized = Self.sanitize(newValue, maxDigits: Self.maxWeightDigits)
-                        if let typed = Int(sanitized), typed > QuickAddViewModel.maxServingG {
-                            sanitized = String(QuickAddViewModel.maxServingG)
-                        }
-                        if sanitized != newValue { gramsText = sanitized }
-                        vm.setGrams(Int(sanitized) ?? QuickAddViewModel.defaultServingG)
-                    }
-                Text("g")
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            QuickAddWeightField(grams: vm.grams) { vm.setGrams($0) }
         }
     }
 
@@ -282,7 +248,6 @@ struct QuickAddView: View {
     }
 
     private static let maxKcalDigits = 4
-    private static let maxWeightDigits = 4
 
     private static func sanitize(_ raw: String, maxDigits: Int) -> String {
         String(raw.digitsOnly.prefix(maxDigits))
@@ -313,11 +278,9 @@ struct QuickAddView: View {
 
 private struct QuickAddMacroField: View {
 
-    private static let logger: Logger = .caloriest(.addFood)
     private static let precision = 2
     private static let maxIntDigits = 3
-    private static let maximum: Double = 999
-    private static let invalidPulseDuration: Double = 0.55
+    private static let maximum: Double = 999.99
 
     let tint: Color
     let label: String
@@ -326,9 +289,6 @@ private struct QuickAddMacroField: View {
     let showsSeparator: Bool
 
     @State private var draft: String = ""
-    @State private var isInvalid: Bool = false
-    @State private var invalidPulseCount: Int = 0
-    @State private var pulseTask: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -352,13 +312,8 @@ private struct QuickAddMacroField: View {
                 .padding(.vertical, 4)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(backgroundFill)
+                        .fill(AppColor.bgTint)
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(borderColor, lineWidth: 1)
-                )
-                .animation(AppMotion.ease(duration: 0.32), value: isInvalid)
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier)
                 .onChange(of: draft) { _, _ in evaluateLive() }
@@ -377,28 +332,14 @@ private struct QuickAddMacroField: View {
                 HairlineSeparator()
             }
         }
-        .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onAppear {
             draft = value > 0 ? format(value) : ""
-        }
-        .onDisappear {
-            pulseTask?.cancel()
-            pulseTask = nil
         }
         .onChange(of: value) { _, newValue in
             if !focused {
                 draft = newValue > 0 ? format(newValue) : ""
             }
         }
-    }
-
-    private var backgroundFill: Color {
-        if isInvalid { return AppColor.destructive.opacity(0.14) }
-        return AppColor.bgTint
-    }
-
-    private var borderColor: Color {
-        isInvalid ? AppColor.destructive.opacity(0.55) : .clear
     }
 
     private func sanitize(_ raw: String) -> String {
@@ -424,39 +365,169 @@ private struct QuickAddMacroField: View {
         }
         if sanitized.isEmpty {
             value = 0
-            if isInvalid { isInvalid = false }
             return
         }
         guard let parsed = Double(sanitized) else {
             value = 0
-            if isInvalid { isInvalid = false }
             return
         }
-        if parsed >= 0, parsed <= Self.maximum {
-            value = parsed
+        value = min(parsed, Self.maximum)
+    }
+
+    private func commit() {
+        if draft.isEmpty {
+            value = 0
+            return
+        }
+        let parsed = min(Double(draft) ?? 0, Self.maximum)
+        let factor = pow(10.0, Double(Self.precision))
+        let rounded = (parsed * factor).rounded() / factor
+        value = rounded
+        draft = rounded > 0 ? format(rounded) : ""
+    }
+
+    private func format(_ n: Double) -> String {
+        if n == n.rounded() {
+            return String(Int(n))
+        }
+        return String(format: "%.\(Self.precision)f", n)
+    }
+}
+
+private struct QuickAddWeightField: View {
+
+    private static let logger: Logger = .caloriest(.addFood)
+    private static let minimum = QuickAddViewModel.minServingG
+    private static let maximum = QuickAddViewModel.maxServingG
+    private static let defaultGrams = QuickAddViewModel.defaultServingG
+    private static let invalidPulseDuration: Double = 0.55
+
+    let grams: Int
+    let onChange: (Int) -> Void
+
+    @State private var draft: String = ""
+    @State private var isInvalid: Bool = false
+    @State private var invalidPulseCount: Int = 0
+    @State private var pulseTask: Task<Void, Never>?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Text("Weight")
+                    .font(AppFont.subhead)
+                    .kerning(-0.24)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                TextField("100", text: $draft)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(AppColor.textPrimary)
+                    .multilineTextAlignment(.trailing)
+                    .keyboardType(.numberPad)
+                    .focused($focused)
+                    .frame(width: 64)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(backgroundFill)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(borderColor, lineWidth: 1)
+                    )
+                    .animation(AppMotion.ease(duration: 0.32), value: isInvalid)
+                    .accessibilityLabel("Weight")
+                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.weightField)
+                    .onChange(of: draft) { _, _ in evaluateLive() }
+                    .onChange(of: focused) { _, isFocused in
+                        if !isFocused { commit() }
+                    }
+                    .onSubmit { commit() }
+                Text("g")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            Text("Enter \(Self.minimum)\u{2013}\(Self.maximum) g")
+                .font(.system(size: 11.5, weight: .regular))
+                .tracking(-0.05)
+                .foregroundStyle(isInvalid ? AppColor.destructive : AppColor.textTertiary)
+                .animation(AppMotion.ease(duration: 0.22), value: isInvalid)
+                .lineLimit(1)
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.QuickAdd.weightHint)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .sensoryFeedback(.warning, trigger: invalidPulseCount)
+        .onAppear {
+            draft = String(grams)
+        }
+        .onDisappear {
+            pulseTask?.cancel()
+            pulseTask = nil
+        }
+        .onChange(of: grams) { _, newValue in
+            if !focused {
+                draft = String(newValue)
+            }
+        }
+    }
+
+    private var backgroundFill: Color {
+        if isInvalid { return AppColor.destructive.opacity(0.14) }
+        return AppColor.bgTint
+    }
+
+    private var borderColor: Color {
+        isInvalid ? AppColor.destructive.opacity(0.55) : .clear
+    }
+
+    private var maxIntDigits: Int {
+        max(1, String(Self.maximum).count)
+    }
+
+    private func sanitize(_ raw: String) -> String {
+        String(raw.digitsOnly.prefix(maxIntDigits))
+    }
+
+    private func evaluateLive() {
+        let sanitized = sanitize(draft)
+        if sanitized != draft {
+            draft = sanitized
+            return
+        }
+        if sanitized.isEmpty {
+            if isInvalid { isInvalid = false }
+            onChange(Self.defaultGrams)
+            return
+        }
+        guard let parsed = Int(sanitized) else {
+            if isInvalid { isInvalid = false }
+            onChange(Self.defaultGrams)
+            return
+        }
+        if parsed >= Self.minimum, parsed <= Self.maximum {
+            onChange(parsed)
             if isInvalid { isInvalid = false }
         } else {
-            value = 0
             if !isInvalid { isInvalid = true }
         }
     }
 
     private func commit() {
         if draft.isEmpty {
-            value = 0
             if isInvalid { isInvalid = false }
+            onChange(Self.defaultGrams)
             return
         }
-        if let parsed = Double(draft), parsed >= 0, parsed <= Self.maximum {
-            let factor = pow(10.0, Double(Self.precision))
-            let rounded = (parsed * factor).rounded() / factor
-            value = rounded
-            draft = rounded > 0 ? format(rounded) : ""
+        if let parsed = Int(draft), parsed >= Self.minimum, parsed <= Self.maximum {
+            onChange(parsed)
+            draft = String(parsed)
             if isInvalid { isInvalid = false }
             return
         }
         Self.logger.info(
-            "[AddFood] QuickAddMacroField.invalid label=\(label, privacy: .public) typed=\(draft, privacy: .public)"
+            "[AddFood] QuickAddWeightField.invalid typed=\(draft, privacy: .public)"
         )
         invalidPulseCount &+= 1
         pulseTask?.cancel()
@@ -467,12 +538,5 @@ private struct QuickAddMacroField: View {
                 draft = ""
             }
         }
-    }
-
-    private func format(_ n: Double) -> String {
-        if n == n.rounded() {
-            return String(Int(n))
-        }
-        return String(format: "%.\(Self.precision)f", n)
     }
 }

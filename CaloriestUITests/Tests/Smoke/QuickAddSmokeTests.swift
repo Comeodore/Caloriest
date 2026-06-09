@@ -127,6 +127,26 @@ final class QuickAddSmokeTests: MockSignedInUITest {
         )
     }
 
+    func test_quickAdd_weightField_outOfRange_doesNotInstantlyClamp_showsTypedValue() {
+        let quickAdd = openQuickAdd()
+        assertHittable(
+            quickAdd.rootElement,
+            timeout: Wait.defaultTimeout,
+            message: "Quick Add must be reachable per CLAUDE.md §7.2.3"
+        )
+        quickAdd.typeWeight("2222")
+        softAssertTrue(
+            quickAdd.weightFieldDraftValue == "2222",
+            message: "CLAUDE.md §7.2.3 (Jun-2026 weight validation): typing '2222' must show '2222' in the field — " +
+                "the new OnbNumericRow-style validation does NOT instant-clamp to 2000 while typing. " +
+                "Catches a regression back to the old setGrams(2000) instant-clamp path."
+        )
+        softAssertTrue(
+            quickAdd.weightHintIsVisible,
+            message: "CLAUDE.md §7.2.3: the 'Enter 1–2000 g' hint label must be visible when out-of-range value is typed"
+        )
+    }
+
     func test_quickAdd_protein_acceptsDecimalInput_showsDecimalValue() {
         let quickAdd = openQuickAdd()
         assertHittable(

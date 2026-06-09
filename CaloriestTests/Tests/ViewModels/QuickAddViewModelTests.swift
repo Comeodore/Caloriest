@@ -347,7 +347,7 @@ final class QuickAddViewModelTests: BaseTestCase {
         vm.setProtein(2.01)
         XCTAssertEqual(
             vm.proteinG, 2.01, accuracy: 0.0001,
-            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setProtein(2.01) clamp = min(max(0, 2.01), 999.0) = 2.01. " +
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setProtein(2.01) clamp = min(max(0, 2.01), 999.99) = 2.01. " +
                 "Catches a regression where proteinG is quantized to Int before storage."
         )
     }
@@ -357,7 +357,7 @@ final class QuickAddViewModelTests: BaseTestCase {
         vm.setFat(2.01)
         XCTAssertEqual(
             vm.fatG, 2.01, accuracy: 0.0001,
-            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setFat(2.01) clamp = min(max(0, 2.01), 999.0) = 2.01. " +
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setFat(2.01) clamp = min(max(0, 2.01), 999.99) = 2.01. " +
                 "Catches a field-swap bug or Int-cast regression on fatG."
         )
     }
@@ -367,7 +367,7 @@ final class QuickAddViewModelTests: BaseTestCase {
         vm.setCarbs(2.01)
         XCTAssertEqual(
             vm.carbsG, 2.01, accuracy: 0.0001,
-            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setCarbs(2.01) clamp = min(max(0, 2.01), 999.0) = 2.01. " +
+            "CLAUDE.md §7.2.3 (Jun-2026 decimal input): setCarbs(2.01) clamp = min(max(0, 2.01), 999.99) = 2.01. " +
                 "Catches a regression where carbsG is silently cast to Int."
         )
     }
@@ -377,28 +377,29 @@ final class QuickAddViewModelTests: BaseTestCase {
         vm.setProtein(-5)
         XCTAssertEqual(
             vm.proteinG, 0, accuracy: 0.0001,
-            "CLAUDE.md §7.2.3: setProtein(-5) clamp = min(max(0, -5), 999.0) = 0. " +
+            "CLAUDE.md §7.2.3: setProtein(-5) clamp = min(max(0, -5), 999.99) = 0. " +
                 "Catches a missing lower-bound guard on the Double macro setter."
         )
     }
 
-    func test_setProtein_aboveMax_clampsToMaxMacroGrams() {
+    func test_setProtein_aboveMax_clampsTo999_99() {
         let vm = makeVM()
         vm.setProtein(1000)
         XCTAssertEqual(
-            vm.proteinG, Double(QuickAddViewModel.maxMacroGrams), accuracy: 0.0001,
-            "CLAUDE.md §7.2.3: setProtein(1000) clamp = min(max(0, 1000), Double(999)) = 999.0. " +
+            vm.proteinG, 999.99, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3 (Jun-2026 maxMacroGrams=Double 999.99): setProtein(1000) clamp = min(max(0, 1000), 999.99) = 999.99. " +
                 "Catches a missing upper-bound guard on the Double macro setter."
         )
     }
 
-    func test_setProtein_fractionalValueAboveMax_clampsToMaxMacroGrams() {
+    func test_setProtein_atCeiling999_99_isValid_notClamped() {
         let vm = makeVM()
         vm.setProtein(999.99)
         XCTAssertEqual(
-            vm.proteinG, Double(QuickAddViewModel.maxMacroGrams), accuracy: 0.0001,
-            "CLAUDE.md §7.2.3: setProtein(999.99) clamp = min(max(0, 999.99), Double(999)=999.0) = 999.0. " +
-                "Catches an off-by-one where 999.99 sneaks above the 999.0 ceiling."
+            vm.proteinG, 999.99, accuracy: 0.0001,
+            "CLAUDE.md §7.2.3 (Jun-2026 maxMacroGrams=Double 999.99): setProtein(999.99) = min(max(0, 999.99), 999.99) = 999.99. " +
+                "999.99 is the exact ceiling — must be accepted unchanged, not rounded down. " +
+                "Catches a regression where the old Int(999) ceiling silently truncates to 999.0."
         )
     }
 

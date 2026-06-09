@@ -19,7 +19,7 @@ final nonisolated class QuickAddViewModel {
     private static let logger: Logger = .caloriest(.addFood)
 
     static let maxKcal = 9999
-    static let maxMacroGrams = 999
+    static let maxMacroGrams: Double = 999.99
     static let minServingG = 1
     static let maxServingG = 2000
     static let defaultServingG = 100
@@ -75,15 +75,15 @@ final nonisolated class QuickAddViewModel {
     }
 
     func setProtein(_ value: Double) {
-        proteinG = min(max(0, value), Double(Self.maxMacroGrams))
+        proteinG = min(max(0, value), Self.maxMacroGrams)
     }
 
     func setFat(_ value: Double) {
-        fatG = min(max(0, value), Double(Self.maxMacroGrams))
+        fatG = min(max(0, value), Self.maxMacroGrams)
     }
 
     func setCarbs(_ value: Double) {
-        carbsG = min(max(0, value), Double(Self.maxMacroGrams))
+        carbsG = min(max(0, value), Self.maxMacroGrams)
     }
 
     func setGrams(_ value: Int) {
