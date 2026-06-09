@@ -98,7 +98,7 @@ final class ScannerHostViewController: UIViewController {
             return
         }
         let controller = DataScannerViewController(
-            recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce, .code128, .qr])],
+            recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce, .code128])],
             qualityLevel: .balanced,
             recognizesMultipleItems: false,
             isHighFrameRateTrackingEnabled: false,
