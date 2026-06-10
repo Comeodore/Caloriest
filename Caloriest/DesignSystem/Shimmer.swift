@@ -34,16 +34,17 @@ struct Shimmer: ViewModifier {
 
     private func syncAnimation() {
         guard !UITestEnvironment.shouldDisableAnimations else {
-            phase = running ? 0 : 0.15
+            phase = running ? -1 : 1
             return
         }
         if running {
-            withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: false)) {
+            phase = -1
+            withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) {
                 phase = 1
             }
         } else {
             withAnimation(.easeOut(duration: 0.45)) {
-                phase = 0.15
+                phase = 1
             }
         }
     }

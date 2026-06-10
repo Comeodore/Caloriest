@@ -3,7 +3,7 @@ import SwiftUI
 
 struct GeminiSuggestionSection: View {
 
-    private static let reassuranceDelay: Duration = .seconds(1.5)
+    private static let reassuranceDelay: Duration = .milliseconds(400)
 
     let state: AISuggestionState
     let onSelect: (SelectedFood) -> Void
@@ -65,7 +65,7 @@ struct GeminiSuggestionSection: View {
     }
 
     private var backdropBlur: CGFloat {
-        isLoading ? 3.5 : 7
+        isLoading ? 2 : 7
     }
 
     private var backdropCard: some View {

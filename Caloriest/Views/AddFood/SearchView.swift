@@ -335,7 +335,7 @@ private struct SearchViewBody: View {
     }
 
     private var databaseResultsHeader: some View {
-        Text("Results in food database")
+        Text("Results from food database")
             .font(AppFont.eyebrow)
             .kerning(0.3)
             .textCase(.uppercase)
