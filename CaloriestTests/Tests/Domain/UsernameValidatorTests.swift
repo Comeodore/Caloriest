@@ -1,5 +1,5 @@
-@testable import Caloriest
 import XCTest
+@testable import Caloriest
 
 @MainActor
 final class UsernameValidatorTests: BaseTestCase {
