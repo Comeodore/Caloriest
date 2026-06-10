@@ -118,6 +118,7 @@ struct CaloriesView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
+        .topScrollEdgeFade()
         .accessibilityIdentifier(AccessibilityID.Calories.view)
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
