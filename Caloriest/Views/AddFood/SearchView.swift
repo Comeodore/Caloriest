@@ -188,9 +188,23 @@ private struct SearchViewBody: View {
     }
 
     private var libraryTab: some View {
-        libraryTabContent
-            .animation(AppMotion.ease(duration: 0.2), value: spinnerVisible)
-            .animation(AppMotion.ease(duration: 0.2), value: vm.remoteResults)
+        VStack(spacing: 12) {
+            if vm.searched, showsAISection {
+                GeminiSuggestionSection(state: vm.aiState, onSelect: handleAITap)
+                    .transition(.opacity)
+            }
+            libraryTabContent
+        }
+        .animation(AppMotion.ease(duration: 0.2), value: spinnerVisible)
+        .animation(AppMotion.ease(duration: 0.2), value: vm.remoteResults)
+        .animation(AppMotion.ease(duration: 0.2), value: vm.aiState)
+    }
+
+    private var showsAISection: Bool {
+        switch vm.aiState {
+        case .loading, .loaded, .rateLimited, .notFound, .failed: true
+        case .idle: false
+        }
     }
 
     @ViewBuilder
@@ -202,11 +216,14 @@ private struct SearchViewBody: View {
             noMatchState
                 .transition(.opacity)
         } else if vm.searched, !vm.remoteResults.isEmpty {
-            cardContainer {
-                remoteResultsList
+            VStack(alignment: .leading, spacing: 8) {
+                databaseResultsHeader
+                cardContainer {
+                    remoteResultsList
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.resultsList)
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.resultsList)
             .transition(.opacity)
         } else if vm.searched, vm.searchError != nil {
             errorBanner
@@ -258,7 +275,8 @@ private struct SearchViewBody: View {
                         name: entry.displayName,
                         kcalPer100g: entry.kcalDisplay,
                         servingText: "100 \(MacroFormat.unitShort(isLiquid: entry.entry.isLiquid ?? false))",
-                        foodId: entry.entry.foodId
+                        foodId: entry.entry.foodId,
+                        emoji: entry.entry.emoji
                     ) {
                         handleRecentTap(entry: entry.entry)
                     }
@@ -286,7 +304,8 @@ private struct SearchViewBody: View {
                         brand: food.brand,
                         kcalPer100g: food.per100g.kcal,
                         servingText: "100 \(MacroFormat.unitShort(isLiquid: food.isLiquid ?? false))",
-                        foodId: food.id
+                        foodId: food.id,
+                        emoji: food.emoji
                     ) {
                         handleLibraryTap(food: food)
                     }
@@ -304,7 +323,8 @@ private struct SearchViewBody: View {
                     brand: food.brand,
                     kcalPer100g: food.per100g.kcal,
                     servingText: "100 \(MacroFormat.unitShort(isLiquid: food.isLiquid ?? false))",
-                    foodId: food.id
+                    foodId: food.id,
+                    emoji: food.emoji
                 ) {
                     handleLibraryTap(food: food)
                 }
@@ -312,6 +332,15 @@ private struct SearchViewBody: View {
                 .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.libraryRowID(at: index))
             }
         }
+    }
+
+    private var databaseResultsHeader: some View {
+        Text("Results in food database")
+            .font(AppFont.eyebrow)
+            .kerning(0.3)
+            .textCase(.uppercase)
+            .foregroundStyle(AppColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var remoteResultsList: some View {
@@ -445,6 +474,7 @@ private struct SearchViewBody: View {
             brand: food.brand,
             per100g: food.per100g,
             defaultServingG: food.defaultServingG,
+            emoji: food.emoji,
             isLiquid: food.isLiquid ?? false,
             provenance: .ownLibrary(foodId: foodId)
         )
@@ -470,6 +500,7 @@ private struct SearchViewBody: View {
             brand: nil,
             per100g: per100g,
             defaultServingG: entry.grams,
+            emoji: entry.emoji,
             isLiquid: entry.isLiquid ?? false,
             provenance: .ownLibrary(foodId: foodId)
         )
@@ -491,6 +522,11 @@ private struct SearchViewBody: View {
                 Self.logger.info("[AddFood] SearchView.remote tap surfaced add-manually slug=\(hit.slug, privacy: .public)")
             }
         }
+    }
+
+    private func handleAITap(_ food: SelectedFood) {
+        Self.logger.info("[AddFood] SearchView.ai tap name=\(food.name, privacy: .public)")
+        route.append(.portion(food))
     }
 
     private func handleDone() {

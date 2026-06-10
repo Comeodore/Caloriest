@@ -16,6 +16,10 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
     private(set) var barcodeCallCount = 0
     private(set) var barcodeLastEAN: String?
 
+    var aiLookupHandler: ((String) async throws -> FoodProduct?)?
+    private(set) var aiLookupCallCount = 0
+    private(set) var aiLookupLastQuery: String?
+
     func search(query: String, page: Int) async throws -> [FoodSearchHit] {
         searchCallCount += 1
         searchLastQuery = query
@@ -40,6 +44,15 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         barcodeLastEAN = ean
         if let handler = barcodeHandler {
             return try await handler(ean)
+        }
+        return nil
+    }
+
+    func aiLookup(query: String) async throws -> FoodProduct? {
+        aiLookupCallCount += 1
+        aiLookupLastQuery = query
+        if let handler = aiLookupHandler {
+            return try await handler(query)
         }
         return nil
     }
@@ -76,6 +89,9 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         brand: String? = "Mock Brand",
         isLiquid: Bool? = nil,
         unit: String? = nil,
+        defaultServingG: Double? = nil,
+        servingName: String? = nil,
+        emoji: String? = nil,
         kcal: Double = 250,
         protein: Double = 10,
         fat: Double = 8,
@@ -91,6 +107,9 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             brand: brand,
             isLiquid: isLiquid,
             unit: unit,
+            defaultServingG: defaultServingG,
+            servingName: servingName,
+            emoji: emoji,
             per100g: ProxyMacros(kcal: kcal, protein: protein, fat: fat, carbs: carbs)
         )
     }
@@ -106,6 +125,9 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             brand: nil,
             isLiquid: nil,
             unit: nil,
+            defaultServingG: nil,
+            servingName: nil,
+            emoji: nil,
             per100g: ProxyMacros(kcal: nil, protein: nil, fat: nil, carbs: nil)
         )
     }

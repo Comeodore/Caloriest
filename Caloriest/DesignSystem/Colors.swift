@@ -43,6 +43,30 @@ enum AppColor {
         blue: 211.0 / 255.0
     ).opacity(0.92)
 
+    static let geminiSparkStart = Color(
+        red: 66.0 / 255.0,
+        green: 133.0 / 255.0,
+        blue: 244.0 / 255.0
+    )
+
+    static let geminiSparkMid = Color(
+        red: 155.0 / 255.0,
+        green: 114.0 / 255.0,
+        blue: 203.0 / 255.0
+    )
+
+    static let geminiSparkEnd = Color(
+        red: 217.0 / 255.0,
+        green: 101.0 / 255.0,
+        blue: 112.0 / 255.0
+    )
+
+    static let geminiSparkGradient = LinearGradient(
+        colors: [geminiSparkStart, geminiSparkMid, geminiSparkEnd],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+
     enum Onb {
 
         static let bg = Color("onb.bg")

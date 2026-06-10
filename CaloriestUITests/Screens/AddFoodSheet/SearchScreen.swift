@@ -165,4 +165,50 @@ final class SearchScreen: BaseScreen {
         }
         return self
     }
+
+    private lazy var aiLoadingContainer = element(AccessibilityID.AddFoodSheet.Search.aiLoading)
+    private lazy var aiResultCard = element(AccessibilityID.AddFoodSheet.Search.aiResultCard)
+    private lazy var aiMessage = element(AccessibilityID.AddFoodSheet.Search.aiMessage)
+
+    var aiLoadingContainerIsVisible: Bool {
+        wait.forExists(aiLoadingContainer, timeout: Wait.defaultTimeout)
+    }
+
+    var aiResultCardIsVisible: Bool {
+        wait.forExists(aiResultCard, timeout: Wait.longTimeout)
+    }
+
+    var aiMessageIsVisible: Bool {
+        wait.forExists(aiMessage, timeout: Wait.longTimeout)
+    }
+
+    var aiResultCardIsAbsent: Bool {
+        wait.forHidden(aiResultCard, timeout: Wait.shortTimeout)
+    }
+
+    @discardableResult
+    func assertAIResultCardVisible() -> Self {
+        logger.step("Assert AI result card is visible") { _ in
+            _ = self.wait.forExists(self.aiResultCard, timeout: Wait.longTimeout)
+            XCTAssertTrue(self.aiResultCard.exists, "AI result card must be visible after a successful AI lookup")
+        }
+        return self
+    }
+
+    @discardableResult
+    func assertAIMessageVisible() -> Self {
+        logger.step("Assert AI message (notFound/rateLimited/error) is visible") { _ in
+            _ = self.wait.forExists(self.aiMessage, timeout: Wait.longTimeout)
+            XCTAssertTrue(self.aiMessage.exists, "AI message element must be visible when AI lookup does not produce a card")
+        }
+        return self
+    }
+
+    @discardableResult
+    func tapAIResultCard() -> PortionScreen {
+        logger.step("Tap AI result card → portion picker") { _ in
+            _ = self.aiResultCard.tapWhenHittable()
+        }
+        return PortionScreen()
+    }
 }

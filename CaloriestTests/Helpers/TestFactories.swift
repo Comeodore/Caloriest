@@ -77,7 +77,8 @@ extension DiaryEntry {
         cachedMacros: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         name: String? = nil,
         brand: String? = nil,
-        isLiquid: Bool? = nil
+        isLiquid: Bool? = nil,
+        emoji: String? = nil
     ) -> DiaryEntry {
         DiaryEntry(
             id: nil,
@@ -90,6 +91,7 @@ extension DiaryEntry {
             name: name,
             brand: brand,
             isLiquid: isLiquid,
+            emoji: emoji,
             createdAt: nil,
             updatedAt: nil
         )
@@ -106,7 +108,8 @@ extension Food {
         defaultServingG: Double? = 100,
         source: FoodSource = .userCreated,
         isFavorite: Bool? = nil,
-        isLiquid: Bool? = nil
+        isLiquid: Bool? = nil,
+        emoji: String? = nil
     ) -> Food {
         Food(
             id: nil,
@@ -118,6 +121,7 @@ extension Food {
             source: source,
             isFavorite: isFavorite,
             isLiquid: isLiquid,
+            emoji: emoji,
             createdAt: nil,
             updatedAt: nil
         )
@@ -145,6 +149,8 @@ extension SelectedFood {
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 200, p: 8, f: 4, c: 30),
         defaultServingG: Double? = 100,
+        servingName: String? = nil,
+        emoji: String? = nil,
         isLiquid: Bool = false
     ) -> SelectedFood {
         SelectedFood(
@@ -152,6 +158,8 @@ extension SelectedFood {
             brand: brand,
             per100g: per100g,
             defaultServingG: defaultServingG,
+            servingName: servingName,
+            emoji: emoji,
             isLiquid: isLiquid,
             provenance: .ownLibrary(foodId: foodId)
         )
@@ -164,6 +172,8 @@ extension SelectedFood {
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
         defaultServingG: Double? = 150,
+        servingName: String? = nil,
+        emoji: String? = nil,
         isLiquid: Bool = false
     ) -> SelectedFood {
         SelectedFood(
@@ -171,6 +181,8 @@ extension SelectedFood {
             brand: brand,
             per100g: per100g,
             defaultServingG: defaultServingG,
+            servingName: servingName,
+            emoji: emoji,
             isLiquid: isLiquid,
             provenance: .remote(slug: slug, barcode: barcode)
         )

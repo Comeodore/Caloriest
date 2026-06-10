@@ -19,4 +19,26 @@ struct UITestFoodSearchClient: FoodSearchClientProtocol {
         Self.logger.info("[Food] UITestFoodSearchClient.barcode ean=\(ean, privacy: .public)")
         return UITestEnvironment.foodProductFixture(barcode: ean)
     }
+
+    func aiLookup(query: String) async throws -> FoodProduct? {
+        let state = UITestEnvironment.mockAIState ?? "loaded"
+        Self.logger
+            .info(
+                "[Food] UITestFoodSearchClient.aiLookup query.length=\(query.count, privacy: .public) state=\(state, privacy: .public)"
+            )
+        if let delayMs = UITestEnvironment.mockAIDelayMs {
+            Self.logger.info("[Food] UITestFoodSearchClient.aiLookup delaying \(delayMs, privacy: .public) ms")
+            try await Task.sleep(for: .milliseconds(delayMs))
+        }
+        switch state {
+        case "notfound":
+            return nil
+        case "ratelimited":
+            throw FoodSearchError.rateLimited
+        case "error":
+            throw FoodSearchError.proxyUnavailable
+        default:
+            return UITestEnvironment.aiProductFixture(query: query)
+        }
+    }
 }

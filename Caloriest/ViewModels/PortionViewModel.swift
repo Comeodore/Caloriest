@@ -174,6 +174,7 @@ final nonisolated class PortionViewModel {
             name: name,
             brand: brand,
             isLiquid: selected.isLiquid,
+            emoji: selected.emoji,
             createdAt: nil,
             updatedAt: nil
         )
@@ -211,6 +212,7 @@ final nonisolated class PortionViewModel {
                 name: name,
                 brand: brand,
                 isLiquid: selected.isLiquid,
+                emoji: selected.emoji,
                 createdAt: nil,
                 updatedAt: nil
             )
@@ -228,6 +230,7 @@ final nonisolated class PortionViewModel {
             source: .tkProxy,
             isFavorite: nil,
             isLiquid: selected.isLiquid,
+            emoji: selected.emoji,
             createdAt: nil,
             updatedAt: nil
         )
@@ -242,6 +245,7 @@ final nonisolated class PortionViewModel {
             name: name,
             brand: brand,
             isLiquid: selected.isLiquid,
+            emoji: selected.emoji,
             createdAt: nil,
             updatedAt: nil
         )

@@ -517,4 +517,108 @@ final class PortionViewModelTests: BaseTestCase {
                 "Catches: isLiquid hardcoded to nil in the reuse DiaryEntry initialisation inside commitRemote"
         )
     }
+
+    func test_commit_remote_aiProduct_emojiThreadsIntoMaterializedFood_perSchema6Denormalization() async throws {
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "gemini-burger",
+            barcode: nil,
+            name: "Burger",
+            brand: "Gemini",
+            per100g: CachedMacros(kcal: 225, p: 9.7, f: 14.4, c: 13.7),
+            defaultServingG: 278,
+            emoji: "🍔"
+        )
+        let vm = makeVM(selected: selected, foodRepo: foodRepo)
+        vm.grams = 278
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success,
+                      "CLAUDE.md §7.2.4: commit(.remote AI product) must succeed")
+        let materializedFood = try XCTUnwrap(foodRepo.materializeAndLogLastFood)
+        XCTAssertEqual(
+            materializedFood.emoji,
+            "🍔",
+            "CLAUDE.md §6 denormalization: emoji must be written to the materialized Food doc. " +
+                "Spec: 'Food(emoji: selected.emoji)' in PortionViewModel.commitRemote. " +
+                "Catches: emoji: nil in the Food initializer (emoji not threaded from selected to Food)"
+        )
+    }
+
+    func test_commit_remote_aiProduct_emojiThreadsIntoDiaryEntry_perSchema6Denormalization() async throws {
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "gemini-burger",
+            barcode: nil,
+            name: "Burger",
+            brand: "Gemini",
+            per100g: CachedMacros(kcal: 225, p: 9.7, f: 14.4, c: 13.7),
+            defaultServingG: 278,
+            emoji: "🍔"
+        )
+        let vm = makeVM(selected: selected, foodRepo: foodRepo)
+        vm.grams = 278
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let diaryEntry = try XCTUnwrap(foodRepo.materializeAndLogLastDiaryEntry)
+        XCTAssertEqual(
+            diaryEntry.emoji,
+            "🍔",
+            "CLAUDE.md §6 denormalization: emoji must be written to the DiaryEntry passed to materializeAndLog. " +
+                "Spec: 'DiaryEntry(emoji: selected.emoji)' in PortionViewModel.commitRemote. " +
+                "Catches: emoji: nil in the DiaryEntry initializer inside commitRemote (emoji denormalized to Food but not to entry)"
+        )
+    }
+
+    func test_commit_ownLibrary_aiProduct_emojiThreadsIntoDiaryEntry_perSchema6Denormalization() async throws {
+        let diaryRepo = MockDiaryRepository()
+        let selected = SelectedFood.makeMockOwnLibrary(
+            foodId: "ai-food-id",
+            name: "Burger",
+            emoji: "🍔"
+        )
+        let vm = makeVM(selected: selected, meal: .dinner, diaryRepo: diaryRepo)
+        vm.grams = 150
+
+        let success = await vm.commit(uid: "uid-test")
+
+        XCTAssertTrue(success, "CLAUDE.md §7.2.4: commit(.ownLibrary AI product) must succeed")
+        let entry = try XCTUnwrap(diaryRepo.addEntryLastEntry)
+        XCTAssertEqual(
+            entry.emoji,
+            "🍔",
+            "CLAUDE.md §6 denormalization: emoji must be written to the DiaryEntry in the ownLibrary commit path. " +
+                "Spec: 'DiaryEntry(emoji: selected.emoji)' in PortionViewModel.commitOwnLibrary. " +
+                "Catches: emoji: nil in the DiaryEntry initializer inside commitOwnLibrary"
+        )
+    }
+
+    func test_commit_remote_aiProduct_nilEmoji_materializedFoodEmojiIsNil() async throws {
+        let foodRepo = MockFoodRepository()
+        foodRepo.findByBarcodeHandler = { _, _ in nil }
+
+        let selected = SelectedFood.makeMockRemote(
+            slug: "tk-plain",
+            barcode: nil,
+            name: "Plain Food",
+            emoji: nil
+        )
+        let vm = makeVM(selected: selected, foodRepo: foodRepo)
+        vm.grams = 100
+
+        _ = await vm.commit(uid: "uid-test")
+
+        let materializedFood = try XCTUnwrap(foodRepo.materializeAndLogLastFood)
+        XCTAssertNil(
+            materializedFood.emoji,
+            "CLAUDE.md §6: when selected.emoji is nil (non-AI product), materialized Food.emoji must also be nil. " +
+                "Catches: a hardcoded default emoji being written for all foods regardless of source"
+        )
+    }
 }

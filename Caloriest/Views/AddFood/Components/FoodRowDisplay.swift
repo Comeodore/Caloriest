@@ -7,6 +7,7 @@ struct FoodRowDisplay: View {
     let kcalPer100g: Double?
     let servingText: String
     let foodId: String?
+    let emoji: String?
     let onTap: () -> Void
 
     init(
@@ -15,6 +16,7 @@ struct FoodRowDisplay: View {
         kcalPer100g: Double? = nil,
         servingText: String = "100 g",
         foodId: String? = nil,
+        emoji: String? = nil,
         onTap: @escaping () -> Void
     ) {
         self.name = name
@@ -22,6 +24,7 @@ struct FoodRowDisplay: View {
         self.kcalPer100g = kcalPer100g
         self.servingText = servingText
         self.foodId = foodId
+        self.emoji = emoji
         self.onTap = onTap
     }
 
@@ -34,7 +37,7 @@ struct FoodRowDisplay: View {
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 10) {
-            FoodThumb(foodId: foodId, name: name, size: 36, radius: 9)
+            FoodEmojiChip(emoji: emoji, foodId: foodId, name: name, size: 36, radius: 9)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
                     .font(AppFont.rowTitle)

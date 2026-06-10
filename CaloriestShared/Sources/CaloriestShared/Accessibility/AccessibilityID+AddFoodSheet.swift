@@ -15,6 +15,10 @@ extension AccessibilityID {
             public static let chipScan = "addFoodSheet.search.chip.scan"
             public static let chipQuick = "addFoodSheet.search.chip.quick"
             public static let libraryRowPrefix = "addFoodSheet.search.libraryRow"
+            public static let aiSection = "addFoodSheet.search.ai.section"
+            public static let aiLoading = "addFoodSheet.search.ai.loading"
+            public static let aiResultCard = "addFoodSheet.search.ai.resultCard"
+            public static let aiMessage = "addFoodSheet.search.ai.message"
         }
 
         public enum Scan {

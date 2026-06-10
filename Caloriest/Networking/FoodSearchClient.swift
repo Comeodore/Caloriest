@@ -30,6 +30,9 @@ nonisolated struct FoodProduct: Codable, Hashable {
     let brand: String?
     let isLiquid: Bool?
     let unit: String?
+    let defaultServingG: Double?
+    let servingName: String?
+    let emoji: String?
     let per100g: ProxyMacros
 }
 
@@ -43,6 +46,7 @@ private nonisolated struct SearchEnvelope: Codable {
 nonisolated enum FoodSearchError: Error, Equatable, LocalizedError {
     case offline
     case proxyUnavailable
+    case rateLimited
     case malformed
     case unknown(NSError)
 
@@ -52,6 +56,8 @@ nonisolated enum FoodSearchError: Error, Equatable, LocalizedError {
             "You're offline. Library, Recent, and Favorites still work."
         case .proxyUnavailable:
             "Couldn't reach the food service. Try again."
+        case .rateLimited:
+            "AI suggestions are paused for now. Try again later."
         case .malformed:
             "Got an unexpected response. Try again."
         case .unknown:
@@ -64,6 +70,7 @@ protocol FoodSearchClientProtocol: Sendable {
     func search(query: String, page: Int) async throws -> [FoodSearchHit]
     func product(slug: String, name: String?, brand: String?) async throws -> FoodProduct?
     func barcode(_ ean: String) async throws -> FoodProduct?
+    func aiLookup(query: String) async throws -> FoodProduct?
 }
 
 extension FoodSearchClientProtocol {
@@ -79,16 +86,23 @@ struct FoodSearchClient: FoodSearchClientProtocol {
 
     private let base: String
     private let session: Session
+    private let aiSession: Session
 
     nonisolated init(baseURL: String = FoodSearchClient.defaultBaseURL, session: Session? = nil) {
         base = baseURL
         if let session {
             self.session = session
+            aiSession = session
         } else {
             let config = URLSessionConfiguration.default
             config.timeoutIntervalForRequest = 15
             config.waitsForConnectivity = true
             self.session = Session(configuration: config, eventMonitors: [FoodEventMonitor()])
+
+            let aiConfig = URLSessionConfiguration.default
+            aiConfig.timeoutIntervalForRequest = 30
+            aiConfig.waitsForConnectivity = true
+            aiSession = Session(configuration: aiConfig, eventMonitors: [FoodEventMonitor()])
         }
     }
 
@@ -120,6 +134,22 @@ struct FoodSearchClient: FoodSearchClientProtocol {
         try await fetchProduct("\(base)/v1/barcode/\(ean)", [:])
     }
 
+    func aiLookup(query: String) async throws -> FoodProduct? {
+        let request = aiSession.request("\(base)/v1/ai", parameters: ["q": query])
+            .validate(statusCode: [200, 404])
+            .serializingDecodable(FoodProduct.self)
+        let response = await request.response
+        if response.response?.statusCode == 404 { return nil }
+        do {
+            let product = try response.result.get()
+            return product.found ? product : nil
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw Self.mapError(error)
+        }
+    }
+
     private func fetchProduct(_ url: String, _ params: [String: String]) async throws -> FoodProduct? {
         let request = session.request(url, parameters: params)
             .validate(statusCode: [200, 404])
@@ -139,8 +169,9 @@ struct FoodSearchClient: FoodSearchClientProtocol {
         if let af = error as? AFError {
             switch af {
             case let .responseValidationFailed(reason):
-                if case let .unacceptableStatusCode(code) = reason, code >= 500 {
-                    return .proxyUnavailable
+                if case let .unacceptableStatusCode(code) = reason {
+                    if code == 429 { return .rateLimited }
+                    if code >= 500 { return .proxyUnavailable }
                 }
                 return .unknown(af as NSError)
             case .responseSerializationFailed:

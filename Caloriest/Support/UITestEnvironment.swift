@@ -82,6 +82,15 @@ enum UITestEnvironment {
         argument(.mockFoodSearchResults)
     }
 
+    static var mockAIState: String? {
+        environment(.mockAIState)
+    }
+
+    static var mockAIDelayMs: Int? {
+        guard let raw = environment(.mockAIDelayMs), let ms = Int(raw), ms > 0 else { return nil }
+        return ms
+    }
+
     static var foodSearchHitFixture: [FoodSearchHit] {
         [
             FoodSearchHit(
@@ -139,6 +148,9 @@ enum UITestEnvironment {
             brand: brand ?? hit?.brand,
             isLiquid: hit?.isLiquid,
             unit: hit?.unit,
+            defaultServingG: nil,
+            servingName: nil,
+            emoji: nil,
             per100g: ProxyMacros(
                 kcal: hit?.kcal100 ?? 100,
                 protein: 1,
@@ -159,7 +171,28 @@ enum UITestEnvironment {
             brand: "MockBrand",
             isLiquid: false,
             unit: "г",
+            defaultServingG: nil,
+            servingName: nil,
+            emoji: nil,
             per100g: ProxyMacros(kcal: 250, protein: 8, fat: 12, carbs: 28)
+        )
+    }
+
+    static func aiProductFixture(query: String) -> FoodProduct {
+        FoodProduct(
+            found: true,
+            cached: false,
+            source: "gemini",
+            barcode: nil,
+            slug: "gemini-mock-\(query.prefix(12))",
+            name: "Mock AI \(query)",
+            brand: "Gemini",
+            isLiquid: false,
+            unit: "g",
+            defaultServingG: 278,
+            servingName: "1 serving",
+            emoji: "🍔",
+            per100g: ProxyMacros(kcal: 225, protein: 9.7, fat: 14.4, carbs: 13.7)
         )
     }
 

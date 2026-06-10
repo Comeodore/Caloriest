@@ -14,6 +14,7 @@ struct DiaryEntry: Codable, Identifiable, Equatable {
     var name: String?
     var brand: String?
     var isLiquid: Bool?
+    var emoji: String?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
 }

@@ -311,4 +311,185 @@ final class SearchViewModelTests: BaseTestCase {
         XCTAssertNil(selected,
                      "CLAUDE.md §7.2.1: selectRemote returns nil when client.product returns nil (HTTP 404 path)")
     }
+
+    func test_runSearch_setsAIStateLoading_beforeAIClientReturns() {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in
+            try await Task.sleep(for: .milliseconds(500))
+            return nil
+        }
+        let vm = SearchViewModel()
+        vm.typed = "burger"
+        vm.runSearch(client: mock)
+        XCTAssertEqual(vm.aiState, .loading,
+                       "SearchViewModel.runSearch: aiState must be .loading synchronously on search tap " +
+                           "(catches missing aiState = .loading at runSearch start)")
+    }
+
+    func test_runSearch_aiLookup_nilResult_setsAIStateNotFound() async {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in nil }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "xyzzy-nosuchthing"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .notFound,
+                       "SearchViewModel.executeAILookup: nil product → .notFound " +
+                           "(spec: 'guard let product else { aiState = .notFound }'; " +
+                           "catches wrong case assignment e.g. .failed or .idle)")
+    }
+
+    func test_runSearch_aiLookup_validProduct_setsAIStateLoaded_withCorrectMapping() async {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(
+                found: true,
+                cached: false,
+                source: "gemini",
+                barcode: nil,
+                slug: "gemini-burger",
+                name: "Burger",
+                brand: "Gemini",
+                isLiquid: false,
+                unit: "g",
+                defaultServingG: 278,
+                servingName: "1 serving",
+                emoji: "🍔",
+                kcal: 225,
+                protein: 9.7,
+                fat: 14.4,
+                carbs: 13.7
+            )
+        }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "burger"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        guard case let .loaded(food) = vm.aiState else {
+            return XCTFail("aiState must be .loaded after a valid AI product; got \(vm.aiState)")
+        }
+        XCTAssertEqual(food.name, "Burger",
+                       "makeAISelectedFood: name from product.name (catches product.name ?? query falling through to query)")
+        XCTAssertEqual(food.brand, "Gemini",
+                       "makeAISelectedFood: brand from product.brand (catches dropped brand)")
+        XCTAssertEqual(food.emoji, "🍔",
+                       "makeAISelectedFood: emoji from product.emoji — denormalization spec §6 (catches dropped emoji field)")
+        XCTAssertEqual(food.servingName, "1 serving",
+                       "makeAISelectedFood: servingName from product.servingName (catches dropped servingName)")
+        XCTAssertEqual(food.defaultServingG, 278,
+                       "makeAISelectedFood: defaultServingG from product.defaultServingG (catches dropped serving size)")
+        XCTAssertEqual(food.per100g.kcal, 225, accuracy: 0.001,
+                       "makeAISelectedFood: per100g.kcal from product.per100g.kcal (catches kcal/protein field swap)")
+        XCTAssertEqual(food.per100g.p, 9.7, accuracy: 0.001,
+                       "makeAISelectedFood: per100g.p from product.per100g.protein (catches protein/fat swap)")
+        XCTAssertEqual(food.per100g.f, 14.4, accuracy: 0.001,
+                       "makeAISelectedFood: per100g.f from product.per100g.fat")
+        XCTAssertEqual(food.per100g.c, 13.7, accuracy: 0.001,
+                       "makeAISelectedFood: per100g.c from product.per100g.carbs")
+        XCTAssertFalse(food.isLiquid, "makeAISelectedFood: isLiquid=false from product.isLiquid (catches defaulting to true)")
+        if case let .remote(slug, barcode) = food.provenance {
+            XCTAssertEqual(slug, "gemini-burger",
+                           "makeAISelectedFood: provenance .remote(slug:) from product.slug (catches empty slug)")
+            XCTAssertNil(barcode,
+                         "makeAISelectedFood: barcode nil (no barcode on AI results)")
+        } else {
+            XCTFail("makeAISelectedFood must produce .remote provenance; got \(String(describing: food.provenance))")
+        }
+    }
+
+    func test_runSearch_aiLookup_rateLimitedError_setsAIStateRateLimited() async {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in throw FoodSearchError.rateLimited }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "pizza"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .rateLimited,
+                       "SearchViewModel.executeAILookup: FoodSearchError.rateLimited → .rateLimited " +
+                           "(spec: 'catch FoodSearchError.rateLimited { aiState = .rateLimited }'; " +
+                           "catches generic catch-all swallowing .rateLimited before the specific clause)")
+    }
+
+    func test_runSearch_aiLookup_proxyUnavailableError_setsAIStateFailed() async {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in throw FoodSearchError.proxyUnavailable }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "sandwich"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .failed,
+                       "SearchViewModel.executeAILookup: non-rate-limited error → .failed " +
+                           "(spec: 'catch { aiState = .failed }'; catches .rateLimited being returned for general errors)")
+    }
+
+    func test_runSearch_aiLookup_cancellation_doesNotSetAIStateFailed() async throws {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in throw CancellationError() }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "salad"
+        vm.runSearch(client: mock)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertNotEqual(vm.aiState, .failed,
+                          "SearchViewModel.executeAILookup: CancellationError is caught silently — aiState must not become .failed " +
+                              "(catches the cancellation being forwarded into the generic error handler)")
+    }
+
+    func test_makeAISelectedFood_nilProductName_fallsBackToQuery() {
+        XCTContext.runActivity(named: "makeAISelectedFood: product.name nil → name falls back to query") { _ in
+            let product = MockFoodSearchClient.makeProduct(
+                found: true,
+                source: "gemini",
+                slug: "gemini-generic",
+                name: "ValidName",
+                brand: nil,
+                emoji: nil,
+                kcal: 100,
+                protein: 2,
+                fat: 2,
+                carbs: 20
+            )
+            let productWithNilName = FoodProduct(
+                found: product.found,
+                cached: product.cached,
+                source: product.source,
+                barcode: product.barcode,
+                slug: product.slug,
+                name: nil,
+                brand: product.brand,
+                isLiquid: product.isLiquid,
+                unit: product.unit,
+                defaultServingG: product.defaultServingG,
+                servingName: product.servingName,
+                emoji: product.emoji,
+                per100g: product.per100g
+            )
+            let selected = SearchViewModel.makeAISelectedFood(query: "fallback-query", product: productWithNilName)
+            XCTAssertEqual(selected.name, "fallback-query",
+                           "makeAISelectedFood: 'product.name ?? query' — nil name must fall back to query " +
+                               "(catches ?? being wrong way around or query being dropped)")
+        }
+    }
+
+    func test_clear_resetsAIStateToIdle() async {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in nil }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "test"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState == .notFound }
+        XCTAssertEqual(vm.aiState, .notFound, "Pre-condition: aiState is .notFound before clear")
+
+        vm.clear()
+
+        XCTAssertEqual(vm.aiState, .idle,
+                       "SearchViewModel.clear: aiState must reset to .idle on clear " +
+                           "(catches clear() not resetting aiState, leaving stale AI result visible on next search)")
+    }
 }
