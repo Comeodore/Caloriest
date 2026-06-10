@@ -95,7 +95,7 @@
       <CommandLineArguments>
          <CommandLineArgument
             argument = "-ForceLaunchStatic"
-            isEnabled = "YES">
+            isEnabled = "NO">
          </CommandLineArgument>
       </CommandLineArguments>
    </LaunchAction>
