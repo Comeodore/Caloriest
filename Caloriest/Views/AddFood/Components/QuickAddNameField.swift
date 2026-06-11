@@ -5,10 +5,17 @@ import UIKit
 @MainActor
 struct QuickAddNameField: UIViewRepresentable {
 
-    static let maxLength = 40
+    static let defaultMaxLength = 40
+    static let defaultAutoFocusDelayMs = 140
 
     @Binding var text: String
     let placeholder: String
+    var maxLength: Int = QuickAddNameField.defaultMaxLength
+    var accessibilityIdentifier: String = AccessibilityID.AddFoodSheet.QuickAdd.nameField
+    var accessibilityLabel: String = "Name"
+    var focusOnAppear: Bool = false
+    var autoFocusDelayMs: Int = QuickAddNameField.defaultAutoFocusDelayMs
+    var onReturn: (() -> Void)?
 
     func makeUIView(context: Context) -> UITextField {
         let field = UITextField()
@@ -40,20 +47,35 @@ struct QuickAddNameField: UIViewRepresentable {
             action: #selector(Coordinator.editingChanged(_:)),
             for: .editingChanged
         )
-        field.accessibilityIdentifier = AccessibilityID.AddFoodSheet.QuickAdd.nameField
-        field.accessibilityLabel = "Name"
+        field.accessibilityIdentifier = accessibilityIdentifier
+        field.accessibilityLabel = accessibilityLabel
+        if focusOnAppear {
+            scheduleAutoFocus(on: field, coordinator: context.coordinator)
+        }
         return field
     }
 
     func updateUIView(_ uiView: UITextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.maxLength = maxLength
+        context.coordinator.onReturn = onReturn
         if uiView.text != text {
             uiView.text = text
         }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text)
+        Coordinator(text: $text, maxLength: maxLength, onReturn: onReturn)
+    }
+
+    private func scheduleAutoFocus(on field: UITextField, coordinator: Coordinator) {
+        guard !coordinator.didAutoFocus else { return }
+        coordinator.didAutoFocus = true
+        let delay = autoFocusDelayMs
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(delay))
+            field.becomeFirstResponder()
+        }
     }
 
     private static var textAttributes: [NSAttributedString.Key: Any] {
@@ -76,9 +98,14 @@ struct QuickAddNameField: UIViewRepresentable {
     final class Coordinator: NSObject, UITextFieldDelegate {
 
         var text: Binding<String>
+        var maxLength: Int
+        var onReturn: (() -> Void)?
+        var didAutoFocus = false
 
-        init(text: Binding<String>) {
+        init(text: Binding<String>, maxLength: Int, onReturn: (() -> Void)?) {
             self.text = text
+            self.maxLength = maxLength
+            self.onReturn = onReturn
         }
 
         @objc
@@ -94,11 +121,12 @@ struct QuickAddNameField: UIViewRepresentable {
             let current = textField.text ?? ""
             guard let stringRange = Range(range, in: current) else { return true }
             let updated = current.replacingCharacters(in: stringRange, with: string)
-            return updated.count <= QuickAddNameField.maxLength
+            return updated.count <= maxLength
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
             textField.resignFirstResponder()
+            onReturn?()
             return false
         }
     }

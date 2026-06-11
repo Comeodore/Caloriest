@@ -49,6 +49,15 @@ enum AppMotion {
         static let onbSexSegThumb: Double = 0.28
         static let chevronRotate: Double = 0.28
         static let backButtonPress: Double = 0.14
+        static let recipeProgressFill: Double = 0.48
+        static let recipeProgressFillDelay: Double = 0.12
+        static let recipeRowKcalTween: Double = 0.38
+        static let recipePreviewTween: Double = 0.52
+        static let recipeRowInsert: Double = 0.32
+        static let recipeFocusRing: Double = 0.16
+        static let recipeHighlightFade: Double = 0.6
+        static let recipeOverlineSwap: Double = 0.36
+        static let recipeCtaColor: Double = 0.18
         static let authRoute: Double = 0.5
         static let launchSpin: Double = 1.5
         static let launchBreatheHalf: Double = 1.4
@@ -85,6 +94,10 @@ enum AppMotion {
 
     static func overshoot(duration: Double) -> Animation {
         .timingCurve(0.34, 1.56, 0.64, 1, duration: duration)
+    }
+
+    static func easeOutCubic(duration: Double) -> Animation {
+        .timingCurve(0.215, 0.61, 0.355, 1, duration: duration)
     }
 
     static func smooth(duration: Double) -> Animation {

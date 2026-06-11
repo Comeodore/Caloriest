@@ -128,6 +128,86 @@ extension Food {
     }
 }
 
+extension Ingredient {
+
+    static func makeMock(
+        id: String? = "mock-ingredient-1",
+        name: String = "Mock Ingredient",
+        brand: String? = nil,
+        barcode: String? = nil,
+        per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
+        isLiquid: Bool? = nil,
+        emoji: String? = nil,
+        source: FoodSource = .tkProxy
+    ) -> Ingredient {
+        Ingredient(
+            id: id,
+            name: name,
+            brand: brand,
+            barcode: barcode,
+            per100g: per100g,
+            isLiquid: isLiquid,
+            emoji: emoji,
+            source: source,
+            lastUsedAt: nil,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+}
+
+extension DishIngredient {
+
+    static func makeMock(
+        ingredientId: String? = "ingredients/mock-ingredient-1",
+        name: String = "Mock Ingredient",
+        brand: String? = nil,
+        grams: Double = 100,
+        per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
+        isLiquid: Bool? = nil,
+        emoji: String? = nil
+    ) -> DishIngredient {
+        DishIngredient(
+            ingredientId: ingredientId,
+            name: name,
+            brand: brand,
+            grams: grams,
+            per100g: per100g,
+            isLiquid: isLiquid,
+            emoji: emoji
+        )
+    }
+}
+
+extension Dish {
+
+    static func makeMock(
+        id: String? = "mock-dish-1",
+        name: String = "Mock Dish",
+        emoji: String? = nil,
+        ingredients: [DishIngredient] = [DishIngredient.makeMock()],
+        rawWeightG: Double = 100,
+        cookedWeightG: Double? = nil,
+        totals: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
+        per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
+        isLiquid: Bool? = nil
+    ) -> Dish {
+        Dish(
+            id: id,
+            name: name,
+            emoji: emoji,
+            ingredients: ingredients,
+            rawWeightG: rawWeightG,
+            cookedWeightG: cookedWeightG,
+            totals: totals,
+            per100g: per100g,
+            isLiquid: isLiquid,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+}
+
 extension WeightEntry {
 
     static func makeMock(

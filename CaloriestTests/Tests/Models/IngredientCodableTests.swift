@@ -1,0 +1,70 @@
+@preconcurrency import FirebaseFirestore
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class IngredientCodableTests: FirestoreTestCase {
+
+    func test_ingredient_roundTrip_preservesAllFields_perRecipesSpec3() throws {
+        let original = Ingredient.makeMock(
+            name: "Chicken Thigh Raw",
+            brand: "MockFarm",
+            barcode: "4820000000017",
+            per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
+            isLiquid: false,
+            emoji: "🍗",
+            source: .tkProxy
+        )
+        let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/ingredients/ing-1")
+        XCTAssertEqual(decoded.name, "Chicken Thigh Raw",
+                       "recipes.md §3: name must survive round-trip")
+        XCTAssertEqual(decoded.brand, "MockFarm",
+                       "recipes.md §3: brand must survive round-trip")
+        XCTAssertEqual(decoded.barcode, "4820000000017",
+                       "recipes.md §3: 'barcode: string? — scan dedupe key' must survive round-trip")
+        XCTAssertEqual(decoded.per100g.kcal, 209, accuracy: 0.001,
+                       "recipes.md §3: per100g.kcal must survive round-trip")
+        XCTAssertEqual(decoded.per100g.p, 17.2, accuracy: 0.001,
+                       "recipes.md §3: per100g.p must survive round-trip")
+        XCTAssertEqual(decoded.isLiquid, false,
+                       "recipes.md §3: isLiquid must survive round-trip")
+        XCTAssertEqual(decoded.emoji, "🍗",
+                       "recipes.md §3: emoji (Gemini-supplied when applicable) must survive round-trip")
+        XCTAssertEqual(decoded.source, .tkProxy,
+                       "recipes.md §3: 'source: tkProxy — search/scan are the only acquisition paths in v1'")
+    }
+
+    func test_ingredient_decode_specShapedDoc_absentOptionalsDecodeNil_perSpec3() throws {
+        let dict: [String: Any] = [
+            "name": "Yellow Onion",
+            "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
+            "source": "tkProxy",
+            "lastUsedAt": NSNull(),
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/ing-2")
+        XCTAssertEqual(decoded.name, "Yellow Onion",
+                       "recipes.md §3: the minimal spec-shaped history doc must decode")
+        XCTAssertNil(decoded.brand,
+                     "recipes.md §3: brand optional — absent decodes nil")
+        XCTAssertNil(decoded.barcode,
+                     "recipes.md §3: barcode optional (search hits carry none) — absent decodes nil")
+        XCTAssertNil(decoded.isLiquid,
+                     "recipes.md §3: isLiquid optional — absent decodes nil (≡ solid, g)")
+        XCTAssertNil(decoded.emoji,
+                     "recipes.md §3: emoji optional — absent decodes nil")
+        XCTAssertEqual(decoded.source, .tkProxy,
+                       "recipes.md §3: raw value 'tkProxy' decodes to .tkProxy")
+    }
+
+    func test_ingredient_identity_usesBarcodeWhenPresent_perSpec3Dedupe() {
+        let ingredient = Ingredient.makeMock(name: "Milk", barcode: "4820000000099")
+        XCTAssertEqual(ingredient.identity.barcode, "4820000000099",
+                       "recipes.md §3: the history doc's identity carries its barcode so scan dedupe matches by EAN first")
+        XCTAssertTrue(ingredient.identity.matches(
+            IngredientIdentity(barcode: "4820000000099", name: "Totally Different", brand: nil)
+        ),
+        "recipes.md §3: barcode match wins regardless of the name on the other side")
+    }
+}

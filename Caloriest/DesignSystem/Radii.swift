@@ -18,4 +18,11 @@ enum Radius {
     static let leadingIconBadge: CGFloat = 7
     static let macroChip: CGFloat = 12
     static let quickAddMacroInput: CGFloat = 8
+    static let recipeListCard: CGFloat = 16
+    static let recipeCta: CGFloat = 14
+    static let recipeEmojiChip: CGFloat = 10
+    static let recipeIconBadge: CGFloat = 9
+    static let recipeDashedAdd: CGFloat = 11
+    static let recipeGramsChip: CGFloat = 7
+    static let recipePreviewCard: CGFloat = 18
 }

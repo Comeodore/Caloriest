@@ -60,6 +60,14 @@ enum UITestEnvironment {
         argument(.seedDiaryFixtureLarge)
     }
 
+    static var shouldSeedRecipesFixture: Bool {
+        argument(.seedRecipesFixture)
+    }
+
+    static var shouldSeedIngredientHistoryFixture: Bool {
+        argument(.seedIngredientHistoryFixture)
+    }
+
     static var undoWindowMs: Duration {
         guard let raw = environment(.undoWindowMs), let ms = Int(raw), ms > 0 else {
             return .seconds(4)
@@ -136,8 +144,207 @@ enum UITestEnvironment {
         ]
     }
 
+    static var ingredientSearchHitFixture: [FoodSearchHit] {
+        [
+            FoodSearchHit(
+                id: "fixture-ing-hit-0",
+                slug: "fixture-espresso",
+                name: "Espresso",
+                brand: nil,
+                kcal100: 5,
+                unit: "g",
+                isLiquid: false,
+                hasImage: false
+            ),
+            FoodSearchHit(
+                id: "fixture-ing-hit-1",
+                slug: "fixture-cream-20",
+                name: "Cream 20%",
+                brand: "MockDairy",
+                kcal100: 207,
+                unit: "g",
+                isLiquid: false,
+                hasImage: false
+            ),
+            FoodSearchHit(
+                id: "fixture-ing-hit-2",
+                slug: "fixture-vanilla-sugar",
+                name: "Vanilla Sugar",
+                brand: nil,
+                kcal100: 400,
+                unit: "g",
+                isLiquid: false,
+                hasImage: false
+            )
+        ]
+    }
+
+    static func ingredientSearchHits(matching query: String) -> [FoodSearchHit] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        return ingredientSearchHitFixture.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    static func ingredientHistoryFixture() -> [Ingredient] {
+        [
+            Ingredient(
+                id: "fixture-ing-chicken",
+                name: "Chicken Thigh Raw",
+                brand: nil,
+                barcode: "4820000000017",
+                per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
+                isLiquid: false,
+                emoji: "🍗",
+                source: .tkProxy,
+                lastUsedAt: nil,
+                createdAt: nil,
+                updatedAt: nil
+            ),
+            Ingredient(
+                id: "fixture-ing-onion",
+                name: "Yellow Onion",
+                brand: nil,
+                barcode: nil,
+                per100g: CachedMacros(kcal: 40, p: 1.1, f: 0.1, c: 9.3),
+                isLiquid: false,
+                emoji: "🧅",
+                source: .tkProxy,
+                lastUsedAt: nil,
+                createdAt: nil,
+                updatedAt: nil
+            ),
+            Ingredient(
+                id: "fixture-ing-sweet-potato",
+                name: "Sweet Potato Raw",
+                brand: nil,
+                barcode: nil,
+                per100g: CachedMacros(kcal: 86, p: 1.6, f: 0.1, c: 20.1),
+                isLiquid: false,
+                emoji: "🍠",
+                source: .tkProxy,
+                lastUsedAt: nil,
+                createdAt: nil,
+                updatedAt: nil
+            ),
+            Ingredient(
+                id: "fixture-ing-olive-oil",
+                name: "Olive Oil",
+                brand: nil,
+                barcode: nil,
+                per100g: CachedMacros(kcal: 884, p: 0, f: 100, c: 0),
+                isLiquid: false,
+                emoji: "🫒",
+                source: .tkProxy,
+                lastUsedAt: nil,
+                createdAt: nil,
+                updatedAt: nil
+            )
+        ]
+    }
+
+    static func recipesFixture() -> [Dish] {
+        [rafDishFixture(), sheetPanDishFixture()]
+    }
+
+    private static func rafDishFixture() -> Dish {
+        Dish(
+            id: "fixture-dish-raf",
+            name: "Раф",
+            emoji: "☕️",
+            ingredients: [
+                DishIngredient(
+                    ingredientId: nil,
+                    name: "Espresso",
+                    brand: nil,
+                    grams: 40,
+                    per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8),
+                    isLiquid: false,
+                    emoji: "☕️"
+                ),
+                DishIngredient(
+                    ingredientId: nil,
+                    name: "Cream 20%",
+                    brand: "MockDairy",
+                    grams: 100,
+                    per100g: CachedMacros(kcal: 207, p: 2.8, f: 20, c: 3.7),
+                    isLiquid: false,
+                    emoji: nil
+                ),
+                DishIngredient(
+                    ingredientId: nil,
+                    name: "Vanilla Sugar",
+                    brand: nil,
+                    grams: 15,
+                    per100g: CachedMacros(kcal: 400, p: 0, f: 0, c: 99.8),
+                    isLiquid: false,
+                    emoji: nil
+                )
+            ],
+            rawWeightG: 155,
+            cookedWeightG: nil,
+            totals: CachedMacros(kcal: 269, p: 2.84, f: 20, c: 18.99),
+            per100g: CachedMacros(kcal: 173.5483871, p: 1.8322581, f: 12.9032258, c: 12.2516129),
+            isLiquid: true,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+
+    private static func sheetPanDishFixture() -> Dish {
+        Dish(
+            id: "fixture-dish-sheetpan",
+            name: "Sheet-Pan Garlic Chicken",
+            emoji: "🍗",
+            ingredients: [
+                DishIngredient(
+                    ingredientId: "ingredients/fixture-ing-chicken",
+                    name: "Chicken Thigh Raw",
+                    brand: nil,
+                    grams: 800,
+                    per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
+                    isLiquid: false,
+                    emoji: "🍗"
+                ),
+                DishIngredient(
+                    ingredientId: "ingredients/fixture-ing-onion",
+                    name: "Yellow Onion",
+                    brand: nil,
+                    grams: 350,
+                    per100g: CachedMacros(kcal: 40, p: 1.1, f: 0.1, c: 9.3),
+                    isLiquid: false,
+                    emoji: "🧅"
+                ),
+                DishIngredient(
+                    ingredientId: "ingredients/fixture-ing-sweet-potato",
+                    name: "Sweet Potato Raw",
+                    brand: nil,
+                    grams: 220,
+                    per100g: CachedMacros(kcal: 86, p: 1.6, f: 0.1, c: 20.1),
+                    isLiquid: false,
+                    emoji: "🍠"
+                ),
+                DishIngredient(
+                    ingredientId: "ingredients/fixture-ing-olive-oil",
+                    name: "Olive Oil",
+                    brand: nil,
+                    grams: 30,
+                    per100g: CachedMacros(kcal: 884, p: 0, f: 100, c: 0),
+                    isLiquid: false,
+                    emoji: "🫒"
+                )
+            ],
+            rawWeightG: 1400,
+            cookedWeightG: 1100,
+            totals: CachedMacros(kcal: 2266.4, p: 144.97, f: 152.17, c: 76.77),
+            per100g: CachedMacros(kcal: 206.0363636, p: 13.1790909, f: 13.8336364, c: 6.9790909),
+            isLiquid: false,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+
     static func foodProductFixture(slug: String, name: String?, brand: String?) -> FoodProduct {
-        let hit = foodSearchHitFixture.first { $0.slug == slug }
+        let hit = (foodSearchHitFixture + ingredientSearchHitFixture).first { $0.slug == slug }
         return FoodProduct(
             found: true,
             cached: true,

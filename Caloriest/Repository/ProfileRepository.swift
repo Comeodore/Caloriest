@@ -115,7 +115,7 @@ struct ProfileRepository {
             throw error
         }
 
-        let subcollections = ["private", "weights", "diary", "foods", "dishes", "checkins"]
+        let subcollections = ["private", "weights", "diary", "foods", "dishes", "ingredients", "checkins"]
         for name in subcollections {
             try await deleteAllDocs(in: userRef.collection(name), label: name, uid: uid)
         }

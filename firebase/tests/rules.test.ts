@@ -100,6 +100,13 @@ const porridgePayload = {
   ingredients: [],
 };
 
+const espressoPayload = {
+  name: 'Espresso',
+  per100g: { kcal: 5, p: 0.3, f: 0.2, c: 0 },
+  isLiquid: true,
+  source: 'tkProxy',
+};
+
 // ── Suite generators ──────────────────────────────────────────────────────────
 
 function privateSubcollectionSuite(
@@ -335,6 +342,8 @@ privateSubcollectionSuite('diary', 'entry1', {
 privateSubcollectionSuite('weights', DAY, { kg: 72.5 });
 
 privateSubcollectionSuite('checkins', DAY, { hunger: 6, mood: 7 });
+
+privateSubcollectionSuite('ingredients', 'ingredient1', espressoPayload);
 
 // ── Conditionally-public subcollections via generator ─────────────────────────
 

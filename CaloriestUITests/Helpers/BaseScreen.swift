@@ -115,6 +115,29 @@ class BaseScreen {
         app.alerts.firstMatch
     }
 
+    var keyboardIsPresented: Bool {
+        wait.forExists(app.keyboards.firstMatch)
+    }
+
+    var keyboardIsAbsent: Bool {
+        wait.forHidden(app.keyboards.firstMatch, timeout: Wait.shortTimeout)
+    }
+
+    var keyboardIsNumberPadOnly: Bool {
+        guard keyboardIsPresented else { return false }
+        guard wait.forExists(app.keyboards.keys["1"], timeout: Wait.shortTimeout) else { return false }
+        return !app.keyboards.keys["q"].exists && !app.keyboards.keys["Q"].exists
+    }
+
+    var keyboardHasLetterKeys: Bool {
+        guard keyboardIsPresented else { return false }
+        let lowercase = app.keyboards.keys["q"]
+        let uppercase = app.keyboards.keys["Q"]
+        return wait.until(timeout: Wait.shortTimeout) {
+            lowercase.exists || uppercase.exists
+        }
+    }
+
     var navigationBar: XCUIElement {
         app.navigationBars.firstMatch
     }

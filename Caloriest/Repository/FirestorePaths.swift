@@ -6,6 +6,8 @@ nonisolated enum FirestorePaths {
     static let usersCollection = "users"
     static let diaryCollection = "diary"
     static let foodsCollection = "foods"
+    static let dishesCollection = "dishes"
+    static let ingredientsCollection = "ingredients"
     static let weightsCollection = "weights"
     static let privateCollection = "private"
     static let privateProfileDoc = "profile"
@@ -25,6 +27,14 @@ nonisolated enum FirestorePaths {
 
     static func foods(_ db: Firestore, _ uid: String) -> CollectionReference {
         userDoc(db, uid).collection(foodsCollection)
+    }
+
+    static func dishes(_ db: Firestore, _ uid: String) -> CollectionReference {
+        userDoc(db, uid).collection(dishesCollection)
+    }
+
+    static func ingredients(_ db: Firestore, _ uid: String) -> CollectionReference {
+        userDoc(db, uid).collection(ingredientsCollection)
     }
 
     static func weights(_ db: Firestore, _ uid: String) -> CollectionReference {

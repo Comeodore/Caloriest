@@ -59,9 +59,11 @@ class FirestoreTestCase: BaseTestCase {
         return try Firestore.Decoder().decode(T.self, from: dict, in: ref)
     }
 
-    func firestoreDecodeDict<T: Codable>(_ dict: [String: Any], as type: T.Type,
-                                         documentPath: String = "test/doc") throws -> T
-    {
+    func firestoreDecodeDict<T: Codable>(
+        _ dict: [String: Any],
+        as type: T.Type,
+        documentPath: String = "test/doc"
+    ) throws -> T {
         let ref = testFirestore.document(documentPath)
         return try Firestore.Decoder().decode(T.self, from: dict, in: ref)
     }

@@ -14,6 +14,14 @@ enum RepositoryFactory {
         isUITestBypassActive ? UITestDiaryRepository() : DiaryRepository()
     }
 
+    static func dishRepository() -> DishRepositoryProtocol {
+        isUITestBypassActive ? UITestDishRepository() : DishRepository()
+    }
+
+    static func ingredientRepository() -> IngredientRepositoryProtocol {
+        isUITestBypassActive ? UITestIngredientRepository() : IngredientRepository()
+    }
+
     static func foodSearchClient() -> FoodSearchClientProtocol {
         if isUITestBypassActive, UITestEnvironment.shouldMockFoodSearchResults {
             return UITestFoodSearchClient()

@@ -63,7 +63,8 @@ service cloud.firestore {
     }
 
     // ── always-private subcollections ─────────────────────────────────────
-    // Diary, weights, check-ins are owner-only regardless of shareLibrary.
+    // Diary, weights, check-ins, ingredients are owner-only regardless of
+    // shareLibrary (the gate covers foods + dishes only — spec §3.1).
     // A stranger can NEVER read another user's diary — this is a hard invariant.
     match /users/{uid}/diary/{entryId} {
       allow read, write: if isOwner(uid);
@@ -74,6 +75,10 @@ service cloud.firestore {
     }
 
     match /users/{uid}/checkins/{date} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/ingredients/{ingredientId} {
       allow read, write: if isOwner(uid);
     }
 

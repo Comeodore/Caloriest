@@ -1,0 +1,266 @@
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class NewIngredientSearchViewModelTests: BaseTestCase {
+
+    private nonisolated func espressoHit() -> FoodSearchHit {
+        MockFoodSearchClient.makeHit(id: "tk-espresso", slug: "espresso", name: "Espresso",
+                                     brand: nil, kcal100: 5)
+    }
+
+    func test_runSearch_emptyTypedQuery_isNoOp_perSpec5_3SearchOnTap() {
+        let client = MockFoodSearchClient()
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "   "
+        vm.runSearch(client: client)
+        XCTAssertEqual(client.searchCallCount, 0,
+                       "recipes.md §5.3: proxy search is search-on-tap with a non-empty trimmed query — whitespace " +
+                           "must not hit the proxy.")
+        XCTAssertFalse(vm.searched,
+                       "An empty submit leaves the idle empty-state in place.")
+    }
+
+    func test_typedMutation_neverTriggersSearch_perSpec5_3NeverOnType() async throws {
+        let client = MockFoodSearchClient()
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(client.searchCallCount, 0,
+                       "recipes.md §5.3: 'search-on-tap, never on-type' — typing alone must not call the proxy.")
+        XCTAssertEqual(client.aiLookupCallCount, 0,
+                       "recipes.md §5.3: the Gemini lookup also fires only on submit.")
+    }
+
+    func test_runSearch_kicksOffTKAndGeminiInParallel_oneCallEach() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [self.espressoHit()] }
+        client.aiLookupHandler = { query in MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI \(query)") }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+
+        vm.runSearch(client: client)
+
+        XCTAssertTrue(vm.searched,
+                      "Submit flips searched synchronously so the idle state swaps to the sections.")
+        XCTAssertEqual(vm.committedQuery, "espresso",
+                       "The trimmed query is captured at submit time.")
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        XCTAssertEqual(client.searchCallCount, 1,
+                       "recipes.md §5.3: one submit → exactly one TK search call.")
+        XCTAssertEqual(client.aiLookupCallCount, 1,
+                       "recipes.md §5.3: the same submit kicks off exactly one Gemini lookup in parallel.")
+        XCTAssertEqual(vm.dbResults.map(\.slug), ["espresso"],
+                       "TK hits land in dbResults for the 'From the database' section.")
+        let expectedSelected = SearchViewModel.makeAISelectedFood(
+            query: "espresso",
+            product: MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI espresso")
+        )
+        XCTAssertEqual(vm.aiState, .loaded(expectedSelected),
+                       "The Gemini payload is cached on the VM for the 'Searched by Gemini' row.")
+    }
+
+    func test_runSearch_tkResultsRender_whileGeminiStillLoading_perSpec7_2_1Independence() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [self.espressoHit()] }
+        client.aiLookupHandler = { _ in
+            try await Task.sleep(for: .milliseconds(600))
+            return MockFoodSearchClient.makeProduct(slug: "gemini-espresso")
+        }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+
+        XCTAssertEqual(vm.dbResults.count, 1,
+                       "CLAUDE.md §7.2.1 (reused machinery per recipes.md §5.3): 'the TK list renders immediately " +
+                           "and never waits on' the Gemini lookup.")
+        XCTAssertEqual(vm.aiState, .loading,
+                       "The Gemini section keeps its shimmer while the grounded lookup is still in flight.")
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+    }
+
+    func test_showsMiss_onlyWhenBothSourcesResolvedEmpty_perSpec5_3HonestMiss() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        client.aiLookupHandler = { _ in nil }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "nonexistent"
+
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+
+        XCTAssertEqual(vm.aiState, .notFound,
+                       "A nil aiLookup payload is the honest Gemini miss.")
+        XCTAssertTrue(vm.showsMiss,
+                      "recipes.md §5.3: 'Search miss stays an honest miss' — both sources empty shows " +
+                          "'Couldn't find that' with NO manual-creation fallback.")
+    }
+
+    func test_showsMiss_rateLimitedGemini_isNotAMiss_perSpec7_2_5() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        client.aiLookupHandler = { _ in throw FoodSearchError.rateLimited }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "nonexistent"
+
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+
+        XCTAssertEqual(vm.aiState, .rateLimited,
+                       "CLAUDE.md §7.2.5: 429 → rateLimited is its own state, distinct from notFound.")
+        XCTAssertFalse(vm.showsMiss,
+                       "A rate-limited Gemini cannot prove the product doesn't exist — the screen must NOT claim " +
+                           "'Couldn't find that'; it shows the paused-AI caption instead.")
+    }
+
+    func test_showsMiss_dbErrorSuppressesMiss_errorIsNotAnEmptyResult() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in throw FoodSearchError.proxyUnavailable }
+        client.aiLookupHandler = { _ in nil }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+
+        XCTAssertEqual(vm.dbError, .unreachable,
+                       "CLAUDE.md §7.2.5: a proxy 5xx surfaces as the unreachable error caption.")
+        XCTAssertFalse(vm.showsMiss,
+                       "A failed TK search is not evidence of a miss — the honest-miss state requires both sources " +
+                           "to have RESOLVED empty.")
+    }
+
+    func test_selectDB_mapsProductToIngredient_tkProxySourceAndMacros_perSpec3() async {
+        let client = MockFoodSearchClient()
+        client.productHandler = { slug, name, brand in
+            MockFoodSearchClient.makeProduct(
+                barcode: "4820000000123",
+                slug: slug,
+                name: name ?? "Espresso",
+                brand: brand,
+                isLiquid: true,
+                emoji: "☕️",
+                kcal: 5,
+                protein: 0.1,
+                fat: 0,
+                carbs: 0.8
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+
+        let ingredient = await vm.selectDB(hit: espressoHit(), client: client)
+
+        XCTAssertEqual(client.productCallCount, 1,
+                       "recipes.md §5.3: tapping a DB row resolves the full product via /v1/product once.")
+        XCTAssertEqual(client.productLastSlug, "espresso",
+                       "The row's slug drives the product resolve (proxy cache enrichment).")
+        XCTAssertEqual(ingredient?.name, "Espresso",
+                       "recipes.md §3: the resolved Ingredient carries the product name.")
+        XCTAssertEqual(ingredient?.barcode, "4820000000123",
+                       "recipes.md §3: the proxy barcode lands as the scan-dedupe key.")
+        XCTAssertEqual(ingredient?.per100g.kcal ?? -1, 5, accuracy: 0.001,
+                       "recipes.md §3: per100g.kcal maps from the proxy envelope.")
+        XCTAssertEqual(ingredient?.per100g.c ?? -1, 0.8, accuracy: 0.001,
+                       "recipes.md §3: per100g.c maps from the proxy carbs field.")
+        XCTAssertEqual(ingredient?.isLiquid, true,
+                       "recipes.md §3: the proxy isLiquid drives ml display for the ingredient row.")
+        XCTAssertEqual(ingredient?.source, .tkProxy,
+                       "recipes.md §3: 'source: tkProxy — search/scan are the only acquisition paths in v1'.")
+        XCTAssertNil(ingredient?.id,
+                     "A freshly resolved ingredient has no history doc yet — the id is assigned by the Save upsert.")
+    }
+
+    func test_selectDB_foundFalseProduct_returnsNil_honestMiss() async {
+        let client = MockFoodSearchClient()
+        client.productHandler = { slug, _, _ in MockFoodSearchClient.makeNotFoundProduct(slug: slug) }
+        let vm = NewIngredientSearchViewModel()
+
+        let ingredient = await vm.selectDB(hit: espressoHit(), client: client)
+
+        XCTAssertNil(ingredient,
+                     "CLAUDE.md §7.2.5: 'found:false is honest' — a macro-less product must never become a " +
+                         "0-kcal ingredient row.")
+    }
+
+    func test_selectGemini_usesCachedPayload_noSecondClientCall_perSpec7_2_1() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        client.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(
+                source: "gemini",
+                slug: "gemini-burger",
+                name: "Big Tasty Single",
+                emoji: "🍔",
+                kcal: 225,
+                protein: 9.7,
+                fat: 14.4,
+                carbs: 13.7
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "big tasty"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        let ingredient = vm.selectGemini()
+
+        XCTAssertEqual(ingredient?.name, "Big Tasty Single",
+                       "CLAUDE.md §7.2.1 (reused per recipes.md §5.3): the Gemini card 'builds directly from the " +
+                           "/v1/ai payload'.")
+        XCTAssertEqual(ingredient?.emoji, "🍔",
+                       "recipes.md §3: the Gemini-supplied emoji lands on the ingredient.")
+        XCTAssertEqual(ingredient?.per100g.kcal ?? -1, 225, accuracy: 0.001,
+                       "The cached /v1/ai macros map into per100g.")
+        XCTAssertEqual(client.aiLookupCallCount, 1,
+                       "CLAUDE.md §7.2.1: 'no second /v1/product call' — selecting the Gemini row reuses the " +
+                           "payload cached at search time.")
+        XCTAssertEqual(client.productCallCount, 0,
+                       "Namespace + call-shape isolation: the Gemini select path never touches /v1/product.")
+    }
+
+    func test_selectGemini_withoutLoadedState_returnsNil() {
+        let vm = NewIngredientSearchViewModel()
+        XCTAssertNil(vm.selectGemini(),
+                     "Selecting the Gemini row is only possible once a payload is loaded — every other state returns nil.")
+    }
+
+    func test_searchAndSelectFlow_neverCallsBarcodeAPI_namespaceCallShape_perSpec6Isolation() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [self.espressoHit()] }
+        client.aiLookupHandler = { _ in nil }
+        client.productHandler = { slug, name, brand in
+            MockFoodSearchClient.makeProduct(slug: slug, name: name ?? "Espresso", brand: brand, kcal: 5)
+        }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        _ = await vm.selectDB(hit: espressoHit(), client: client)
+
+        XCTAssertEqual(client.barcodeCallCount, 0,
+                       "recipes.md §6 namespace isolation: the ingredient SEARCH flow exercises only " +
+                           "search/product/aiLookup — /v1/barcode belongs to the scan path, and no foods repository " +
+                           "exists anywhere in this VM's dependency surface (it takes only FoodSearchClientProtocol).")
+    }
+
+    func test_clear_cancelsAndResetsEverything() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [self.espressoHit()] }
+        client.aiLookupHandler = { _ in MockFoodSearchClient.makeProduct(slug: "gemini-espresso") }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+
+        vm.clear()
+
+        XCTAssertEqual(vm.typed, "", "The × affordance clears the typed text.")
+        XCTAssertFalse(vm.searched, "Clear returns the page to the idle empty state.")
+        XCTAssertTrue(vm.dbResults.isEmpty, "Clear drops the TK results.")
+        XCTAssertEqual(vm.aiState, .idle, "Clear resets the Gemini section.")
+        XCTAssertNil(vm.dbError, "Clear drops any error caption.")
+        XCTAssertFalse(vm.showsMiss, "An idle page never claims a miss.")
+    }
+}

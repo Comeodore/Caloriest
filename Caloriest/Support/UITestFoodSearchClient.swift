@@ -7,6 +7,10 @@ struct UITestFoodSearchClient: FoodSearchClientProtocol {
 
     func search(query: String, page: Int = 0) async throws -> [FoodSearchHit] {
         Self.logger.info("[Food] UITestFoodSearchClient.search query.length=\(query.count, privacy: .public)")
+        let ingredientHits = UITestEnvironment.ingredientSearchHits(matching: query)
+        if !ingredientHits.isEmpty {
+            return ingredientHits
+        }
         return UITestEnvironment.foodSearchHitFixture
     }
 

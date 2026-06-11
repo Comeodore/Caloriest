@@ -119,9 +119,11 @@ final class PrivateProfileCodableTests: FirestoreTestCase {
         ]
         let decoded = try firestoreDecodeDict(legacyDict, as: PrivateProfile.self)
         XCTAssertEqual(decoded.goal, .lose,
-                       "CLAUDE.md §6: schema change — pacePerWeekKg is no longer stored; decode of legacy doc with the old key must not throw")
+                       "CLAUDE.md §6: schema change — pacePerWeekKg is no longer stored; decode of legacy doc " +
+                           "with the old key must not throw")
         let deficitPct = try XCTUnwrap(decoded.deficitPct,
-                                       "CLAUDE.md §6: deficitPct sole persisted pace; legacy -0.15 must decode intact even when pacePerWeekKg present")
+                                       "CLAUDE.md §6: deficitPct sole persisted pace; legacy -0.15 must decode " +
+                                           "intact even when pacePerWeekKg present")
         XCTAssertEqual(deficitPct, -0.15, accuracy: 0.001,
                        "CLAUDE.md §6: deficitPct == -0.15 must survive legacy-doc decode")
         let targetKg = try XCTUnwrap(decoded.targetKg,

@@ -23,7 +23,9 @@ public enum Meal: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    public var id: String { rawValue }
+    public var id: String {
+        rawValue
+    }
 
     public var displayName: String {
         switch self {

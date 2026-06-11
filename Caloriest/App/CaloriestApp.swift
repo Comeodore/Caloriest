@@ -22,6 +22,8 @@ struct CaloriestApp: App {
 
         if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldResetState {
             UITestDiaryStore.shared.reset()
+            UITestDishStore.shared.reset()
+            UITestIngredientStore.shared.reset()
         }
 
         Self.logger.notice("[App] App Check provider not set — deferred until launch (CLAUDE.md §10)")

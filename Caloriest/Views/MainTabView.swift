@@ -39,6 +39,9 @@ struct MainTabView: View {
                 Tab(MainTab.calories.label, systemImage: caloriesSymbol, value: MainTab.calories) {
                     tabContent(CaloriesView(uid: uid))
                 }
+                Tab(MainTab.recipes.label, systemImage: recipesSymbol, value: MainTab.recipes) {
+                    tabContent(RecipesTabView(uid: uid))
+                }
                 Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
                     tabContent(ProfileView(uid: uid))
                 }
@@ -51,6 +54,11 @@ struct MainTabView: View {
                     .tag(MainTab.calories)
                     .tabItem {
                         Label(MainTab.calories.label, systemImage: caloriesSymbol)
+                    }
+                tabContent(RecipesTabView(uid: uid))
+                    .tag(MainTab.recipes)
+                    .tabItem {
+                        Label(MainTab.recipes.label, systemImage: recipesSymbol)
                     }
                 tabContent(ProfileView(uid: uid))
                     .tag(MainTab.profile)
@@ -69,6 +77,10 @@ struct MainTabView: View {
 
     private var caloriesSymbol: String {
         selected == .calories ? "flame.fill" : "flame"
+    }
+
+    private var recipesSymbol: String {
+        selected == .recipes ? "book.pages.fill" : "book.pages"
     }
 
     private var profileSymbol: String {
