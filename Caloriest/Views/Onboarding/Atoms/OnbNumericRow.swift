@@ -211,6 +211,17 @@ extension OnbNumericRow {
         return "Enter \(Int(minimum))\u{2013}\(Int(maximum)) \(unit)"
     }
 
+    private var sanitizedBinding: Binding<String> {
+        Binding(
+            get: { draft },
+            set: { newValue in
+                let sanitized = sanitize(newValue)
+                draft = sanitized
+                evaluateValue(sanitized)
+            }
+        )
+    }
+
     private func pill(usingPlaceholder: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if usingPlaceholder {
@@ -221,7 +232,7 @@ extension OnbNumericRow {
             } else {
                 TextField(
                     "",
-                    text: $draft,
+                    text: sanitizedBinding,
                     prompt: Text("\u{2014}").foregroundColor(AppColor.Onb.textTer)
                 )
                 .font(AppFont.numericInput)
@@ -232,7 +243,6 @@ extension OnbNumericRow {
                 .tint(AppColor.Onb.accent)
                 .foregroundStyle(AppColor.Onb.text)
                 .fixedSize()
-                .onChange(of: draft) { _, _ in evaluateLive() }
                 .onChange(of: focused) { _, isFocused in
                     if !isFocused { commit() }
                 }
@@ -280,12 +290,7 @@ extension OnbNumericRow {
         return String(allowed.digitsOnly.prefix(maxIntDigits))
     }
 
-    private func evaluateLive() {
-        let sanitized = sanitize(draft)
-        if sanitized != draft {
-            draft = sanitized
-            return
-        }
+    private func evaluateValue(_ sanitized: String) {
         if sanitized.isEmpty {
             value = nil
             if isInvalid { isInvalid = false }
