@@ -91,7 +91,7 @@ struct PortionPickerView: View {
     private var nameCard: some View {
         CaloriesCardSurface(padding: 16) {
             HStack(spacing: 12) {
-                FoodThumb(foodId: nil, name: vm.name, size: 48, radius: 12)
+                FoodEmojiChip(emoji: selected.emoji, foodId: nil, name: vm.name, size: 48, radius: 12)
                 QuickAddNameField(text: $vm.name, placeholder: "Food name")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: 24)
