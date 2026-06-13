@@ -74,8 +74,8 @@ struct BodyStepView: View {
             unit: "cm",
             minimum: Self.heightMinCm,
             maximum: Self.heightMaxCm,
-            step: 1,
-            precision: 0,
+            step: 0.1,
+            precision: 1,
             hintAsSubtitle: true
         )
         .accessibilityIdentifier(AccessibilityID.Onboarding.Body.heightField)
