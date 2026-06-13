@@ -1,4 +1,5 @@
 import CaloriestShared
+import FirebaseFirestore
 import OSLog
 import SwiftUI
 
@@ -11,12 +12,17 @@ struct MainTabView: View {
     let onDiaryReady: () -> Void
 
     @Environment(AuthCoordinator.self) private var auth
+    @FirestoreQuery private var dishes: [Dish]
     @State private var selected: MainTab = .calories
 
     init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
         self.uid = uid
         self.freshlyOnboarded = freshlyOnboarded
         self.onDiaryReady = onDiaryReady
+        self._dishes = FirestoreQuery(
+            collectionPath: "users/\(uid)/dishes",
+            predicates: [.order(by: "name", descending: false)]
+        )
     }
 
     var body: some View {
@@ -48,7 +54,7 @@ struct MainTabView: View {
                     tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
                 }
                 Tab(MainTab.recipes.label, systemImage: recipesSymbol, value: MainTab.recipes) {
-                    tabContent(RecipesTabView(uid: uid))
+                    tabContent(RecipesTabView(uid: uid, dishes: dishes))
                 }
                 Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
                     tabContent(ProfileView(uid: uid))
@@ -63,7 +69,7 @@ struct MainTabView: View {
                     .tabItem {
                         Label(MainTab.calories.label, systemImage: caloriesSymbol)
                     }
-                tabContent(RecipesTabView(uid: uid))
+                tabContent(RecipesTabView(uid: uid, dishes: dishes))
                     .tag(MainTab.recipes)
                     .tabItem {
                         Label(MainTab.recipes.label, systemImage: recipesSymbol)

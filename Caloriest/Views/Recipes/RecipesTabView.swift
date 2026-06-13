@@ -6,9 +6,10 @@ import SwiftUI
 struct RecipesTabView: View {
 
     let uid: String
+    let dishes: [Dish]
 
     var body: some View {
-        RecipesTabBody(uid: uid)
+        RecipesTabBody(uid: uid, dishes: dishes)
     }
 }
 
@@ -17,8 +18,8 @@ private struct RecipesTabBody: View {
     private static let logger: Logger = .caloriest(.recipe)
 
     let uid: String
+    let dishes: [Dish]
 
-    @FirestoreQuery private var dishes: [Dish]
     @FirestoreQuery private var ingredientHistory: [Ingredient]
 
     @State private var path: [RecipeRoute] = []
@@ -31,12 +32,9 @@ private struct RecipesTabBody: View {
     private let dishRepository = RepositoryFactory.dishRepository()
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
 
-    init(uid: String) {
+    init(uid: String, dishes: [Dish]) {
         self.uid = uid
-        self._dishes = FirestoreQuery(
-            collectionPath: "users/\(uid)/dishes",
-            predicates: [.order(by: "name", descending: false)]
-        )
+        self.dishes = dishes
         self._ingredientHistory = FirestoreQuery(
             collectionPath: "users/\(uid)/ingredients",
             predicates: [
