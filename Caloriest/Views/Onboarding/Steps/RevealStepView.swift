@@ -41,7 +41,6 @@ struct RevealStepView: View {
     @State private var isCommitting: Bool = false
     @State private var showsRetryToast: Bool = false
     @State private var showsOfflineToast: Bool = false
-    @State private var hasAppeared: Bool = false
 
     private var goal: Goal? {
         draft.goal
@@ -172,9 +171,7 @@ struct RevealStepView: View {
                 .foregroundStyle(AppColor.Onb.text)
                 .contentTransition(.numericText())
                 .animation(
-                    hasAppeared
-                        ? .timingCurve(0.32, 0.72, 0, 1, duration: AppMotion.Duration.onbRise)
-                        : nil,
+                    .timingCurve(0.32, 0.72, 0, 1, duration: AppMotion.Duration.onbRise),
                     value: metrics.displayedKcal
                 )
 
@@ -262,7 +259,7 @@ struct RevealStepView: View {
                     .padding(.bottom, 4)
                     .contentTransition(.opacity)
                     .animation(
-                        hasAppeared ? AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong) : nil,
+                        AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong),
                         value: active.label
                     )
             }
@@ -375,7 +372,7 @@ struct RevealStepView: View {
                     .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .contentTransition(.opacity)
                     .animation(
-                        hasAppeared ? AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong) : nil,
+                        AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong),
                         value: active.fraction
                     )
             }
@@ -402,7 +399,7 @@ struct RevealStepView: View {
         )
         .contentTransition(.numericText())
         .animation(
-            hasAppeared ? AppMotion.standard(duration: AppMotion.Duration.onbRise) : nil,
+            AppMotion.standard(duration: AppMotion.Duration.onbRise),
             value: metrics.summaryDailyKcal
         )
         .multilineTextAlignment(.center)
@@ -491,10 +488,6 @@ struct RevealStepView: View {
         floorToastShownThisVisit = false
         reclampIfNeeded()
         maybeShowFloorToast()
-        Task { @MainActor in
-            await Task.yield()
-            hasAppeared = true
-        }
     }
 
     private func handleDisappear() {
@@ -502,7 +495,6 @@ struct RevealStepView: View {
         showsFloorToast = false
         showsRetryToast = false
         showsOfflineToast = false
-        hasAppeared = false
     }
 
     private func handleReclamp(reason: String) {

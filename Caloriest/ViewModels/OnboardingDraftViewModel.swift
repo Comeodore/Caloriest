@@ -5,15 +5,38 @@ import Foundation
 final nonisolated class OnboardingDraftViewModel {
 
     var username: String = ""
-    var sex: Sex?
-    var dateOfBirth: Date?
-    var heightCm: Double?
-    var currentKg: Double?
-    var activity: ActivityLevel?
-    var goal: Goal?
+    var sex: Sex? {
+        didSet { reclampPace() }
+    }
+
+    var dateOfBirth: Date? {
+        didSet { reclampPace() }
+    }
+
+    var heightCm: Double? {
+        didSet { reclampPace() }
+    }
+
+    var currentKg: Double? {
+        didSet { reclampPace() }
+    }
+
+    var activity: ActivityLevel? {
+        didSet { reclampPace() }
+    }
+
+    var goal: Goal? {
+        didSet { reclampPace() }
+    }
+
     var paceFraction: Double = 0.10
     var targetKg: Double?
     var usernameClaimError: Bool = false
+
+    private func reclampPace() {
+        guard let goal, goal != .maintain, let sex, let tdee else { return }
+        paceFraction = PaceOptions.clamp(paceFraction, to: goal, tdee: tdee, sex: sex)
+    }
 
     var ageYears: Int? {
         guard let dob = dateOfBirth else { return nil }
