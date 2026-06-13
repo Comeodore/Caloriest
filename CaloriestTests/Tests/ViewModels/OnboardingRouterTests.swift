@@ -9,25 +9,24 @@ final class OnboardingRouterTests: BaseTestCase {
         let router = OnboardingRouter()
         XCTAssertEqual(router.currentStep, .username,
                        "CLAUDE.md §5.3: onboarding path begins at username (step 1/6)")
-        XCTAssertEqual(router.lastDirection, .forward,
-                       "CLAUDE.md §5.3: initial direction is forward")
     }
 
-    func test_goNext_setsDirectionToForward() {
+    func test_goNext_fromUsername_advancesToAbout() {
         let router = OnboardingRouter()
         router.goNext(from: .username, goal: nil)
-        XCTAssertEqual(router.lastDirection, .forward,
-                       "CLAUDE.md §5.3: goNext() sets direction forward; " +
-                           "step container animates onb-fwd (translateX 24→0)")
+        XCTAssertEqual(router.currentStep, .about,
+                       "CLAUDE.md §5.3: goNext from username advances to about (step 2/6)")
     }
 
-    func test_goBack_setsDirectionToBackward() {
+    func test_goBack_fromAbout_returnsTrueAndPopsToUsername() {
         let router = OnboardingRouter()
         router.goNext(from: .username, goal: nil)
-        _ = router.goBack(currentGoal: nil)
-        XCTAssertEqual(router.lastDirection, .backward,
-                       "CLAUDE.md §5.3: goBack() sets direction backward; " +
-                           "step container animates onb-bwd (-24→0)")
+        XCTAssertEqual(router.currentStep, .about)
+        let result = router.goBack(currentGoal: nil)
+        XCTAssertTrue(result,
+                      "CLAUDE.md §5.3: goBack() from a non-root step returns true (pop succeeded)")
+        XCTAssertEqual(router.currentStep, .username,
+                       "CLAUDE.md §5.3: after goBack from about the current step reverts to username")
     }
 
     func test_goNext_fromGoalMaintain_skipsTargetWeightGoesToReveal_perSchema5_3() {
