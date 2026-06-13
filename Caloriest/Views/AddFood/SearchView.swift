@@ -5,23 +5,14 @@ import SwiftUI
 
 struct SearchView: View {
 
-    let meal: Meal
-    let uid: String
-    @Binding var route: [AddSheetRoute]
-    let onCancel: () -> Void
-
-    var body: some View {
-        SearchViewBody(meal: meal, uid: uid, route: $route, onCancel: onCancel)
-    }
-}
-
-private struct SearchViewBody: View {
-
     private static let logger: Logger = .caloriest(.addFood)
 
     let meal: Meal
     let uid: String
     @Binding var route: [AddSheetRoute]
+    let libraryFoods: [Food]
+    let favoriteFoods: [Food]
+    let recentDiary: [DiaryEntry]
     let onCancel: () -> Void
 
     @State private var vm = SearchViewModel()
@@ -29,40 +20,8 @@ private struct SearchViewBody: View {
     @State private var spinnerVisible = false
     @State private var resolvingSlug: String?
     @State private var noMatchMessageVisible = false
+    @State private var localTabsSettled = false
     @FocusState private var searchFocused: Bool
-    @FirestoreQuery private var libraryFoods: [Food]
-    @FirestoreQuery private var favoriteFoods: [Food]
-    @FirestoreQuery private var recentDiary: [DiaryEntry]
-
-    init(
-        meal: Meal,
-        uid: String,
-        route: Binding<[AddSheetRoute]>,
-        onCancel: @escaping () -> Void
-    ) {
-        self.meal = meal
-        self.uid = uid
-        self._route = route
-        self.onCancel = onCancel
-        self._libraryFoods = FirestoreQuery(
-            collectionPath: "users/\(uid)/foods",
-            predicates: [.order(by: "name", descending: false)]
-        )
-        self._favoriteFoods = FirestoreQuery(
-            collectionPath: "users/\(uid)/foods",
-            predicates: [
-                .whereField("isFavorite", isEqualTo: true),
-                .order(by: "name", descending: false)
-            ]
-        )
-        self._recentDiary = FirestoreQuery(
-            collectionPath: "users/\(uid)/diary",
-            predicates: [
-                .order(by: "updatedAt", descending: true),
-                .limit(to: 200)
-            ]
-        )
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -100,6 +59,9 @@ private struct SearchViewBody: View {
         .onChange(of: vm.searchLoading) { _, loading in
             handleLoadingChange(loading)
         }
+        .task(id: localTabsEmpty) {
+            await runLocalTabsGrace()
+        }
         .onAppear {
             Self.logger.info("[AddFood] SearchView.appear meal=\(meal.rawValue, privacy: .public)")
         }
@@ -113,6 +75,14 @@ private struct SearchViewBody: View {
             get: { vm.tab },
             set: { vm.onTabChange($0) }
         )
+    }
+
+    private var localTabsEmpty: Bool {
+        libraryFoods.isEmpty && favoriteFoods.isEmpty && recentDiary.isEmpty
+    }
+
+    private var showsLocalSkeleton: Bool {
+        !localTabsSettled && localTabsEmpty
     }
 
     private var searchRow: some View {
@@ -233,6 +203,9 @@ private struct SearchViewBody: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
                 .transition(.opacity)
+        } else if showsLocalSkeleton {
+            localTabsSkeleton
+                .transition(.opacity)
         } else if libraryFoods.isEmpty {
             ContentUnavailableView(
                 "No foods yet",
@@ -260,7 +233,10 @@ private struct SearchViewBody: View {
     @ViewBuilder
     private var recentTab: some View {
         let derived = derivedRecent()
-        if derived.isEmpty {
+        if showsLocalSkeleton {
+            localTabsSkeleton
+                .transition(.opacity)
+        } else if derived.isEmpty {
             ContentUnavailableView(
                 "No recent entries",
                 systemImage: "clock.arrow.circlepath",
@@ -288,7 +264,10 @@ private struct SearchViewBody: View {
 
     @ViewBuilder
     private var favoritesTab: some View {
-        if favoriteFoods.isEmpty {
+        if showsLocalSkeleton {
+            localTabsSkeleton
+                .transition(.opacity)
+        } else if favoriteFoods.isEmpty {
             ContentUnavailableView(
                 "No favorites",
                 systemImage: "star",
@@ -394,6 +373,47 @@ private struct SearchViewBody: View {
         GlassSurface(radius: Radius.card, padding: 0, alignment: .center, content: content)
     }
 
+    private static let skeletonRowSpecs: [(title: CGFloat, sub: CGFloat)] = [
+        (150, 90),
+        (120, 70),
+        (170, 100),
+        (130, 80)
+    ]
+
+    private var localTabsSkeleton: some View {
+        cardContainer {
+            VStack(spacing: 0) {
+                ForEach(Array(Self.skeletonRowSpecs.enumerated()), id: \.offset) { index, spec in
+                    skeletonRow(titleWidth: spec.title, subWidth: spec.sub)
+                        .hairlineBelow(index < Self.skeletonRowSpecs.count - 1)
+                }
+            }
+        }
+        .shimmering()
+    }
+
+    private func skeletonRow(titleWidth: CGFloat, subWidth: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(AppColor.bgTint)
+                .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 6) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(AppColor.bgTint)
+                    .frame(width: titleWidth, height: 12)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(AppColor.bgTint)
+                    .frame(width: subWidth, height: 10)
+            }
+            Spacer(minLength: 0)
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(AppColor.bgTint)
+                .frame(width: 40, height: 14)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
     private struct RecentEntry {
         let entry: DiaryEntry
         let displayName: String
@@ -424,6 +444,24 @@ private struct SearchViewBody: View {
             if aggregated.count >= 30 { break }
         }
         return aggregated
+    }
+
+    private func runLocalTabsGrace() async {
+        guard !localTabsSettled else { return }
+        if !localTabsEmpty {
+            localTabsSettled = true
+            return
+        }
+        if RepositoryFactory.isUITestBypassActive {
+            localTabsSettled = true
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled, !localTabsSettled else { return }
+        Self.logger.info("[AddFood] SearchView.localTabsGrace elapsed → empty state allowed")
+        withAnimation(AppMotion.ease(duration: 0.2)) {
+            localTabsSettled = true
+        }
     }
 
     private func handleLoadingChange(_ loading: Bool) {

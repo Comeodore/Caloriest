@@ -15,30 +15,41 @@ struct AddFoodSheet: View {
     let meal: Meal
     let uid: String
     let day: CalendarDay
+    let libraryFoods: [Food]
+    let favoriteFoods: [Food]
+    let recentDiary: [DiaryEntry]
 
     @Environment(\.dismiss) private var dismiss
     @State private var route: [AddSheetRoute] = []
 
     var body: some View {
         NavigationStack(path: $route) {
-            SearchView(meal: meal, uid: uid, route: $route, onCancel: handleCancel)
-                .navigationDestination(for: AddSheetRoute.self) { destination in
-                    switch destination {
-                    case .scan:
-                        ScanView(meal: meal, uid: uid, route: $route)
-                    case .quickAdd:
-                        QuickAddView(meal: meal, uid: uid, day: day, route: $route, onClose: handleCancel)
-                    case let .portion(selected):
-                        PortionPickerView(
-                            selected: selected,
-                            meal: meal,
-                            uid: uid,
-                            day: day,
-                            route: $route,
-                            onCommitted: handleCancel
-                        )
-                    }
+            SearchView(
+                meal: meal,
+                uid: uid,
+                route: $route,
+                libraryFoods: libraryFoods,
+                favoriteFoods: favoriteFoods,
+                recentDiary: recentDiary,
+                onCancel: handleCancel
+            )
+            .navigationDestination(for: AddSheetRoute.self) { destination in
+                switch destination {
+                case .scan:
+                    ScanView(meal: meal, uid: uid, route: $route)
+                case .quickAdd:
+                    QuickAddView(meal: meal, uid: uid, day: day, route: $route, onClose: handleCancel)
+                case let .portion(selected):
+                    PortionPickerView(
+                        selected: selected,
+                        meal: meal,
+                        uid: uid,
+                        day: day,
+                        route: $route,
+                        onCommitted: handleCancel
+                    )
                 }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.sheet)

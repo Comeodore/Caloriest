@@ -27,6 +27,9 @@ struct CaloriesView: View {
 
     @FirestoreQuery private var profiles: [PrivateProfile]
     @FirestoreQuery private var latestWeights: [WeightEntry]
+    @FirestoreQuery private var libraryFoods: [Food]
+    @FirestoreQuery private var favoriteFoods: [Food]
+    @FirestoreQuery private var recentDiary: [DiaryEntry]
 
     @State private var selectedDay: CalendarDay = .today()
     @State private var weekAnchor: CalendarDay = .today()
@@ -52,6 +55,24 @@ struct CaloriesView: View {
             predicates: [
                 .order(by: "updatedAt", descending: true),
                 .limit(to: 1)
+            ]
+        )
+        self._libraryFoods = FirestoreQuery(
+            collectionPath: "users/\(uid)/foods",
+            predicates: [.order(by: "name", descending: false)]
+        )
+        self._favoriteFoods = FirestoreQuery(
+            collectionPath: "users/\(uid)/foods",
+            predicates: [
+                .whereField("isFavorite", isEqualTo: true),
+                .order(by: "name", descending: false)
+            ]
+        )
+        self._recentDiary = FirestoreQuery(
+            collectionPath: "users/\(uid)/diary",
+            predicates: [
+                .order(by: "updatedAt", descending: true),
+                .limit(to: 200)
             ]
         )
     }
@@ -130,8 +151,15 @@ struct CaloriesView: View {
                 .padding(.bottom, 12)
         }
         .sheet(item: $addingMeal) { meal in
-            AddFoodSheet(meal: meal, uid: uid, day: selectedDay)
-                .presentationDetents([.large])
+            AddFoodSheet(
+                meal: meal,
+                uid: uid,
+                day: selectedDay,
+                libraryFoods: libraryFoods,
+                favoriteFoods: favoriteFoods,
+                recentDiary: recentDiary
+            )
+            .presentationDetents([.large])
         }
         .sheet(item: $editingEntry) { entry in
             EditEntryView(entry: entry, uid: uid)
