@@ -51,7 +51,9 @@ struct RootView: View {
                 SignedInGate(uid: uid)
             }
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(OnbBackground().ignoresSafeArea())
+        .transition(.opacity)
         .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: auth.state)
     }
 

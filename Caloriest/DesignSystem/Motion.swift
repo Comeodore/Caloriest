@@ -61,15 +61,12 @@ enum AppMotion {
         static let recipeCtaColor: Double = 0.18
         static let authRoute: Double = 0.5
         static let launchSpin: Double = 1.5
-        static let launchBreatheHalf: Double = 1.4
         static let launchOverlayFade: Double = 0.22
     }
 
     enum Launch {
 
         static let oneSpin: Animation = .timingCurve(0.6, 0.1, 0.4, 0.9, duration: Duration.launchSpin)
-        static let breathe: Animation = .easeInOut(duration: Duration.launchBreatheHalf)
-            .repeatForever(autoreverses: true)
         static let overlayFade: Animation = .smooth(duration: Duration.launchOverlayFade, extraBounce: 0)
     }
 

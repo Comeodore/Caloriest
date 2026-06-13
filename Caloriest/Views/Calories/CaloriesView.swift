@@ -22,6 +22,8 @@ struct CaloriesView: View {
     @Environment(LaunchCoordinator.self) private var launch
 
     let uid: String
+    let freshlyOnboarded: Bool
+    let onDiaryReady: () -> Void
 
     @FirestoreQuery private var profiles: [PrivateProfile]
     @FirestoreQuery private var latestWeights: [WeightEntry]
@@ -32,14 +34,18 @@ struct CaloriesView: View {
     @State private var addingMeal: Meal?
     @State private var editingEntry: DiaryEntry?
     @State private var dayViewModel = CaloriesDayViewModel()
-    @State private var didInitialLoad: Bool = false
+    @State private var didInitialLoad: Bool
     @State private var displayedDay: CalendarDay = .today()
-    @State private var displayedContent: DayContent = .loading
+    @State private var displayedContent: DayContent
     @State private var entriesByDay: [CalendarDay: [DiaryEntry]] = [:]
     @State private var slideForward: Bool = true
 
-    init(uid: String) {
+    init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
         self.uid = uid
+        self.freshlyOnboarded = freshlyOnboarded
+        self.onDiaryReady = onDiaryReady
+        self._didInitialLoad = State(initialValue: freshlyOnboarded)
+        self._displayedContent = State(initialValue: freshlyOnboarded ? .loaded([]) : .loading)
         self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private")
         self._latestWeights = FirestoreQuery(
             collectionPath: "users/\(uid)/weights",
@@ -152,6 +158,11 @@ struct CaloriesView: View {
         .onAppear {
             Self.logger
                 .info("[Diary] CaloriesView.appear uid=\(uid, privacy: .private) selectedDay=\(selectedDay.iso, privacy: .public)")
+            if freshlyOnboarded {
+                Self.logger.info("[Diary] CaloriesView.freshlyOnboarded — empty day rendered immediately, no skeleton")
+                launch.markReady(.today)
+                onDiaryReady()
+            }
         }
         .onDisappear {
             Self.logger.info("[Diary] CaloriesView.disappear")
@@ -229,6 +240,7 @@ struct CaloriesView: View {
             displayedContent = .loaded(dayViewModel.entries)
             Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(loadedDay.iso, privacy: .public)")
             launch.markReady(.today)
+            onDiaryReady()
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
                 didInitialLoad = true
             }

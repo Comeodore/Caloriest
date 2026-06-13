@@ -7,9 +7,17 @@ struct MainTabView: View {
     private static let logger: Logger = .caloriest(.appLifecycle)
 
     let uid: String
+    let freshlyOnboarded: Bool
+    let onDiaryReady: () -> Void
 
     @Environment(AuthCoordinator.self) private var auth
     @State private var selected: MainTab = .calories
+
+    init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
+        self.uid = uid
+        self.freshlyOnboarded = freshlyOnboarded
+        self.onDiaryReady = onDiaryReady
+    }
 
     var body: some View {
         ZStack {
@@ -37,7 +45,7 @@ struct MainTabView: View {
         if #available(iOS 18.0, *) {
             TabView(selection: $selected) {
                 Tab(MainTab.calories.label, systemImage: caloriesSymbol, value: MainTab.calories) {
-                    tabContent(CaloriesView(uid: uid))
+                    tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
                 }
                 Tab(MainTab.recipes.label, systemImage: recipesSymbol, value: MainTab.recipes) {
                     tabContent(RecipesTabView(uid: uid))
@@ -50,7 +58,7 @@ struct MainTabView: View {
             .modifier(TabBarMinimizeOnScroll())
         } else {
             TabView(selection: $selected) {
-                tabContent(CaloriesView(uid: uid))
+                tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
                     .tag(MainTab.calories)
                     .tabItem {
                         Label(MainTab.calories.label, systemImage: caloriesSymbol)

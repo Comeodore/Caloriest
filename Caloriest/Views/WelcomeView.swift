@@ -27,7 +27,17 @@ struct WelcomeView: View {
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 14)
+
+            if phase == .signingIn {
+                LaunchSplash(
+                    ready: false,
+                    motionDisabled: true,
+                    logContext: "welcome"
+                ) {}
+                    .transition(.opacity)
+            }
         }
+        .animation(AppMotion.ease, value: phase)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Welcome.view)
         .onAppear {
