@@ -26,6 +26,7 @@ private struct RecipesTabBody: View {
     @State private var dishPendingDelete: Dish?
     @State private var uiTestDishes: [Dish] = []
     @State private var uiTestIngredients: [Ingredient] = []
+    @State private var emptyStateAllowed: Bool = false
 
     private let dishRepository = RepositoryFactory.dishRepository()
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -68,6 +69,17 @@ private struct RecipesTabBody: View {
                 uiTestIngredients = snapshot
             }
         }
+        .task(id: emptyStateGraceKey) {
+            guard !emptyStateAllowed, visibleDishes.isEmpty else { return }
+            if RepositoryFactory.isUITestBypassActive {
+                emptyStateAllowed = true
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, visibleDishes.isEmpty else { return }
+            Self.logger.info("[Recipe] RecipesTab.emptyStateGrace elapsed → empty state allowed")
+            emptyStateAllowed = true
+        }
         .onAppear {
             Self.logger
                 .info(
@@ -94,9 +106,19 @@ private struct RecipesTabBody: View {
         }
     }
 
+    private var emptyStateGraceKey: Bool {
+        visibleDishes.isEmpty
+    }
+
     private var rootContent: some View {
         ScrollView {
-            if visibleDishes.isEmpty {
+            if !visibleDishes.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    titleRow
+                    listContent
+                }
+                .padding(.bottom, 4)
+            } else if emptyStateAllowed {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow
                     emptyState
@@ -106,9 +128,9 @@ private struct RecipesTabBody: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow
-                    listContent
+                    Spacer(minLength: 0)
                 }
-                .padding(.bottom, 4)
+                .containerRelativeFrame(.vertical, alignment: .top)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
