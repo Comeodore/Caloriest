@@ -24,9 +24,7 @@ struct RevealStepView: View {
     private static let logger: Logger = .caloriest(.onboarding)
     private static let floorToastDuration: Double = 2.2
     private static let commitTimeout: Duration = .seconds(10)
-    private static let dotBaseSize: CGFloat = 18
-    private static let dotActiveScale: CGFloat = 1.0
-    private static let dotInactiveScale: CGFloat = 0.55
+    private static let dotBaseSize: CGFloat = 10
 
     let draft: OnboardingDraftViewModel
     let router: OnboardingRouter
@@ -43,6 +41,7 @@ struct RevealStepView: View {
     @State private var isCommitting: Bool = false
     @State private var showsRetryToast: Bool = false
     @State private var showsOfflineToast: Bool = false
+    @State private var hasAppeared: Bool = false
 
     private var goal: Goal? {
         draft.goal
@@ -62,25 +61,6 @@ struct RevealStepView: View {
 
     private var activeStop: PaceOption? {
         metrics.activeStop
-    }
-
-    private var subline: AttributedString {
-        var result = AttributedString()
-        var bold = switch goal {
-        case .lose:
-            AttributedString("to lose \(metrics.paceString) kg / week")
-        case .gain:
-            AttributedString("to gain \(metrics.paceString) kg / week")
-        case .maintain, .none:
-            AttributedString("to maintain at your baseline")
-        }
-        bold.foregroundColor = AppColor.Onb.text
-        bold.inlinePresentationIntent = .stronglyEmphasized
-        result.append(bold)
-        if goal != .maintain, goal != nil {
-            result.append(AttributedString(" at \(metrics.activityLabel) activity"))
-        }
-        return result
     }
 
     var body: some View {
@@ -162,19 +142,11 @@ struct RevealStepView: View {
 
             kcalHero
                 .padding(.top, 18)
-                .padding(.bottom, 12)
+                .padding(.bottom, 14)
                 .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.kcalHero)
 
-            Text(subline)
-                .font(AppFont.subhead)
-                .tracking(-0.24)
-                .lineSpacing(15 * 0.4)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(AppColor.Onb.textSec)
-                .frame(maxWidth: 280)
-
             formulaChip
-                .padding(.top, 22)
+                .padding(.top, 12)
                 .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.formulaChip)
 
             if metrics.showsPaceCard {
@@ -200,7 +172,9 @@ struct RevealStepView: View {
                 .foregroundStyle(AppColor.Onb.text)
                 .contentTransition(.numericText())
                 .animation(
-                    .timingCurve(0.32, 0.72, 0, 1, duration: AppMotion.Duration.onbRise),
+                    hasAppeared
+                        ? .timingCurve(0.32, 0.72, 0, 1, duration: AppMotion.Duration.onbRise)
+                        : nil,
                     value: metrics.displayedKcal
                 )
 
@@ -247,7 +221,7 @@ struct RevealStepView: View {
                     .padding(.top, 14)
 
                 summaryRow
-                    .padding(.top, 8)
+                    .padding(.top, 12)
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
@@ -286,9 +260,11 @@ struct RevealStepView: View {
                     .foregroundStyle(AppColor.Onb.accent)
                     .lineLimit(1)
                     .padding(.bottom, 4)
-                    .id(active.label)
-                    .transition(.onbFadeUp(rise: 6))
-                    .animation(AppMotion.standard(duration: AppMotion.Duration.onbFadeUp), value: active.label)
+                    .contentTransition(.opacity)
+                    .animation(
+                        hasAppeared ? AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong) : nil,
+                        value: active.label
+                    )
             }
         }
     }
@@ -301,7 +277,7 @@ struct RevealStepView: View {
     private var paceSliderBody: some View {
         GeometryReader { geo in
             let count = max(stops.count, 1)
-            let dotInset: CGFloat = 9
+            let dotInset: CGFloat = Self.dotBaseSize / 2
             let usableWidth = max(geo.size.width - dotInset * 2, 0)
             let fillFraction: CGFloat = count > 1
                 ? CGFloat(safeIndex) / CGFloat(count - 1)
@@ -322,11 +298,6 @@ struct RevealStepView: View {
                         Circle()
                             .fill(idx <= safeIndex ? AppColor.Onb.accent : AppColor.Onb.tintStrong)
                             .frame(width: Self.dotBaseSize, height: Self.dotBaseSize)
-                            .scaleEffect(idx == safeIndex ? Self.dotActiveScale : Self.dotInactiveScale)
-                            .animation(
-                                AppMotion.ease(duration: AppMotion.Duration.onbFadeUp),
-                                value: safeIndex
-                            )
                             .accessibilityLabel(Text("\(Int((stop.fraction * 100).rounded())) percent, \(stop.label)"))
 
                         if idx < stops.count - 1 {
@@ -402,41 +373,45 @@ struct RevealStepView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 12)
                     .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .id(active.fraction)
-                    .transition(.onbFadeUp(rise: 8))
-                    .animation(AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong), value: active.fraction)
+                    .contentTransition(.opacity)
+                    .animation(
+                        hasAppeared ? AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong) : nil,
+                        value: active.fraction
+                    )
             }
         }
     }
 
-    private var summaryRow: some View {
-        HStack {
-            HStack(spacing: 4) {
-                Text("About")
-                    .foregroundStyle(AppColor.Onb.textSec)
-                Text("\(metrics.weeks) weeks")
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-                    .foregroundStyle(AppColor.Onb.text)
-                Text("at this pace")
-                    .foregroundStyle(AppColor.Onb.textSec)
-            }
-
-            Spacer(minLength: 0)
-
-            HStack(spacing: 0) {
-                Text("\(metrics.directionSign)\(KcalFormat.plain(metrics.summaryDailyKcal))")
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-                    .foregroundStyle(AppColor.Onb.text)
-                Text(" kcal/day")
-                    .foregroundStyle(AppColor.Onb.textSec)
-            }
+    private var maintenanceClarifier: String {
+        switch goal {
+        case .gain:
+            " kcal/day above maintenance"
+        case .lose, .maintain, .none:
+            " kcal/day below maintenance"
         }
+    }
+
+    private var summaryRow: some View {
+        (
+            Text("\(metrics.directionSign)\(KcalFormat.plain(metrics.summaryDailyKcal))")
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .foregroundColor(AppColor.Onb.text)
+                + Text(maintenanceClarifier)
+                .foregroundColor(AppColor.Onb.textSec)
+        )
+        .contentTransition(.numericText())
+        .animation(
+            hasAppeared ? AppMotion.standard(duration: AppMotion.Duration.onbRise) : nil,
+            value: metrics.summaryDailyKcal
+        )
+        .multilineTextAlignment(.center)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, alignment: .center)
         .font(.system(size: 12.5))
         .tracking(-0.08)
         .padding(.horizontal, 2)
-        .padding(.top, 4)
     }
 
     private var macroLine: some View {
@@ -516,6 +491,10 @@ struct RevealStepView: View {
         floorToastShownThisVisit = false
         reclampIfNeeded()
         maybeShowFloorToast()
+        Task { @MainActor in
+            await Task.yield()
+            hasAppeared = true
+        }
     }
 
     private func handleDisappear() {
@@ -523,6 +502,7 @@ struct RevealStepView: View {
         showsFloorToast = false
         showsRetryToast = false
         showsOfflineToast = false
+        hasAppeared = false
     }
 
     private func handleReclamp(reason: String) {
