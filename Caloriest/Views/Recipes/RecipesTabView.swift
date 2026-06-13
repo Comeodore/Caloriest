@@ -53,6 +53,7 @@ private struct RecipesTabBody: View {
                     destination(for: route)
                 }
         }
+        .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
         .task {
             guard RepositoryFactory.isUITestBypassActive else { return }
             UITestDishStore.shared.seedFixtureIfNeeded()
@@ -400,13 +401,15 @@ private struct RecipesTabBody: View {
 
     private func unwindToIngredientsStep() {
         Self.logger.info("[Recipe] RecipesTab.unwind to ingredientsStep depth=\(path.count, privacy: .public)")
-        path.removeAll { route in
-            switch route {
-            case .ingredientSelect, .ingredientSearch, .scan:
-                true
-            case .nameStep, .ingredientsStep, .reviewStep:
-                false
-            }
+        path.removeAll(where: isPickFlowRoute)
+    }
+
+    private func isPickFlowRoute(_ route: RecipeRoute) -> Bool {
+        switch route {
+        case .ingredientSelect, .ingredientSearch, .scan:
+            true
+        case .nameStep, .ingredientsStep, .reviewStep:
+            false
         }
     }
 

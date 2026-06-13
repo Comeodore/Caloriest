@@ -7,6 +7,7 @@ private struct CollapsibleHeightModifier: ViewModifier {
     let onMeasure: (CGFloat) -> Void
 
     @State private var renderCollapsed: Bool
+    @State private var isInstalled = false
 
     init(collapsed: Bool, measuredNaturalHeight: CGFloat, onMeasure: @escaping (CGFloat) -> Void) {
         self.collapsed = collapsed
@@ -31,10 +32,24 @@ private struct CollapsibleHeightModifier: ViewModifier {
             .frame(height: resolvedHeight, alignment: .top)
             .clipped()
             .opacity(renderCollapsed ? 0 : 1)
-            .onChange(of: collapsed) { _, newValue in
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            .onChange(of: collapsed, initial: true) { _, newValue in
+                guard renderCollapsed != newValue else { return }
+                if isInstalled {
+                    withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+                        renderCollapsed = newValue
+                    }
+                } else {
                     renderCollapsed = newValue
                 }
+            }
+            .onAppear {
+                if renderCollapsed != collapsed {
+                    renderCollapsed = collapsed
+                }
+                isInstalled = true
+            }
+            .onDisappear {
+                isInstalled = false
             }
     }
 

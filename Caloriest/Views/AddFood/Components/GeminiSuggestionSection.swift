@@ -6,6 +6,8 @@ struct GeminiSuggestionSection: View {
     private static let reassuranceDelay: Duration = .milliseconds(400)
 
     let state: AISuggestionState
+    var headerTitle: String = "Searched by Gemini"
+    var showsServing: Bool = true
     let onSelect: (SelectedFood) -> Void
 
     @State private var reassuranceVisible = false
@@ -32,7 +34,7 @@ struct GeminiSuggestionSection: View {
     private var header: some View {
         HStack(spacing: 6) {
             GeminiSparkIcon(size: 15)
-            Text("Searched by Gemini")
+            Text(headerTitle)
                 .font(AppFont.eyebrow)
                 .kerning(0.3)
                 .textCase(.uppercase)
@@ -165,7 +167,7 @@ struct GeminiSuggestionSection: View {
     }
 
     private func kcalToShow(for food: SelectedFood) -> Double {
-        guard let serving = food.defaultServingG, serving > 0 else {
+        guard showsServing, let serving = food.defaultServingG, serving > 0 else {
             return food.per100g.kcal
         }
         return food.per100g.kcal * serving / 100.0
@@ -173,14 +175,14 @@ struct GeminiSuggestionSection: View {
 
     private func subtitle(for food: SelectedFood) -> String {
         let unit = MacroFormat.unitShort(isLiquid: food.isLiquid)
-        let weight = if let serving = food.defaultServingG, serving > 0 {
+        let weight = if showsServing, let serving = food.defaultServingG, serving > 0 {
             "\(MacroFormat.grams(serving)) \(unit)"
         } else {
             "100 \(unit)"
         }
         let parts: [String?] = [
             trimmed(food.brand),
-            trimmed(food.servingName),
+            showsServing ? trimmed(food.servingName) : nil,
             weight
         ]
         return parts.compactMap(\.self).joined(separator: " · ")

@@ -17,8 +17,8 @@ struct IngredientSearchView: View {
     @State private var client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
     @State private var resolvingSlug: String?
     @State private var spinnerSlug: String?
-    @State private var spinnerVisible = false
     @State private var resolveErrorVisible = false
+    @State private var measuredViewportHeight: CGFloat = 0
     @FocusState private var searchFocused: Bool
 
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -38,22 +38,19 @@ struct IngredientSearchView: View {
             ScrollView {
                 content
             }
+            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.size.height
+            } action: { newValue in
+                handleViewportHeightChange(newValue)
+            }
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Search.view)
-        .task(id: vm.dbLoading) {
-            guard vm.dbLoading else {
-                spinnerVisible = false
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(250))
-            if vm.dbLoading { spinnerVisible = true }
-        }
         .onAppear {
             Self.logger.info("[Ingredients] IngredientSearch.appear draftRows=\(draft.rows.count, privacy: .public)")
         }
@@ -121,7 +118,7 @@ struct IngredientSearchView: View {
         if !vm.searched {
             emptyState(
                 title: "Search the ingredient database",
-                sub: "Type a name and hit Search on the keyboard. Results come from the database, with a Gemini-grounded lookup behind it.",
+                sub: "Type a name and hit Search. Gemini picks the closest match, and the food database fills in the rest.",
                 tint: AppColor.accentSystem,
                 identifier: AccessibilityID.Recipes.Search.idleState
             ) {
@@ -152,15 +149,20 @@ struct IngredientSearchView: View {
                     .transition(.opacity)
             }
             if showsAISection {
-                GeminiSuggestionSection(state: vm.aiState, onSelect: handleGeminiSelect)
-                    .transition(.opacity)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AccessibilityID.Recipes.Search.geminiSection)
+                GeminiSuggestionSection(
+                    state: vm.aiState,
+                    headerTitle: "Gemini's best match",
+                    showsServing: false,
+                    onSelect: handleGeminiSelect
+                )
+                .transition(.opacity)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.Recipes.Search.geminiSection)
             }
             databaseContent
         }
         .padding(.top, 12)
-        .animation(AppMotion.ease(duration: 0.2), value: spinnerVisible)
+        .animation(AppMotion.ease(duration: 0.2), value: vm.dbLoading)
         .animation(AppMotion.ease(duration: 0.2), value: vm.dbResults)
         .animation(AppMotion.ease(duration: 0.2), value: vm.aiState)
         .animation(AppMotion.ease(duration: 0.2), value: resolveErrorVisible)
@@ -175,8 +177,8 @@ struct IngredientSearchView: View {
 
     @ViewBuilder
     private var databaseContent: some View {
-        if spinnerVisible {
-            searchSpinner
+        if vm.dbLoading {
+            databaseSkeleton
                 .transition(.opacity)
         } else if !vm.dbResults.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
@@ -229,19 +231,54 @@ struct IngredientSearchView: View {
     }
 
     private var databaseResultsHeader: some View {
-        Text("Results from food database")
+        Text("More from the food database")
             .font(AppFont.eyebrow)
             .kerning(0.3)
             .textCase(.uppercase)
             .foregroundStyle(AppColor.textSecondary)
     }
 
-    private var searchSpinner: some View {
-        ProgressView()
-            .progressViewStyle(.circular)
-            .tint(AppColor.textSecondary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 48)
+    private var databaseSkeleton: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            databaseResultsHeader
+            GlassSurface(radius: Radius.card, padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(Self.skeletonRowSpecs.enumerated()), id: \.offset) { index, spec in
+                        skeletonRow(titleWidth: spec.title, subWidth: spec.sub)
+                            .hairlineBelow(index < Self.skeletonRowSpecs.count - 1)
+                    }
+                }
+            }
+            .shimmering()
+        }
+    }
+
+    private static let skeletonRowSpecs: [(title: CGFloat, sub: CGFloat)] = [
+        (150, 90),
+        (120, 70),
+        (170, 100)
+    ]
+
+    private func skeletonRow(titleWidth: CGFloat, subWidth: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(AppColor.bgTint)
+                .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 6) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(AppColor.bgTint)
+                    .frame(width: titleWidth, height: 12)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(AppColor.bgTint)
+                    .frame(width: subWidth, height: 10)
+            }
+            Spacer(minLength: 0)
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(AppColor.bgTint)
+                .frame(width: 40, height: 14)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
     }
 
     private var dbEmptyCaptionText: String {
@@ -307,9 +344,22 @@ struct IngredientSearchView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 32)
-        .containerRelativeFrame(.vertical)
+        .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+
+    private func handleViewportHeightChange(_ newValue: CGFloat) {
+        guard measuredViewportHeight != newValue else { return }
+        guard measuredViewportHeight > 0 else {
+            measuredViewportHeight = newValue
+            return
+        }
+        Self.logger
+            .info("[Ingredients] IngredientSearch.viewportResize height=\(Int(newValue), privacy: .public)")
+        withAnimation(AppMotion.ease(duration: 0.25)) {
+            measuredViewportHeight = newValue
+        }
     }
 
     private var tapOutsideDismissLayer: some View {

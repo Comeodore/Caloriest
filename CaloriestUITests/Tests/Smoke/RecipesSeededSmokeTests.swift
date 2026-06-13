@@ -14,8 +14,8 @@ final class RecipesSeededSmokeTests: MockSignedInUITest {
             message: "recipes.md §5.1: seeded Recipes tab must render the list"
         )
         softAssertTrue(
-            recipes.recipeNameIsVisible("Раф"),
-            message: "recipes.md §4: the fixed-liquid Раф fixture row must be listed"
+            recipes.recipeNameIsVisible("Vanilla latte"),
+            message: "recipes.md §4: the fixed-liquid raf-fixture row (seeded as 'Vanilla latte') must be listed"
         )
         softAssertTrue(
             recipes.recipeSublineIsVisible("269 kcal · whole portion"),

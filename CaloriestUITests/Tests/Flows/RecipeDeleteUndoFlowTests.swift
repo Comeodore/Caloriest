@@ -90,7 +90,7 @@ final class RecipeDeleteExpiryFlowTests: MockSignedInUITest {
             message: "recipes.md §5.1: the expired window commits the deletion — the row never comes back"
         )
         softAssertTrue(
-            recipes.recipeNameIsVisible("Раф"),
+            recipes.recipeNameIsVisible("Vanilla latte"),
             message: "Only the deleted recipe is removed — the remaining fixture row survives the commit"
         )
     }

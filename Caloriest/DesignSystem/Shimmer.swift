@@ -43,7 +43,7 @@ struct Shimmer: ViewModifier {
                 phase = 1
             }
         } else {
-            withAnimation(.easeOut(duration: 0.45)) {
+            withAnimation(.linear(duration: 0)) {
                 phase = 1
             }
         }

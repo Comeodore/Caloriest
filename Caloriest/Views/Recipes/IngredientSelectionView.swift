@@ -14,6 +14,7 @@ struct IngredientSelectionView: View {
     let onFindNew: () -> Void
 
     @State private var vm = IngredientSelectionViewModel()
+    @State private var frozenExclusionRows: [RecipeDraftViewModel.Row]?
     @FocusState private var filterFocused: Bool
 
     var body: some View {
@@ -35,15 +36,16 @@ struct IngredientSelectionView: View {
             ScrollView {
                 content
             }
+            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
         }
         .background(OnbBackground().ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Selection.view)
         .onAppear {
+            frozenExclusionRows = draft.rows
             Self.logger
                 .info(
                     "[Recipe] IngredientSelection.appear history=\(history.count, privacy: .public) draftRows=\(draft.rows.count, privacy: .public)"
@@ -54,12 +56,16 @@ struct IngredientSelectionView: View {
         }
     }
 
+    private var exclusionRows: [RecipeDraftViewModel.Row] {
+        frozenExclusionRows ?? draft.rows
+    }
+
     private var availableIngredients: [Ingredient] {
-        vm.available(history: history, draftRows: draft.rows)
+        vm.available(history: history, draftRows: exclusionRows)
     }
 
     private var filteredIngredients: [Ingredient] {
-        vm.filtered(history: history, draftRows: draft.rows)
+        vm.filtered(history: history, draftRows: exclusionRows)
     }
 
     private var findNewRow: some View {
@@ -251,7 +257,7 @@ struct IngredientSelectionView: View {
     }
 
     private func handleAdd() {
-        let selection = vm.selectedIngredients(history: history, draftRows: draft.rows)
+        let selection = vm.selectedIngredients(history: history, draftRows: exclusionRows)
         guard !selection.isEmpty else { return }
         Self.logger.info("[Recipe] IngredientSelection.add tap count=\(selection.count, privacy: .public)")
         dismissKeyboard()

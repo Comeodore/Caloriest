@@ -37,16 +37,16 @@ struct RecipeNameStepView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Builder.nameStep)
-        .alert("Discard recipe?", isPresented: $showDiscardAlert) {
-            Button("Keep editing", role: .cancel) {
+        .alert(draft.isEditing ? "Discard changes?" : "Discard new recipe?", isPresented: $showDiscardAlert) {
+            Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {
                 Self.logger.info("[Recipe] NameStep.discardAlert keepEditing")
             }
             Button("Discard", role: .destructive) {
@@ -70,7 +70,7 @@ struct RecipeNameStepView: View {
                 PencilIcon(size: 17, color: AppColor.textSecondary)
                 QuickAddNameField(
                     text: $draft.name,
-                    placeholder: "e.g. Раф",
+                    placeholder: "e.g. Flat white",
                     maxLength: RecipeDraftViewModel.nameMaxLength,
                     accessibilityIdentifier: AccessibilityID.Recipes.Builder.nameField,
                     accessibilityLabel: "Recipe name",
@@ -118,7 +118,7 @@ struct RecipeNameStepView: View {
     }
 
     private var liquidFooter: some View {
-        Text("A liquid recipe — like a раф or a soup — shows ml wherever its quantity appears.")
+        Text("A liquid recipe — like a latte or a soup — shows ml wherever its quantity appears.")
             .font(.system(size: 12.5, weight: .regular))
             .kerning(-0.05)
             .foregroundStyle(AppColor.textTertiary)

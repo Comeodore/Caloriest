@@ -249,7 +249,7 @@ enum UITestEnvironment {
     private static func rafDishFixture() -> Dish {
         Dish(
             id: "fixture-dish-raf",
-            name: "Раф",
+            name: "Vanilla latte",
             emoji: "☕️",
             ingredients: [
                 DishIngredient(

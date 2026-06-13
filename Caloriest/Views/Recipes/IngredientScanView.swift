@@ -32,7 +32,6 @@ struct IngredientScanView: View {
         }
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Scan.view)
         .task {

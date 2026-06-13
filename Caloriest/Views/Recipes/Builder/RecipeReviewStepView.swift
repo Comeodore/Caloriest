@@ -48,12 +48,12 @@ struct RecipeReviewStepView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Builder.reviewStep)
         .sensoryFeedback(.warning, trigger: draft.cookedRevertPulse)

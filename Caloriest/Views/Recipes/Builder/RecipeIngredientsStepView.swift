@@ -13,6 +13,19 @@ struct RecipeIngredientsStepView: View {
     let onAddIngredient: () -> Void
 
     @FocusState private var focusedRowId: UUID?
+    @State private var rowHeights: [UUID: CGFloat] = [:]
+    @State private var emptyCaptionHeight: CGFloat = 0
+
+    private struct DisplayRow: Identifiable {
+
+        let row: RecipeDraftViewModel.Row
+        let collapsed: Bool
+        let visibleIndex: Int?
+
+        var id: UUID {
+            row.rowId
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,12 +50,12 @@ struct RecipeIngredientsStepView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Builder.ingredientsStep)
         .overlay(alignment: .bottom) {
@@ -57,16 +70,34 @@ struct RecipeIngredientsStepView: View {
         }
     }
 
+    private var displayRows: [DisplayRow] {
+        var raw: [(row: RecipeDraftViewModel.Row, collapsed: Bool)] = draft.rows.map { ($0, false) }
+        if let pending = draft.pendingRowDeletion {
+            raw.insert((pending.row, true), at: min(pending.index, raw.count))
+        }
+        var visibleCursor = 0
+        return raw.map { row, collapsed in
+            let index: Int? = collapsed ? nil : visibleCursor
+            if !collapsed { visibleCursor += 1 }
+            return DisplayRow(row: row, collapsed: collapsed, visibleIndex: index)
+        }
+    }
+
     private var ingredientsCard: some View {
         GlassSurface(radius: Radius.recipeListCard, padding: 0) {
             VStack(spacing: 0) {
-                ForEach(Array(draft.rows.enumerated()), id: \.element.rowId) { index, row in
-                    ingredientRow(row, index: index)
-                        .transition(rowInsertTransition)
+                ForEach(displayRows) { display in
+                    ingredientRow(display)
+                        .transition(rowTransition)
                 }
-                if draft.rows.isEmpty {
-                    emptyCaption
-                }
+                emptyCaption
+                    .accessibilityHidden(!draft.rows.isEmpty)
+                    .collapsibleHeight(
+                        collapsed: !draft.rows.isEmpty,
+                        measuredNaturalHeight: emptyCaptionHeight
+                    ) { height in
+                        emptyCaptionHeight = height
+                    }
                 addIngredientRow
             }
             .animation(
@@ -76,21 +107,38 @@ struct RecipeIngredientsStepView: View {
         }
     }
 
-    private var rowInsertTransition: AnyTransition {
-        .offset(y: 6).combined(with: .opacity)
+    private var rowTransition: AnyTransition {
+        .asymmetric(
+            insertion: .offset(y: 6).combined(with: .opacity),
+            removal: .opacity
+        )
     }
 
-    private func ingredientRow(_ row: RecipeDraftViewModel.Row, index: Int) -> some View {
+    private func ingredientRow(_ display: DisplayRow) -> some View {
         RecipeSwipeDeleteRow(
-            deleteLabel: "Delete \(row.name)",
-            onDelete: { handleDeleteRow(row) },
+            deleteLabel: "Delete \(display.row.name)",
+            onDelete: { handleDeleteRow(display.row) },
             content: {
-                ingredientRowContent(row)
+                ingredientRowContent(display.row)
             }
         )
-        .hairlineBelow(true)
+        .hairlineBelow(!display.collapsed)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.ingredientRowID(at: index))
+        .accessibilityIdentifier(rowIdentifier(display))
+        .accessibilityHidden(display.collapsed)
+        .collapsibleHeight(
+            collapsed: display.collapsed,
+            measuredNaturalHeight: rowHeights[display.id] ?? 0
+        ) { height in
+            rowHeights[display.id] = height
+        }
+    }
+
+    private func rowIdentifier(_ display: DisplayRow) -> String {
+        guard let index = display.visibleIndex else {
+            return AccessibilityID.Recipes.Builder.ingredientRowID(at: -1)
+        }
+        return AccessibilityID.Recipes.Builder.ingredientRowID(at: index)
     }
 
     private func ingredientRowContent(_ row: RecipeDraftViewModel.Row) -> some View {
