@@ -101,6 +101,25 @@ struct ProfileRepository {
         }
     }
 
+    func usernameClaimUid(username: String) async throws -> String? {
+        Self.logger.info("[Profile] usernameClaimUid start: username=\(username, privacy: .private)")
+        do {
+            let snap = try await FirestorePaths.usernameDoc(db, username).getDocument()
+            let uid = snap.exists ? snap.data()?["uid"] as? String : nil
+            Self.logger
+                .notice(
+                    "[Profile] usernameClaimUid success: username=\(username, privacy: .private) exists=\(snap.exists, privacy: .public) hasUid=\(uid != nil, privacy: .public)"
+                )
+            return uid
+        } catch {
+            Self.logger
+                .error(
+                    "[Profile] usernameClaimUid failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw error
+        }
+    }
+
     func purgeUserData(uid: String) async throws {
         Self.logger.info("[Profile] purgeUserData start uid=\(uid, privacy: .private)")
         let userRef = FirestorePaths.userDoc(db, uid)

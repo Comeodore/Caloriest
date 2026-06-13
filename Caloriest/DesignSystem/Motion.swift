@@ -11,6 +11,7 @@ enum AppMotion {
         static let usernamePillDotPop: Double = 0.32
         static let pillFadeUp: Double = 0.28
         static let onbFadeUp: Double = 0.22
+        static let onbFadeUpLong: Double = 0.24
         static let onbSheetIn: Double = 0.32
         static let onbSheetOut: Double = 0.28
         static let backdropFade: Double = 0.22

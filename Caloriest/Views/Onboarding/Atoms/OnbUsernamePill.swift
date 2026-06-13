@@ -118,22 +118,28 @@ private struct OnbPillDotPop: ViewModifier {
 
 extension AnyTransition {
 
-    static let onbPillFadeUp: AnyTransition = .asymmetric(
-        insertion: .modifier(
-            active: OnbPillFadeUpModifier(progress: 0),
-            identity: OnbPillFadeUpModifier(progress: 1)
-        ),
-        removal: .identity
-    )
+    static let onbPillFadeUp: AnyTransition = .onbFadeUp(rise: 8, minOpacity: 0.4)
+
+    static func onbFadeUp(rise: CGFloat, minOpacity: Double = 0) -> AnyTransition {
+        .asymmetric(
+            insertion: .modifier(
+                active: OnbFadeUpModifier(progress: 0, rise: rise, minOpacity: minOpacity),
+                identity: OnbFadeUpModifier(progress: 1, rise: rise, minOpacity: minOpacity)
+            ),
+            removal: .identity
+        )
+    }
 }
 
-private struct OnbPillFadeUpModifier: ViewModifier {
+struct OnbFadeUpModifier: ViewModifier {
 
     let progress: Double
+    let rise: CGFloat
+    let minOpacity: Double
 
     func body(content: Content) -> some View {
         content
-            .opacity(0.4 + 0.6 * progress)
-            .offset(y: (1.0 - progress) * 8)
+            .opacity(minOpacity + (1.0 - minOpacity) * progress)
+            .offset(y: (1.0 - progress) * rise)
     }
 }

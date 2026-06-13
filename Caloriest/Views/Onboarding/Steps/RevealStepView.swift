@@ -10,10 +10,23 @@ struct RevealStepView: View {
         let currentKg: Double?
         let heightCm: Double?
         let activity: ActivityLevel?
+        let dateOfBirth: Date?
+    }
+
+    private struct CommitInputs {
+        let username: String
+        let displayName: String?
+        let profile: PrivateProfile
+        let currentKg: Double
+        let today: CalendarDay
     }
 
     private static let logger: Logger = .caloriest(.onboarding)
     private static let floorToastDuration: Double = 2.2
+    private static let commitTimeout: Duration = .seconds(10)
+    private static let dotBaseSize: CGFloat = 18
+    private static let dotActiveScale: CGFloat = 1.0
+    private static let dotInactiveScale: CGFloat = 0.55
 
     let draft: OnboardingDraftViewModel
     let router: OnboardingRouter
@@ -29,6 +42,7 @@ struct RevealStepView: View {
     @State private var retryToastTaps: Int = 0
     @State private var isCommitting: Bool = false
     @State private var showsRetryToast: Bool = false
+    @State private var showsOfflineToast: Bool = false
 
     private var goal: Goal? {
         draft.goal
@@ -96,10 +110,22 @@ struct RevealStepView: View {
                     .transition(
                         .move(edge: .bottom).combined(with: .opacity)
                     )
+                    .accessibilityIdentifier("onboarding.reveal.retryToast")
+            }
+
+            if showsOfflineToast {
+                offlineToast
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 90)
+                    .transition(
+                        .move(edge: .bottom).combined(with: .opacity)
+                    )
+                    .accessibilityIdentifier("onboarding.reveal.offlineToast")
             }
         }
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
+        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsOfflineToast)
         .sensoryFeedback(.warning, trigger: showsFloorToast)
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
         .onAppear(perform: handleAppear)
@@ -119,7 +145,8 @@ struct RevealStepView: View {
             sex: draft.sex,
             currentKg: draft.currentKg,
             heightCm: draft.heightCm,
-            activity: draft.activity
+            activity: draft.activity,
+            dateOfBirth: draft.dateOfBirth
         )
     }
 
@@ -260,7 +287,8 @@ struct RevealStepView: View {
                     .lineLimit(1)
                     .padding(.bottom, 4)
                     .id(active.label)
-                    .transition(.opacity)
+                    .transition(.onbFadeUp(rise: 6))
+                    .animation(AppMotion.standard(duration: AppMotion.Duration.onbFadeUp), value: active.label)
             }
         }
     }
@@ -293,7 +321,12 @@ struct RevealStepView: View {
                     ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, stop in
                         Circle()
                             .fill(idx <= safeIndex ? AppColor.Onb.accent : AppColor.Onb.tintStrong)
-                            .frame(width: 10, height: 10)
+                            .frame(width: Self.dotBaseSize, height: Self.dotBaseSize)
+                            .scaleEffect(idx == safeIndex ? Self.dotActiveScale : Self.dotInactiveScale)
+                            .animation(
+                                AppMotion.ease(duration: AppMotion.Duration.onbFadeUp),
+                                value: safeIndex
+                            )
                             .accessibilityLabel(Text("\(Int((stop.fraction * 100).rounded())) percent, \(stop.label)"))
 
                         if idx < stops.count - 1 {
@@ -370,7 +403,8 @@ struct RevealStepView: View {
                     .padding(.vertical, 12)
                     .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .id(active.fraction)
-                    .transition(.opacity)
+                    .transition(.onbFadeUp(rise: 8))
+                    .animation(AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong), value: active.fraction)
             }
         }
     }
@@ -442,6 +476,10 @@ struct RevealStepView: View {
         onbToast("Couldn't save just now. Try again.")
     }
 
+    private var offlineToast: some View {
+        onbToast("You appear to be offline — try again when connected.")
+    }
+
     private func onbToast(_ text: String) -> some View {
         Text(text)
             .font(AppFont.subhead)
@@ -484,6 +522,7 @@ struct RevealStepView: View {
         Self.logger.info("[Onb] Onb.reveal.disappear")
         showsFloorToast = false
         showsRetryToast = false
+        showsOfflineToast = false
     }
 
     private func handleReclamp(reason: String) {
@@ -544,42 +583,118 @@ struct RevealStepView: View {
             return
         }
 
-        let username = draft.username
-        let displayName = auth.displayName
         if let goal, goal != .maintain, (draft.tdee ?? 0) <= 0 {
             Self.logger.fault(
-                "[Onb] Onb.reveal.commit invariant violation: goal=\(goal.rawValue, privacy: .public) tdee<=0 → deficitPct/pacePerWeekKg will commit as nil uid=\(uid, privacy: .private)"
+                "[Onb] Onb.reveal.commit invariant violation: goal=\(goal.rawValue, privacy: .public) tdee<=0 → aborting commit to avoid persisting deficitPct=nil with non-maintain goal uid=\(uid, privacy: .private)"
             )
+            showRetryToast()
+            isCommitting = false
+            return
         }
-        let profile = PrivateProfile(from: draft)
-        let currentKg = draft.currentKg ?? 0
-        let today = CalendarDay.today()
+
+        let inputs = CommitInputs(
+            username: draft.username,
+            displayName: auth.displayName,
+            profile: PrivateProfile(from: draft),
+            currentKg: draft.currentKg ?? 0,
+            today: CalendarDay.today()
+        )
 
         Task { @MainActor in
-            do {
+            await runCommit(inputs)
+            isCommitting = false
+        }
+    }
+
+    private func runCommit(_ inputs: CommitInputs) async {
+        do {
+            try await commitWithTimeout(inputs)
+            Self.logger.notice("[Onb] Onb.reveal.commit success uid=\(uid, privacy: .private)")
+            onFinished()
+        } catch ProfileRepository.CommitError.usernameTaken {
+            Self.logger.warning("[Onb] Onb.reveal.commit usernameTaken — bounce to Username")
+            draft.usernameClaimError = true
+            router.popToUsername()
+        } catch is CommitTimeout {
+            await resolveAmbiguousCommit(reason: "timeout", inputs: inputs, surfaceOffline: true)
+        } catch {
+            Self.logger.error(
+                "[Onb] Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public) — resolving before retry"
+            )
+            await resolveAmbiguousCommit(reason: "networkFailure", inputs: inputs, surfaceOffline: false)
+        }
+    }
+
+    private func resolveAmbiguousCommit(reason: String, inputs: CommitInputs, surfaceOffline: Bool) async {
+        if await claimAlreadyHeldByUs(username: inputs.username) {
+            Self.logger.notice(
+                "[Onb] Onb.reveal.commit claim already held by us → treating as success reason=\(reason, privacy: .public) uid=\(uid, privacy: .private)"
+            )
+            onFinished()
+            return
+        }
+
+        if surfaceOffline {
+            Self.logger.warning("[Onb] Onb.reveal.commit \(reason, privacy: .public) → offline toast")
+            showOfflineToast()
+            return
+        }
+
+        Self.logger.info("[Onb] Onb.reveal.commit retry (\(reason, privacy: .public)) uid=\(uid, privacy: .private)")
+        do {
+            try await commitWithTimeout(inputs)
+            Self.logger.notice("[Onb] Onb.reveal.commit retry success uid=\(uid, privacy: .private)")
+            onFinished()
+        } catch ProfileRepository.CommitError.usernameTaken {
+            if await claimAlreadyHeldByUs(username: inputs.username) {
+                Self.logger.notice("[Onb] Onb.reveal.commit retry usernameTaken but held by us → success")
+                onFinished()
+                return
+            }
+            Self.logger.warning("[Onb] Onb.reveal.commit retry usernameTaken — bounce to Username")
+            draft.usernameClaimError = true
+            router.popToUsername()
+        } catch is CommitTimeout {
+            Self.logger.error("[Onb] Onb.reveal.commit retry timed out → offline toast")
+            showOfflineToast()
+        } catch {
+            Self.logger.error(
+                "[Onb] Onb.reveal.commit retry failed: \(error.localizedDescription, privacy: .public) → retry toast"
+            )
+            showRetryToast()
+        }
+    }
+
+    private func claimAlreadyHeldByUs(username: String) async -> Bool {
+        do {
+            let claimUid = try await profileRepo.usernameClaimUid(username: username)
+            return claimUid == uid
+        } catch {
+            Self.logger.error(
+                "[Onb] Onb.reveal.commit claim re-read failed: \(error.localizedDescription, privacy: .public)"
+            )
+            return false
+        }
+    }
+
+    private func commitWithTimeout(_ inputs: CommitInputs) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask {
                 try await profileRepo.commitOnboarding(
                     uid: uid,
-                    username: username,
-                    displayName: displayName,
-                    profile: profile,
-                    currentWeightKg: currentKg,
-                    today: today
+                    username: inputs.username,
+                    displayName: inputs.displayName,
+                    profile: inputs.profile,
+                    currentWeightKg: inputs.currentKg,
+                    today: inputs.today
                 )
-                Self.logger.notice(
-                    "[Onb] Onb.reveal.commit success uid=\(uid, privacy: .private)"
-                )
-                onFinished()
-            } catch ProfileRepository.CommitError.usernameTaken {
-                Self.logger.warning("[Onb] Onb.reveal.commit usernameTaken — bounce to Username")
-                draft.usernameClaimError = true
-                router.popToUsername()
-            } catch {
-                Self.logger.error(
-                    "[Onb] Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public)"
-                )
-                showRetryToast()
             }
-            isCommitting = false
+            group.addTask {
+                try await Task.sleep(for: Self.commitTimeout)
+                throw CommitTimeout()
+            }
+            defer { group.cancelAll() }
+            try await group.next()
         }
     }
 
@@ -588,4 +703,11 @@ struct RevealStepView: View {
         showsRetryToast = true
         scheduleToastDismiss { showsRetryToast = false }
     }
+
+    private func showOfflineToast() {
+        showsOfflineToast = true
+        scheduleToastDismiss { showsOfflineToast = false }
+    }
 }
+
+private struct CommitTimeout: Error {}

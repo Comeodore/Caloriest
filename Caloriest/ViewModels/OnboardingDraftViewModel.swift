@@ -55,8 +55,8 @@ final nonisolated class OnboardingDraftViewModel {
     }
 
     var floorEngaged: Bool {
-        guard let dailyKcalRaw, let sex, let tdee else { return false }
-        return dailyKcalRaw < KcalFloor.effective(for: sex, tdee: tdee)
+        guard let dailyKcalRaw, let dailyKcal else { return false }
+        return dailyKcal != dailyKcalRaw
     }
 
     var deficitPct: Double? {
