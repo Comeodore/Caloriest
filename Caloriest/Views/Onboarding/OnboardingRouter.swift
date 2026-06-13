@@ -12,11 +12,6 @@ nonisolated enum OnboardingStep: Hashable, CaseIterable {
     case reveal
 }
 
-nonisolated enum OnboardingStepDirection: Hashable {
-    case forward
-    case backward
-}
-
 extension OnboardingStep {
 
     static let countedStepCount: Int = OnboardingStep.allCases.filter(\.isCounted).count
@@ -44,7 +39,6 @@ final nonisolated class OnboardingRouter {
     private static let logger: Logger = .caloriest(.onboarding)
 
     var path: [OnboardingStep] = [.username]
-    var lastDirection: OnboardingStepDirection = .forward
 
     var currentStep: OnboardingStep {
         path.last ?? .username
@@ -56,7 +50,6 @@ final nonisolated class OnboardingRouter {
             .info(
                 "[Onb] router goNext from=\(String(describing: current), privacy: .public) to=\(String(describing: next), privacy: .public)"
             )
-        lastDirection = .forward
         path.append(next)
     }
 
@@ -67,13 +60,11 @@ final nonisolated class OnboardingRouter {
         }
         if currentStep == .reveal && currentGoal == .maintain {
             Self.logger.info("[Onb] router goBack reveal→goal (maintain skipped TargetWeight)")
-            lastDirection = .backward
             while path.last != .goal && !path.isEmpty {
                 path.removeLast()
             }
             return true
         }
-        lastDirection = .backward
         let removed = path.removeLast()
         Self.logger
             .info(
@@ -84,13 +75,11 @@ final nonisolated class OnboardingRouter {
 
     func reset() {
         Self.logger.info("[Onb] router reset")
-        lastDirection = .backward
         path = [.username]
     }
 
     func popToUsername() {
         Self.logger.info("[Onb] router popToUsername")
-        lastDirection = .backward
         path = [.username]
     }
 

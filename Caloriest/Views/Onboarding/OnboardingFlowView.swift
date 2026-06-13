@@ -26,13 +26,17 @@ struct OnboardingFlowView: View {
     }
 
     var body: some View {
-        ZStack {
+        @Bindable var router = router
+        return ZStack {
             ZStack {
-                OnbBackground()
-                    .ignoresSafeArea()
-
-                stepContainer
-                    .padding(.top, headerTopPadding)
+                NavigationStack(path: $router.path) {
+                    OnbBackground()
+                        .ignoresSafeArea()
+                        .toolbar(.hidden, for: .navigationBar)
+                        .navigationDestination(for: OnboardingStep.self) { step in
+                            stepScreen(step)
+                        }
+                }
 
                 OnbHeader(
                     step: stepNum,
@@ -59,12 +63,14 @@ struct OnboardingFlowView: View {
         .onDisappear { Self.logger.info("[Onb] OnboardingFlow.disappear") }
     }
 
-    private var stepContainer: some View {
-        stepContent(for: router.currentStep)
-            .id(router.currentStep)
-            .transition(currentTransition)
+    private func stepScreen(_ step: OnboardingStep) -> some View {
+        stepContent(for: step)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: router.currentStep)
+            .padding(.top, step.isCounted ? 118 : 54)
+            .background(OnbBackground().ignoresSafeArea())
+            .ignoresSafeArea(edges: .top)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationBarBackButtonHidden(true)
     }
 
     @ViewBuilder
@@ -99,19 +105,8 @@ struct OnboardingFlowView: View {
         }
     }
 
-    private var currentTransition: AnyTransition {
-        switch router.lastDirection {
-        case .forward: .onbStepForward
-        case .backward: .onbStepBackward
-        }
-    }
-
     private var stepNum: Int {
         router.currentStep.counterIndex ?? 0
-    }
-
-    private var headerTopPadding: CGFloat {
-        router.currentStep.isCounted ? 118 : 54
     }
 
     private func handleNext(from step: OnboardingStep) {
@@ -180,16 +175,4 @@ struct OnboardingFlowView: View {
         let currentYear = AppCalendar.shared.component(.year, from: Date())
         return currentYear - 30
     }
-}
-
-extension AnyTransition {
-
-    static let onbStepForward: AnyTransition = .asymmetric(
-        insertion: .offset(x: 24),
-        removal: .identity
-    )
-    static let onbStepBackward: AnyTransition = .asymmetric(
-        insertion: .offset(x: -24),
-        removal: .identity
-    )
 }
