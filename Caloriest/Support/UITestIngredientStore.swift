@@ -65,7 +65,7 @@ final class UITestIngredientStore {
                 per100g: snapshot.per100g,
                 isLiquid: snapshot.isLiquid,
                 emoji: snapshot.emoji,
-                source: .tkProxy,
+                source: .tk,
                 lastUsedAt: nil,
                 createdAt: nil,
                 updatedAt: nil

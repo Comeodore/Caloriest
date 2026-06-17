@@ -140,8 +140,8 @@ final nonisolated class NewIngredientSearchViewModel {
 
     static func makeIngredient(selected: SelectedFood) -> Ingredient {
         let barcode: String? = switch selected.provenance {
-        case let .remote(_, code): code
-        case .ownLibrary: nil
+        case let .remote(_, code, _): code
+        case .ownLibrary, .custom: nil
         }
         return Ingredient(
             id: nil,
@@ -151,7 +151,7 @@ final nonisolated class NewIngredientSearchViewModel {
             per100g: selected.per100g,
             isLiquid: selected.isLiquid,
             emoji: selected.emoji,
-            source: .tkProxy,
+            source: .gemini,
             lastUsedAt: nil,
             createdAt: nil,
             updatedAt: nil
@@ -176,7 +176,7 @@ final nonisolated class NewIngredientSearchViewModel {
             ),
             isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
             emoji: product.emoji,
-            source: .tkProxy,
+            source: .tk,
             lastUsedAt: nil,
             createdAt: nil,
             updatedAt: nil

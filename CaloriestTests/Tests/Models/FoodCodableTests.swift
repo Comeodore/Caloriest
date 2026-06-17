@@ -13,8 +13,7 @@ final class FoodCodableTests: FirestoreTestCase {
             barcode: "0123456789012",
             per100g: CachedMacros(kcal: 362, p: 7, f: 2, c: 76),
             defaultServingG: 80,
-            source: .tkProxy,
-            isFavorite: true
+            source: .tk
         )
         let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/foods/food-1")
         XCTAssertEqual(decoded.name, "Brown Rice",
@@ -27,50 +26,37 @@ final class FoodCodableTests: FirestoreTestCase {
                        "CLAUDE.md §6: per100g.kcal must survive round-trip")
         XCTAssertEqual(decoded.defaultServingG, 80,
                        "CLAUDE.md §6: defaultServingG field must survive round-trip")
-        XCTAssertEqual(decoded.source, .tkProxy,
+        XCTAssertEqual(decoded.source, .tk,
                        "CLAUDE.md §6: source field must survive round-trip")
-        XCTAssertEqual(decoded.isFavorite, true,
-                       "CLAUDE.md §6: isFavorite field must survive round-trip when explicitly set")
-    }
-
-    func test_food_decode_isFavoriteAbsent_meansNilNotFalse_perSchema6() throws {
-        let dictWithoutFavorite: [String: Any] = [
-            "name": "Plain Yogurt",
-            "per100g": ["kcal": 59.0, "p": 10.0, "f": 0.4, "c": 3.6],
-            "source": "userCreated",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(dictWithoutFavorite, as: Food.self,
-                                              documentPath: "users/uid/foods/food-2")
-        XCTAssertNil(decoded.isFavorite,
-                     "CLAUDE.md §6: isFavorite is 'bool? — lazily added — absent ≡ false'. " +
-                         "Production Food.isFavorite is Bool? so absent key decodes as nil.")
-    }
-
-    func test_food_encode_isFavoriteFalse_documentsBehaviour() throws {
-        let food = Food.makeMock(isFavorite: false)
-        let dict = try Firestore.Encoder().encode(food)
-        let isFavoriteValue = dict["isFavorite"]
-        if let value = isFavoriteValue as? Bool {
-            XCTAssertFalse(value,
-                           "When isFavorite=false is explicitly set, encoded value must be false if present")
-        } else {
-            XCTAssertNil(isFavoriteValue,
-                         "Firestore encoder omits false Bool? — callers treat absent key as false per §6")
-        }
     }
 
     func test_food_source_rawValuesMatchSchema6() {
         XCTAssertEqual(FoodSource.userCreated.rawValue, "userCreated",
                        "CLAUDE.md §6: source 'userCreated' raw value must be 'userCreated'")
-        XCTAssertEqual(FoodSource.tkProxy.rawValue, "tkProxy",
-                       "CLAUDE.md §6 + food-data-source.md: source 'tkProxy' raw value must be 'tkProxy' (TK via caloriest-api proxy)")
+        XCTAssertEqual(FoodSource.tk.rawValue, "tk",
+                       "Owner decision (overrides CLAUDE.md §6): FoodSource split replaced 'tkProxy' with 'tk' and 'gemini'.")
+        XCTAssertEqual(FoodSource.gemini.rawValue, "gemini",
+                       "Owner decision: 'gemini' is the wire-format value for AI-resolved foods.")
         XCTAssertEqual(FoodSource.system.rawValue, "system",
                        "CLAUDE.md §6: source 'system' raw value must be 'system'")
     }
 
-    func test_food_source_legacyOpenFoodFacts_decodesAs_tkProxy_perDefensiveShim() throws {
+    func test_food_source_legacyTkProxy_decodesAs_tk_perDefensiveShim() throws {
+        let dictWithLegacySource: [String: Any] = [
+            "name": "Legacy TK Food",
+            "per100g": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 15.0],
+            "source": "tkProxy",
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dictWithLegacySource, as: Food.self,
+                                              documentPath: "users/uid/foods/food-legacy-tk")
+        XCTAssertEqual(decoded.source, .tk,
+                       "Owner decision: FoodSource defensive shim maps legacy 'tkProxy' → .tk. " +
+                           "Spec source: FoodSource.init(from:) 'if raw == legacyTKProxy { self = .tk }'.")
+    }
+
+    func test_food_source_legacyOpenFoodFacts_decodesAs_tk_perDefensiveShim() throws {
         let dictWithLegacySource: [String: Any] = [
             "name": "Legacy Food",
             "per100g": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 15.0],
@@ -80,10 +66,9 @@ final class FoodCodableTests: FirestoreTestCase {
         ]
         let decoded = try firestoreDecodeDict(dictWithLegacySource, as: Food.self,
                                               documentPath: "users/uid/foods/food-legacy")
-        XCTAssertEqual(decoded.source, .tkProxy,
-                       "CLAUDE.md §6 + food-data-source.md: FoodSource.init(from:) defensive shim maps legacy " +
-                           "'openFoodFacts' raw value → .tkProxy to preserve documents written before the OFF→TK migration. " +
-                           "Spec source: FoodSource.init(from:) checks 'raw == legacyOpenFoodFacts' before initialising from rawValue.")
+        XCTAssertEqual(decoded.source, .tk,
+                       "Owner decision: FoodSource defensive shim maps legacy 'openFoodFacts' → .tk. " +
+                           "Catches the old .tkProxy case being referenced after the split.")
     }
 
     func test_food_source_unknownRawValue_decodesAs_system_perDefensiveShim() throws {
@@ -125,13 +110,29 @@ final class FoodCodableTests: FirestoreTestCase {
                        "CLAUDE.md §6: source must round-trip for userCreated food without barcode")
     }
 
+    func test_food_tk_source_roundTrip_perOwnerDecision() throws {
+        let food = Food.makeMock(source: .tk)
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/tk-food")
+        XCTAssertEqual(decoded.source, .tk,
+                       "Owner decision: FoodSource.tk must survive round-trip with raw value 'tk'. " +
+                           "Catches accidental encoding to 'tkProxy' after the split.")
+    }
+
+    func test_food_gemini_source_roundTrip_perOwnerDecision() throws {
+        let food = Food.makeMock(source: .gemini)
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/gemini-food")
+        XCTAssertEqual(decoded.source, .gemini,
+                       "Owner decision: FoodSource.gemini must survive round-trip with raw value 'gemini'. " +
+                           "Catches the source being mapped to .tk or .system on decode.")
+    }
+
     func test_food_allSourceCases_roundTrip_perSchema6() throws {
         for source in FoodSource.allCases {
             let food = Food.makeMock(source: source)
             let decoded = try firestoreRoundTrip(food,
                                                  documentPath: "users/uid/foods/\(source.rawValue)")
             XCTAssertEqual(decoded.source, source,
-                           "CLAUDE.md §6: FoodSource '\(source)' must round-trip correctly")
+                           "Owner decision: FoodSource '\(source)' must round-trip correctly")
         }
     }
 

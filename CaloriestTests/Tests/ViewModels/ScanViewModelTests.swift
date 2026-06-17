@@ -77,11 +77,14 @@ final class ScanViewModelTests: BaseTestCase {
         let selected = detectedFood(vm.stage)
         XCTAssertEqual(selected?.name, "Mock Bar",
                        "CLAUDE.md §7.2.2 step 5: a proxy hit produces a detected SelectedFood")
-        if case let .remote(slug, barcode) = selected?.provenance {
+        if case let .remote(slug, barcode, fromGemini) = selected?.provenance {
             XCTAssertEqual(slug, "mock-product-slug",
                            "CLAUDE.md §7.2.2: .remote provenance carries the slug from the proxy response")
             XCTAssertEqual(barcode, "0009800895007",
                            "CLAUDE.md §7.2.2: .remote provenance carries the scanned EAN as barcode")
+            XCTAssertFalse(fromGemini,
+                           "ScanViewModel.makeSelectedFood: scan path is never Gemini — fromGemini must be false " +
+                               "(catches the flag being hardcoded to true or inherited from the AI lookup path)")
         } else {
             XCTFail(
                 "CLAUDE.md §7.2.2: proxy hit must carry .remote provenance, got \(String(describing: selected?.provenance))"

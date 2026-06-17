@@ -2,108 +2,95 @@ import CaloriestShared
 import OSLog
 import SwiftUI
 
-struct PortionPickerView: View {
+struct AmountOneView: View {
 
     private static let logger: Logger = .caloriest(.addFood)
 
-    let selected: SelectedFood
+    let item: CartItem
     let meal: Meal
     let uid: String
     let day: CalendarDay
     @Binding var route: [AddSheetRoute]
     let onCommitted: () -> Void
 
-    @State private var vm: PortionViewModel
-    @State private var gramsText: String = ""
+    @State private var vm: CartCommitViewModel
+    @State private var gramsText: String
+    @State private var invalidPulseCount: Int = 0
     @Environment(\.dismiss) private var dismiss
 
     init(
-        selected: SelectedFood,
+        item: CartItem,
         meal: Meal,
         uid: String,
         day: CalendarDay,
         route: Binding<[AddSheetRoute]>,
         onCommitted: @escaping () -> Void
     ) {
-        self.selected = selected
+        self.item = item
         self.meal = meal
         self.uid = uid
         self.day = day
         self._route = route
         self.onCommitted = onCommitted
-        let model = PortionViewModel(selected: selected, meal: meal, day: day)
+        let model = CartCommitViewModel(items: [item], meal: meal, day: day)
         self._vm = State(initialValue: model)
-        self._gramsText = State(initialValue: String(model.grams))
+        self._gramsText = State(initialValue: String(model.currentGrams(for: item)))
     }
 
     var body: some View {
         VStack(spacing: 0) {
             AddFoodSheetHeader(
-                title: "Portion",
+                title: item.displayName,
                 leading: .back { handleBack() },
                 doneTitle: "Add",
-                doneIdentifier: AccessibilityID.AddFoodSheet.Portion.addButton,
-                doneEnabled: vm.canCommit && !vm.saving,
-                onDone: handleCommit
+                doneIdentifier: "addFoodSheet.amountOne.add",
+                doneEnabled: vm.isValid(item) && !vm.saving,
+                onDone: handleAdd
             )
             ScrollView {
                 VStack(spacing: 0) {
-                    sectionEyebrow("Name")
-                    nameCard
-                    sectionEyebrow("Brand")
-                    brandCard
-                    sectionEyebrow("Amount")
+                    eyebrow("How much are you eating this time?")
                     gramsCard
-                    if vm.hasCommonServings {
-                        commonServingsRow
+                    if let chips = vm.commonServingGrams(for: item) {
+                        commonServingsRow(chips)
                             .padding(.top, 12)
                     }
-                    sectionEyebrow("This portion")
-                    nutritionCard
+                    eyebrow("This serving")
+                    servingCard
                 }
                 .padding(.horizontal, 16)
+                .padding(.top, 8)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
         }
-        .background(tapOutsideDismissLayer)
+        .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
-        .onAppear {
-            Self.logger.info("[AddFood] PortionPickerView.appear meal=\(meal.rawValue, privacy: .public)")
-        }
-        .onDisappear {
-            Self.logger.info("[AddFood] PortionPickerView.disappear meal=\(meal.rawValue, privacy: .public)")
-        }
-        .onChange(of: vm.grams) { _, newValue in
-            if (Int(gramsText) ?? -1) != newValue {
-                gramsText = newValue == 0 ? "" : String(newValue)
+        .sensoryFeedback(.warning, trigger: invalidPulseCount)
+        .onChange(of: vm.gramsText[item.id]) { _, newValue in
+            let resolved = Int(newValue ?? "") ?? 0
+            if (Int(gramsText) ?? -1) != resolved {
+                gramsText = resolved == 0 ? "" : String(resolved)
             }
         }
         .alert("That's a large portion", isPresented: softCapBinding) {
+            Button("OK", role: .cancel) { invalidPulseCount += 1 }
+        } message: {
+            Text("Capped at \(CartCommitViewModel.softCapGrams) g.")
+        }
+        .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Capped at \(PortionViewModel.maxGrams) g.")
-        }
-    }
-
-    private var nameCard: some View {
-        CaloriesCardSurface(padding: 16) {
-            HStack(spacing: 12) {
-                FoodEmojiChip(emoji: selected.emoji, foodId: nil, name: vm.name, size: 48, radius: 12)
-                QuickAddNameField(text: $vm.name, placeholder: "Food name")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: 24)
+            if let message = vm.commitError?.errorDescription {
+                Text(message)
             }
         }
-    }
-
-    private var brandCard: some View {
-        CaloriesCardSurface(padding: 16) {
-            QuickAddNameField(text: $vm.brand, placeholder: "Brand (optional)")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 24)
+        .onAppear {
+            Self.logger.info("[AddFood] AmountOneView.appear meal=\(meal.rawValue, privacy: .public)")
+        }
+        .onDisappear {
+            Self.logger.info("[AddFood] AmountOneView.disappear")
         }
     }
 
@@ -111,11 +98,8 @@ struct PortionPickerView: View {
         CaloriesCardSurface(padding: 20) {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    stepperButton(
-                        decrement: true,
-                        identifier: AccessibilityID.AddFoodSheet.Portion.stepperMinus
-                    ) {
-                        vm.adjustGrams(by: -10)
+                    stepperButton(decrement: true, identifier: "addFoodSheet.amountOne.stepperMinus") {
+                        vm.adjustGrams(item, by: -10)
                     }
                     TextField("100", text: $gramsText)
                         .font(AppFont.numericInput)
@@ -124,34 +108,31 @@ struct PortionPickerView: View {
                         .multilineTextAlignment(.center)
                         .keyboardType(.numberPad)
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Grams")
-                        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Portion.gramsField)
+                        .accessibilityLabel("Amount")
+                        .accessibilityIdentifier("addFoodSheet.amountOne.field")
                         .onChange(of: gramsText) { _, newValue in
                             let sanitized = String(newValue.digitsOnly.prefix(4))
                             if sanitized != newValue { gramsText = sanitized }
-                            vm.setGramsFromText(Int(sanitized) ?? 0)
+                            vm.setGramsFromText(item, Int(sanitized) ?? 0)
                         }
-                    stepperButton(
-                        decrement: false,
-                        identifier: AccessibilityID.AddFoodSheet.Portion.stepperPlus
-                    ) {
-                        vm.adjustGrams(by: 10)
+                    stepperButton(decrement: false, identifier: "addFoodSheet.amountOne.stepperPlus") {
+                        vm.adjustGrams(item, by: 10)
                     }
                 }
-                Text(MacroFormat.unitLong(isLiquid: selected.isLiquid))
+                Text(MacroFormat.unitLong(isLiquid: item.isLiquid))
                     .font(AppFont.caption1)
                     .kerning(0.4)
                     .foregroundStyle(AppColor.textTertiary)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
-                    .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Portion.unitLabel)
+                    .accessibilityIdentifier("addFoodSheet.amountOne.unitLabel")
             }
         }
     }
 
-    private var commonServingsRow: some View {
+    private func commonServingsRow(_ chips: [Int]) -> some View {
         HStack(spacing: 10) {
-            ForEach(Array(servingChips.enumerated()), id: \.offset) { _, chip in
+            ForEach(Array(servingChips(chips).enumerated()), id: \.offset) { _, chip in
                 Button {
                     handleServingTap(grams: chip.grams)
                 } label: {
@@ -170,31 +151,43 @@ struct PortionPickerView: View {
         }
     }
 
-    private var nutritionCard: some View {
-        CaloriesCardSurface(padding: 16) {
-            VStack(spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("Calories")
+    private var servingCard: some View {
+        CaloriesCardSurface(padding: 0) {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    FlameIcon(size: 18, color: AppColor.accentCalories)
+                    Text("Total calories")
                         .font(AppFont.subhead)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: 0)
-                    Text(KcalFormat.plain(vm.computedMacros.kcal))
+                        .kerning(-0.24)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(KcalFormat.plain(vm.scaledKcal(for: item)))
                         .font(AppFont.mealKcal)
                         .foregroundStyle(AppColor.textPrimary)
                     Text("kcal")
                         .font(AppFont.kcalUnitSmall)
                         .foregroundStyle(AppColor.textTertiary)
                 }
-                HairlineSeparator()
-                HStack(spacing: 0) {
-                    macroColumn(tint: AppColor.accentProtein, label: "Protein", value: vm.computedMacros.p)
-                    macroColumn(tint: AppColor.accentFat, label: "Fat", value: vm.computedMacros.f)
-                    macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: vm.computedMacros.c)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                if hasMacros {
+                    HairlineSeparator()
+                    macroRow
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
                 }
             }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Portion.livePreview)
+        .accessibilityIdentifier("addFoodSheet.amountOne.preview")
+    }
+
+    private var macroRow: some View {
+        let macros = vm.scaledMacros(for: item)
+        return HStack(spacing: 0) {
+            macroColumn(tint: AppColor.accentProtein, label: "Protein", value: macros.p)
+            macroColumn(tint: AppColor.accentFat, label: "Fat", value: macros.f)
+            macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: macros.c)
+        }
     }
 
     private func macroColumn(tint: Color, label: String, value: Double) -> some View {
@@ -214,13 +207,16 @@ struct PortionPickerView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var tapOutsideDismissLayer: some View {
+    private var hasMacros: Bool {
+        let per100 = item.per100g
+        return (per100.p + per100.f + per100.c) > 0
+    }
+
+    private var tapDismissLayer: some View {
         SheetBackground()
             .ignoresSafeArea()
             .contentShape(Rectangle())
-            .onTapGesture {
-                dismissKeyboard()
-            }
+            .onTapGesture { dismissKeyboard() }
     }
 
     private struct ServingChip {
@@ -228,9 +224,8 @@ struct PortionPickerView: View {
         let grams: Int
     }
 
-    private var servingChips: [ServingChip] {
-        let labels = ["0.5×", "1×", "2×"]
-        return zip(labels, vm.commonServingGrams).map { ServingChip(label: $0.0, grams: $0.1) }
+    private func servingChips(_ grams: [Int]) -> [ServingChip] {
+        zip(["0.5×", "1×", "2×"], grams).map { ServingChip(label: $0.0, grams: $0.1) }
     }
 
     private var softCapBinding: Binding<Bool> {
@@ -240,15 +235,11 @@ struct PortionPickerView: View {
         )
     }
 
-    private func sectionEyebrow(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.eyebrow)
-            .kerning(0.6)
-            .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
+    private var commitErrorBinding: Binding<Bool> {
+        Binding(
+            get: { vm.commitError != nil },
+            set: { if !$0 { vm.commitError = nil } }
+        )
     }
 
     private func stepperButton(
@@ -272,6 +263,23 @@ struct PortionPickerView: View {
         .accessibilityIdentifier(identifier)
     }
 
+    private func eyebrow(_ text: String) -> some View {
+        Text(text)
+            .font(AppFont.eyebrow)
+            .kerning(0.6)
+            .textCase(.uppercase)
+            .foregroundStyle(AppColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+    }
+
+    private func handleServingTap(grams: Int) {
+        Self.logger.info("[AddFood] AmountOneView.serving tap grams=\(grams, privacy: .public)")
+        vm.setGrams(item, grams)
+    }
+
     private func dismissKeyboard() {
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
@@ -281,30 +289,24 @@ struct PortionPickerView: View {
         )
     }
 
-    private func handleServingTap(grams: Int) {
-        Self.logger.info("[AddFood] PortionPickerView.serving tap grams=\(grams, privacy: .public)")
-        vm.setGrams(grams)
-    }
-
-    private func handleBack() {
-        Self.logger.info("[AddFood] PortionPickerView.back meal=\(meal.rawValue, privacy: .public)")
-        dismissKeyboard()
-        if route.isEmpty {
-            dismiss()
-        } else {
-            route.removeLast()
-        }
-    }
-
-    private func handleCommit() {
+    private func handleAdd() {
         guard !vm.saving else { return }
         dismissKeyboard()
-        Self.logger.info("[AddFood] PortionPickerView.commit tap meal=\(meal.rawValue, privacy: .public)")
+        Self.logger.info("[AddFood] AmountOneView.add tap meal=\(meal.rawValue, privacy: .public)")
         Task {
-            let didCommit = await vm.commit(uid: uid)
-            if didCommit {
+            let committed = await vm.commit(uid: uid)
+            if committed {
                 onCommitted()
             }
         }
+    }
+
+    private func handleBack() {
+        dismissKeyboard()
+        guard !route.isEmpty else {
+            dismiss()
+            return
+        }
+        route.removeLast()
     }
 }

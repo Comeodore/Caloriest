@@ -43,7 +43,7 @@ final class FoodRepositoryTests: BaseTestCase {
                            "'foods/{foodId}' so future reads can resolve the food without knowing the uid scope. " +
                            "Spec source: FoodRepository.assembleQuickAddInputs line `diaryCopy.foodId = " +
                            "\"foods/\\(foodId)\"`. Without the 'foods/' prefix, the foodId would be ambiguous when " +
-                           "Firestore later adds sibling subcollections (dishes/checkins).")
+                           "Firestore later adds sibling subcollections (dishes/ingredients).")
     }
 
     func test_assembleQuickAddInputs_doesNotMutateInputArgs_perValueSemantics() {

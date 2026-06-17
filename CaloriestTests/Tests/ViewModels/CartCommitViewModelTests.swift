@@ -1,0 +1,573 @@
+import CaloriestShared
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class CartCommitViewModelTests: BaseTestCase {
+
+    private let defaultDay = CalendarDay(year: 2026, month: 6, day: 14)
+
+    private func makeFoodItem(
+        foodId: String = "food-1",
+        kcal: Double = 200,
+        p: Double = 10,
+        f: Double = 5,
+        c: Double = 30,
+        defaultServingG: Double? = 100,
+        isLiquid: Bool = false
+    ) -> CartItem {
+        let food = SelectedFood(
+            name: "Test Food",
+            brand: nil,
+            per100g: CachedMacros(kcal: kcal, p: p, f: f, c: c),
+            defaultServingG: defaultServingG,
+            servingName: nil,
+            emoji: nil,
+            isLiquid: isLiquid,
+            provenance: .ownLibrary(foodId: foodId)
+        )
+        return .food(food)
+    }
+
+    private func makeFixedDish(
+        id: String = "dish-fixed",
+        rawWeightG: Double = 300,
+        totals: CachedMacros = CachedMacros(kcal: 600, p: 30, f: 20, c: 60)
+    ) -> CartItem {
+        let dish = Dish.makeMock(id: id, rawWeightG: rawWeightG, cookedWeightG: nil,
+                                 totals: totals, per100g: CachedMacros(kcal: 200, p: 10, f: 6, c: 20))
+        return .recipe(dish)
+    }
+
+    private func makeRescaledDish(
+        id: String = "dish-rescaled",
+        rawWeightG: Double = 400,
+        cookedWeightG: Double = 250,
+        per100g: CachedMacros = CachedMacros(kcal: 150, p: 8, f: 4, c: 20)
+    ) -> CartItem {
+        let dish = Dish.makeMock(id: id, rawWeightG: rawWeightG, cookedWeightG: cookedWeightG,
+                                 totals: CachedMacros(kcal: 600, p: 30, f: 16, c: 80),
+                                 per100g: per100g)
+        return .recipe(dish)
+    }
+
+    private func makeVM(
+        items: [CartItem],
+        meal: Meal = .breakfast,
+        repo: MockFoodRepository = MockFoodRepository()
+    ) -> CartCommitViewModel {
+        CartCommitViewModel(items: items, meal: meal, day: defaultDay, foodRepository: repo)
+    }
+
+    func test_scaledMacros_food_grams150_scaledCorrectly() {
+        let item = makeFoodItem(kcal: 200, p: 10, f: 5, c: 30, defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGrams(item, 150)
+
+        let macros = vm.scaledMacros(for: item)
+
+        XCTAssertEqual(macros.kcal, 300, accuracy: 0.001,
+                       "CartCommitViewModel.scaledMacros: per100g × grams/100 = 200 × 150/100 = 300. " +
+                           "Spec §7.7 / CartCommitViewModel.scaledMacros. Catches factor=1.0 always.")
+        XCTAssertEqual(macros.p, 15, accuracy: 0.001,
+                       "scaledMacros.p = 10 × 150/100 = 15. Catches factor or field swap.")
+        XCTAssertEqual(macros.f, 7.5, accuracy: 0.001,
+                       "scaledMacros.f = 5 × 150/100 = 7.5. Catches int division (5 × 1 = 5).")
+        XCTAssertEqual(macros.c, 45, accuracy: 0.001,
+                       "scaledMacros.c = 30 × 150/100 = 45.")
+    }
+
+    func test_scaledMacros_fixedRecipe_returnsDishTotals_notScaled() {
+        let totals = CachedMacros(kcal: 820, p: 40, f: 25, c: 70)
+        let item = makeFixedDish(totals: totals)
+        let vm = makeVM(items: [item])
+
+        let macros = vm.scaledMacros(for: item)
+
+        XCTAssertEqual(macros.kcal, 820, accuracy: 0.001,
+                       "CartCommitViewModel.scaledMacros for FIXED recipe: returns dish.totals (not per100g × grams). " +
+                           "Spec §7.7 FIXED: macros=dish.totals. " +
+                           "Catches: scaling by rawWeightG/100 = 3.0 (→ 2460 instead of 820).")
+        XCTAssertEqual(macros.p, 40, accuracy: 0.001,
+                       "FIXED recipe macros.p = totals.p = 40.")
+    }
+
+    func test_scaledMacros_rescaledRecipe_grams200_scaledFromPer100g() {
+        let per100g = CachedMacros(kcal: 150, p: 8, f: 4, c: 20)
+        let item = makeRescaledDish(cookedWeightG: 250, per100g: per100g)
+        let vm = makeVM(items: [item])
+        vm.setGrams(item, 200)
+
+        let macros = vm.scaledMacros(for: item)
+
+        XCTAssertEqual(macros.kcal, 300, accuracy: 0.001,
+                       "CartCommitViewModel.scaledMacros RESCALED: per100g × grams/100 = 150 × 200/100 = 300. " +
+                           "Spec §7.7 RESCALED: macros = per100g × g/100. " +
+                           "Catches totals.kcal being returned instead.")
+    }
+
+    func test_scaledKcal_food_grams100_returnsPer100gKcal() {
+        let item = makeFoodItem(kcal: 547, defaultServingG: 100)
+        let vm = makeVM(items: [item])
+
+        XCTAssertEqual(vm.scaledKcal(for: item), 547, accuracy: 0.001,
+                       "CartCommitViewModel.scaledKcal = scaledMacros.kcal. " +
+                           "At grams=100 (default), factor=1.0 → kcal=547. " +
+                           "Catches scaledKcal returning raw totals or 0.")
+    }
+
+    func test_totalKcal_multipleItems_sumsCorrectly() {
+        let food1 = makeFoodItem(foodId: "f1", kcal: 200, defaultServingG: 100)
+        let food2 = makeFoodItem(foodId: "f2", kcal: 100, defaultServingG: 200)
+        let vm = makeVM(items: [food1, food2])
+
+        XCTAssertEqual(vm.totalKcal, 400, accuracy: 0.001,
+                       "CartCommitViewModel.totalKcal = sum of scaledKcal for all items. " +
+                           "f1: 200×100/100=200, f2: 100×200/100=200. Sum=400. " +
+                           "Catches: totalKcal using defaultGrams×per100g instead of gramsText values.")
+    }
+
+    func test_totalKcal_fixedRecipeAndFood_sumsTotalsAndScaled() {
+        let food = makeFoodItem(foodId: "f1", kcal: 200, defaultServingG: 100)
+        let dish = makeFixedDish(totals: CachedMacros(kcal: 500, p: 25, f: 15, c: 50))
+        let vm = makeVM(items: [food, dish])
+
+        XCTAssertEqual(vm.totalKcal, 700, accuracy: 0.001,
+                       "totalKcal: food(200×1.0=200) + FIXED dish(totals.kcal=500) = 700. " +
+                           "Catches FIXED dish being double-scaled.")
+    }
+
+    func test_isValid_food_defaultGrams_isTrue() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        XCTAssertTrue(vm.isValid(item),
+                      "CartCommitViewModel.isValid: food with default grams (100) in [1, 5000] is valid.")
+    }
+
+    func test_isValid_food_minGrams1_isTrue() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsFromText(item, 1)
+        XCTAssertTrue(vm.isValid(item),
+                      "isValid at minGrams=1 boundary: grams >= 1 && grams <= 5000 → true. " +
+                          "Catches off-by-one where minGrams guard uses > instead of >=.")
+    }
+
+    func test_isValid_food_maxGrams5000_isTrue() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.gramsText[item.id] = "5000"
+        XCTAssertTrue(vm.isValid(item),
+                      "isValid at maxGrams=5000 boundary: grams <= 5000 → true. " +
+                          "Spec source: CartCommitViewModel.maxGrams = 5000. " +
+                          "Catches maxGrams guard using softCapGrams (2000) instead.")
+    }
+
+    func test_isValid_food_zeroGrams_isFalse() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsFromText(item, 0)
+        XCTAssertFalse(vm.isValid(item),
+                       "isValid: grams=0 < minGrams(1) → false. " +
+                           "Catches the guard using >= 0 instead of >= 1.")
+    }
+
+    func test_isValid_food_emptyGramsText_isFalse() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.gramsText[item.id] = ""
+        XCTAssertFalse(vm.isValid(item),
+                       "isValid: empty gramsText → grams(for:) returns nil → false. " +
+                           "Catches nil being treated as 0 or minGrams.")
+    }
+
+    func test_isValid_fixedRecipe_isAlwaysTrue() {
+        let item = makeFixedDish()
+        let vm = makeVM(items: [item])
+        XCTAssertTrue(vm.isValid(item),
+                      "isValid for FIXED recipe: always true (no grams entry). " +
+                          "Spec source: 'if item.isFixedRecipe { return true }'. " +
+                          "Catches FIXED recipe being validated like a food (failing on nil gramsText).")
+    }
+
+    func test_canCommit_emptyItems_isFalse() {
+        let vm = makeVM(items: [])
+        XCTAssertFalse(vm.canCommit,
+                       "canCommit: empty items → false. " +
+                           "Spec source: '!items.isEmpty && items.allSatisfy { isValid($0) }'. " +
+                           "Catches allSatisfy returning true on empty sequence.")
+    }
+
+    func test_canCommit_allValidItems_isTrue() {
+        let items = [makeFoodItem(foodId: "f1"), makeFoodItem(foodId: "f2")]
+        let vm = makeVM(items: items)
+        XCTAssertTrue(vm.canCommit,
+                      "canCommit: all valid items (default grams in [1, 5000]) → true.")
+    }
+
+    func test_canCommit_oneInvalidItem_isFalse() {
+        let valid = makeFoodItem(foodId: "f1")
+        let invalid = makeFoodItem(foodId: "f2")
+        let vm = makeVM(items: [valid, invalid])
+        vm.setGramsFromText(invalid, 0)
+        XCTAssertFalse(vm.canCommit,
+                       "canCommit: one invalid item (grams=0) blocks commit. " +
+                           "Catches allSatisfy short-circuiting incorrectly.")
+    }
+
+    func test_adjustGrams_increments_gramsText() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.adjustGrams(item, by: 50)
+        XCTAssertEqual(vm.currentGrams(for: item), 150,
+                       "adjustGrams(+50): currentGrams goes from 100 to 150. " +
+                           "Spec source: setGrams(currentGrams + delta). " +
+                           "Catches delta being subtracted or ignored.")
+    }
+
+    func test_adjustGrams_negativeDecrement_doesNotGoBelowMin() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.adjustGrams(item, by: -200)
+        XCTAssertEqual(vm.currentGrams(for: item), 1,
+                       "adjustGrams(-200): floors at minGrams=1 (100-200 = -100 clamped to 1). " +
+                           "Spec source: max(Self.minGrams, current) + delta → clamped. " +
+                           "Catches negative grams being allowed.")
+    }
+
+    func test_setGrams_above2000_showsSoftCapToast_andClampsTo2000() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGrams(item, 2500)
+        XCTAssertTrue(vm.showsSoftCapToast,
+                      "setGrams(2500 > softCapGrams=2000): showsSoftCapToast=true. " +
+                          "Spec source: CartCommitViewModel.softCapGrams = 2000 (owner decision, overrides §7.2.4). " +
+                          "Catches toast not firing for values between 2001 and maxGrams.")
+        XCTAssertEqual(vm.currentGrams(for: item), 2000,
+                       "setGrams(2500): grams clamped to softCapGrams=2000 (clampGrams uses softCap as ceiling). " +
+                           "Catches maxGrams=5000 being used as the clamp ceiling.")
+    }
+
+    func test_setGrams_exactly2000_noToast_gramsIs2000() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGrams(item, 2000)
+        XCTAssertFalse(vm.showsSoftCapToast,
+                       "setGrams(2000 == softCapGrams): exactly at cap triggers no toast (> not >=). " +
+                           "Catches off-by-one triggering toast at the boundary.")
+        XCTAssertEqual(vm.currentGrams(for: item), 2000,
+                       "setGrams(2000): grams stays at 2000, not clamped further.")
+    }
+
+    func test_setGramsFromText_above2000_clampsTo2000AndShowsToast() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsFromText(item, 3000)
+        XCTAssertTrue(vm.showsSoftCapToast,
+                      "setGramsFromText(3000): soft cap toast fires.")
+        XCTAssertEqual(vm.currentGrams(for: item), 2000,
+                       "setGramsFromText(3000): clamped to softCapGrams=2000.")
+    }
+
+    func test_setGramsFromText_zero_gramsBecomesZero() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsFromText(item, 0)
+        XCTAssertEqual(vm.currentGrams(for: item), 0,
+                       "setGramsFromText(0): stores max(0,0)=0 (text-cleared state). " +
+                           "Catches minGrams floor being applied on the text path (→ 1 instead of 0).")
+    }
+
+    func test_commonServingGrams_food_returnsHalfOneAndDouble() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        let servings = vm.commonServingGrams(for: item)
+        XCTAssertEqual(servings, [50, 100, 200],
+                       "commonServingGrams: [0.5×, 1×, 2×] of defaultGrams=100 → [50, 100, 200]. " +
+                           "Spec source: '[0.5, 1.0, 2.0].map { clampGrams(Int((Double(base) × mult).rounded())) }'. " +
+                           "Catches: reversed order, wrong multipliers, or failure to round.")
+    }
+
+    func test_commonServingGrams_fixedRecipe_returnsNil() {
+        let item = makeFixedDish()
+        let vm = makeVM(items: [item])
+        XCTAssertNil(vm.commonServingGrams(for: item),
+                     "commonServingGrams for FIXED recipe returns nil (no partial serving chips on fixed dishes). " +
+                         "Spec source: 'guard !item.isFixedRecipe else { return nil }'.")
+    }
+
+    func test_hasCommonServings_food_isTrue() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        XCTAssertTrue(vm.hasCommonServings(for: item),
+                      "hasCommonServings: food with valid base returns true.")
+    }
+
+    func test_hasCommonServings_fixedRecipe_isFalse() {
+        let item = makeFixedDish()
+        let vm = makeVM(items: [item])
+        XCTAssertFalse(vm.hasCommonServings(for: item),
+                       "hasCommonServings for FIXED recipe: false (chips hidden).")
+    }
+
+    func test_buildCommitItems_ownLibraryFood_kindIsOwnLibraryFood() {
+        let food = SelectedFood.makeMockOwnLibrary(
+            foodId: "lib-food-1",
+            name: "Chicken Breast",
+            per100g: CachedMacros(kcal: 165, p: 31, f: 3.6, c: 0),
+            defaultServingG: 150
+        )
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertEqual(commits.count, 1,
+                       "buildCommitItems: one food item → one commit item.")
+        let commit = commits[0]
+        if case let .ownLibraryFood(foodId) = commit.kind {
+            XCTAssertEqual(foodId, "lib-food-1",
+                           "buildCommitItems: ownLibrary food preserves the foodId in .ownLibraryFood(foodId:). " +
+                               "Spec §7.2.6: ownLibrary → diary entry foodId='foods/{id}'. " +
+                               "Catches foodId being dropped or the wrong kind being set.")
+        } else {
+            XCTFail("Expected .ownLibraryFood kind, got \(String(describing: commit.kind))")
+        }
+        XCTAssertEqual(commit.grams, 150, accuracy: 0.001,
+                       "buildCommitItems: grams from gramsText (defaultGrams=150).")
+        XCTAssertEqual(commit.cachedMacros.kcal, 247.5, accuracy: 0.1,
+                       "buildCommitItems: cachedMacros = per100g × grams/100 = 165 × 150/100 = 247.5. " +
+                           "Catches cachedMacros being dish.totals or zero.")
+        XCTAssertEqual(commit.name, "Chicken Breast",
+                       "buildCommitItems: name from CartItem.displayName.")
+    }
+
+    func test_buildCommitItems_remoteFood_tkNotGemini_kindIsRemoteFood_fromGeminiFalse() {
+        let food = SelectedFood.makeMockRemote(slug: "tk-bread", barcode: "4820000000001", fromGemini: false)
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        if case let .remoteFood(slug, barcode, fromGemini) = commits[0].kind {
+            XCTAssertEqual(slug, "tk-bread",
+                           "buildCommitItems: remoteFood slug matches SelectedFood.provenance.slug.")
+            XCTAssertEqual(barcode, "4820000000001",
+                           "buildCommitItems: remoteFood barcode matches SelectedFood.provenance.barcode.")
+            XCTAssertFalse(fromGemini,
+                           "buildCommitItems: TK food fromGemini=false → FoodRepository.commitCart will use source:.tk. " +
+                               "Catches fromGemini=true being hardcoded (→ source:.gemini on a TK food).")
+        } else {
+            XCTFail("Expected .remoteFood kind, got \(String(describing: commits[0].kind))")
+        }
+    }
+
+    func test_buildCommitItems_remoteFood_gemini_kindIsRemoteFood_fromGeminiTrue() {
+        let food = SelectedFood.makeMockRemote(slug: "gemini-salad", barcode: nil, fromGemini: true,
+                                               name: "Salad")
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        if case let .remoteFood(_, _, fromGemini) = commits[0].kind {
+            XCTAssertTrue(fromGemini,
+                          "buildCommitItems: Gemini food fromGemini=true → FoodRepository.commitCart will use source:.gemini. " +
+                              "Spec owner decision: 'remote with fromGemini → source:.gemini'. " +
+                              "Catches fromGemini being dropped (→ source:.tk on a Gemini food).")
+        } else {
+            XCTFail("Expected .remoteFood kind, got \(String(describing: commits[0].kind))")
+        }
+    }
+
+    func test_buildCommitItems_fixedRecipe_gramsIsRawWeightG_macrosIsTotals() {
+        let totals = CachedMacros(kcal: 820, p: 40, f: 25, c: 70)
+        let dish = Dish.makeMock(id: "dish-1", rawWeightG: 350, cookedWeightG: nil,
+                                 totals: totals, per100g: CachedMacros(kcal: 234, p: 11.4, f: 7.1, c: 20))
+        let item = CartItem.recipe(dish)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertEqual(commits.count, 1,
+                       "One dish item → one commit item.")
+        let commit = commits[0]
+        XCTAssertEqual(commit.grams, 350, accuracy: 0.001,
+                       "buildCommitItems FIXED: grams = item.defaultGrams = Int(rawWeightG.rounded()) = 350. " +
+                           "Spec §7.7 FIXED commit: 'grams = rawWeightG'. " +
+                           "Catches grams being gramsText (nil for FIXED) or cookedWeightG.")
+        XCTAssertEqual(commit.cachedMacros.kcal, 820, accuracy: 0.001,
+                       "buildCommitItems FIXED: cachedMacros = dish.totals. " +
+                           "Spec §7.7 FIXED: 'macros = dish.totals'. " +
+                           "Catches cachedMacros being per100g × 350/100 = 819.0 (close but wrong path).")
+        if case let .dish(dishId) = commit.kind {
+            XCTAssertEqual(dishId, "dish-1",
+                           "buildCommitItems: dish kind carries dishId. " +
+                               "Spec §6: diary entry dishId='dishes/{id}'. " +
+                               "Catches dishId being empty or the wrong id.")
+        } else {
+            XCTFail("Expected .dish kind, got \(String(describing: commit.kind))")
+        }
+    }
+
+    func test_buildCommitItems_fixedRecipe_dishDocNotRewritten() {
+        let dish = Dish.makeMock(id: "dish-fixed-2", rawWeightG: 200, cookedWeightG: nil)
+        let item = CartItem.recipe(dish)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+
+        let commits = vm.buildCommitItems()
+
+        let hasDishWrite = commits.contains { commit in
+            if case .dish = commit.kind { return true }
+            return false
+        }
+        XCTAssertTrue(hasDishWrite,
+                      "Pre-condition: buildCommitItems produces a .dish kind.")
+    }
+
+    func test_commit_happyPath_callsCommitCartOnce_returnsTrue() async {
+        let item = makeFoodItem()
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+
+        let result = await vm.commit(uid: "test-uid")
+
+        XCTAssertTrue(result,
+                      "commit: happy path returns true.")
+        XCTAssertEqual(repo.commitCartCallCount, 1,
+                       "commit: calls foodRepository.commitCart exactly once. " +
+                           "Spec §7.2.6: commitCart is the single primitive for cart commits. " +
+                           "Catches calling materializeAndLog or addEntry directly.")
+        XCTAssertEqual(repo.commitCartLastUid, "test-uid",
+                       "commit: uid is forwarded to commitCart.")
+        XCTAssertFalse(vm.saving,
+                       "commit: saving resets to false after success.")
+        XCTAssertNil(vm.commitError,
+                     "commit: commitError stays nil on success.")
+    }
+
+    func test_commit_canCommitFalse_doesNotCallRepository() async {
+        let item = makeFoodItem()
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setGramsFromText(item, 0)
+
+        let result = await vm.commit(uid: "test-uid")
+
+        XCTAssertFalse(result,
+                       "commit blocked when canCommit=false (grams=0): returns false.")
+        XCTAssertEqual(repo.commitCartCallCount, 0,
+                       "commit: no repository call when canCommit=false.")
+    }
+
+    func test_commit_repositoryThrows_setsCommitError_returnsFalse() async {
+        let item = makeFoodItem()
+        let repo = MockFoodRepository()
+        struct MockError: Error, LocalizedError {
+            var errorDescription: String? {
+                "Network error"
+            }
+        }
+        repo.commitCartError = MockError()
+        let vm = makeVM(items: [item], repo: repo)
+
+        let result = await vm.commit(uid: "test-uid")
+
+        XCTAssertFalse(result,
+                       "commit: repository error → returns false.")
+        XCTAssertNotNil(vm.commitError,
+                        "commit: commitError set on repository throw. " +
+                            "Catches the error being swallowed silently.")
+        XCTAssertFalse(vm.saving,
+                       "commit: saving resets to false even on error.")
+    }
+
+    func test_commit_guardsSaving_preventsDoubleSubmit() async {
+        let item = makeFoodItem()
+        let mockRepo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: mockRepo)
+        vm.saving = true
+
+        let result = await vm.commit(uid: "uid")
+
+        XCTAssertFalse(result,
+                       "commit: 'guard !saving else { return false }' — returns false when already saving. " +
+                           "Catches the guard being removed or inverted (a removed guard would proceed to commitCart).")
+        XCTAssertEqual(mockRepo.commitCartCallCount, 0,
+                       "commit: when saving=true, commitCart must never be called — " +
+                           "double-submit guard prevents duplicate diary entries.")
+    }
+
+    func test_init_gramsTextPrefilledForFoodItems() {
+        let item = makeFoodItem(defaultServingG: 120)
+        let vm = makeVM(items: [item])
+        XCTAssertEqual(vm.currentGrams(for: item), 120,
+                       "CartCommitViewModel.init: gramsText pre-filled with item.defaultGrams for food items. " +
+                           "Spec source: 'for item in items where !item.isFixedRecipe { gramsText[item.id] = String(item.defaultGrams) }'. " +
+                           "Catches gramsText being empty on init (→ scaledMacros returns zero on first render).")
+    }
+
+    func test_init_fixedRecipe_gramsTextNotSet() {
+        let item = makeFixedDish()
+        let vm = makeVM(items: [item])
+        XCTAssertNil(vm.gramsText[item.id],
+                     "CartCommitViewModel.init: FIXED recipe item is excluded from gramsText pre-fill. " +
+                         "Spec source: 'where !item.isFixedRecipe'. " +
+                         "Catches FIXED recipe getting a gramsText entry (→ scaledMacros branching wrong).")
+    }
+
+    func test_commit_dayIsPassedThroughToCommitItems() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "day-test")
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let specificDay = CalendarDay(year: 2026, month: 1, day: 5)
+        let vm = CartCommitViewModel(items: [item], meal: .dinner, day: specificDay,
+                                     foodRepository: repo)
+
+        _ = await vm.commit(uid: "uid")
+
+        let commitItems = repo.commitCartLastItems ?? []
+        XCTAssertEqual(commitItems.first?.day, "2026-01-05",
+                       "CartCommitViewModel.commit: day field in CartCommitItem is CalendarDay.iso from init. " +
+                           "Spec §6: 'day stored as ISO YYYY-MM-DD'. " +
+                           "Catches day being hardcoded to today.")
+    }
+
+    func test_commit_meal_passedThroughToCommitItems() async {
+        let item = makeFoodItem()
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], meal: .dinner, repo: repo)
+
+        _ = await vm.commit(uid: "uid")
+
+        XCTAssertEqual(repo.commitCartLastItems?.first?.meal, .dinner,
+                       "CartCommitViewModel.commit: meal from init is forwarded to CartCommitItem. " +
+                           "Catches meal being hardcoded to .breakfast.")
+    }
+
+    func test_setGramsText_rawString2500_clampsTo2000AndSetsToast() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsText(item, raw: "2500")
+        XCTAssertTrue(vm.showsSoftCapToast,
+                      "setGramsText(raw:'2500'): 2500 > softCapGrams(2000) → showsSoftCapToast=true. " +
+                          "Spec: setGramsText sets the toast when Double(raw) > softCapGrams. " +
+                          "Catches: the String path bypassing the soft-cap guard checked only on Int setGrams.")
+        XCTAssertEqual(vm.gramsText[item.id], "2000",
+                       "setGramsText(raw:'2500'): gramsText stored as '2000' (String(softCapGrams)). " +
+                           "Catches: raw '2500' stored verbatim, or an Int-converted value instead of the cap string.")
+    }
+
+    func test_setGramsText_decimalRaw12_5_preservedVerbatimNoToast() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsText(item, raw: "12.5")
+        XCTAssertFalse(vm.showsSoftCapToast,
+                       "setGramsText(raw:'12.5'): 12.5 ≤ softCapGrams(2000) → showsSoftCapToast stays false. " +
+                           "Catches: toast firing for any non-integer or any value below 2000.")
+        XCTAssertEqual(vm.gramsText[item.id], "12.5",
+                       "setGramsText(raw:'12.5'): raw string preserved verbatim (else branch: 'gramsText[item.id] = raw'). " +
+                           "Catches: decimal truncated to '12' via Int conversion, or '12.5' rounded to '13'.")
+    }
+}

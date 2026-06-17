@@ -20,6 +20,30 @@ protocol FoodRepositoryProtocol {
         brand: String?,
         uid: String
     ) async throws
+
+    func commitCart(items: [CartCommitItem], uid: String) async throws
+}
+
+nonisolated struct CartCommitItem {
+
+    enum Kind {
+        case ownLibraryFood(foodId: String)
+        case remoteFood(slug: String, barcode: String?, fromGemini: Bool)
+        case customFood
+        case dish(dishId: String)
+    }
+
+    var kind: Kind
+    var meal: Meal
+    var day: String
+    var grams: Double
+    var cachedMacros: CachedMacros
+    var per100g: CachedMacros
+    var name: String
+    var brand: String?
+    var isLiquid: Bool
+    var emoji: String?
+    var defaultServingG: Double?
 }
 
 struct FoodRepository: FoodRepositoryProtocol {
@@ -51,16 +75,14 @@ struct FoodRepository: FoodRepositoryProtocol {
             .order(by: "name")
     }
 
+    func observeLibraryReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
+        QueryReadiness.observe(ownLibraryQuery(uid: uid), label: "Food", uid: uid, logger: Self.logger)
+    }
+
     func recentsQuery(uid: String, limit: Int = 200) -> Query {
         FirestorePaths.diary(db, uid)
             .order(by: "updatedAt", descending: true)
             .limit(to: limit)
-    }
-
-    func favoritesQuery(uid: String) -> Query {
-        FirestorePaths.foods(db, uid)
-            .whereField("isFavorite", isEqualTo: true)
-            .order(by: "name")
     }
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
@@ -209,7 +231,118 @@ struct FoodRepository: FoodRepositoryProtocol {
         }
     }
 
+    func commitCart(items: [CartCommitItem], uid: String) async throws {
+        Self.logger
+            .info("[Food] commitCart start: uid=\(uid, privacy: .private) items=\(items.count, privacy: .public)")
+        guard !items.isEmpty else {
+            Self.logger.info("[Food] commitCart noop (empty)")
+            return
+        }
+
+        var resolvedRemoteFoodIds: [Int: String] = [:]
+        for (index, item) in items.enumerated() {
+            if case let .remoteFood(_, barcode, _) = item.kind, let barcode {
+                if let existing = try await findByBarcode(barcode, uid: uid), let existingId = existing.id {
+                    resolvedRemoteFoodIds[index] = existingId
+                }
+            }
+        }
+
+        do {
+            for chunkStart in stride(from: 0, to: items.count, by: Self.maxCartItemsPerBatch) {
+                let chunkEnd = min(chunkStart + Self.maxCartItemsPerBatch, items.count)
+                let batch = db.batch()
+                for index in chunkStart..<chunkEnd {
+                    try appendCartWrites(
+                        item: items[index],
+                        index: index,
+                        resolvedRemoteFoodIds: resolvedRemoteFoodIds,
+                        uid: uid,
+                        batch: batch
+                    )
+                }
+                try await batch.commit()
+                Self.logger
+                    .info("[Food] commitCart chunk committed range=\(chunkStart, privacy: .public)..<\(chunkEnd, privacy: .public)")
+            }
+            Self.logger.notice("[Food] commitCart success: items=\(items.count, privacy: .public)")
+        } catch {
+            Self.logger
+                .error("[Food] commitCart failed: msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    private func appendCartWrites(
+        item: CartCommitItem,
+        index: Int,
+        resolvedRemoteFoodIds: [Int: String],
+        uid: String,
+        batch: WriteBatch
+    ) throws {
+        let diaryRef = FirestorePaths.diary(db, uid).document()
+        var foodIdPath: String?
+        var dishIdPath: String?
+
+        switch item.kind {
+        case let .ownLibraryFood(foodId):
+            foodIdPath = "foods/\(foodId)"
+        case let .remoteFood(_, barcode, fromGemini):
+            if let reusedId = resolvedRemoteFoodIds[index] {
+                foodIdPath = "foods/\(reusedId)"
+            } else {
+                let foodRef = FirestorePaths.foods(db, uid).document()
+                let source: FoodSource = fromGemini ? .gemini : .tk
+                let food = makeFoodDoc(item: item, id: foodRef.documentID, barcode: barcode, source: source)
+                try batch.setData(from: food, forDocument: foodRef, merge: false)
+                foodIdPath = "foods/\(foodRef.documentID)"
+            }
+        case .customFood:
+            let foodRef = FirestorePaths.foods(db, uid).document()
+            let food = makeFoodDoc(item: item, id: foodRef.documentID, barcode: nil, source: .userCreated)
+            try batch.setData(from: food, forDocument: foodRef, merge: false)
+            foodIdPath = "foods/\(foodRef.documentID)"
+        case let .dish(dishId):
+            dishIdPath = "dishes/\(dishId)"
+        }
+
+        let entry = DiaryEntry(
+            id: diaryRef.documentID,
+            day: item.day,
+            meal: item.meal,
+            foodId: foodIdPath,
+            dishId: dishIdPath,
+            grams: item.grams,
+            cachedMacros: item.cachedMacros,
+            name: item.name,
+            brand: item.brand,
+            isLiquid: item.isLiquid,
+            emoji: item.emoji,
+            createdAt: nil,
+            updatedAt: nil
+        )
+        try batch.setData(from: entry, forDocument: diaryRef, merge: false)
+    }
+
+    private func makeFoodDoc(item: CartCommitItem, id: String, barcode: String?, source: FoodSource) -> Food {
+        Food(
+            id: id,
+            name: item.name,
+            brand: item.brand,
+            barcode: barcode,
+            per100g: item.per100g,
+            defaultServingG: item.defaultServingG ?? item.grams,
+            source: source,
+            isLiquid: item.isLiquid,
+            emoji: item.emoji,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+
     private static let maxBatchWrites = 450
+
+    private static let maxCartItemsPerBatch = 225
 
     private static func bareFoodId(from path: String) -> String {
         if let separator = path.lastIndex(of: "/") {

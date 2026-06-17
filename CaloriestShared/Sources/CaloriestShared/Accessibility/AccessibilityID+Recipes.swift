@@ -86,6 +86,8 @@ extension AccessibilityID {
             public static let view = "recipes.scan.view"
             public static let viewfinder = "recipes.scan.viewfinder"
             public static let foundChip = "recipes.scan.found"
+            public static let detectedCard = "recipes.scan.detected"
+            public static let addToRecipeButton = "recipes.scan.addToRecipe"
             public static let deniedState = "recipes.scan.denied"
             public static let unsupportedState = "recipes.scan.unsupported"
             public static let notFoundState = "recipes.scan.notFound"

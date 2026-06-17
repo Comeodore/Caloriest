@@ -7,35 +7,83 @@ final nonisolated class IngredientSelectionViewModel {
     private static let logger: Logger = .caloriest(.recipe)
 
     var query: String = ""
-    private(set) var selectedIds: Set<String> = []
+    private(set) var selectedKeys: Set<String> = []
+    private(set) var sessionFound: [Ingredient] = []
+    private(set) var lastFoundKey: String?
+    private var seenSourceKeys: Set<String> = []
 
     init() {
         Self.logger.info("[Recipe] IngredientSelectionViewModel.init")
     }
 
     var hasSelection: Bool {
-        !selectedIds.isEmpty
+        !selectedKeys.isEmpty
+    }
+
+    func selectionKey(for ingredient: Ingredient) -> String {
+        if let id = ingredient.id?.trimmedNonEmpty {
+            return "id:\(id)"
+        }
+        return "identity:\(ingredient.identity.normalizedNameBrandKey)"
     }
 
     func isSelected(_ ingredient: Ingredient) -> Bool {
-        guard let id = ingredient.id else { return false }
-        return selectedIds.contains(id)
+        selectedKeys.contains(selectionKey(for: ingredient))
     }
 
     func toggle(_ ingredient: Ingredient) {
-        guard let id = ingredient.id else {
-            Self.logger.fault("[Recipe] selection.toggle missing ingredient.id name=\(ingredient.name, privacy: .public)")
-            return
-        }
-        if selectedIds.contains(id) {
-            selectedIds.remove(id)
+        let key = selectionKey(for: ingredient)
+        if selectedKeys.contains(key) {
+            selectedKeys.remove(key)
         } else {
-            selectedIds.insert(id)
+            selectedKeys.insert(key)
         }
         Self.logger
             .info(
-                "[Recipe] selection.toggle id=\(id, privacy: .private) selected=\(self.selectedIds.contains(id), privacy: .public) count=\(self.selectedIds.count, privacy: .public)"
+                "[Recipe] selection.toggle key=\(key, privacy: .private) selected=\(self.selectedKeys.contains(key), privacy: .public) count=\(self.selectedKeys.count, privacy: .public)"
             )
+    }
+
+    func isSessionKnown(_ ingredient: Ingredient) -> Bool {
+        seenSourceKeys.contains(selectionKey(for: ingredient))
+    }
+
+    func markSessionSeen(_ ingredients: [Ingredient]) {
+        for ingredient in ingredients {
+            seenSourceKeys.insert(selectionKey(for: ingredient))
+        }
+    }
+
+    func ingestFound(_ ingredient: Ingredient, history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) {
+        if draftRows.contains(where: { $0.identity.matches(ingredient.identity) }) {
+            lastFoundKey = nil
+            Self.logger
+                .info("[Recipe] selection.ingestFound already in draft name=\(ingredient.name, privacy: .public)")
+            return
+        }
+        let existingMatch = sessionFound.first { $0.identity.matches(ingredient.identity) }
+            ?? history.first { $0.identity.matches(ingredient.identity) }
+        if let existing = existingMatch {
+            let existingKey = selectionKey(for: existing)
+            selectedKeys.insert(existingKey)
+            lastFoundKey = existingKey
+            Self.logger
+                .info("[Recipe] selection.ingestFound dedupe→existing name=\(ingredient.name, privacy: .public)")
+            return
+        }
+        let key = selectionKey(for: ingredient)
+        sessionFound.insert(ingredient, at: 0)
+        selectedKeys.insert(key)
+        lastFoundKey = key
+        Self.logger
+            .info(
+                "[Recipe] selection.ingestFound new name=\(ingredient.name, privacy: .public) session=\(self.sessionFound.count, privacy: .public)"
+            )
+    }
+
+    func consumeLastFoundKey() -> String? {
+        defer { lastFoundKey = nil }
+        return lastFoundKey
     }
 
     func clearQuery() {
@@ -43,9 +91,16 @@ final nonisolated class IngredientSelectionViewModel {
     }
 
     func available(history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) -> [Ingredient] {
-        history.filter { ingredient in
-            !draftRows.contains { $0.identity.matches(ingredient.identity) }
+        var seen = Set<String>()
+        var ordered: [Ingredient] = []
+        for ingredient in sessionFound + history {
+            guard !draftRows.contains(where: { $0.identity.matches(ingredient.identity) }) else { continue }
+            let key = ingredient.identity.normalizedNameBrandKey
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            ordered.append(ingredient)
         }
+        return ordered
     }
 
     func filtered(history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) -> [Ingredient] {
@@ -59,8 +114,6 @@ final nonisolated class IngredientSelectionViewModel {
     }
 
     func selectedIngredients(history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) -> [Ingredient] {
-        available(history: history, draftRows: draftRows).filter { ingredient in
-            ingredient.id.map(selectedIds.contains) ?? false
-        }
+        available(history: history, draftRows: draftRows).filter { isSelected($0) }
     }
 }

@@ -304,7 +304,7 @@ final class FoodSearchClientTests: BaseTestCase {
 
     func test_foodSearchError_errorDescription_offline_matchesSpec() {
         let error = FoodSearchError.offline
-        XCTAssertEqual(error.errorDescription, "You're offline. Library, Recent, and Favorites still work.",
+        XCTAssertEqual(error.errorDescription, "You're offline. Library and Recent still work.",
                        "CLAUDE.md §7.2.5: FoodSearchError.offline localised description must match the user-facing string " +
                            "defined in FoodSearchClient.swift — used in search toast and offloading error display.")
     }

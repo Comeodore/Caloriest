@@ -13,7 +13,7 @@ final class IngredientCodableTests: FirestoreTestCase {
             per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
             isLiquid: false,
             emoji: "🍗",
-            source: .tkProxy
+            source: .tk
         )
         let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/ingredients/ing-1")
         XCTAssertEqual(decoded.name, "Chicken Thigh Raw",
@@ -30,11 +30,12 @@ final class IngredientCodableTests: FirestoreTestCase {
                        "recipes.md §3: isLiquid must survive round-trip")
         XCTAssertEqual(decoded.emoji, "🍗",
                        "recipes.md §3: emoji (Gemini-supplied when applicable) must survive round-trip")
-        XCTAssertEqual(decoded.source, .tkProxy,
-                       "recipes.md §3: 'source: tkProxy — search/scan are the only acquisition paths in v1'")
+        XCTAssertEqual(decoded.source, .tk,
+                       "Owner decision: FoodSource split — search/scan acquisitions carry source:.tk. " +
+                           "Catches .tkProxy (deleted case) or .gemini being used for TK search results.")
     }
 
-    func test_ingredient_decode_specShapedDoc_absentOptionalsDecodeNil_perSpec3() throws {
+    func test_ingredient_decode_legacyTkProxy_roundTrip_decodesAsTk_perDefensiveShim() throws {
         let dict: [String: Any] = [
             "name": "Yellow Onion",
             "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
@@ -54,8 +55,25 @@ final class IngredientCodableTests: FirestoreTestCase {
                      "recipes.md §3: isLiquid optional — absent decodes nil (≡ solid, g)")
         XCTAssertNil(decoded.emoji,
                      "recipes.md §3: emoji optional — absent decodes nil")
-        XCTAssertEqual(decoded.source, .tkProxy,
-                       "recipes.md §3: raw value 'tkProxy' decodes to .tkProxy")
+        XCTAssertEqual(decoded.source, .tk,
+                       "Owner decision: legacy 'tkProxy' raw value decodes to .tk via the defensive shim. " +
+                           "Catches old Ingredient documents written with source='tkProxy' failing to decode after the split.")
+    }
+
+    func test_ingredient_decode_geminiSource_roundTrips_perOwnerDecision() throws {
+        let dict: [String: Any] = [
+            "name": "Burger",
+            "per100g": ["kcal": 225.0, "p": 9.7, "f": 14.4, "c": 13.7],
+            "source": "gemini",
+            "emoji": "🍔",
+            "lastUsedAt": NSNull(),
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/ing-gemini")
+        XCTAssertEqual(decoded.source, .gemini,
+                       "Owner decision: ingredients acquired via the Gemini AI path carry source:.gemini. " +
+                           "Catches .tk or .system being returned for the gemini raw value.")
     }
 
     func test_ingredient_identity_usesBarcodeWhenPresent_perSpec3Dedupe() {

@@ -43,4 +43,36 @@ final nonisolated class UITestFoodRepository: FoodRepositoryProtocol {
             UITestDiaryStore.shared.applyFoodEdit(foodIdPath: foodIdPath, name: name, brand: brand)
         }
     }
+
+    func commitCart(items: [CartCommitItem], uid: String) async throws {
+        Self.logger.info("[Food] UITestFoodRepository.commitCart items=\(items.count, privacy: .public)")
+        for item in items {
+            let entryId = "uitest-entry-\(UUID().uuidString)"
+            var foodId: String?
+            var dishId: String?
+            switch item.kind {
+            case let .ownLibraryFood(id): foodId = "foods/\(id)"
+            case .remoteFood, .customFood: foodId = "foods/uitest-food-\(UUID().uuidString)"
+            case let .dish(id): dishId = "dishes/\(id)"
+            }
+            let entry = DiaryEntry(
+                id: entryId,
+                day: item.day,
+                meal: item.meal,
+                foodId: foodId,
+                dishId: dishId,
+                grams: item.grams,
+                cachedMacros: item.cachedMacros,
+                name: item.name,
+                brand: item.brand,
+                isLiquid: item.isLiquid,
+                emoji: item.emoji,
+                createdAt: nil,
+                updatedAt: nil
+            )
+            await MainActor.run {
+                UITestDiaryStore.shared.append(entry)
+            }
+        }
+    }
 }

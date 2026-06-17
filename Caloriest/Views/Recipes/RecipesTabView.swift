@@ -7,9 +7,56 @@ struct RecipesTabView: View {
 
     let uid: String
     let dishes: [Dish]
+    var prewarm: Bool = false
 
     var body: some View {
-        RecipesTabBody(uid: uid, dishes: dishes)
+        if prewarm {
+            RecipesTabPrewarmBody(dishes: dishes)
+        } else {
+            RecipesTabBody(uid: uid, dishes: dishes)
+        }
+    }
+}
+
+private struct RecipesTabPrewarmBody: View {
+
+    private static let logger: Logger = .caloriest(.appLifecycle)
+
+    let dishes: [Dish]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    NewRecipeCTA {}
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
+                    GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(dishes.prefix(3), id: \.id) { dish in
+                                RecipeRow(dish: dish, onOpen: {}, onDelete: {})
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .background(OnbBackground().ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Text("Recipes")
+                        .font(AppFont.dateTitle)
+                        .kerning(0.36)
+                        .foregroundStyle(AppColor.textPrimary)
+                }
+            }
+        }
+        .onAppear { Self.logger.info("[App] RecipesTab.prewarm mount — warming render pipeline behind launch ring") }
+        .onDisappear { Self.logger.info("[App] RecipesTab.prewarm unmount — pipeline warmed, dropping layer") }
     }
 }
 
@@ -28,6 +75,7 @@ private struct RecipesTabBody: View {
     @State private var uiTestDishes: [Dish] = []
     @State private var uiTestIngredients: [Ingredient] = []
     @State private var emptyStateAllowed: Bool = false
+    @State private var sessionFound: [Ingredient] = []
 
     private let dishRepository = RepositoryFactory.dishRepository()
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -47,7 +95,13 @@ private struct RecipesTabBody: View {
     var body: some View {
         NavigationStack(path: $path) {
             rootContent
-                .toolbar(.hidden, for: .navigationBar)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        recipesTitle
+                    }
+                }
                 .navigationDestination(for: RecipeRoute.self) { route in
                     destination(for: route)
                 }
@@ -111,29 +165,21 @@ private struct RecipesTabBody: View {
     private var rootContent: some View {
         ScrollView {
             if !visibleDishes.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    titleRow
-                    listContent
-                }
-                .padding(.bottom, 4)
+                listContent
+                    .padding(.bottom, 4)
             } else if emptyStateAllowed {
-                VStack(alignment: .leading, spacing: 0) {
-                    titleRow
-                    emptyState
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .containerRelativeFrame(.vertical, alignment: .top)
+                emptyState
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .containerRelativeFrame(.vertical, alignment: .top)
             } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    titleRow
-                    Spacer(minLength: 0)
-                }
-                .containerRelativeFrame(.vertical, alignment: .top)
+                Spacer(minLength: 0)
+                    .containerRelativeFrame(.vertical, alignment: .top)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .background(OnbBackground().ignoresSafeArea())
+        .modifier(SoftTopEdgeEffect())
         .accessibilityIdentifier(AccessibilityID.Recipes.view)
         .overlay(alignment: .bottom) {
             undoToastOverlay
@@ -155,14 +201,11 @@ private struct RecipesTabBody: View {
         }
     }
 
-    private var titleRow: some View {
+    private var recipesTitle: some View {
         Text("Recipes")
             .font(AppFont.dateTitle)
             .kerning(0.36)
             .foregroundStyle(AppColor.textPrimary)
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
     }
 
     private var listContent: some View {
@@ -301,9 +344,11 @@ private struct RecipesTabBody: View {
             IngredientSelectionView(
                 draft: draft,
                 history: effectiveHistory,
-                onBack: pop,
+                sessionFound: sessionFound,
+                onBack: handleSelectionBack,
                 onAdd: { handleSelectionAdd($0, draft: draft) },
-                onFindNew: { push(.ingredientSearch(draft)) }
+                onFindNew: { push(.ingredientSearch(draft)) },
+                onScan: { push(.scan(draft)) }
             )
         case let .ingredientSearch(draft):
             IngredientSearchView(
@@ -379,31 +424,28 @@ private struct RecipesTabBody: View {
     private func handleSelectionAdd(_ ingredients: [Ingredient], draft: RecipeDraftViewModel) {
         Self.logger.info("[Recipe] RecipesTab.selectionAdd count=\(ingredients.count, privacy: .public)")
         draft.appendIngredients(ingredients)
+        sessionFound.removeAll()
+        pop()
+    }
+
+    private func handleSelectionBack() {
+        sessionFound.removeAll()
         pop()
     }
 
     private func handleIngredientPick(_ ingredient: Ingredient, draft: RecipeDraftViewModel) {
-        let existingRow = draft.row(matching: ingredient.identity)
+        let alreadyFound = sessionFound.contains { $0.identity.matches(ingredient.identity) }
         Self.logger
             .info(
-                "[Recipe] RecipesTab.ingredientPick name=\(ingredient.name, privacy: .public) duplicate=\(existingRow != nil, privacy: .public)"
+                "[Recipe] RecipesTab.ingredientPick name=\(ingredient.name, privacy: .public) alreadyFound=\(alreadyFound, privacy: .public)"
             )
-        if let existingRow {
-            unwindToIngredientsStep()
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(450))
-                draft.highlightRow(existingRow.rowId)
-            }
-            return
+        if !alreadyFound {
+            sessionFound.insert(ingredient, at: 0)
         }
-        draft.appendIngredients([ingredient])
-        unwindToIngredientsStep()
-        let appendedRowId = draft.rows.last?.rowId
+        unwindToSelection()
+        guard ingredient.id == nil else { return }
         Task { @MainActor in
-            let stored = await upsertIntoHistory(ingredient)
-            if let appendedRowId, let storedId = stored.id {
-                draft.linkRow(appendedRowId, toIngredientId: storedId)
-            }
+            _ = await upsertIntoHistory(ingredient)
         }
     }
 
@@ -419,16 +461,16 @@ private struct RecipesTabBody: View {
         }
     }
 
-    private func unwindToIngredientsStep() {
-        Self.logger.info("[Recipe] RecipesTab.unwind to ingredientsStep depth=\(path.count, privacy: .public)")
-        path.removeAll(where: isPickFlowRoute)
+    private func unwindToSelection() {
+        Self.logger.info("[Recipe] RecipesTab.unwind to ingredientSelect depth=\(path.count, privacy: .public)")
+        path.removeAll(where: isAboveSelectionRoute)
     }
 
-    private func isPickFlowRoute(_ route: RecipeRoute) -> Bool {
+    private func isAboveSelectionRoute(_ route: RecipeRoute) -> Bool {
         switch route {
-        case .ingredientSelect, .ingredientSearch, .scan:
+        case .ingredientSearch, .scan:
             true
-        case .nameStep, .ingredientsStep, .reviewStep:
+        case .ingredientSelect, .nameStep, .ingredientsStep, .reviewStep:
             false
         }
     }

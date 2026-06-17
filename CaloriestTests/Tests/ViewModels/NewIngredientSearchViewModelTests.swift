@@ -166,8 +166,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "recipes.md §3: per100g.c maps from the proxy carbs field.")
         XCTAssertEqual(ingredient?.isLiquid, true,
                        "recipes.md §3: the proxy isLiquid drives ml display for the ingredient row.")
-        XCTAssertEqual(ingredient?.source, .tkProxy,
-                       "recipes.md §3: 'source: tkProxy — search/scan are the only acquisition paths in v1'.")
+        XCTAssertEqual(ingredient?.source, .tk,
+                       "Owner decision: NewIngredientSearchViewModel.makeIngredient(product:) sets source: .tk " +
+                           "(catches the old .tkProxy case or .gemini being used on the DB-search path).")
         XCTAssertNil(ingredient?.id,
                      "A freshly resolved ingredient has no history doc yet — the id is assigned by the Save upsert.")
     }
@@ -243,6 +244,42 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "recipes.md §6 namespace isolation: the ingredient SEARCH flow exercises only " +
                            "search/product/aiLookup — /v1/barcode belongs to the scan path, and no foods repository " +
                            "exists anywhere in this VM's dependency surface (it takes only FoodSearchClientProtocol).")
+    }
+
+    func test_selectGemini_ingredientSource_isGemini() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        client.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(
+                source: "gemini", slug: "gemini-espresso", name: "Espresso",
+                kcal: 5, protein: 0.1, fat: 0, carbs: 0.8
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        let ingredient = vm.selectGemini()
+
+        XCTAssertEqual(ingredient?.source, .gemini,
+                       "NewIngredientSearchViewModel.makeIngredient(selected:): Gemini-selected ingredient carries source:.gemini. " +
+                           "Owner decision: 'makeIngredient(selected:) → source:.gemini'. " +
+                           "Catches .tk being set on the Gemini path or .system being returned.")
+    }
+
+    func test_makeIngredientFromProduct_source_isTk() {
+        let product = MockFoodSearchClient.makeProduct(
+            slug: "test-product", name: "Yoghurt",
+            kcal: 120, protein: 8, fat: 5, carbs: 12
+        )
+        let ingredient = NewIngredientSearchViewModel.makeIngredient(
+            product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
+        )
+        XCTAssertEqual(ingredient.source, .tk,
+                       "NewIngredientSearchViewModel.makeIngredient(product:): source:.tk for DB search results. " +
+                           "Owner decision: 'makeIngredient(product:…) → source:.tk'. " +
+                           "Catches .gemini or .tkProxy (old case) being set on the TK DB search path.")
     }
 
     func test_clear_cancelsAndResetsEverything() async {

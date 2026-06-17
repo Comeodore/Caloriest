@@ -205,7 +205,7 @@ final class SearchViewModelTests: BaseTestCase {
         vm.onTabChange(.recent)
         XCTAssertEqual(vm.remoteResults.count, 1,
                        "CLAUDE.md §7.2.1: 'Remote hits visually overlay the Library tab once searched==true; " +
-                           "switching to Recent or Favorites hides them' — remoteResults array is NOT cleared on tab switch; " +
+                           "switching to Recent hides them' — remoteResults array is NOT cleared on tab switch; " +
                            "visibility is controlled by the View layer, not the VM")
         XCTAssertEqual(vm.tab, .recent,
                        "CLAUDE.md §7.2.1: tab changes to .recent on onTabChange(.recent)")
@@ -278,11 +278,14 @@ final class SearchViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.1: per100g.fat → CachedMacros.f")
         XCTAssertEqual(food.per100g.c, 4.8, accuracy: 0.001,
                        "CLAUDE.md §7.2.1: per100g.carbs → CachedMacros.c")
-        if case let .remote(slug, barcode) = food.provenance {
+        if case let .remote(slug, barcode, fromGemini) = food.provenance {
             XCTAssertEqual(slug, "moloko-1-galichyna",
                            "CLAUDE.md §7.2.1: selectRemote sets provenance .remote(slug:) from the product slug")
             XCTAssertNil(barcode,
                          "CLAUDE.md §7.2.1: barcode is nil for a search-path hit (no barcode in /v1/product response)")
+            XCTAssertFalse(fromGemini,
+                           "SearchViewModel.makeSelectedFood: TK search path is not Gemini — fromGemini must be false " +
+                               "(catches fromGemini=true, which would persist the food with source:.gemini instead of .tk)")
         } else {
             XCTFail("selectRemote must produce .remote provenance, got \(String(describing: food.provenance))")
         }
@@ -390,11 +393,15 @@ final class SearchViewModelTests: BaseTestCase {
         XCTAssertEqual(food.per100g.c, 13.7, accuracy: 0.001,
                        "makeAISelectedFood: per100g.c from product.per100g.carbs")
         XCTAssertFalse(food.isLiquid, "makeAISelectedFood: isLiquid=false from product.isLiquid (catches defaulting to true)")
-        if case let .remote(slug, barcode) = food.provenance {
+        if case let .remote(slug, barcode, fromGemini) = food.provenance {
             XCTAssertEqual(slug, "gemini-burger",
                            "makeAISelectedFood: provenance .remote(slug:) from product.slug (catches empty slug)")
             XCTAssertNil(barcode,
                          "makeAISelectedFood: barcode nil (no barcode on AI results)")
+            XCTAssertTrue(fromGemini,
+                          "SearchViewModel.makeAISelectedFood: AI path sets fromGemini=true — the commit path uses this " +
+                              "to persist Food.source=.gemini instead of .tk " +
+                              "(catches fromGemini=false which would stamp the wrong source on the materialized food doc)")
         } else {
             XCTFail("makeAISelectedFood must produce .remote provenance; got \(String(describing: food.provenance))")
         }

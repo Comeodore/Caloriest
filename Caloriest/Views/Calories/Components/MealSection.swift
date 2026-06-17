@@ -10,6 +10,7 @@ struct MealSection: View {
     let meal: Meal
     let entries: [DiaryEntry]
     let uid: String
+    let dishes: [Dish]
     let onAdd: () -> Void
     let onEdit: (DiaryEntry) -> Void
 
@@ -195,7 +196,7 @@ struct MealSection: View {
     private var entryRows: some View {
         VStack(spacing: 0) {
             ForEach(displayRows) { row in
-                MealRow(entry: row.entry, uid: uid, onEdit: onEdit)
+                MealRow(entry: row.entry, uid: uid, dishes: dishes, onEdit: onEdit)
                     .hairlineBelow(!row.collapsed && !row.isLastVisible)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(rowIdentifier(row))

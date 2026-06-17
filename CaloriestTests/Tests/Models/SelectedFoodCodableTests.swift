@@ -31,13 +31,13 @@ final class SelectedFoodCodableTests: BaseTestCase {
 
     func test_selectedFood_provenance_remote_barcodeNil_isAllowed_perSchema7_2() {
         let food = SelectedFood.makeMockRemote(slug: "no-barcode-slug", barcode: nil)
-        if case let .remote(slug, barcode) = food.provenance {
+        if case let .remote(slug, barcode, _) = food.provenance {
             XCTAssertEqual(slug, "no-barcode-slug",
                            "CLAUDE.md §7.2: remote provenance slug must match the initialised value")
             XCTAssertNil(barcode,
-                         "CLAUDE.md §7.2: SelectedFood.Provenance.remote(slug:barcode:) allows nil barcode — " +
-                             "a proxy search hit may have no barcode until the user taps a scanned item. " +
-                             "Spec source: 'enum Provenance { case remote(slug: String, barcode: String?) }' in SelectedFood.swift.")
+                         "CLAUDE.md §7.2: remote(slug:barcode:fromGemini:) allows nil barcode — " +
+                             "a search hit may have no barcode. " +
+                             "Catches a non-nil default being inserted on decode.")
         } else {
             XCTFail("Expected .remote provenance, got \(food.provenance)")
         }

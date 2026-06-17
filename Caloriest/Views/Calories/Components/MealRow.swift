@@ -8,6 +8,7 @@ struct MealRow: View {
 
     let entry: DiaryEntry
     let uid: String
+    let dishes: [Dish]
     let onEdit: (DiaryEntry) -> Void
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
@@ -139,11 +140,21 @@ struct MealRow: View {
     }
 
     private var infoSubtitle: String {
+        if isFixedRecipeEntry {
+            return "1 portion"
+        }
         let weight = "\(MacroFormat.grams(entry.grams)) \(MacroFormat.unitShort(isLiquid: entry.isLiquid ?? false))"
         if let brand = entry.brand?.trimmingCharacters(in: .whitespacesAndNewlines), !brand.isEmpty {
             return "\(brand) · \(weight)"
         }
         return weight
+    }
+
+    private var isFixedRecipeEntry: Bool {
+        guard let path = entry.dishId else { return false }
+        let bareId = path.contains("/") ? String(path.split(separator: "/").last ?? "") : path
+        guard let dish = dishes.first(where: { $0.id == bareId }) else { return false }
+        return RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG)
     }
 
     private var kcalTrailing: some View {

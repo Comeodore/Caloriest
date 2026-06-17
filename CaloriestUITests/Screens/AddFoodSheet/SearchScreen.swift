@@ -12,7 +12,6 @@ final class SearchScreen: BaseScreen {
     private lazy var resultsList = element(AccessibilityID.AddFoodSheet.Search.resultsList)
     private lazy var libraryTab = element(AccessibilityID.AddFoodSheet.Search.tabLibrary)
     private lazy var recentTab = element(AccessibilityID.AddFoodSheet.Search.tabRecent)
-    private lazy var favoritesTab = element(AccessibilityID.AddFoodSheet.Search.tabFavorites)
     private lazy var scanChip = element(AccessibilityID.AddFoodSheet.Search.chipScan)
     private lazy var quickChip = element(AccessibilityID.AddFoodSheet.Search.chipQuick)
 
@@ -42,10 +41,6 @@ final class SearchScreen: BaseScreen {
 
     var recentTabIsHittable: Bool {
         wait.forHittable(recentTab)
-    }
-
-    var favoritesTabIsHittable: Bool {
-        wait.forHittable(favoritesTab)
     }
 
     @discardableResult

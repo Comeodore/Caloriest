@@ -9,15 +9,17 @@ struct ScanView: View {
     let meal: Meal
     let uid: String
     @Binding var route: [AddSheetRoute]
+    let onAdd: (CartItem) -> Void
 
     @State private var vm: ScanViewModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    init(meal: Meal, uid: String, route: Binding<[AddSheetRoute]>) {
+    init(meal: Meal, uid: String, route: Binding<[AddSheetRoute]>, onAdd: @escaping (CartItem) -> Void) {
         self.meal = meal
         self.uid = uid
         self._route = route
+        self.onAdd = onAdd
         self._vm = State(initialValue: ScanViewModel(uid: uid))
     }
 
@@ -284,7 +286,7 @@ struct ScanView: View {
             Button {
                 handleLogToDiary(food: food)
             } label: {
-                Text("Log to \(meal.displayName)")
+                Text("Add")
                     .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textOnAccent)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -301,10 +303,12 @@ struct ScanView: View {
         switch vm.stage {
         case let .detected(food):
             switch food.provenance {
-            case let .remote(_, barcode):
+            case let .remote(_, barcode, _):
                 barcode ?? "Scanned"
             case let .ownLibrary(foodId):
                 foodId
+            case .custom:
+                "Scanned"
             }
         default:
             ""
@@ -344,7 +348,7 @@ struct ScanView: View {
             Button {
                 handleQuickAddFallback()
             } label: {
-                Text("Use Quick Add instead")
+                Text("Add manually instead")
                     .font(AppFont.chipLabel)
                     .foregroundStyle(Color.white.opacity(0.75))
             }
@@ -359,10 +363,10 @@ struct ScanView: View {
                 .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
-            Text("Try Quick Add to log this food.")
+            Text("Add it manually to log this food.")
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
-            ScanPrimaryButton(title: "Use Quick Add", fullWidth: false, action: handleQuickAddFallback)
+            ScanPrimaryButton(title: "Add Manually", fullWidth: false, action: handleQuickAddFallback)
         }
         .padding(.horizontal, 24)
         .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.unsupportedState)
@@ -417,8 +421,17 @@ struct ScanView: View {
     }
 
     private func handleLogToDiary(food: SelectedFood) {
-        Self.logger.info("[Scan] log to diary tap meal=\(meal.rawValue, privacy: .public)")
-        route.append(.portion(food))
+        Self.logger.info("[Scan] add to cart tap meal=\(meal.rawValue, privacy: .public)")
+        onAdd(.food(food))
+        popToRoot()
+    }
+
+    private func popToRoot() {
+        guard !route.isEmpty else {
+            dismiss()
+            return
+        }
+        route.removeLast()
     }
 
     private func handleOpenSettings() {
@@ -433,12 +446,12 @@ struct ScanView: View {
     }
 
     private func handleQuickAddFallback() {
-        Self.logger.info("[Scan] quickAdd fallback tap")
+        Self.logger.info("[Scan] custom fallback tap")
         route.removeAll { route in
             if case .scan = route { return true }
             return false
         }
-        route.append(.quickAdd)
+        route.append(.custom(prefillName: nil))
     }
 }
 

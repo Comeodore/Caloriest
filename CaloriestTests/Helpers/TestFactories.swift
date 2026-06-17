@@ -8,13 +8,11 @@ extension AppUser {
     static func makeMock(
         username: String = "mock_user",
         displayName: String? = "Mock User",
-        profileComplete: Bool = true,
-        shareLibrary: Bool = false
+        profileComplete: Bool = true
     ) -> AppUser {
         AppUser(
             username: username,
             displayName: displayName,
-            shareLibrary: shareLibrary,
             profileComplete: profileComplete
         )
     }
@@ -107,7 +105,6 @@ extension Food {
         per100g: CachedMacros = CachedMacros(kcal: 250, p: 10, f: 5, c: 40),
         defaultServingG: Double? = 100,
         source: FoodSource = .userCreated,
-        isFavorite: Bool? = nil,
         isLiquid: Bool? = nil,
         emoji: String? = nil
     ) -> Food {
@@ -119,7 +116,6 @@ extension Food {
             per100g: per100g,
             defaultServingG: defaultServingG,
             source: source,
-            isFavorite: isFavorite,
             isLiquid: isLiquid,
             emoji: emoji,
             createdAt: nil,
@@ -138,7 +134,7 @@ extension Ingredient {
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
         emoji: String? = nil,
-        source: FoodSource = .tkProxy
+        source: FoodSource = .tk
     ) -> Ingredient {
         Ingredient(
             id: id,
@@ -248,6 +244,7 @@ extension SelectedFood {
     static func makeMockRemote(
         slug: String = "mock-slug",
         barcode: String? = "1234567890123",
+        fromGemini: Bool = false,
         name: String = "Mock Remote Food",
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
@@ -264,7 +261,7 @@ extension SelectedFood {
             servingName: servingName,
             emoji: emoji,
             isLiquid: isLiquid,
-            provenance: .remote(slug: slug, barcode: barcode)
+            provenance: .remote(slug: slug, barcode: barcode, fromGemini: fromGemini)
         )
     }
 }

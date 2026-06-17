@@ -11,8 +11,6 @@ struct IngredientScanView: View {
     let onPick: (Ingredient) -> Void
 
     @State private var vm: IngredientScanViewModel
-    @State private var pickDelivered = false
-    @State private var pickDeliveryTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var scenePhase
 
     init(uid: String, onBack: @escaping () -> Void, onPick: @escaping (Ingredient) -> Void) {
@@ -42,17 +40,12 @@ struct IngredientScanView: View {
         }
         .onDisappear {
             Self.logger.info("[Ingredients] IngredientScanView.disappear")
-            pickDeliveryTask?.cancel()
-            pickDeliveryTask = nil
             Task { await vm.tearDown() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await vm.recheckPermissionFromForeground() }
             }
-        }
-        .onChange(of: vm.pickPulse) { _, _ in
-            handlePickPulse()
         }
         .sensoryFeedback(trigger: lookingBarcodeTrigger) { _, newValue in
             newValue.isEmpty ? nil : .success
@@ -76,7 +69,7 @@ struct IngredientScanView: View {
         case .unsupported: 2
         case .scanning: 3
         case .looking: 4
-        case .picked: 5
+        case .detected: 5
         case .notFound: 6
         case .error: 7
         }
@@ -100,7 +93,7 @@ struct IngredientScanView: View {
 
     private var cameraMounted: Bool {
         switch vm.stage {
-        case .scanning, .looking, .picked, .notFound:
+        case .scanning, .looking, .detected, .notFound:
             true
         default:
             false
@@ -186,12 +179,10 @@ struct IngredientScanView: View {
         case .scanning, .looking:
             IngredientScannerCornersOverlay()
                 .offset(y: -40)
-        case .picked:
-            ZStack {
-                IngredientScannerCornersOverlay()
-                foundChip
-            }
-            .offset(y: -40)
+        case let .detected(ingredient):
+            detectedCard(ingredient: ingredient)
+                .padding(.horizontal, 16)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
         case .checkingPermission:
             checkingCenter
         case .denied:
@@ -216,52 +207,95 @@ struct IngredientScanView: View {
         case let .looking(barcode):
             lookingHint(barcode: barcode)
                 .padding(.bottom, 60)
-        case .picked:
-            hintText("Found it — adding to your recipe")
-                .padding(.bottom, 60)
         default:
             Color.clear.frame(height: 60)
         }
     }
 
-    private var foundChip: some View {
-        HStack(spacing: 8) {
-            ZStack {
-                Circle()
-                    .fill(AppColor.accentCarbs)
-                CheckmarkIcon(size: 11, color: .white)
-            }
-            .frame(width: 20, height: 20)
-            Text(pickedName)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .truncationMode(.tail)
+    private func detectedCard(ingredient: Ingredient) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            detectedHeader(ingredient: ingredient)
+            detectedActions(ingredient: ingredient)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
+        .padding(14)
         .background(
-            Capsule(style: .continuous)
-                .fill(AppColor.accentCarbs.opacity(0.18))
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(Color.black.opacity(0.55))
         )
         .background(
-            Capsule(style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(.ultraThinMaterial)
         )
-        .clipShape(Capsule(style: .continuous))
-        .padding(.horizontal, 40)
-        .transition(.scale(scale: 0.92).combined(with: .opacity))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.foundChip)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.detectedCard)
     }
 
-    private var pickedName: String {
-        switch vm.stage {
-        case let .picked(ingredient):
-            ingredient.name
-        default:
-            ""
+    private func detectedHeader(ingredient: Ingredient) -> some View {
+        HStack(spacing: 12) {
+            RecipeEmojiChip(emoji: ingredient.emoji, size: 48, radius: 12)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Detected · \(detectedBarcodeLabel(ingredient: ingredient))")
+                    .font(AppFont.eyebrow)
+                    .kerning(0.5)
+                    .foregroundStyle(AppColor.accentCarbs)
+                    .textCase(.uppercase)
+                Text(ingredient.name)
+                    .font(AppFont.headline)
+                    .kerning(-0.43)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                Text(detectedSubline(ingredient: ingredient))
+                    .font(AppFont.footnote)
+                    .foregroundStyle(Color.white.opacity(0.7))
+            }
+            Spacer(minLength: 0)
         }
+    }
+
+    private func detectedActions(ingredient: Ingredient) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                handleScanAgain()
+            } label: {
+                Text("Scan again")
+                    .font(AppFont.rowTitle)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 22)
+                    .frame(minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.white.opacity(0.12))
+                    )
+            }
+            .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityIdentifier(AccessibilityID.Recipes.Scan.scanAgainButton)
+            Button {
+                handleAddToRecipe(ingredient: ingredient)
+            } label: {
+                Text("Add to list")
+                    .font(AppFont.rowTitle)
+                    .foregroundStyle(AppColor.textOnAccent)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(AppColor.accentCta)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Recipes.Scan.addToRecipeButton)
+        }
+    }
+
+    private func detectedBarcodeLabel(ingredient: Ingredient) -> String {
+        ingredient.barcode?.trimmedNonEmpty ?? "Scanned"
+    }
+
+    private func detectedSubline(ingredient: Ingredient) -> String {
+        let kcal = KcalFormat.rounded(ingredient.per100g.kcal)
+        let unit = MacroFormat.unitShort(isLiquid: ingredient.isLiquid ?? false)
+        return "Per 100 \(unit) · \(kcal) kcal"
     }
 
     private func hintText(_ text: String) -> some View {
@@ -382,17 +416,9 @@ struct IngredientScanView: View {
         .accessibilityIdentifier(AccessibilityID.Recipes.Scan.searchInsteadButton)
     }
 
-    private func handlePickPulse() {
-        guard case let .picked(ingredient) = vm.stage else { return }
-        guard !pickDelivered else { return }
-        pickDelivered = true
-        Self.logger.info("[Ingredients] IngredientScanView.picked name=\(ingredient.name, privacy: .public)")
-        pickDeliveryTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            Self.logger.info("[Ingredients] IngredientScanView.deliverPick name=\(ingredient.name, privacy: .public)")
-            onPick(ingredient)
-        }
+    private func handleAddToRecipe(ingredient: Ingredient) {
+        Self.logger.info("[Ingredients] IngredientScanView.addToRecipe name=\(ingredient.name, privacy: .public)")
+        onPick(ingredient)
     }
 
     private func handleBackTap() {

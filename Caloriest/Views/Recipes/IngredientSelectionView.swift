@@ -9,9 +9,11 @@ struct IngredientSelectionView: View {
 
     let draft: RecipeDraftViewModel
     let history: [Ingredient]
+    let sessionFound: [Ingredient]
     let onBack: () -> Void
     let onAdd: ([Ingredient]) -> Void
     let onFindNew: () -> Void
+    let onScan: () -> Void
 
     @State private var vm = IngredientSelectionViewModel()
     @State private var frozenExclusionRows: [RecipeDraftViewModel.Row]?
@@ -33,26 +35,39 @@ struct IngredientSelectionView: View {
             filterField
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-            ScrollView {
-                content
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .scrollIndicators(.hidden)
+            bodyRegion
         }
         .background(OnbBackground().ignoresSafeArea())
+        .onChange(of: sessionFound) { _, _ in
+            ingestSessionFound(proxy: nil)
+        }
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Selection.view)
         .onAppear {
             frozenExclusionRows = draft.rows
+            ingestSessionFound(proxy: nil)
             Self.logger
                 .info(
-                    "[Recipe] IngredientSelection.appear history=\(history.count, privacy: .public) draftRows=\(draft.rows.count, privacy: .public)"
+                    "[Recipe] IngredientSelection.appear history=\(history.count, privacy: .public) draftRows=\(draft.rows.count, privacy: .public) found=\(sessionFound.count, privacy: .public)"
                 )
         }
         .onDisappear {
             Self.logger.info("[Recipe] IngredientSelection.disappear")
+        }
+    }
+
+    private func ingestSessionFound(proxy: ScrollViewProxy?) {
+        for ingredient in sessionFound where !vm.isSessionKnown(ingredient) {
+            vm.ingestFound(ingredient, history: history, draftRows: exclusionRows)
+        }
+        vm.markSessionSeen(sessionFound)
+        guard let proxy, let key = vm.consumeLastFoundKey() else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(120))
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing)) {
+                proxy.scrollTo(key, anchor: .center)
+            }
         }
     }
 
@@ -76,11 +91,11 @@ struct IngredientSelectionView: View {
                     .frame(width: 32, height: 32)
                     .overlay(PlusMagnifyingGlassIcon(size: 18, color: AppColor.accentSystem))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Find new ingredient")
+                    Text("Search online")
                         .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
-                    Text("Search the database or scan a barcode")
+                    Text("Online results and Gemini suggestion")
                         .font(.system(size: 11.5, weight: .regular))
                         .kerning(-0.05)
                         .foregroundStyle(AppColor.textTertiary)
@@ -93,7 +108,7 @@ struct IngredientSelectionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(FindNewRowPressStyle())
-        .accessibilityLabel("Find new ingredient")
+        .accessibilityLabel("Search online")
         .accessibilityIdentifier(AccessibilityID.Recipes.Selection.findNewRow)
     }
 
@@ -128,55 +143,88 @@ struct IngredientSelectionView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        if history.isEmpty {
-            centeredEmptyState(
-                ContentUnavailableView(
-                    "Nothing here yet",
-                    systemImage: "tray.full",
-                    description: Text("Find your first ingredient — it lands in your history for next time.")
-                )
-            )
-        } else if availableIngredients.isEmpty {
-            centeredEmptyState(
-                ContentUnavailableView(
-                    "All your ingredients are in this recipe",
-                    systemImage: "checkmark.circle.fill",
-                    description: Text("Find a new one to keep building.")
-                )
-            )
+    private var bodyRegion: some View {
+        if availableIngredients.isEmpty {
+            emptyStateView
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 16)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: history.count)
         } else if filteredIngredients.isEmpty {
-            centeredEmptyState(
-                ContentUnavailableView(
-                    "No matches for “\(vm.query.trimmed)”",
-                    systemImage: "magnifyingglass",
-                    description: Text("Try different words, or find a new ingredient.")
-                )
-            )
+            noMatchStateView
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 16)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: filteredIngredients.count)
         } else {
-            VStack(alignment: .leading, spacing: 0) {
-                RecipeFieldLabel("Your recent ingredients")
-                GlassSurface(radius: Radius.recipeListCard, padding: 0) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(filteredIngredients.enumerated()), id: \.element.id) { index, ingredient in
-                            selectionRow(ingredient, index: index)
-                                .hairlineBelow(index < filteredIngredients.count - 1)
-                        }
-                    }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    listContent
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                .scrollIndicators(.hidden)
+                .onChange(of: sessionFound) { _, _ in
+                    ingestSessionFound(proxy: proxy)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
         }
     }
 
-    private func centeredEmptyState(_ unavailable: ContentUnavailableView<some View, some View, some View>) -> some View {
-        unavailable
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 16)
-            .containerRelativeFrame(.vertical)
-            .accessibilityIdentifier(AccessibilityID.Recipes.Selection.emptyState)
+    private var listContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RecipeFieldLabel("Your recent ingredients")
+            GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+                VStack(spacing: 0) {
+                    ForEach(Array(filteredIngredients.enumerated()), id: \.element.id) { index, ingredient in
+                        selectionRow(ingredient, index: index)
+                            .id(vm.selectionKey(for: ingredient))
+                            .hairlineBelow(index < filteredIngredients.count - 1)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 24)
+    }
+
+    private var emptyStateView: some View {
+        AddEmptyStateView(
+            title: history.isEmpty ? "Nothing here yet" : "All your ingredients are in this recipe",
+            message: history.isEmpty
+                ? "Search online for your first ingredient — it lands in your history for next time."
+                : "Search online for a new one to keep building.",
+            actionCount: 2
+        ) {
+            findActionChip
+            scanActionChip
+        }
+        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.emptyState)
+    }
+
+    private var noMatchStateView: some View {
+        AddEmptyStateView(
+            title: "No matches for “\(vm.query.trimmed)”",
+            message: "Try different words, or search online.",
+            actionCount: 2
+        ) {
+            findActionChip
+            scanActionChip
+        }
+        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.emptyState)
+    }
+
+    private var findActionChip: some View {
+        ActionChip(label: "Search online", tint: AppColor.accentSystem, onTap: handleFindNew) {
+            PlusMagnifyingGlassIcon(size: 18, color: AppColor.accentSystem)
+        }
+        .accessibilityIdentifier("recipes.selection.empty.findNew")
+    }
+
+    private var scanActionChip: some View {
+        ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScan) {
+            BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
+        }
+        .accessibilityIdentifier("recipes.selection.empty.scan")
     }
 
     private func selectionRow(_ ingredient: Ingredient, index: Int) -> some View {
@@ -254,6 +302,12 @@ struct IngredientSelectionView: View {
         Self.logger.info("[Recipe] IngredientSelection.findNew tap")
         dismissKeyboard()
         onFindNew()
+    }
+
+    private func handleScan() {
+        Self.logger.info("[Recipe] IngredientSelection.scan tap")
+        dismissKeyboard()
+        onScan()
     }
 
     private func handleAdd() {

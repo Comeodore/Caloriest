@@ -8,7 +8,11 @@ struct Shimmer: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(sweep.allowsHitTesting(false))
+            .overlay {
+                if running {
+                    sweep.allowsHitTesting(false)
+                }
+            }
             .mask(content)
             .onAppear(perform: syncAnimation)
             .onChange(of: running) { _, _ in syncAnimation() }

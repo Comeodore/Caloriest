@@ -9,6 +9,7 @@ struct DiaryMealsView: View {
     let uid: String
     let day: CalendarDay
     let entries: [DiaryEntry]
+    let dishes: [Dish]
     let onAddToMeal: (Meal) -> Void
     let onEditEntry: (DiaryEntry) -> Void
 
@@ -19,6 +20,7 @@ struct DiaryMealsView: View {
                     meal: meal,
                     entries: displayedEntries(for: meal),
                     uid: uid,
+                    dishes: dishes,
                     onAdd: { onAddToMeal(meal) },
                     onEdit: onEditEntry
                 )

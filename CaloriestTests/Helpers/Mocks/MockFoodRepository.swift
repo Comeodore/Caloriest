@@ -58,4 +58,18 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
             try await handler(foodIdPath, name, brand, uid)
         }
     }
+
+    var commitCartError: Error?
+    private(set) var commitCartCallCount = 0
+    private(set) var commitCartLastItems: [CartCommitItem]?
+    private(set) var commitCartLastUid: String?
+
+    func commitCart(items: [CartCommitItem], uid: String) async throws {
+        commitCartCallCount += 1
+        commitCartLastItems = items
+        commitCartLastUid = uid
+        if let commitCartError {
+            throw commitCartError
+        }
+    }
 }

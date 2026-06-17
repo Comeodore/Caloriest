@@ -53,7 +53,7 @@ nonisolated enum FoodSearchError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .offline:
-            "You're offline. Library, Recent, and Favorites still work."
+            "You're offline. Library and Recent still work."
         case .proxyUnavailable:
             "Couldn't reach the food service. Try again."
         case .rateLimited:

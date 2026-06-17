@@ -12,7 +12,7 @@ final nonisolated class IngredientScanViewModel {
         case unsupported
         case scanning
         case looking(barcode: String)
-        case picked(Ingredient)
+        case detected(Ingredient)
         case notFound(barcode: String)
         case error(message: String)
     }
@@ -20,7 +20,6 @@ final nonisolated class IngredientScanViewModel {
     private static let logger: Logger = .caloriest(.ingredients)
 
     var stage: Stage = .checkingPermission
-    private(set) var pickPulse: Int = 0
 
     private let ingredientRepository: IngredientRepositoryProtocol
     private let client: FoodSearchClientProtocol
@@ -150,8 +149,7 @@ final nonisolated class IngredientScanViewModel {
 
     @MainActor
     private func deliverPick(_ ingredient: Ingredient) {
-        transition(to: .picked(ingredient))
-        pickPulse &+= 1
+        transition(to: .detected(ingredient))
     }
 
     @MainActor

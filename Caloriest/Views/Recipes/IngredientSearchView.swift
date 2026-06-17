@@ -26,7 +26,7 @@ struct IngredientSearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             RecipeEditorHeader(
-                title: "Find new ingredient",
+                title: "Search online",
                 leading: .back(onTap: handleBack)
             )
             scanChip
@@ -117,22 +117,26 @@ struct IngredientSearchView: View {
     private var content: some View {
         if !vm.searched {
             emptyState(
-                title: "Search the ingredient database",
-                sub: "Type a name and hit Search. Gemini picks the closest match, and the food database fills in the rest.",
+                title: "Search online",
+                sub: "Type a name and hit Search. Online results and a Gemini suggestion fill in the rest.",
                 tint: AppColor.accentSystem,
                 identifier: AccessibilityID.Recipes.Search.idleState
             ) {
                 PlusMagnifyingGlassIcon(size: 30, color: AppColor.accentSystem)
             }
         } else if vm.showsMiss {
-            emptyState(
+            AddEmptyStateView(
                 title: "Couldn't find that",
-                sub: "Try different words, or scan the barcode.",
-                tint: AppColor.textSecondary,
-                identifier: AccessibilityID.Recipes.Search.missState
+                message: "Try different words, or scan the barcode.",
+                actionCount: 1
             ) {
-                MagnifyingGlassIcon(size: 30, color: AppColor.textSecondary)
+                ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
+                    BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
+                }
+                .accessibilityIdentifier("recipes.search.miss.scan")
             }
+            .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil)
+            .accessibilityIdentifier(AccessibilityID.Recipes.Search.missState)
             .transition(.opacity)
         } else {
             sections

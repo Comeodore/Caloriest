@@ -18,7 +18,7 @@ nonisolated enum SearchError: Error, Equatable {
     var message: String {
         switch self {
         case .offline:
-            "You're offline. Library, Recent, and Favorites still work."
+            "You're offline. Library and Recent still work."
         case .unreachable:
             "Couldn't reach the food service. Try again."
         case .generic:
@@ -183,7 +183,7 @@ final nonisolated class SearchViewModel {
             servingName: nil,
             emoji: product.emoji,
             isLiquid: product.isLiquid ?? hit.isLiquid ?? false,
-            provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode)
+            provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode, fromGemini: false)
         )
     }
 
@@ -202,7 +202,7 @@ final nonisolated class SearchViewModel {
             servingName: product.servingName,
             emoji: product.emoji,
             isLiquid: product.isLiquid ?? false,
-            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode)
+            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode, fromGemini: true)
         )
     }
 }

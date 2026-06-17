@@ -9,7 +9,6 @@ extension AccessibilityID {
             public static let clearButton = "addFoodSheet.search.clear"
             public static let tabLibrary = "addFoodSheet.search.tab.library"
             public static let tabRecent = "addFoodSheet.search.tab.recent"
-            public static let tabFavorites = "addFoodSheet.search.tab.favorites"
             public static let resultsList = "addFoodSheet.search.results"
             public static let emptyState = "addFoodSheet.search.empty"
             public static let chipScan = "addFoodSheet.search.chip.scan"
@@ -62,7 +61,6 @@ extension AccessibilityID.AddFoodSheet.Search {
         switch tab {
         case .library: tabLibrary
         case .recent: tabRecent
-        case .favorites: tabFavorites
         }
     }
 

@@ -75,9 +75,5 @@ final class AddFoodSheetSmokeTests: MockSignedInUITest {
             search.recentTabIsHittable,
             message: "Recent tab must be hittable per CLAUDE.md §7.2.1 three local tab sources"
         )
-        softAssertTrue(
-            search.favoritesTabIsHittable,
-            message: "Favorites tab must be hittable per CLAUDE.md §7.2.1 three local tab sources"
-        )
     }
 }
