@@ -68,15 +68,14 @@ async function seedData(
 function userDoc(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     username: ALICE,
-    shareLibrary: false,
     profileComplete: false,
     displayName: 'Alice',
     ...over,
   };
 }
 
-async function seedOwnerUser(share: boolean): Promise<void> {
-  await seedData('users', OWNER_UID, userDoc({ shareLibrary: share }));
+async function seedOwnerUser(): Promise<void> {
+  await seedData('users', OWNER_UID, userDoc());
 }
 
 async function seedUsername(
@@ -128,8 +127,7 @@ function privateSubcollectionSuite(
       );
     });
 
-    it(`stranger cannot read ${coll} even when shareLibrary is true`, async () => {
-      await seedOwnerUser(true);
+    it(`stranger cannot read ${coll}`, async () => {
       await seedData(`users/${OWNER_UID}/${coll}`, docId, sample);
       await assertFails(
         getDoc(doc(strangerDb(), `users/${OWNER_UID}/${coll}`, docId))
@@ -151,13 +149,13 @@ function privateSubcollectionSuite(
   });
 }
 
-function sharedLibraryGateSuite(
+function ownerOnlySuite(
   coll: string,
   sample: Record<string, unknown>
 ): void {
   const docId = `${coll}1`;
 
-  describe(`users/{uid}/${coll} — conditionally public`, () => {
+  describe(`users/{uid}/${coll} — owner-only`, () => {
     it(`owner can read their own ${coll}`, async () => {
       await seedData(`users/${OWNER_UID}/${coll}`, docId, sample);
       await assertSucceeds(
@@ -171,29 +169,8 @@ function sharedLibraryGateSuite(
       );
     });
 
-    it(`stranger can read ${coll} when shareLibrary is true`, async () => {
-      await seedOwnerUser(true);
+    it(`stranger cannot read ${coll}`, async () => {
       await seedData(`users/${OWNER_UID}/${coll}`, docId, sample);
-      await assertSucceeds(
-        getDoc(doc(strangerDb(), `users/${OWNER_UID}/${coll}`, docId))
-      );
-    });
-
-    it(`stranger cannot read ${coll} when shareLibrary is false`, async () => {
-      await seedOwnerUser(false);
-      await seedData(`users/${OWNER_UID}/${coll}`, docId, sample);
-      await assertFails(
-        getDoc(doc(strangerDb(), `users/${OWNER_UID}/${coll}`, docId))
-      );
-    });
-
-    it(`flipping shareLibrary to false denies previously readable ${coll}`, async () => {
-      await seedOwnerUser(true);
-      await seedData(`users/${OWNER_UID}/${coll}`, docId, sample);
-      await assertSucceeds(
-        getDoc(doc(strangerDb(), `users/${OWNER_UID}/${coll}`, docId))
-      );
-      await seedOwnerUser(false);
       await assertFails(
         getDoc(doc(strangerDb(), `users/${OWNER_UID}/${coll}`, docId))
       );
@@ -208,7 +185,6 @@ function sharedLibraryGateSuite(
     });
 
     it(`unauthenticated user cannot read ${coll}`, async () => {
-      await seedOwnerUser(true);
       await seedData(`users/${OWNER_UID}/${coll}`, docId, sample);
       await assertFails(
         getDoc(doc(anonDb(), `users/${OWNER_UID}/${coll}`, docId))
@@ -224,7 +200,6 @@ describe('users/{uid} — public profile', () => {
     await assertSucceeds(
       setDoc(doc(ownerDb(), 'users', OWNER_UID), {
         username: ALICE,
-        shareLibrary: false,
         profileComplete: false,
         displayName: 'Alice',
       })
@@ -246,7 +221,7 @@ describe('users/{uid} — public profile', () => {
     await assertSucceeds(
       updateDoc(doc(ownerDb(), 'users', OWNER_UID), {
         profileComplete: true,
-        shareLibrary: true,
+        displayName: 'Alice B.',
       })
     );
   });
@@ -263,7 +238,7 @@ describe('users/{uid} — public profile', () => {
   it('stranger cannot write to another user doc', async () => {
     await seedData('users', OWNER_UID, userDoc());
     await assertFails(
-      updateDoc(doc(strangerDb(), 'users', OWNER_UID), { shareLibrary: true })
+      updateDoc(doc(strangerDb(), 'users', OWNER_UID), { displayName: 'Hacker' })
     );
   });
 
@@ -276,7 +251,7 @@ describe('users/{uid} — public profile', () => {
     await assertFails(
       setDoc(doc(anonDb(), 'users', OWNER_UID), {
         username: ALICE,
-        shareLibrary: false,
+        profileComplete: false,
       })
     );
   });
@@ -341,15 +316,13 @@ privateSubcollectionSuite('diary', 'entry1', {
 
 privateSubcollectionSuite('weights', DAY, { kg: 72.5 });
 
-privateSubcollectionSuite('checkins', DAY, { hunger: 6, mood: 7 });
-
 privateSubcollectionSuite('ingredients', 'ingredient1', espressoPayload);
 
-// ── Conditionally-public subcollections via generator ─────────────────────────
+// ── Owner-only subcollections ─────────────────────────────────────────────────
 
-sharedLibraryGateSuite('foods', oatsPayload);
+ownerOnlySuite('foods', oatsPayload);
 
-sharedLibraryGateSuite('dishes', porridgePayload);
+ownerOnlySuite('dishes', porridgePayload);
 
 // ── usernames/{username} ───────────────────────────────────────────────────────
 
@@ -463,8 +436,8 @@ describe('users/{uid} update — hasOnly whitelist', () => {
     );
   });
 
-  it('owner can update shareLibrary alone', async () => {
-    await assertSucceeds(
+  it('owner cannot update shareLibrary — not in whitelist', async () => {
+    await assertFails(
       updateDoc(doc(ownerDb(), 'users', OWNER_UID), { shareLibrary: true })
     );
   });

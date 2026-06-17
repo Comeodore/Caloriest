@@ -26,32 +26,25 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Single-doc get() to check the public shareLibrary flag on users/{uid}.
-    // Costs one extra read against quota but is the correct, safe pattern.
-    function ownerShared(uid) {
-      return get(/databases/$(database)/documents/users/$(uid)).data.shareLibrary == true;
-    }
-
-    // ── users/{uid} ── public-safe profile fields only ─────────────────────
-    // Readable by any signed-in user (username, displayName, shareLibrary,
-    // profileComplete, createdAt, updatedAt). These fields are safe to expose.
-    // Diary, weights, check-ins, private profile are in subcollections that
-    // are NEVER readable by strangers (see rules below).
+    // ── users/{uid} ── owner-only write; any signed-in user may read ───────
+    // Readable by any signed-in user (username, displayName, profileComplete,
+    // createdAt, updatedAt). These fields are safe to expose.
+    // Diary, weights, private profile, ingredients, and dishes are in
+    // subcollections that are NEVER readable by strangers (see rules below).
     // Delete is owner-only (GDPR-aligned right to erasure; also used by the
     // debug "Reset onboarding" flow to wipe and re-test the onboarding path).
     match /users/{uid} {
       allow read: if isSignedIn();
 
       allow create: if isOwner(uid)
-                    && request.resource.data.username is string
-                    && request.resource.data.shareLibrary is bool;
+                    && request.resource.data.username is string;
 
       // Whitelist of mutable fields. hasOnly() denies any key not in the list,
       // so unknown-field injection (e.g. isAdmin, quotaOverride) is blocked by
       // default. username and createdAt are intentionally absent — immutable.
       allow update: if isOwner(uid)
                     && request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['displayName', 'shareLibrary', 'profileComplete', 'updatedAt']);
+                         .hasOnly(['displayName', 'profileComplete', 'updatedAt']);
 
       allow delete: if isOwner(uid);
     }
@@ -63,9 +56,8 @@ service cloud.firestore {
     }
 
     // ── always-private subcollections ─────────────────────────────────────
-    // Diary, weights, check-ins, ingredients are owner-only regardless of
-    // shareLibrary (the gate covers foods + dishes only — spec §3.1).
-    // A stranger can NEVER read another user's diary — this is a hard invariant.
+    // Diary, weights, and ingredients are owner-only. A stranger can NEVER
+    // read another user's diary or ingredient history — hard invariants.
     match /users/{uid}/diary/{entryId} {
       allow read, write: if isOwner(uid);
     }
@@ -74,25 +66,19 @@ service cloud.firestore {
       allow read, write: if isOwner(uid);
     }
 
-    match /users/{uid}/checkins/{date} {
-      allow read, write: if isOwner(uid);
-    }
-
     match /users/{uid}/ingredients/{ingredientId} {
       allow read, write: if isOwner(uid);
     }
 
-    // ── foods / dishes ── public IF shareLibrary == true ──────────────────
-    // Owner always has full access. Any signed-in user can read only when the
-    // owner has opted in via the shareLibrary toggle (§6.7). Write is
-    // owner-only — strangers copy to their own library, never write here.
+    // ── foods / dishes ── owner-only ──────────────────────────────────────
+    // Owner always has full access. Write is owner-only.
     match /users/{uid}/foods/{foodId} {
-      allow read: if isOwner(uid) || (isSignedIn() && ownerShared(uid));
+      allow read: if isOwner(uid);
       allow write: if isOwner(uid);
     }
 
     match /users/{uid}/dishes/{dishId} {
-      allow read: if isOwner(uid) || (isSignedIn() && ownerShared(uid));
+      allow read: if isOwner(uid);
       allow write: if isOwner(uid);
     }
 
