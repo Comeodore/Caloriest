@@ -17,7 +17,6 @@ final nonisolated class CartCommitViewModel {
     }
 
     static let minGrams = 1
-    static let maxGrams = 5000
     static let softCapGrams = 2000
 
     private static let logger: Logger = .caloriest(.addFood)
@@ -132,7 +131,7 @@ final nonisolated class CartCommitViewModel {
     func isValid(_ item: CartItem) -> Bool {
         if item.isFixedRecipe { return true }
         guard let grams = grams(for: item) else { return false }
-        return grams >= Double(Self.minGrams) && grams <= Double(Self.maxGrams)
+        return grams >= Double(Self.minGrams) && grams <= Double(Self.softCapGrams)
     }
 
     var canCommit: Bool {

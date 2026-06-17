@@ -8,18 +8,15 @@ struct AddEmptyStateView<Actions: View>: View {
 
     let title: String
     let message: String?
-    let actionCount: Int
     @ViewBuilder let actions: () -> Actions
 
     init(
         title: String,
         message: String? = nil,
-        actionCount: Int = 3,
         @ViewBuilder actions: @escaping () -> Actions
     ) {
         self.title = title
         self.message = message
-        self.actionCount = actionCount
         self.actions = actions
     }
 
@@ -64,19 +61,11 @@ struct AddEmptyStateView<Actions: View>: View {
             .lineSpacing(2)
     }
 
-    @ViewBuilder
     private var actionRow: some View {
-        if actionCount <= 1 {
-            HStack(spacing: 9) {
-                actions()
-            }
-            .frame(maxWidth: .infinity)
-        } else {
-            HStack(spacing: 9) {
-                actions()
-            }
-            .frame(maxWidth: .infinity)
+        HStack(spacing: 9) {
+            actions()
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var medallion: some View {

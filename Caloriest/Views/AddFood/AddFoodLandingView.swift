@@ -275,8 +275,7 @@ struct AddFoodLandingView: View {
     private var productsEmpty: some View {
         AddEmptyStateView(
             title: "Not in your saved products",
-            message: "Choose one of the options below.",
-            actionCount: 3
+            message: "Choose one of the options below."
         ) {
             ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
                 BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
@@ -334,8 +333,7 @@ struct AddFoodLandingView: View {
     private var recipesEmpty: some View {
         AddEmptyStateView(
             title: "No matching recipes",
-            message: "Build it once and reuse it any time.",
-            actionCount: 1
+            message: "Build it once and reuse it any time."
         ) {
             NewRecipeButton(tint: AppColor.accentCarbs, onTap: handleCreateRecipe)
                 .accessibilityIdentifier("addFoodSheet.empty.createRecipe")

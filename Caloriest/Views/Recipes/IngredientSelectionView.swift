@@ -192,8 +192,7 @@ struct IngredientSelectionView: View {
             title: history.isEmpty ? "Nothing here yet" : "All your ingredients are in this recipe",
             message: history.isEmpty
                 ? "Search online for your first ingredient — it lands in your history for next time."
-                : "Search online for a new one to keep building.",
-            actionCount: 2
+                : "Search online for a new one to keep building."
         ) {
             findActionChip
             scanActionChip
@@ -204,8 +203,7 @@ struct IngredientSelectionView: View {
     private var noMatchStateView: some View {
         AddEmptyStateView(
             title: "No matches for “\(vm.query.trimmed)”",
-            message: "Try different words, or search online.",
-            actionCount: 2
+            message: "Try different words, or search online."
         ) {
             findActionChip
             scanActionChip

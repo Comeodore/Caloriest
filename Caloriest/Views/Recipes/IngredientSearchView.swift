@@ -127,8 +127,7 @@ struct IngredientSearchView: View {
         } else if vm.showsMiss {
             AddEmptyStateView(
                 title: "Couldn't find that",
-                message: "Try different words, or scan the barcode.",
-                actionCount: 1
+                message: "Try different words, or scan the barcode."
             ) {
                 ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
                     BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
