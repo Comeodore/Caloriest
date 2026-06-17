@@ -176,12 +176,8 @@ private struct TopEdgeBlur: ViewModifier {
     let topInset: CGFloat
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-        } else {
-            content.overlay(alignment: .top) {
-                TopBarScrim(topInset: topInset)
-            }
+        content.overlay(alignment: .top) {
+            TopBarScrim(topInset: topInset)
         }
     }
 }

@@ -28,6 +28,13 @@ private struct RecipesTabPrewarmBody: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    Text("Recipes")
+                        .font(AppFont.dateTitle)
+                        .kerning(0.36)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
+                        .padding(.bottom, 8)
                     NewRecipeCTA {}
                         .padding(.horizontal, 16)
                         .padding(.top, 6)
@@ -45,15 +52,7 @@ private struct RecipesTabPrewarmBody: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
             .background(OnbBackground().ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Text("Recipes")
-                        .font(AppFont.dateTitle)
-                        .kerning(0.36)
-                        .foregroundStyle(AppColor.textPrimary)
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .onAppear { Self.logger.info("[App] RecipesTab.prewarm mount — warming render pipeline behind launch ring") }
         .onDisappear { Self.logger.info("[App] RecipesTab.prewarm unmount — pipeline warmed, dropping layer") }
@@ -95,13 +94,7 @@ private struct RecipesTabBody: View {
     var body: some View {
         NavigationStack(path: $path) {
             rootContent
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        recipesTitle
-                    }
-                }
+                .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: RecipeRoute.self) { route in
                     destination(for: route)
                 }
@@ -165,21 +158,29 @@ private struct RecipesTabBody: View {
     private var rootContent: some View {
         ScrollView {
             if !visibleDishes.isEmpty {
-                listContent
-                    .padding(.bottom, 4)
+                VStack(alignment: .leading, spacing: 0) {
+                    titleRow
+                    listContent
+                }
+                .padding(.bottom, 4)
             } else if emptyStateAllowed {
-                emptyState
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .containerRelativeFrame(.vertical, alignment: .top)
+                VStack(alignment: .leading, spacing: 0) {
+                    titleRow
+                    emptyState
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .containerRelativeFrame(.vertical, alignment: .top)
             } else {
-                Spacer(minLength: 0)
-                    .containerRelativeFrame(.vertical, alignment: .top)
+                VStack(alignment: .leading, spacing: 0) {
+                    titleRow
+                    Spacer(minLength: 0)
+                }
+                .containerRelativeFrame(.vertical, alignment: .top)
             }
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .background(OnbBackground().ignoresSafeArea())
-        .modifier(SoftTopEdgeEffect())
         .accessibilityIdentifier(AccessibilityID.Recipes.view)
         .overlay(alignment: .bottom) {
             undoToastOverlay
@@ -201,11 +202,14 @@ private struct RecipesTabBody: View {
         }
     }
 
-    private var recipesTitle: some View {
+    private var titleRow: some View {
         Text("Recipes")
             .font(AppFont.dateTitle)
             .kerning(0.36)
             .foregroundStyle(AppColor.textPrimary)
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
     }
 
     private var listContent: some View {

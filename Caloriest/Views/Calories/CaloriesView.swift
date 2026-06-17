@@ -126,41 +126,26 @@ struct CaloriesView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    CalendarStrip(
-                        isOpen: calendarOpen,
-                        weekDays: weekDays,
-                        selected: selectedDay,
-                        today: todayDay,
-                        onSelect: handleDaySelect,
-                        onPrev: { shiftWeek(by: -1) },
-                        onNext: { shiftWeek(by: 1) }
-                    )
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
-                    dayContent
-                }
-                .padding(.bottom, 4)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                titleRow
+                CalendarStrip(
+                    isOpen: calendarOpen,
+                    weekDays: weekDays,
+                    selected: selectedDay,
+                    today: todayDay,
+                    onSelect: handleDaySelect,
+                    onPrev: { shiftWeek(by: -1) },
+                    onNext: { shiftWeek(by: 1) }
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
+                dayContent
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .background(OnbBackground().ignoresSafeArea())
-            .modifier(SoftTopEdgeEffect())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    titleDisclosureButton
-                }
-                if displayedDay != todayDay {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        todayPill
-                    }
-                }
-            }
+            .padding(.bottom, 4)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
         .accessibilityIdentifier(AccessibilityID.Calories.view)
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
@@ -306,6 +291,17 @@ struct CaloriesView: View {
         displayedContent = .loaded(dayViewModel.entries)
     }
 
+    private var titleRow: some View {
+        HStack(alignment: .center, spacing: 8) {
+            titleDisclosureButton
+            Spacer(minLength: 0)
+            trailingPills
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
     private var titleDisclosureButton: some View {
         Button {
             handleTitleTap()
@@ -376,6 +372,15 @@ struct CaloriesView: View {
                 )
         }
         .frame(width: 28, height: 28)
+    }
+
+    private var trailingPills: some View {
+        HStack(spacing: 8) {
+            if displayedDay != todayDay {
+                todayPill
+                    .transition(.opacity)
+            }
+        }
     }
 
     private var todayPill: some View {

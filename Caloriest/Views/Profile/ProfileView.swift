@@ -20,44 +20,35 @@ struct ProfileView: View {
     @State private var deleteAccountTapCount: Int = 0
 
     var body: some View {
-        NavigationStack {
-            scrollContent
-                .scrollIndicators(.hidden)
-                .background(OnbBackground().ignoresSafeArea())
-                .modifier(SoftTopEdgeEffect())
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        profileTitle
-                    }
-                }
-        }
-        .onAppear {
-            Self.logger
-                .info(
-                    "[Profile] appear uid=\(uid, privacy: .private) identity=\(user == nil ? "pending" : "resolved", privacy: .public)"
-                )
-        }
-        .onDisappear {
-            Self.logger.info("[Profile] disappear")
-        }
-        .onChange(of: appearance) { _, newValue in
-            Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
-        }
-        .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
-        .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
-        .modifier(profileAlerts)
+        scrollContent
+            .scrollIndicators(.hidden)
+            .onAppear {
+                Self.logger
+                    .info(
+                        "[Profile] appear uid=\(uid, privacy: .private) identity=\(user == nil ? "pending" : "resolved", privacy: .public)"
+                    )
+            }
+            .onDisappear {
+                Self.logger.info("[Profile] disappear")
+            }
+            .onChange(of: appearance) { _, newValue in
+                Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
+            }
+            .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
+            .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
+            .modifier(profileAlerts)
     }
 
     private var scrollContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                titleRow
+
                 identityCard
                     .redacted(reason: identityPending ? .placeholder : [])
                     .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: identityPending)
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .padding(.top, 4)
                     .padding(.bottom, 16)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Profile.identityCard)
@@ -93,11 +84,17 @@ struct ProfileView: View {
         )
     }
 
-    private var profileTitle: some View {
-        Text("Profile")
-            .font(AppFont.dateTitle)
-            .kerning(0.37)
-            .foregroundStyle(AppColor.textPrimary)
+    private var titleRow: some View {
+        HStack {
+            Text("Profile")
+                .font(AppFont.largeTitle)
+                .kerning(0.37)
+                .foregroundStyle(AppColor.textPrimary)
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
 
     private var identityCard: some View {
