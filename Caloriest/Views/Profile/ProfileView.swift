@@ -87,8 +87,8 @@ struct ProfileView: View {
     private var titleRow: some View {
         HStack {
             Text("Profile")
-                .font(AppFont.largeTitle)
-                .kerning(0.37)
+                .font(AppFont.dateTitle)
+                .kerning(0.36)
                 .foregroundStyle(AppColor.textPrimary)
             Spacer()
         }
