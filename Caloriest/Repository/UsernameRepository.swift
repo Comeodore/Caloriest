@@ -86,7 +86,6 @@ struct UsernameRepository: UsernameRepositoryProtocol {
 
         var userData: [String: Any] = [
             "username": username,
-            "shareLibrary": false,
             "profileComplete": true,
             "createdAt": FieldValue.serverTimestamp(),
             "updatedAt": FieldValue.serverTimestamp()

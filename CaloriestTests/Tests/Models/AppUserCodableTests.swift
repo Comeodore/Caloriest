@@ -10,32 +10,17 @@ final class AppUserCodableTests: FirestoreTestCase {
         let original = AppUser.makeMock(
             username: "alice_99",
             displayName: "Alice",
-            profileComplete: true,
-            shareLibrary: false
+            profileComplete: true
         )
         let decoded = try firestoreRoundTrip(original, documentPath: "users/alice-uid")
         XCTAssertEqual(decoded.displayName, "Alice")
         XCTAssertEqual(decoded.profileComplete, true)
-        XCTAssertEqual(decoded.shareLibrary, false)
-    }
-
-    func test_appUser_decode_shareLibraryAbsent_defaultsToFalse_perSchema6() throws {
-        let dict: [String: Any] = [
-            "username": "bob_33",
-            "profileComplete": true,
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(dict, as: AppUser.self, documentPath: "users/bob-uid")
-        XCTAssertEqual(decoded.shareLibrary, false,
-                       "CLAUDE.md §6: shareLibrary defaults to false on create — absent key must yield false")
     }
 
     func test_appUser_decode_displayNameNil_whenKeyAbsent() throws {
         let dict: [String: Any] = [
             "username": "charlie_01",
             "profileComplete": false,
-            "shareLibrary": false,
             "createdAt": NSNull(),
             "updatedAt": NSNull()
         ]
@@ -44,18 +29,15 @@ final class AppUserCodableTests: FirestoreTestCase {
         XCTAssertNil(decoded.displayName)
     }
 
-    func test_appUser_encode_includesAllSchemaFields_inOutput_perSchema6() throws {
+    func test_appUser_encode_includesProfileCompleteField_inOutput_perSchema6() throws {
         let user = AppUser.makeMock(
             username: "diana_test",
             displayName: "Diana",
-            profileComplete: true,
-            shareLibrary: true
+            profileComplete: true
         )
         let dict = try Firestore.Encoder().encode(user)
         XCTAssertNotNil(dict["profileComplete"],
                         "CLAUDE.md §6: profileComplete field must be present in encoded output")
-        XCTAssertNotNil(dict["shareLibrary"],
-                        "CLAUDE.md §6: shareLibrary field must be present")
     }
 
     func test_appUser_username_isNonOptionalString_perSchema6() {
@@ -72,7 +54,6 @@ final class AppUserCodableTests: FirestoreTestCase {
     func test_appUser_decode_legacyDocWithoutUsernameField_defaultsToEmptyString_perSchema6() throws {
         let dict: [String: Any] = [
             "profileComplete": true,
-            "shareLibrary": false,
             "createdAt": NSNull(),
             "updatedAt": NSNull()
         ]
@@ -85,12 +66,5 @@ final class AppUserCodableTests: FirestoreTestCase {
                            "Spec source: AppUser.init(from:) line `decodeIfPresent(String.self, forKey: .username) ?? \"\"`. " +
                            "Owner decision (May 2026 triage): legacy-doc tolerance over strict throw, since the throw " +
                            "would lock the user out on cold launch.")
-    }
-
-    func test_appUser_shareLibraryTrue_roundTrip_preservesValue() throws {
-        let user = AppUser.makeMock(shareLibrary: true)
-        let decoded = try firestoreRoundTrip(user, documentPath: "users/user-uid")
-        XCTAssertEqual(decoded.shareLibrary, true,
-                       "CLAUDE.md §6 / §8: shareLibrary round-trip must preserve true for friends-discovery")
     }
 }
