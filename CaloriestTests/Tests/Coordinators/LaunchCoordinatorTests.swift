@@ -259,4 +259,34 @@ final class LaunchCoordinatorTests: BaseTestCase {
                            "appReady is true a second markReady never persists. Spec source: LaunchCoordinator.markReady " +
                            "ordering — `guard !appReady` precedes persistLaunchedIfNeeded().")
     }
+
+    func test_markReady_prefetch_flipsAppReady() {
+        let coordinator = LaunchCoordinator(env: makeEnv())
+        XCTAssertFalse(coordinator.appReady, "Pre-condition: data not ready yet")
+
+        coordinator.markReady(.prefetch)
+
+        XCTAssertTrue(
+            coordinator.appReady,
+            "ReadyReason.prefetch contract: markReady(.prefetch) flips appReady = true exactly as any other reason does. " +
+                "LaunchPrefetcher fires this reason once all six sources are ready. " +
+                "Spec source: task contract item 3 — ReadyReason.prefetch + LaunchCoordinator.markReady idempotency."
+        )
+    }
+
+    func test_markReady_prefetch_isIdempotent_secondCallIgnored() {
+        let coordinator = LaunchCoordinator(env: makeEnv())
+
+        coordinator.markReady(.prefetch)
+        XCTAssertTrue(coordinator.appReady, "Pre-condition: first markReady(.prefetch) flipped appReady")
+
+        coordinator.markReady(.prefetch)
+
+        XCTAssertTrue(
+            coordinator.appReady,
+            "ReadyReason.prefetch idempotency: a second markReady(.prefetch) is silently ignored by the " +
+                "`guard !appReady` guard. appReady stays true and no state mutation occurs. " +
+                "Spec source: task contract item 3 — `second call ignored`, consistent with other ReadyReason cases."
+        )
+    }
 }

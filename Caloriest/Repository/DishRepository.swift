@@ -29,6 +29,10 @@ struct DishRepository: DishRepositoryProtocol {
             .order(by: "name")
     }
 
+    func observeReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
+        QueryReadiness.observe(dishesQuery(uid: uid), label: "Dish", uid: uid, logger: Self.logger)
+    }
+
     @discardableResult
     func saveDishUpsertingIngredients(
         dish: Dish,
@@ -67,7 +71,7 @@ struct DishRepository: DishRepositoryProtocol {
                         per100g: ingredient.per100g,
                         isLiquid: ingredient.isLiquid,
                         emoji: ingredient.emoji,
-                        source: .tkProxy,
+                        source: .tk,
                         lastUsedAt: nil,
                         createdAt: nil,
                         updatedAt: nil

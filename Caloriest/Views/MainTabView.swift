@@ -8,15 +8,24 @@ struct MainTabView: View {
     private static let logger: Logger = .caloriest(.appLifecycle)
 
     let uid: String
+    let user: AppUser?
     let freshlyOnboarded: Bool
     let onDiaryReady: () -> Void
 
     @Environment(AuthCoordinator.self) private var auth
+    @Environment(LaunchCoordinator.self) private var launch
     @FirestoreQuery private var dishes: [Dish]
     @State private var selected: MainTab = .calories
+    @State private var topInset: CGFloat = 0
 
-    init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
+    init(
+        uid: String,
+        user: AppUser? = nil,
+        freshlyOnboarded: Bool = false,
+        onDiaryReady: @escaping () -> Void = {}
+    ) {
         self.uid = uid
+        self.user = user
         self.freshlyOnboarded = freshlyOnboarded
         self.onDiaryReady = onDiaryReady
         self._dishes = FirestoreQuery(
@@ -29,9 +38,20 @@ struct MainTabView: View {
         ZStack {
             tabView
 
+            if !launch.overlayDismissed {
+                prewarmLayer
+            }
+
             if auth.isDeletingAccount {
                 deletingOverlay
                     .transition(.opacity)
+            }
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { topInset = geo.safeAreaInsets.top }
+                    .onChange(of: geo.safeAreaInsets.top) { _, newValue in topInset = newValue }
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: auth.isDeletingAccount)
@@ -57,7 +77,7 @@ struct MainTabView: View {
                     tabContent(RecipesTabView(uid: uid, dishes: dishes))
                 }
                 Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
-                    tabContent(ProfileView(uid: uid))
+                    tabContent(ProfileView(uid: uid, user: user))
                 }
             }
             .tint(AppColor.accentSystem)
@@ -74,7 +94,7 @@ struct MainTabView: View {
                     .tabItem {
                         Label(MainTab.recipes.label, systemImage: recipesSymbol)
                     }
-                tabContent(ProfileView(uid: uid))
+                tabContent(ProfileView(uid: uid, user: user))
                     .tag(MainTab.profile)
                     .tabItem {
                         Label(MainTab.profile.label, systemImage: profileSymbol)
@@ -84,9 +104,27 @@ struct MainTabView: View {
         }
     }
 
+    private var prewarmLayer: some View {
+        ZStack {
+            tabContent(RecipesTabView(uid: uid, dishes: dishes, prewarm: true))
+            tabContent(ProfileView(uid: uid, user: user))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            Self.logger.info("[App] MainTab.prewarm layer mounted — pre-rendering Recipes + Profile behind launch ring")
+        }
+        .onDisappear {
+            Self.logger.info("[App] MainTab.prewarm layer dropped — tabs warmed, no further cost")
+        }
+    }
+
     private func tabContent(_ screen: some View) -> some View {
         screen
             .background(OnbBackground().ignoresSafeArea())
+            .modifier(TopEdgeBlur(topInset: topInset))
     }
 
     private var caloriesSymbol: String {
@@ -129,6 +167,21 @@ private struct TabBarMinimizeOnScroll: ViewModifier {
             content.tabBarMinimizeBehavior(.onScrollDown)
         } else {
             content
+        }
+    }
+}
+
+private struct TopEdgeBlur: ViewModifier {
+
+    let topInset: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+        } else {
+            content.overlay(alignment: .top) {
+                TopBarScrim(topInset: topInset)
+            }
         }
     }
 }

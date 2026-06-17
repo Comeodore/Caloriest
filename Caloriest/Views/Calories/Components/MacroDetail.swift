@@ -6,13 +6,14 @@ struct MacroDetail: View {
     let color: Color
     let consumed: Double?
     let goalGrams: Double
+    var goalPending: Bool = false
 
     private var consumedValue: Double {
         consumed ?? 0
     }
 
     private var fillFraction: Double {
-        guard let consumed, goalGrams > 0 else { return 0 }
+        guard !goalPending, let consumed, goalGrams > 0 else { return 0 }
         return min(max(consumed / goalGrams, 0), 1)
     }
 
@@ -51,6 +52,8 @@ struct MacroDetail: View {
                 .font(.system(size: 12, weight: .medium, design: .default))
                 .kerning(-0.08)
                 .foregroundStyle(AppColor.textSecondary)
+                .redacted(reason: goalPending ? .placeholder : [])
+                .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
         }
         .lineLimit(1)
     }

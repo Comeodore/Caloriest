@@ -134,7 +134,7 @@ struct ProfileRepository {
             throw error
         }
 
-        let subcollections = ["private", "weights", "diary", "foods", "dishes", "ingredients", "checkins"]
+        let subcollections = ["private", "weights", "diary", "foods", "dishes", "ingredients"]
         for name in subcollections {
             try await deleteAllDocs(in: userRef.collection(name), label: name, uid: uid)
         }
@@ -171,6 +171,45 @@ struct ProfileRepository {
             .info(
                 "[Profile] purgeUserData purged subcollection=\(label, privacy: .public) count=\(totalDeleted, privacy: .public) uid=\(uid, privacy: .private)"
             )
+    }
+
+    func observeUserReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
+        observeDocumentReadiness(FirestorePaths.userDoc(db, uid), label: "user", uid: uid)
+    }
+
+    func observePrivateProfileReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
+        observeDocumentReadiness(FirestorePaths.privateProfile(db, uid), label: "privateProfile", uid: uid)
+    }
+
+    private func observeDocumentReadiness(
+        _ ref: DocumentReference,
+        label: String,
+        uid: String
+    ) -> AsyncStream<ReadinessSnapshot> {
+        AsyncStream { continuation in
+            Self.logger.info("[Profile] readiness.attach source=\(label, privacy: .public) uid=\(uid, privacy: .private)")
+            let registration = ref.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+                if let error {
+                    Self.logger
+                        .error(
+                            "[Profile] readiness.error source=\(label, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                        )
+                    continuation.yield(ReadinessSnapshot(isFromCache: false, isEmpty: true))
+                    return
+                }
+                let isFromCache = snapshot?.metadata.isFromCache ?? true
+                let isEmpty = !(snapshot?.exists ?? false)
+                Self.logger
+                    .debug(
+                        "[Profile] readiness.fire source=\(label, privacy: .public) cached=\(isFromCache, privacy: .public) empty=\(isEmpty, privacy: .public)"
+                    )
+                continuation.yield(ReadinessSnapshot(isFromCache: isFromCache, isEmpty: isEmpty))
+            }
+            continuation.onTermination = { _ in
+                Self.logger.info("[Profile] readiness.detach source=\(label, privacy: .public) uid=\(uid, privacy: .private)")
+                registration.remove()
+            }
+        }
     }
 
     func observeUser(uid: String) -> AsyncStream<AppUser?> {

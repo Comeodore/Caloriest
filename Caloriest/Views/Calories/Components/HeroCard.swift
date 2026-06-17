@@ -9,6 +9,7 @@ struct HeroCard: View {
     let macroTotals: DailyMacroTotals
     let goalKcal: Int
     let goalMacros: MacroGrams
+    let goalPending: Bool
 
     @State private var expanded: Bool = false
     @State private var renderExpanded: Bool = false
@@ -19,7 +20,8 @@ struct HeroCard: View {
     }
 
     private var goalMacroBundle: CachedMacros {
-        CachedMacros(
+        guard !goalPending else { return .zero }
+        return CachedMacros(
             kcal: Double(goalKcal),
             p: goalMacros.protein,
             f: goalMacros.fat,
@@ -96,6 +98,8 @@ struct HeroCard: View {
                 expanded: expanded,
                 size: 128
             )
+            .redacted(reason: goalPending ? .placeholder : [])
+            .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
             metricColumn
         }
     }
@@ -121,6 +125,8 @@ struct HeroCard: View {
                         .lineLimit(1)
                 )
             )
+            .redacted(reason: goalPending ? .placeholder : [])
+            .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
             .padding(.top, 4)
             eatenOfGoalLine
                 .padding(.top, 6)
@@ -135,9 +141,14 @@ struct HeroCard: View {
                 font: .system(size: 13, weight: .regular, design: .default),
                 color: AppColor.textSecondary
             ) { KcalFormat.plain(Int($0.rounded())) }
-            Text(" eaten of \(goalKcalText) goal")
+            Text(" eaten of ")
                 .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
                 .foregroundStyle(AppColor.textSecondary)
+            Text("\(goalKcalText) goal")
+                .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
+                .foregroundStyle(AppColor.textSecondary)
+                .redacted(reason: goalPending ? .placeholder : [])
+                .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
         }
         .lineLimit(1)
     }
@@ -184,21 +195,24 @@ struct HeroCard: View {
                     label: "Protein",
                     color: AppColor.accentProtein,
                     consumed: macroTotals.consumedProtein,
-                    goalGrams: goalMacros.protein
+                    goalGrams: goalMacros.protein,
+                    goalPending: goalPending
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 MacroDetail(
                     label: "Fat",
                     color: AppColor.accentFat,
                     consumed: macroTotals.consumedFat,
-                    goalGrams: goalMacros.fat
+                    goalGrams: goalMacros.fat,
+                    goalPending: goalPending
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 MacroDetail(
                     label: "Carbs",
                     color: AppColor.accentCarbs,
                     consumed: macroTotals.consumedCarbs,
-                    goalGrams: goalMacros.carbs
+                    goalGrams: goalMacros.carbs,
+                    goalPending: goalPending
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

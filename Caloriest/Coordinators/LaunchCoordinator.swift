@@ -26,6 +26,7 @@ final nonisolated class LaunchCoordinator {
         case welcome
         case onboarding
         case today
+        case prefetch
         case safetyTimeout
     }
 

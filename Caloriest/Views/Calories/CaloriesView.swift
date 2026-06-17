@@ -28,8 +28,8 @@ struct CaloriesView: View {
     @FirestoreQuery private var profiles: [PrivateProfile]
     @FirestoreQuery private var latestWeights: [WeightEntry]
     @FirestoreQuery private var libraryFoods: [Food]
-    @FirestoreQuery private var favoriteFoods: [Food]
     @FirestoreQuery private var recentDiary: [DiaryEntry]
+    @FirestoreQuery private var dishes: [Dish]
 
     @State private var selectedDay: CalendarDay = .today()
     @State private var weekAnchor: CalendarDay = .today()
@@ -61,19 +61,16 @@ struct CaloriesView: View {
             collectionPath: "users/\(uid)/foods",
             predicates: [.order(by: "name", descending: false)]
         )
-        self._favoriteFoods = FirestoreQuery(
-            collectionPath: "users/\(uid)/foods",
-            predicates: [
-                .whereField("isFavorite", isEqualTo: true),
-                .order(by: "name", descending: false)
-            ]
-        )
         self._recentDiary = FirestoreQuery(
             collectionPath: "users/\(uid)/diary",
             predicates: [
                 .order(by: "updatedAt", descending: true),
                 .limit(to: 200)
             ]
+        )
+        self._dishes = FirestoreQuery(
+            collectionPath: "users/\(uid)/dishes",
+            predicates: [.order(by: "name", descending: false)]
         )
     }
 
@@ -116,6 +113,10 @@ struct CaloriesView: View {
         computedGoalKcal ?? CaloriesView.fallbackDailyKcal
     }
 
+    private var goalPending: Bool {
+        computedGoalKcal == nil
+    }
+
     private var goalSplit: MacroSplit {
         profile?.macroSplit ?? MacroSplit.default
     }
@@ -125,26 +126,41 @@ struct CaloriesView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                titleRow
-                CalendarStrip(
-                    isOpen: calendarOpen,
-                    weekDays: weekDays,
-                    selected: selectedDay,
-                    today: todayDay,
-                    onSelect: handleDaySelect,
-                    onPrev: { shiftWeek(by: -1) },
-                    onNext: { shiftWeek(by: 1) }
-                )
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
-                dayContent
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    CalendarStrip(
+                        isOpen: calendarOpen,
+                        weekDays: weekDays,
+                        selected: selectedDay,
+                        today: todayDay,
+                        onSelect: handleDaySelect,
+                        onPrev: { shiftWeek(by: -1) },
+                        onNext: { shiftWeek(by: 1) }
+                    )
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
+                    dayContent
+                }
+                .padding(.bottom, 4)
             }
-            .padding(.bottom, 4)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .background(OnbBackground().ignoresSafeArea())
+            .modifier(SoftTopEdgeEffect())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    titleDisclosureButton
+                }
+                if displayedDay != todayDay {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        todayPill
+                    }
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.hidden)
         .accessibilityIdentifier(AccessibilityID.Calories.view)
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
@@ -156,7 +172,7 @@ struct CaloriesView: View {
                 uid: uid,
                 day: selectedDay,
                 libraryFoods: libraryFoods,
-                favoriteFoods: favoriteFoods,
+                dishes: dishes,
                 recentDiary: recentDiary
             )
             .presentationDetents([.large])
@@ -178,14 +194,19 @@ struct CaloriesView: View {
             reconcileDisplayedDay()
         }
         .onChange(of: computedGoalKcal) { _, newValue in
-            Self.logger
-                .info(
-                    "[Diary] CaloriesView.goalResolved goalKcal=\(goalKcal, privacy: .public) computed=\(newValue != nil, privacy: .public)"
-                )
+            if let newValue {
+                Self.logger
+                    .info("[Diary] CaloriesView.goalResolved target=\(newValue, privacy: .public) — redaction lifted")
+            } else {
+                Self.logger
+                    .info("[Diary] CaloriesView.goalPending — profile/weight not cached, hero target redacted")
+            }
         }
         .onAppear {
             Self.logger
-                .info("[Diary] CaloriesView.appear uid=\(uid, privacy: .private) selectedDay=\(selectedDay.iso, privacy: .public)")
+                .info(
+                    "[Diary] CaloriesView.appear uid=\(uid, privacy: .private) selectedDay=\(selectedDay.iso, privacy: .public) goal=\(goalPending ? "pending" : "resolved", privacy: .public)"
+                )
             if freshlyOnboarded {
                 Self.logger.info("[Diary] CaloriesView.freshlyOnboarded — empty day rendered immediately, no skeleton")
                 launch.markReady(.today)
@@ -228,8 +249,10 @@ struct CaloriesView: View {
                     uid: uid,
                     day: displayedDay,
                     entries: entries,
+                    dishes: dishes,
                     goalKcal: goalKcal,
                     goalMacros: goalMacros,
+                    goalPending: goalPending,
                     onAddToMeal: handleAddTap,
                     onEditEntry: handleEditTap
                 )
@@ -267,7 +290,6 @@ struct CaloriesView: View {
             displayedDay = loadedDay
             displayedContent = .loaded(dayViewModel.entries)
             Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(loadedDay.iso, privacy: .public)")
-            launch.markReady(.today)
             onDiaryReady()
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
                 didInitialLoad = true
@@ -282,17 +304,6 @@ struct CaloriesView: View {
                 )
         }
         displayedContent = .loaded(dayViewModel.entries)
-    }
-
-    private var titleRow: some View {
-        HStack(alignment: .center, spacing: 8) {
-            titleDisclosureButton
-            Spacer(minLength: 0)
-            trailingPills
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
     }
 
     private var titleDisclosureButton: some View {
@@ -365,15 +376,6 @@ struct CaloriesView: View {
                 )
         }
         .frame(width: 28, height: 28)
-    }
-
-    private var trailingPills: some View {
-        HStack(spacing: 8) {
-            if displayedDay != todayDay {
-                todayPill
-                    .transition(.opacity)
-            }
-        }
     }
 
     private var todayPill: some View {

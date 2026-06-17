@@ -10,6 +10,7 @@ struct HeroCardLoader: View {
     let entries: [DiaryEntry]
     let goalKcal: Int
     let goalMacros: MacroGrams
+    let goalPending: Bool
 
     private var totals: CachedMacros {
         let summary = DailyTotals.from(entries: entries)
@@ -30,12 +31,13 @@ struct HeroCardLoader: View {
             totals: totals,
             macroTotals: macroTotals,
             goalKcal: goalKcal,
-            goalMacros: goalMacros
+            goalMacros: goalMacros,
+            goalPending: goalPending
         )
         .onAppear {
             Self.logger
                 .info(
-                    "[Diary] HeroCardLoader.appear day=\(day.iso, privacy: .public) goalKcal=\(goalKcal, privacy: .public) entries=\(entries.count, privacy: .public)"
+                    "[Diary] HeroCardLoader.appear day=\(day.iso, privacy: .public) goalKcal=\(goalKcal, privacy: .public) goalPending=\(goalPending, privacy: .public) entries=\(entries.count, privacy: .public)"
                 )
         }
         .onChange(of: entries.count) { _, newCount in

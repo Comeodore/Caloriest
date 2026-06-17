@@ -7,11 +7,11 @@ struct ProfileView: View {
     private static let logger: Logger = .caloriest(.profile)
 
     let uid: String
+    let user: AppUser?
 
     @Environment(AuthCoordinator.self) private var auth
     @AppStorage("appearance") private var appearance: String = "system"
 
-    @State private var user: AppUser?
     @State private var phase: SignOutPhase = .idle
     @State private var signOutTapCount: Int = 0
     @State private var showSignOutConfirm: Bool = false
@@ -19,41 +19,45 @@ struct ProfileView: View {
     @State private var showDeleteConfirm: Bool = false
     @State private var deleteAccountTapCount: Int = 0
 
-    private let profileRepo = ProfileRepository()
-
     var body: some View {
-        scrollContent
-            .scrollIndicators(.hidden)
-            .onAppear {
-                Self.logger.info("[Profile] appear uid=\(uid, privacy: .private)")
-            }
-            .onDisappear {
-                Self.logger.info("[Profile] disappear")
-            }
-            .onChange(of: appearance) { _, newValue in
-                Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
-            }
-            .task(id: uid) {
-                Self.logger.info("[Profile] task.attach observeUser uid=\(uid, privacy: .private)")
-                for await next in profileRepo.observeUser(uid: uid) {
-                    guard deletePhase != .deleting else { continue }
-                    user = next
+        NavigationStack {
+            scrollContent
+                .scrollIndicators(.hidden)
+                .background(OnbBackground().ignoresSafeArea())
+                .modifier(SoftTopEdgeEffect())
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        profileTitle
+                    }
                 }
-                Self.logger.info("[Profile] task.detach observeUser uid=\(uid, privacy: .private)")
-            }
-            .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
-            .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
-            .modifier(profileAlerts)
+        }
+        .onAppear {
+            Self.logger
+                .info(
+                    "[Profile] appear uid=\(uid, privacy: .private) identity=\(user == nil ? "pending" : "resolved", privacy: .public)"
+                )
+        }
+        .onDisappear {
+            Self.logger.info("[Profile] disappear")
+        }
+        .onChange(of: appearance) { _, newValue in
+            Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
+        .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
+        .modifier(profileAlerts)
     }
 
     private var scrollContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                largeTitle
-
                 identityCard
+                    .redacted(reason: identityPending ? .placeholder : [])
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: identityPending)
                     .padding(.horizontal, 16)
-                    .padding(.top, 4)
+                    .padding(.top, 8)
                     .padding(.bottom, 16)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Profile.identityCard)
@@ -89,17 +93,11 @@ struct ProfileView: View {
         )
     }
 
-    private var largeTitle: some View {
-        HStack {
-            Text("Profile")
-                .font(AppFont.largeTitle)
-                .kerning(0.37)
-                .foregroundStyle(AppColor.textPrimary)
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
+    private var profileTitle: some View {
+        Text("Profile")
+            .font(AppFont.dateTitle)
+            .kerning(0.37)
+            .foregroundStyle(AppColor.textPrimary)
     }
 
     private var identityCard: some View {
@@ -211,6 +209,10 @@ struct ProfileView: View {
 
     private var buttonsDisabled: Bool {
         phase == .signingOut || deletePhase == .deleting
+    }
+
+    private var identityPending: Bool {
+        user == nil
     }
 
     private var displayName: String {

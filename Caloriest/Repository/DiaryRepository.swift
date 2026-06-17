@@ -33,6 +33,20 @@ struct DiaryRepository: DiaryRepositoryProtocol {
             .order(by: "createdAt")
     }
 
+    func recentsQuery(uid: String, limit: Int = 200) -> Query {
+        FirestorePaths.diary(db, uid)
+            .order(by: "updatedAt", descending: true)
+            .limit(to: limit)
+    }
+
+    func observeTodayReadiness(uid: String, day: CalendarDay) -> AsyncStream<ReadinessSnapshot> {
+        QueryReadiness.observe(entriesQuery(uid: uid, day: day), label: "Diary", uid: uid, logger: Self.logger)
+    }
+
+    func observeRecentsReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
+        QueryReadiness.observe(recentsQuery(uid: uid), label: "Diary", uid: uid, logger: Self.logger)
+    }
+
     func observeEntries(uid: String, day: CalendarDay) -> AsyncStream<DiaryEntriesSnapshot> {
         let query = entriesQuery(uid: uid, day: day)
         return AsyncStream { continuation in
