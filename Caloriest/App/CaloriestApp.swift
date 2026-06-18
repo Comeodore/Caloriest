@@ -10,6 +10,7 @@ struct CaloriestApp: App {
 
     @State private var authCoordinator: AuthCoordinator
     @State private var launchCoordinator: LaunchCoordinator
+    @State private var shareImportCoordinator: ShareImportCoordinator
 
     init() {
         Self.logger.info("[App] CaloriestApp.init starting")
@@ -44,7 +45,8 @@ struct CaloriestApp: App {
 
         _authCoordinator = State(initialValue: AuthCoordinator())
         _launchCoordinator = State(initialValue: LaunchCoordinator())
-        Self.logger.info("[App] AuthCoordinator + LaunchCoordinator wired")
+        _shareImportCoordinator = State(initialValue: ShareImportCoordinator())
+        Self.logger.info("[App] AuthCoordinator + LaunchCoordinator + ShareImportCoordinator wired")
     }
 
     private static func configureFrostedTabBarForLegacyOS() {
@@ -57,15 +59,27 @@ struct CaloriestApp: App {
         }
     }
 
+    private func handleOpenURL(_ url: URL) {
+        if url.isFileURL {
+            if shareImportCoordinator.handleIncoming(fileURL: url) {
+                Self.logger.info("[App] onOpenURL consumed by ShareImport (file)")
+                return
+            }
+        } else if shareImportCoordinator.handleIncoming(url: url) {
+            Self.logger.info("[App] onOpenURL consumed by ShareImport (url)")
+            return
+        }
+        Self.logger.info("[App] onOpenURL handing to GIDSignIn")
+        GIDSignIn.sharedInstance.handle(url)
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(authCoordinator)
                 .environment(launchCoordinator)
-                .onOpenURL { url in
-                    Self.logger.info("[App] onOpenURL handing to GIDSignIn")
-                    GIDSignIn.sharedInstance.handle(url)
-                }
+                .environment(shareImportCoordinator)
+                .onOpenURL(perform: handleOpenURL)
         }
     }
 }

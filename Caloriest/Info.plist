@@ -18,6 +18,21 @@
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Caloriest Recipe</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>services.comeodore.caloriest.recipe</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -29,6 +44,36 @@
 			<array>
 				<string>com.googleusercontent.apps.692692254188-1aa1i2dslqb9ggnuikcptnopkmq4ubug</string>
 			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>services.comeodore.caloriest.import</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>caloriest</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>services.comeodore.caloriest.recipe</string>
+			<key>UTTypeDescription</key>
+			<string>Caloriest Recipe</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>caloriestrecipe</string>
+				</array>
+			</dict>
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>

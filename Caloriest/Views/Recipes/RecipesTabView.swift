@@ -344,7 +344,7 @@ private struct RecipesTabBody: View {
 
     private var undoToastOverlay: some View {
         ZStack {
-            if let pending = deletionCoordinator.visibleToast {
+            if !selectionMode, let pending = deletionCoordinator.visibleToast {
                 UndoToastPlate(
                     message: "Deleted «\(pending.dishName)»",
                     undoIdentifier: AccessibilityID.Recipes.undoButton

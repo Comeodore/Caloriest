@@ -4,7 +4,9 @@ import XCTest
 @MainActor
 final class DishRepositoryImportTests: BaseTestCase {
 
-    private var repo: MockDishRepository { MockDishRepository() }
+    private var repo: MockDishRepository {
+        MockDishRepository()
+    }
 
     func test_importDishes_noCollisionDistinctNames_writesAllDishes_expectedFromSpec() async throws {
         let mock = repo

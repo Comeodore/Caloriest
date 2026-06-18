@@ -19,5 +19,15 @@ extension AccessibilityID.Recipes {
             public static let code = "recipes.share.qr.code"
             public static let error = "recipes.share.qr.error"
         }
+
+        public enum Import {
+            public static let sheet = "recipes.import.sheet"
+            public static let header = "recipes.import.header"
+            public static let addButton = "recipes.import.addButton"
+            public static let cancelButton = "recipes.import.cancelButton"
+            public static let resultMessage = "recipes.import.resultMessage"
+            public static let error = "recipes.import.error"
+            public static let errorDismissButton = "recipes.import.errorDismissButton"
+        }
     }
 }

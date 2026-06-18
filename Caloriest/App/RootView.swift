@@ -7,6 +7,7 @@ struct RootView: View {
 
     @Environment(AuthCoordinator.self) private var auth
     @Environment(LaunchCoordinator.self) private var launch
+    @Environment(ShareImportCoordinator.self) private var shareImport
     @AppStorage("appearance") private var appearance: String = "system"
 
     var body: some View {
@@ -25,6 +26,9 @@ struct RootView: View {
             if UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild {
                 txn.animation = nil
             }
+        }
+        .sheet(isPresented: importSheetPresented, onDismiss: handleImportDismiss) {
+            importSheetContent
         }
         .task { await auth.observe() }
         .task { await launch.runSafetyTimeout() }
@@ -55,6 +59,46 @@ struct RootView: View {
         .background(OnbBackground().ignoresSafeArea())
         .transition(.opacity)
         .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: auth.state)
+    }
+
+    private var signedInUid: String? {
+        if case let .signedIn(uid) = auth.state { return uid }
+        return nil
+    }
+
+    private var importSheetPresented: Binding<Bool> {
+        Binding(
+            get: { signedInUid != nil && shareImport.hasPendingImport },
+            set: { isPresented in
+                if !isPresented { shareImport.clear() }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var importSheetContent: some View {
+        switch shareImport.state {
+        case let .pending(dishes):
+            if let uid = signedInUid {
+                RecipeImportSheet(uid: uid, dishes: dishes, onDismiss: dismissImport)
+            }
+        case .failed:
+            RecipeImportFailureSheet(onDismiss: dismissImport)
+        case .idle:
+            EmptyView()
+        }
+    }
+
+    private func handleImportDismiss() {
+        if shareImport.hasPendingImport {
+            Self.logger.info("[App] RootView import sheet dismissed — clearing pending import")
+            shareImport.clear()
+        }
+    }
+
+    private func dismissImport() {
+        Self.logger.info("[App] RootView import sheet explicit dismiss")
+        shareImport.clear()
     }
 
     private var preferredColorScheme: ColorScheme? {
