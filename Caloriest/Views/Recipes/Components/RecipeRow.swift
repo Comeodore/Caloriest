@@ -9,15 +9,30 @@ struct RecipeRow: View {
     let dish: Dish
     let onOpen: () -> Void
     let onDelete: () -> Void
+    var onToggleSelect: () -> Void = {}
+    var selectionMode: Bool = false
+    var selected: Bool = false
 
     var body: some View {
-        RecipeSwipeDeleteRow(
-            deleteLabel: "Delete \(dish.name)",
-            onDelete: onDelete,
-            onTap: handleOpen
-        ) {
+        if selectionMode {
+            selectableRow
+        } else {
+            RecipeSwipeDeleteRow(
+                deleteLabel: "Delete \(dish.name)",
+                onDelete: onDelete,
+                onTap: handleOpen
+            ) {
+                rowContent
+            }
+        }
+    }
+
+    private var selectableRow: some View {
+        Button(action: handleToggle) {
             rowContent
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
     private var rowContent: some View {
@@ -43,11 +58,30 @@ struct RecipeRow: View {
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            ChevronRightIcon(size: 14, color: AppColor.textTertiary)
+            trailingAffordance
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var trailingAffordance: some View {
+        if selectionMode {
+            selectToggle
+                .transition(.opacity.combined(with: .scale(scale: 0.7)))
+        } else {
+            ChevronRightIcon(size: 14, color: AppColor.textTertiary)
+        }
+    }
+
+    @ViewBuilder
+    private var selectToggle: some View {
+        if selected {
+            CheckmarkCircleFillIcon(size: 24, color: AppColor.accentSystem)
+        } else {
+            PlusCircleIcon(size: 24, color: AppColor.textTertiary)
+        }
     }
 
     private var subline: String {
@@ -61,5 +95,13 @@ struct RecipeRow: View {
     private func handleOpen() {
         Self.logger.info("[Recipe] RecipeRow.tap open dishId=\(dish.id ?? "—", privacy: .private)")
         onOpen()
+    }
+
+    private func handleToggle() {
+        Self.logger
+            .info(
+                "[Recipe] RecipeRow.toggleSelect dishId=\(dish.id ?? "—", privacy: .private) selected=\((!selected), privacy: .public)"
+            )
+        onToggleSelect()
     }
 }

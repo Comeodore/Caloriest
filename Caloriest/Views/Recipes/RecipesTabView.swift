@@ -75,6 +75,10 @@ private struct RecipesTabBody: View {
     @State private var uiTestIngredients: [Ingredient] = []
     @State private var emptyStateAllowed: Bool = false
     @State private var sessionFound: [Ingredient] = []
+    @State private var selectionMode: Bool = false
+    @State private var selectedDishIDs: Set<String> = []
+    @State private var shareViewModel: RecipeShareViewModel?
+    @State private var showsCapToast: Bool = false
 
     private let dishRepository = RepositoryFactory.dishRepository()
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -186,6 +190,19 @@ private struct RecipesTabBody: View {
             undoToastOverlay
                 .padding(.bottom, 12)
         }
+        .overlay(alignment: .bottom) {
+            sendBarOverlay
+                .padding(.bottom, 16)
+        }
+        .overlay(alignment: .top) {
+            capToastOverlay
+                .padding(.top, 8)
+        }
+        .sheet(item: $shareViewModel) { viewModel in
+            RecipeShareOptionsSheet(viewModel: viewModel) {
+                handleShareCompleted()
+            }
+        }
         .alert(
             "Delete recipe?",
             isPresented: deleteAlertPresented,
@@ -203,28 +220,66 @@ private struct RecipesTabBody: View {
     }
 
     private var titleRow: some View {
-        Text("Recipes")
-            .font(AppFont.dateTitle)
-            .kerning(0.36)
-            .foregroundStyle(AppColor.textPrimary)
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 8)
+        HStack(alignment: .center, spacing: 0) {
+            Text("Recipes")
+                .font(AppFont.dateTitle)
+                .kerning(0.36)
+                .foregroundStyle(AppColor.textPrimary)
+            Spacer(minLength: 12)
+            if !visibleDishes.isEmpty {
+                shareControl
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private var shareControl: some View {
+        if selectionMode {
+            Button(action: exitSelectionMode) {
+                Text("Done")
+                    .font(AppFont.headline)
+                    .kerning(-0.43)
+                    .foregroundStyle(AppColor.accentSystem)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("recipes.share.doneButton")
+        } else {
+            Button(action: enterSelectionMode) {
+                ZStack {
+                    Circle()
+                        .fill(AppColor.bgTint)
+                        .frame(width: 38, height: 38)
+                    ShareIcon(size: 19, color: AppColor.textPrimary)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share recipes")
+            .accessibilityIdentifier("recipes.share.button")
+        }
     }
 
     private var listContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NewRecipeCTA(onTap: handleNewRecipe)
-                .padding(.top, 6)
-            RecipeFieldLabel("Your recipes")
-                .padding(.top, 14)
+            if !selectionMode {
+                NewRecipeCTA(onTap: handleNewRecipe)
+                    .padding(.top, 6)
+            }
+            RecipeFieldLabel(selectionMode ? "Select recipes to share" : "Your recipes")
+                .padding(.top, selectionMode ? 6 : 14)
             GlassSurface(radius: Radius.recipeListCard, padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleDishes.enumerated()), id: \.element.id) { index, dish in
                         RecipeRow(
                             dish: dish,
                             onOpen: { handleOpen(dish) },
-                            onDelete: { handleDeleteRequest(dish) }
+                            onDelete: { handleDeleteRequest(dish) },
+                            onToggleSelect: { toggleSelection(dish) },
+                            selectionMode: selectionMode,
+                            selected: isSelected(dish)
                         )
                         .hairlineBelow(index < visibleDishes.count - 1)
                         .accessibilityElement(children: .contain)
@@ -235,6 +290,8 @@ private struct RecipesTabBody: View {
                     AppMotion.ease(duration: AppMotion.Duration.rowCollapse),
                     value: visibleDishes.map(\.id)
                 )
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectedDishIDs)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.Recipes.listCard)
@@ -309,6 +366,52 @@ private struct RecipesTabBody: View {
             AppMotion.standard(duration: AppMotion.Duration.undoPlateIn),
             value: deletionCoordinator.visibleToast?.id
         )
+    }
+
+    private var sendBarOverlay: some View {
+        ZStack {
+            if selectionMode, !selectedDishIDs.isEmpty {
+                RecipeSendBar(count: selectedDishIDs.count) {
+                    handleSend()
+                }
+                .transition(
+                    .offset(y: 24)
+                        .combined(with: .scale(scale: 0.96))
+                        .combined(with: .opacity)
+                )
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(
+            AppMotion.standard(duration: AppMotion.Duration.undoPlateIn),
+            value: selectedDishIDs.isEmpty
+        )
+    }
+
+    private var capToastOverlay: some View {
+        ZStack {
+            if showsCapToast {
+                Text("You can share up to \(RecipeShareCodec.maxRecipes) recipes")
+                    .font(AppFont.footnote)
+                    .kerning(-0.08)
+                    .foregroundStyle(AppColor.textOnAccent)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(AppColor.accentWarn)
+                    )
+                    .transition(.offset(y: -16).combined(with: .opacity))
+                    .accessibilityIdentifier("recipes.share.capToast")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsCapToast)
+    }
+
+    private func isSelected(_ dish: Dish) -> Bool {
+        guard let id = dish.id else { return false }
+        return selectedDishIDs.contains(id)
     }
 
     private var deleteAlertPresented: Binding<Bool> {
@@ -487,6 +590,62 @@ private struct RecipesTabBody: View {
                 handleCloseBuilder()
             }
         }
+    }
+
+    private func enterSelectionMode() {
+        Self.logger.info("[Sharing] RecipesTab.selectionMode enter")
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            selectionMode = true
+        }
+    }
+
+    private func exitSelectionMode() {
+        Self.logger
+            .info("[Sharing] RecipesTab.selectionMode exit selected=\(selectedDishIDs.count, privacy: .public)")
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            selectionMode = false
+            selectedDishIDs.removeAll()
+        }
+    }
+
+    private func toggleSelection(_ dish: Dish) {
+        guard let id = dish.id else { return }
+        if selectedDishIDs.contains(id) {
+            selectedDishIDs.remove(id)
+        } else {
+            guard selectedDishIDs.count < RecipeShareCodec.maxRecipes else {
+                Self.logger
+                    .info("[Sharing] RecipesTab.selectionCap hit at \(RecipeShareCodec.maxRecipes, privacy: .public)")
+                presentCapToast()
+                return
+            }
+            selectedDishIDs.insert(id)
+        }
+        Self.logger.info("[Sharing] RecipesTab.selectionCount=\(selectedDishIDs.count, privacy: .public)")
+    }
+
+    private func presentCapToast() {
+        showsCapToast = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            showsCapToast = false
+        }
+    }
+
+    private func handleSend() {
+        let selected = visibleDishes.filter { dish in
+            guard let id = dish.id else { return false }
+            return selectedDishIDs.contains(id)
+        }
+        guard !selected.isEmpty else { return }
+        Self.logger.info("[Sharing] RecipesTab.send tap recipes=\(selected.count, privacy: .public)")
+        let viewModel = RecipeShareViewModel(dishes: selected)
+        viewModel.prepare()
+        shareViewModel = viewModel
+    }
+
+    private func handleShareCompleted() {
+        Self.logger.info("[Sharing] RecipesTab.shareCompleted")
     }
 }
 
