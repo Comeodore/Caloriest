@@ -12,6 +12,8 @@ protocol DishRepositoryProtocol {
     ) async throws -> String
 
     func deleteDish(id: String, uid: String) async throws
+
+    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int
 }
 
 struct DishRepository: DishRepositoryProtocol {
@@ -110,6 +112,57 @@ struct DishRepository: DishRepositoryProtocol {
         }
     }
 
+    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int {
+        Self.logger
+            .info(
+                "[Dish] importDishes start: uid=\(uid, privacy: .private) incoming=\(dishes.count, privacy: .public) existing=\(existing.count, privacy: .public)"
+            )
+
+        var takenNames = Set(existing.map { Self.normalizedName($0.name) })
+        var toImport: [Dish] = []
+        for dish in dishes {
+            let key = Self.normalizedName(dish.name)
+            guard !takenNames.contains(key) else { continue }
+            takenNames.insert(key)
+            toImport.append(dish)
+        }
+
+        let skipped = dishes.count - toImport.count
+        Self.logger.info("[Dish] importDishes deduped: skipped=\(skipped, privacy: .public) writing=\(toImport.count, privacy: .public)")
+
+        guard !toImport.isEmpty else {
+            Self.logger.notice("[Dish] importDishes success: written=0 (all deduped)")
+            return 0
+        }
+
+        let collection = FirestorePaths.dishes(db, uid)
+        do {
+            for chunkStart in stride(from: 0, to: toImport.count, by: Self.maxImportDishesPerBatch) {
+                let chunkEnd = min(chunkStart + Self.maxImportDishesPerBatch, toImport.count)
+                let batch = db.batch()
+                for index in chunkStart..<chunkEnd {
+                    let ref = collection.document()
+                    var copy = toImport[index]
+                    copy.id = ref.documentID
+                    copy.createdAt = nil
+                    copy.updatedAt = nil
+                    try batch.setData(from: copy, forDocument: ref, merge: false)
+                }
+                try await batch.commit()
+                Self.logger
+                    .info(
+                        "[Dish] importDishes chunk committed range=\(chunkStart, privacy: .public)..<\(chunkEnd, privacy: .public)"
+                    )
+            }
+            Self.logger.notice("[Dish] importDishes success: written=\(toImport.count, privacy: .public)")
+            return toImport.count
+        } catch {
+            Self.logger
+                .error("[Dish] importDishes failed: msg=\(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
     private func unionWithFullHistory(_ history: [Ingredient], uid: String) async -> [Ingredient] {
         guard let snap = try? await FirestorePaths.ingredients(db, uid).getDocuments() else {
             Self.logger.warning("[Dish] saveDish fullHistorySweep unavailable — matching against the passed window only")
@@ -127,6 +180,12 @@ struct DishRepository: DishRepositoryProtocol {
                 "[Dish] saveDish fullHistorySweep window=\(history.count, privacy: .public) union=\(union.count, privacy: .public)"
             )
         return union
+    }
+
+    private static let maxImportDishesPerBatch = 225
+
+    private static func normalizedName(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     private static func historyRefreshPayload(from ingredient: DishIngredient) -> [String: Any] {

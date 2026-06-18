@@ -13,6 +13,12 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
     private(set) var deleteDishCallCount = 0
     private(set) var deleteDishLastArgs: (id: String, uid: String)?
 
+    var importDishesHandler: (([Dish], [Dish], String) async throws -> Int)?
+    private(set) var importDishesCallCount = 0
+    private(set) var importDishesLastDishes: [Dish]?
+    private(set) var importDishesLastExisting: [Dish]?
+    private(set) var importDishesLastUid: String?
+
     @discardableResult
     func saveDishUpsertingIngredients(
         dish: Dish,
@@ -35,5 +41,28 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
         if let handler = deleteDishHandler {
             try await handler(id, uid)
         }
+    }
+
+    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int {
+        importDishesCallCount += 1
+        importDishesLastDishes = dishes
+        importDishesLastExisting = existing
+        importDishesLastUid = uid
+        if let handler = importDishesHandler {
+            return try await handler(dishes, existing, uid)
+        }
+        var takenNames = Set(existing.map { Self.normalizedName($0.name) })
+        var writtenCount = 0
+        for dish in dishes {
+            let key = Self.normalizedName(dish.name)
+            guard !takenNames.contains(key) else { continue }
+            takenNames.insert(key)
+            writtenCount += 1
+        }
+        return writtenCount
+    }
+
+    private static func normalizedName(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }
