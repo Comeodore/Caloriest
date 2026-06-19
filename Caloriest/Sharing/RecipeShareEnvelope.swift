@@ -40,6 +40,26 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
     var per100g: RecipeShareMacros
     var isLiquid: Bool?
 
+    init(
+        name: String,
+        emoji: String?,
+        ingredients: [RecipeShareIngredient],
+        rawWeightG: Double,
+        cookedWeightG: Double?,
+        totals: RecipeShareMacros,
+        per100g: RecipeShareMacros,
+        isLiquid: Bool?
+    ) {
+        self.name = name
+        self.emoji = emoji
+        self.ingredients = ingredients
+        self.rawWeightG = rawWeightG
+        self.cookedWeightG = cookedWeightG
+        self.totals = totals
+        self.per100g = per100g
+        self.isLiquid = isLiquid
+    }
+
     init(from dish: Dish) {
         self.name = dish.name
         self.emoji = dish.emoji
@@ -69,6 +89,22 @@ nonisolated struct RecipeShareIngredient: Codable, Equatable {
     var per100g: RecipeShareMacros
     var isLiquid: Bool?
     var emoji: String?
+
+    init(
+        name: String,
+        brand: String?,
+        grams: Double,
+        per100g: RecipeShareMacros,
+        isLiquid: Bool?,
+        emoji: String?
+    ) {
+        self.name = name
+        self.brand = brand
+        self.grams = grams
+        self.per100g = per100g
+        self.isLiquid = isLiquid
+        self.emoji = emoji
+    }
 
     init(from ingredient: DishIngredient) {
         self.name = ingredient.name

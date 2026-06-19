@@ -1,3 +1,4 @@
+@preconcurrency import FirebaseAuth
 import Foundation
 
 enum RepositoryFactory {
@@ -22,11 +23,15 @@ enum RepositoryFactory {
         isUITestBypassActive ? UITestIngredientRepository() : IngredientRepository()
     }
 
+    static func sharedRecipeRepository() -> SharedRecipeRepositoryProtocol {
+        isUITestBypassActive ? UITestSharedRecipeRepository() : SharedRecipeRepository()
+    }
+
     static func foodSearchClient() -> FoodSearchClientProtocol {
         if isUITestBypassActive, UITestEnvironment.shouldMockFoodSearchResults {
             return UITestFoodSearchClient()
         }
-        return FoodSearchClient()
+        return FoodSearchClient { try await Auth.auth().currentUser?.getIDToken() }
     }
 
     static var shouldUseUITestDiaryStore: Bool {

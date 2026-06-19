@@ -330,7 +330,7 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL),
              Data("{\"count\":0,\"items\":[]}".utf8))
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         _ = try await client.search(query: "banana", page: 0)
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(
@@ -355,7 +355,7 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL),
              Data("{\"count\":0,\"items\":[]}".utf8))
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         _ = try await client.search(query: "молоко", page: 2)
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(captured.first?.url)
@@ -388,7 +388,7 @@ final class FoodSearchClientTests: BaseTestCase {
         URLProtocolStub.setHandler { _ in
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         _ = try await client.product(slug: "test-slug", name: nil, brand: nil)
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(captured.first?.url)
@@ -412,7 +412,7 @@ final class FoodSearchClientTests: BaseTestCase {
         URLProtocolStub.setHandler { _ in
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         _ = try await client.product(slug: "moloko-1", name: "Молоко 1%", brand: "Галичина")
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(captured.first?.url)
@@ -445,7 +445,7 @@ final class FoodSearchClientTests: BaseTestCase {
         URLProtocolStub.setHandler { _ in
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         _ = try await client.product(slug: "generic-slug", name: nil, brand: nil)
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(captured.first?.url)
@@ -475,7 +475,7 @@ final class FoodSearchClientTests: BaseTestCase {
         URLProtocolStub.setHandler { _ in
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         _ = try await client.barcode(ean)
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(captured.first?.url)
@@ -500,7 +500,7 @@ final class FoodSearchClientTests: BaseTestCase {
         URLProtocolStub.setHandler { _ in
             (URLProtocolStub.makeResponse(statusCode: 404, url: anyURL), missJSON)
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         let result = try await client.barcode(ean)
         XCTAssertNil(
             result,
@@ -519,7 +519,7 @@ final class FoodSearchClientTests: BaseTestCase {
         URLProtocolStub.setHandler { _ in
             (URLProtocolStub.makeResponse(statusCode: 404, url: anyURL), missJSON)
         }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession)
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
         let result = try await client.product(slug: "no-such-product", name: nil, brand: nil)
         XCTAssertNil(
             result,
@@ -653,5 +653,156 @@ final class FoodSearchClientTests: BaseTestCase {
             "мл",
             "CLAUDE.md §7.2.5: FoodSearchHit.unit must decode 'мл' for a liquid product"
         )
+    }
+
+    func test_bearerHeaders_tokenProviderReturnsNil_search_throwsOffline() async throws {
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let client = FoodSearchClient(baseURL: baseURL) { nil }
+        do {
+            _ = try await client.search(query: "banana", page: 0)
+            XCTFail("Expected FoodSearchError.offline — nil tokenProvider must throw before any network call. " +
+                "CLAUDE.md §7.2.5/§7.8: bearerHeaders() guard let token else throw .offline")
+        } catch let error as FoodSearchError {
+            XCTAssertEqual(
+                error,
+                .offline,
+                "CLAUDE.md §7.2.5: tokenProvider returning nil means no authenticated user → " +
+                    "bearerHeaders() throws .offline. " +
+                    "Catches: not throwing, or throwing .proxyUnavailable/.unknown instead"
+            )
+        }
+    }
+
+    func test_bearerHeaders_tokenProviderThrows_search_throwsOffline() async throws {
+        struct StubTokenError: Error {}
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let client = FoodSearchClient(baseURL: baseURL) { throw StubTokenError() }
+        do {
+            _ = try await client.search(query: "banana", page: 0)
+            XCTFail("Expected FoodSearchError.offline — throwing tokenProvider must be wrapped as .offline. " +
+                "CLAUDE.md §7.2.5: bearerHeaders() catch { throw FoodSearchError.offline }")
+        } catch let error as FoodSearchError {
+            XCTAssertEqual(
+                error,
+                .offline,
+                "CLAUDE.md §7.2.5: tokenProvider throwing an error must be caught and re-thrown as " +
+                    "FoodSearchError.offline — not propagated as the inner StubTokenError. " +
+                    "Catches: re-throwing the inner error verbatim instead of wrapping"
+            )
+        }
+    }
+
+    func test_search_withToken_requestCarriesAuthorizationBearerHeader() async throws {
+        URLProtocolStub.reset()
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let token = "firebase-id-token-abc123"
+        let stubSession = URLProtocolStub.makeStubbedSession()
+        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/search"))
+        URLProtocolStub.setHandler { _ in
+            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL),
+             Data("{\"count\":0,\"items\":[]}".utf8))
+        }
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { token }
+        _ = try await client.search(query: "banana", page: 0)
+        let captured = URLProtocolStub.captured()
+        let request = try XCTUnwrap(
+            captured.first,
+            "CLAUDE.md §7.2.5: search() must fire exactly one HTTP request when token is present"
+        )
+        XCTContext.runActivity(named: "Assert Authorization: Bearer <token> on /v1/search") { _ in
+            let authHeader = request.allHTTPHeaderFields?["Authorization"]
+            XCTAssertEqual(
+                authHeader,
+                "Bearer \(token)",
+                "CLAUDE.md §7.2.5/§7.8: non-nil token → Authorization: Bearer <token> on /v1/search. " +
+                    "Catches: missing header, wrong scheme (Token vs Bearer), wrong header key"
+            )
+        }
+    }
+
+    func test_product_withToken_requestCarriesAuthorizationBearerHeader() async throws {
+        URLProtocolStub.reset()
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let token = "firebase-id-token-xyz789"
+        let stubSession = URLProtocolStub.makeStubbedSession()
+        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/product"))
+        let hitJSON = Data("""
+        {"found":true,"cached":true,"source":"tk","per100g":{"kcal":100,"protein":5,"fat":2,"carbs":10}}
+        """.utf8)
+        URLProtocolStub.setHandler { _ in
+            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
+        }
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { token }
+        _ = try await client.product(slug: "test-slug", name: nil, brand: nil)
+        let captured = URLProtocolStub.captured()
+        let request = try XCTUnwrap(captured.first)
+        XCTContext.runActivity(named: "Assert Authorization: Bearer <token> on /v1/product") { _ in
+            let authHeader = request.allHTTPHeaderFields?["Authorization"]
+            XCTAssertEqual(
+                authHeader,
+                "Bearer \(token)",
+                "CLAUDE.md §7.2.5: non-nil token → Authorization: Bearer <token> on /v1/product. " +
+                    "Catches: /v1/product forgetting to call bearerHeaders()"
+            )
+        }
+    }
+
+    func test_barcode_withToken_requestCarriesAuthorizationBearerHeader() async throws {
+        URLProtocolStub.reset()
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let ean = "2999300112866"
+        let token = "firebase-id-token-barcode"
+        let stubSession = URLProtocolStub.makeStubbedSession()
+        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/barcode/\(ean)"))
+        let hitJSON = Data("""
+        {"found":true,"cached":false,"source":"tk","barcode":"\(ean)","per100g":{"kcal":421,"protein":9,"fat":5,"carbs":84}}
+        """.utf8)
+        URLProtocolStub.setHandler { _ in
+            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
+        }
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { token }
+        _ = try await client.barcode(ean)
+        let captured = URLProtocolStub.captured()
+        let request = try XCTUnwrap(captured.first)
+        XCTContext.runActivity(named: "Assert Authorization: Bearer <token> on /v1/barcode/{ean}") { _ in
+            let authHeader = request.allHTTPHeaderFields?["Authorization"]
+            XCTAssertEqual(
+                authHeader,
+                "Bearer \(token)",
+                "CLAUDE.md §7.2.5: non-nil token → Authorization: Bearer <token> on /v1/barcode/{ean}. " +
+                    "Catches: /v1/barcode forgetting to call bearerHeaders() via fetchProduct"
+            )
+        }
+    }
+
+    func test_aiLookup_withToken_requestCarriesAuthorizationBearerHeader() async throws {
+        URLProtocolStub.reset()
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let token = "firebase-id-token-ai"
+        let stubSession = URLProtocolStub.makeStubbedSession()
+        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/ai"))
+        let hitJSON = Data("""
+        {
+            "found": true, "cached": false, "source": "gemini",
+            "slug": "banana", "name": "Banana",
+            "per100g": {"kcal": 89, "protein": 1.1, "fat": 0.3, "carbs": 23.0}
+        }
+        """.utf8)
+        URLProtocolStub.setHandler { _ in
+            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
+        }
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { token }
+        _ = try await client.aiLookup(query: "banana")
+        let captured = URLProtocolStub.captured()
+        let request = try XCTUnwrap(captured.first)
+        XCTContext.runActivity(named: "Assert Authorization: Bearer <token> on /v1/ai") { _ in
+            let authHeader = request.allHTTPHeaderFields?["Authorization"]
+            XCTAssertEqual(
+                authHeader,
+                "Bearer \(token)",
+                "CLAUDE.md §7.2.5: non-nil token → Authorization: Bearer <token> on /v1/ai. " +
+                    "Catches: /v1/ai forgetting to call bearerHeaders()"
+            )
+        }
     }
 }

@@ -34,18 +34,42 @@ struct RecipeImportSheet: View {
     }
 }
 
+struct RecipeImportLoadingSheet: View {
+
+    var body: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+            Text("Loading shared recipes…")
+                .font(AppFont.rowTitle)
+                .kerning(-0.24)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(SheetBackground().ignoresSafeArea())
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("recipes.import.loading")
+    }
+}
+
 struct RecipeImportFailureSheet: View {
 
+    let reason: ShareImportCoordinator.Reason
+    let onRetry: (() -> Void)?
     let onDismiss: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             ContentUnavailableView(
-                "Couldn't read those recipes",
+                title,
                 systemImage: "exclamationmark.triangle",
-                description: Text("The shared recipe data was incomplete or damaged.")
+                description: Text(message)
             )
             .accessibilityIdentifier("recipes.import.error")
+            if let onRetry {
+                retryButton(onRetry)
+                    .padding(.horizontal, 16)
+            }
             dismissButton
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
@@ -54,6 +78,36 @@ struct RecipeImportFailureSheet: View {
         .background(SheetBackground().ignoresSafeArea())
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
+    }
+
+    private var title: String {
+        switch reason {
+        case .notFound: "Couldn't load those recipes"
+        case .expired: "This link has expired"
+        case .malformed: "Couldn't read those recipes"
+        }
+    }
+
+    private var message: String {
+        switch reason {
+        case .notFound: "Check your connection and try again."
+        case .expired: "Ask the sender to share again."
+        case .malformed: "The shared recipe data was incomplete or damaged."
+        }
+    }
+
+    private func retryButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("Try again")
+                .font(AppFont.headline)
+                .kerning(-0.43)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(AppColor.accentSystem, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("recipes.import.errorRetryButton")
     }
 
     private var dismissButton: some View {
@@ -197,9 +251,10 @@ private struct RecipeImportSheetBody: View {
             Text(cancelButtonTitle)
                 .font(AppFont.headline)
                 .kerning(-0.43)
-                .foregroundStyle(AppColor.textSecondary)
+                .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(height: 52)
+                .background(AppColor.bgTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("recipes.import.cancelButton")

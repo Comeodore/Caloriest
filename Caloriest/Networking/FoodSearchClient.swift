@@ -82,35 +82,28 @@ extension FoodSearchClientProtocol {
 struct FoodSearchClient: FoodSearchClientProtocol {
 
     nonisolated static let logger: Logger = .caloriest(.networkingFood)
-    nonisolated static let defaultBaseURL = "https://caloriest-api.comeodore.services"
 
     private let base: String
     private let session: Session
-    private let aiSession: Session
+    private let tokenProvider: @Sendable () async throws -> String?
 
-    nonisolated init(baseURL: String = FoodSearchClient.defaultBaseURL, session: Session? = nil) {
+    nonisolated init(
+        baseURL: String = ProxyAPI.baseURL,
+        session: Session = ProxyAPI.session,
+        tokenProvider: @escaping @Sendable () async throws -> String? = { nil }
+    ) {
         base = baseURL
-        if let session {
-            self.session = session
-            aiSession = session
-        } else {
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = 15
-            config.waitsForConnectivity = true
-            self.session = Session(configuration: config, eventMonitors: [FoodEventMonitor()])
-
-            let aiConfig = URLSessionConfiguration.default
-            aiConfig.timeoutIntervalForRequest = 30
-            aiConfig.waitsForConnectivity = true
-            aiSession = Session(configuration: aiConfig, eventMonitors: [FoodEventMonitor()])
-        }
+        self.session = session
+        self.tokenProvider = tokenProvider
     }
 
     func search(query: String, page: Int = 0) async throws -> [FoodSearchHit] {
+        let headers = try await bearerHeaders()
         do {
             let envelope = try await session.request(
                 "\(base)/v1/search",
-                parameters: ["q": query, "page": page]
+                parameters: ["q": query, "page": page],
+                headers: headers
             )
             .validate(statusCode: 200..<300)
             .serializingDecodable(SearchEnvelope.self)
@@ -135,7 +128,8 @@ struct FoodSearchClient: FoodSearchClientProtocol {
     }
 
     func aiLookup(query: String) async throws -> FoodProduct? {
-        let request = aiSession.request("\(base)/v1/ai", parameters: ["q": query])
+        let headers = try await bearerHeaders()
+        let request = session.request("\(base)/v1/ai", parameters: ["q": query], headers: headers)
             .validate(statusCode: [200, 404])
             .serializingDecodable(FoodProduct.self)
         let response = await request.response
@@ -151,7 +145,8 @@ struct FoodSearchClient: FoodSearchClientProtocol {
     }
 
     private func fetchProduct(_ url: String, _ params: [String: String]) async throws -> FoodProduct? {
-        let request = session.request(url, parameters: params)
+        let headers = try await bearerHeaders()
+        let request = session.request(url, parameters: params, headers: headers)
             .validate(statusCode: [200, 404])
             .serializingDecodable(FoodProduct.self)
         let response = await request.response
@@ -163,6 +158,21 @@ struct FoodSearchClient: FoodSearchClientProtocol {
         } catch {
             throw Self.mapError(error)
         }
+    }
+
+    private func bearerHeaders() async throws -> HTTPHeaders {
+        let token: String?
+        do {
+            token = try await tokenProvider()
+        } catch {
+            Self.logger.warning("[Food] ID token fetch failed: \(error.localizedDescription, privacy: .public)")
+            throw FoodSearchError.offline
+        }
+        guard let token else {
+            Self.logger.warning("[Food] no signed-in user for ID token")
+            throw FoodSearchError.offline
+        }
+        return ["Authorization": "Bearer \(token)"]
     }
 
     nonisolated static func mapError(_ error: Error) -> FoodSearchError {
@@ -192,32 +202,5 @@ struct FoodSearchClient: FoodSearchClientProtocol {
             }
         }
         return .unknown(error as NSError)
-    }
-}
-
-final class FoodEventMonitor: EventMonitor {
-
-    let queue = DispatchQueue(label: "com.caloriest.food-event-monitor")
-
-    func requestDidResume(_ request: Request) {
-        let method = request.request?.httpMethod ?? "GET"
-        let url = request.request?.url?.absoluteString ?? "—"
-        FoodSearchClient.logger.info("[Food] → \(method, privacy: .public) \(url, privacy: .public)")
-    }
-
-    func request(
-        _ request: DataRequest,
-        didParseResponse response: DataResponse<some Any, AFError>
-    ) {
-        let url = request.request?.url?.absoluteString ?? "—"
-        switch response.result {
-        case .success:
-            let code = response.response?.statusCode ?? -1
-            let ms = Int((response.metrics?.taskInterval.duration ?? 0) * 1000)
-            FoodSearchClient.logger
-                .info("[Food] ← \(code, privacy: .public) \(url, privacy: .public) \(ms, privacy: .public)ms")
-        case let .failure(error):
-            FoodSearchClient.logger.error("[Food] × \(url, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
     }
 }

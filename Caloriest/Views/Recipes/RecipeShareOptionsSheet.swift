@@ -5,23 +5,25 @@ struct RecipeShareOptionsSheet: View {
 
     private static let logger: Logger = .caloriest(.sharing)
 
+    private let shareValidityDays = 30
+
     let viewModel: RecipeShareViewModel
+    let uid: String
     let onShared: () -> Void
 
     @State private var qrPresented: Bool = false
+    @State private var appearInstant: ContinuousClock.Instant?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            optionsCard
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            content
                 .padding(.horizontal, 16)
-                .padding(.top, 6)
             Spacer(minLength: 0)
         }
-        .padding(.top, 22)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SheetBackground().ignoresSafeArea())
-        .presentationDetents([.height(248)])
+        .presentationDetents([.height(296)])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("recipes.share.options")
         .sheet(isPresented: $qrPresented) {
@@ -29,8 +31,37 @@ struct RecipeShareOptionsSheet: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .task {
+            let gapMs = appearInstant.map { shareTimingMs(ContinuousClock().now - $0) }
+            Self.logger
+                .info(
+                    "[Sharing] OptionsSheet.publish-start gap-from-appear=\(gapMs ?? -1, privacy: .public)ms"
+                )
+            await viewModel.publish(uid: uid)
+        }
         .onAppear {
+            appearInstant = ContinuousClock().now
             Self.logger.info("[Sharing] OptionsSheet.appear recipes=\(viewModel.recipeCount, privacy: .public)")
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.phase {
+        case .publishing, .ready:
+            readyState
+        case .offline:
+            offlineState
+        case .failed:
+            failedState
+        }
+    }
+
+    private var readyState: some View {
+        VStack(spacing: 16) {
+            header
+            optionsCard
+            validityNote
         }
     }
 
@@ -39,8 +70,40 @@ struct RecipeShareOptionsSheet: View {
             .font(AppFont.headline)
             .kerning(-0.43)
             .foregroundStyle(AppColor.textPrimary)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 12)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var validityNote: some View {
+        Text("This link and QR code stay active for \(shareValidityDays) days.")
+            .font(AppFont.caption1)
+            .kerning(-0.08)
+            .foregroundStyle(AppColor.textTertiary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("recipes.share.options.validity")
+    }
+
+    private var offlineState: some View {
+        ContentUnavailableView(
+            "You're offline",
+            systemImage: "wifi.slash",
+            description: Text("Connect to the internet to create a share link.")
+        )
+        .accessibilityIdentifier("recipes.share.options.offline")
+    }
+
+    private var failedState: some View {
+        ContentUnavailableView(
+            "Couldn't share",
+            systemImage: "exclamationmark.triangle",
+            description: Text("Something went wrong. Close and try again.")
+        )
+        .accessibilityIdentifier("recipes.share.options.failed")
+    }
+
+    private var ready: Bool {
+        viewModel.phase == .ready
     }
 
     private var optionsCard: some View {
@@ -49,9 +112,11 @@ struct RecipeShareOptionsSheet: View {
                 qrRow
                 HairlineSeparator()
                     .padding(.leading, 56)
-                fileRow
+                shareLinkRow
             }
         }
+        .opacity(ready ? 1.0 : 0.5)
+        .disabled(!ready)
     }
 
     private var qrRow: some View {
@@ -67,26 +132,26 @@ struct RecipeShareOptionsSheet: View {
     }
 
     @ViewBuilder
-    private var fileRow: some View {
-        if let fileURL = viewModel.fileURL {
-            ShareLink(item: fileURL) {
-                optionRow(
-                    icon: AnyView(ShareIcon(size: 21, color: AppColor.accentSystem)),
-                    title: "AirDrop or share file",
-                    subtitle: "Send a .caloriestrecipe file"
-                )
+    private var shareLinkRow: some View {
+        if let shareURL = viewModel.shareURL {
+            ShareLink(item: shareURL) {
+                shareLinkLabel
             }
             .buttonStyle(.plain)
-            .simultaneousGesture(TapGesture().onEnded { handleFileTap() })
-            .accessibilityIdentifier("recipes.share.options.file")
+            .simultaneousGesture(TapGesture().onEnded { handleShareLinkTap() })
+            .accessibilityIdentifier("recipes.share.options.link")
         } else {
-            optionRow(
-                icon: AnyView(ShareIcon(size: 21, color: AppColor.textTertiary)),
-                title: "AirDrop or share file",
-                subtitle: "Couldn't prepare the file"
-            )
-            .opacity(0.5)
+            shareLinkLabel
+                .accessibilityIdentifier("recipes.share.options.link")
         }
+    }
+
+    private var shareLinkLabel: some View {
+        optionRow(
+            icon: AnyView(ShareIcon(size: 21, color: AppColor.accentSystem)),
+            title: "Share link",
+            subtitle: "Send a link to import"
+        )
     }
 
     private func optionRow(icon: AnyView, title: String, subtitle: String) -> some View {
@@ -120,8 +185,8 @@ struct RecipeShareOptionsSheet: View {
         qrPresented = true
     }
 
-    private func handleFileTap() {
-        Self.logger.info("[Sharing] OptionsSheet.file shared recipes=\(viewModel.recipeCount, privacy: .public)")
+    private func handleShareLinkTap() {
+        Self.logger.info("[Sharing] OptionsSheet.link shared recipes=\(viewModel.recipeCount, privacy: .public)")
         onShared()
     }
 }

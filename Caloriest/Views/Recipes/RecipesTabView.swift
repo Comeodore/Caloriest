@@ -199,7 +199,7 @@ private struct RecipesTabBody: View {
                 .padding(.top, 8)
         }
         .sheet(item: $shareViewModel) { viewModel in
-            RecipeShareOptionsSheet(viewModel: viewModel) {
+            RecipeShareOptionsSheet(viewModel: viewModel, uid: uid) {
                 handleShareCompleted()
             }
         }
@@ -639,9 +639,7 @@ private struct RecipesTabBody: View {
         }
         guard !selected.isEmpty else { return }
         Self.logger.info("[Sharing] RecipesTab.send tap recipes=\(selected.count, privacy: .public)")
-        let viewModel = RecipeShareViewModel(dishes: selected)
-        viewModel.prepare()
-        shareViewModel = viewModel
+        shareViewModel = RecipeShareViewModel(dishes: selected)
     }
 
     private func handleShareCompleted() {

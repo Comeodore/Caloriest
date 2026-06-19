@@ -60,13 +60,8 @@ struct CaloriestApp: App {
     }
 
     private func handleOpenURL(_ url: URL) {
-        if url.isFileURL {
-            if shareImportCoordinator.handleIncoming(fileURL: url) {
-                Self.logger.info("[App] onOpenURL consumed by ShareImport (file)")
-                return
-            }
-        } else if shareImportCoordinator.handleIncoming(url: url) {
-            Self.logger.info("[App] onOpenURL consumed by ShareImport (url)")
+        if shareImportCoordinator.handleIncoming(url: url) {
+            Self.logger.info("[App] onOpenURL consumed by ShareImport (universal link)")
             return
         }
         Self.logger.info("[App] onOpenURL handing to GIDSignIn")

@@ -139,6 +139,8 @@ struct ProfileRepository {
             try await deleteAllDocs(in: userRef.collection(name), label: name, uid: uid)
         }
 
+        await SharedRecipeRepository().deleteOwned(uid: uid)
+
         try await userRef.delete()
         Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")
 

@@ -55,7 +55,7 @@ struct RecipeQRView: View {
         ContentUnavailableView(
             "Couldn't create a code",
             systemImage: "qrcode",
-            description: Text("Try sharing fewer recipes, or send the file instead.")
+            description: Text("Use Share link instead.")
         )
         .accessibilityIdentifier("recipes.share.qr.error")
     }

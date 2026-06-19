@@ -8,75 +8,103 @@ import UIKit
 @Observable
 final nonisolated class RecipeShareViewModel: Identifiable {
 
+    nonisolated enum Phase: Equatable {
+        case publishing
+        case ready
+        case offline
+        case failed
+    }
+
     private static let logger: Logger = .caloriest(.sharing)
     private static let context = CIContext()
 
     let id = UUID()
     let dishes: [Dish]
 
+    private(set) var phase: Phase = .publishing
+    private(set) var shareURL: URL?
     private(set) var qrImage: Image?
-    private(set) var fileURL: URL?
-    private(set) var encodeFailed: Bool = false
+
+    private let repository: SharedRecipeRepositoryProtocol
 
     var recipeCount: Int {
         self.dishes.count
     }
 
-    init(dishes: [Dish]) {
+    init(dishes: [Dish], repository: SharedRecipeRepositoryProtocol = RepositoryFactory.sharedRecipeRepository()) {
         self.dishes = dishes
+        self.repository = repository
     }
 
-    func prepare() {
-        Self.logger
-            .info("[Sharing] ShareVM.prepare recipes=\(self.dishes.count, privacy: .public)")
-        prepareQR()
-        prepareFile()
+    static func warm() {
+        let clock = ContinuousClock()
+        let start = clock.now
+        _ = rasterizeQR(from: "warmup")
+        let ms = shareTimingMs(clock.now - start)
+        logger.info("[Sharing] QR warm done \(ms, privacy: .public)ms")
     }
 
-    private func prepareQR() {
+    @MainActor
+    func publish(uid: String) async {
+        Self.logger.info("[Sharing] ShareVM.publish start recipes=\(self.dishes.count, privacy: .public)")
+        let clock = ContinuousClock()
+        let totalStart = clock.now
+        phase = .publishing
+        Self.logger.info("[Sharing] preparing-links shown")
         do {
-            let url = try RecipeShareLinkBuilder.customSchemeURL(for: dishes)
-            guard let image = Self.renderQR(from: url.absoluteString) else {
-                Self.logger.error("[Sharing] ShareVM.qr render failed")
-                encodeFailed = true
-                return
-            }
-            qrImage = image
-            Self.logger.info("[Sharing] ShareVM.qr ready chars=\(url.absoluteString.count, privacy: .public)")
-        } catch let error as RecipeShareError {
-            Self.logger.error("[Sharing] ShareVM.qr encode error=\(String(describing: error), privacy: .public)")
-            encodeFailed = true
+            let repoStart = clock.now
+            let url = try await repository.publish(dishes: dishes, uid: uid)
+            let repoMs = shareTimingMs(clock.now - repoStart)
+            shareURL = url
+            let qrStart = clock.now
+            let absoluteString = url.absoluteString
+            qrImage = await Task.detached(priority: .userInitiated) {
+                Self.renderQR(from: absoluteString)
+            }.value
+            let qrMs = shareTimingMs(clock.now - qrStart)
+            phase = .ready
+            let totalMs = shareTimingMs(clock.now - totalStart)
+            Self.logger
+                .info(
+                    "[Sharing] ShareVM.publish timing: repo=\(repoMs, privacy: .public)ms qr=\(qrMs, privacy: .public)ms total=\(totalMs, privacy: .public)ms"
+                )
+            Self.logger
+                .info(
+                    "[Sharing] preparing-links cleared after \(totalMs, privacy: .public)ms phase=ready"
+                )
+            Self.logger.info("[Sharing] ShareVM.publish ready chars=\(url.absoluteString.count, privacy: .public)")
+        } catch SharedRecipeError.offline {
+            let totalMs = shareTimingMs(clock.now - totalStart)
+            Self.logger.error("[Sharing] ShareVM.publish offline")
+            Self.logger.info("[Sharing] preparing-links cleared after \(totalMs, privacy: .public)ms phase=offline")
+            phase = .offline
         } catch {
-            Self.logger.error("[Sharing] ShareVM.qr unexpected error=\(error.localizedDescription, privacy: .public)")
-            encodeFailed = true
-        }
-    }
-
-    private func prepareFile() {
-        do {
-            let data = try RecipeShareLinkBuilder.payloadData(for: dishes)
-            let name = dishes.count == 1 ? "Recipe.caloriestrecipe" : "Recipes.caloriestrecipe"
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-            try data.write(to: url, options: .atomic)
-            fileURL = url
-            Self.logger.info("[Sharing] ShareVM.file ready bytes=\(data.count, privacy: .public)")
-        } catch let error as RecipeShareError {
-            Self.logger.error("[Sharing] ShareVM.file encode error=\(String(describing: error), privacy: .public)")
-            encodeFailed = true
-        } catch {
-            Self.logger.error("[Sharing] ShareVM.file write error=\(error.localizedDescription, privacy: .public)")
-            encodeFailed = true
+            let totalMs = shareTimingMs(clock.now - totalStart)
+            Self.logger.error("[Sharing] ShareVM.publish failed error=\(String(describing: error), privacy: .public)")
+            Self.logger.info("[Sharing] preparing-links cleared after \(totalMs, privacy: .public)ms phase=failed")
+            phase = .failed
         }
     }
 
     private static func renderQR(from string: String) -> Image? {
-        let filter = CIFilter.qrCodeGenerator()
-        filter.message = Data(string.utf8)
-        filter.correctionLevel = "H"
-        guard let output = filter.outputImage else { return nil }
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
-        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        guard let cgImage = rasterizeQR(from: string) else { return nil }
         return Image(decorative: cgImage, scale: 1, orientation: .up)
             .interpolation(.none)
+    }
+
+    private static func rasterizeQR(from string: String) -> CGImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(string.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else {
+            logger.error("[Sharing] ShareVM.qr render failed")
+            return nil
+        }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 12, y: 12))
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else {
+            logger.error("[Sharing] ShareVM.qr rasterize failed")
+            return nil
+        }
+        return cgImage
     }
 }

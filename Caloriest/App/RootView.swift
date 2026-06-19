@@ -32,6 +32,8 @@ struct RootView: View {
         }
         .task { await auth.observe() }
         .task { await launch.runSafetyTimeout() }
+        .task { await ProxyPrewarmer.prewarm() }
+        .task { await warmQRPipeline() }
         .onChange(of: auth.state) { _, newState in
             switch newState {
             case .loading:
@@ -78,15 +80,31 @@ struct RootView: View {
     @ViewBuilder
     private var importSheetContent: some View {
         switch shareImport.state {
+        case .loading:
+            RecipeImportLoadingSheet()
         case let .pending(dishes):
             if let uid = signedInUid {
                 RecipeImportSheet(uid: uid, dishes: dishes, onDismiss: dismissImport)
             }
-        case .failed:
-            RecipeImportFailureSheet(onDismiss: dismissImport)
+        case let .failed(reason):
+            RecipeImportFailureSheet(
+                reason: reason,
+                onRetry: retryHandler,
+                onDismiss: dismissImport
+            )
         case .idle:
             EmptyView()
         }
+    }
+
+    private var retryHandler: (() -> Void)? {
+        guard shareImport.isRetryable else { return nil }
+        return handleImportRetry
+    }
+
+    private func handleImportRetry() {
+        Self.logger.info("[App] RootView import retry")
+        shareImport.retry()
     }
 
     private func handleImportDismiss() {
@@ -99,6 +117,13 @@ struct RootView: View {
     private func dismissImport() {
         Self.logger.info("[App] RootView import sheet explicit dismiss")
         shareImport.clear()
+    }
+
+    private func warmQRPipeline() async {
+        guard !RepositoryFactory.isUITestBypassActive else { return }
+        await Task.detached(priority: .background) {
+            RecipeShareViewModel.warm()
+        }.value
     }
 
     private var preferredColorScheme: ColorScheme? {

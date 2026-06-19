@@ -4,151 +4,171 @@ import XCTest
 @MainActor
 final class RecipeShareLinkBuilderTests: BaseTestCase {
 
-    private func simpleDish(name: String = "Test Dish") -> Dish {
-        let ingredient = DishIngredient(
-            ingredientId: nil,
-            name: "Flour",
-            brand: nil,
-            grams: 100,
-            per100g: CachedMacros(kcal: 364, p: 10, f: 1, c: 76),
-            isLiquid: nil,
-            emoji: nil
+    private let validToken = "AbCdEfGhIjKlMnOpQrStUv"
+    private let expectedScheme = "https"
+    private let expectedHost = "caloriest-api.comeodore.services"
+    private let expectedPathPrefix = "r"
+
+    func test_universalLink_validToken_producesHttpsCaloriestDomain_expectedFromSpec() throws {
+        let built = try XCTUnwrap(
+            RecipeShareLinkBuilder.universalLink(token: validToken),
+            "Spec §7.8: universalLink(token:) must return a non-nil URL for a valid token."
         )
-        let portion = RecipeIngredientPortion(grams: 100, per100g: ingredient.per100g)
-        let rawWeight = RecipeMath.rawWeight(of: [portion])
-        let totals = RecipeMath.totals(of: [portion])
-        let per100g = RecipeMath.per100g(
-            totals: totals,
-            effectiveWeight: RecipeMath.effectiveWeight(rawWeight: rawWeight, cookedWeightG: nil)
+        XCTAssertEqual(built.scheme, expectedScheme,
+                       "Spec §7.8: v2 transport is Universal Link; scheme must be 'https'. " +
+                           "Mutant: scheme set to 'http' → Universal Link entitlement won't match.")
+        XCTAssertEqual(built.host, expectedHost,
+                       "Spec §7.8 + plan §Architecture: domain is 'caloriest-api.comeodore.services'. " +
+                           "Mutant: host mistyped ('caloriest.comeodore.service') → AASA lookup fails, link never opens the app.")
+    }
+
+    func test_universalLink_validToken_pathIsPrefixedWithR_expectedFromSpec() throws {
+        let built = try XCTUnwrap(
+            RecipeShareLinkBuilder.universalLink(token: validToken),
+            "universalLink must return non-nil for a valid token."
         )
-        return Dish(
-            id: nil,
-            name: name,
-            emoji: nil,
-            ingredients: [ingredient],
-            rawWeightG: rawWeight,
-            cookedWeightG: nil,
-            totals: totals,
-            per100g: per100g,
-            isLiquid: nil,
-            createdAt: nil,
-            updatedAt: nil
+        let components = built.pathComponents.filter { $0 != "/" }
+        XCTAssertEqual(components.count, 2,
+                       "Spec §7.8: path must be '/r/<token>' — exactly two path components [r, token]. " +
+                           "Mutant: prefix omitted → path is '/<token>' (one component), parseImportToken guard fails.")
+        XCTAssertEqual(components.first, expectedPathPrefix,
+                       "Spec §7.8: first path component must be 'r'. " +
+                           "Mutant: prefix is 'recipe' → AASA pattern '/r/*' doesn't match → Universal Link fails.")
+        XCTAssertEqual(components.last, validToken,
+                       "Spec §7.8: second path component must equal the token. " +
+                           "Mutant: token percent-encoded differently → parseImportToken returns a different string.")
+    }
+
+    func test_universalLink_validToken_returnsNonNilURL_expectedFromSpec() {
+        XCTAssertNotNil(
+            RecipeShareLinkBuilder.universalLink(token: validToken),
+            "Spec §7.8: universalLink(token:) must return a non-nil URL for a non-empty token. " +
+                "Mutant: URLComponents.url returns nil because host or path are malformed."
         )
     }
 
-    func test_customSchemeURL_producesCaloriestImportSchemeAndHost_expectedFromSpec() throws {
-        let url = try RecipeShareLinkBuilder.customSchemeURL(for: [simpleDish()])
-        XCTAssertEqual(url.scheme, "caloriest",
-                       "ADR recipe-sharing.md: custom URL scheme is 'caloriest' (Info.plist registered). " +
-                           "Mutant: scheme hard-coded to a different value.")
-        XCTAssertEqual(url.host, "import",
-                       "ADR: URL host is 'import' so the URL reads caloriest://import?d=…. " +
-                           "Mutant: host omitted → parseImportURL rejects the URL.")
+    func test_universalLink_emptyToken_returnsNilOrBadPath_expectedFromSpec() {
+        let url = RecipeShareLinkBuilder.universalLink(token: "")
+        if let url {
+            let token = RecipeShareLinkBuilder.parseImportToken(url)
+            XCTAssertNil(token,
+                         "Spec §7.8: an empty token must not produce a parseable import URL. " +
+                             "If universalLink allows it, parseImportToken must reject the empty token component. " +
+                             "Mutant: empty token accepted and returned as '', triggering a fetch with '' as the Firestore ID.")
+        }
     }
 
-    func test_customSchemeURL_containsPayloadQueryItem_expectedFromSpec() throws {
-        let url = try RecipeShareLinkBuilder.customSchemeURL(for: [simpleDish()])
-        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
-        let dParam = components.queryItems?.first { $0.name == "d" }
-        XCTAssertNotNil(dParam?.value,
-                        "ADR: URL must carry query item 'd' whose value is the base64url payload. " +
-                            "Mutant: query item key changed from 'd' → parseImportURL returns nil.")
-        let value = try XCTUnwrap(dParam?.value)
-        XCTAssertFalse(value.isEmpty,
-                       "ADR: the 'd' query value must be non-empty (the encoded payload). " +
-                           "Mutant: encode result not attached to the URL.")
+    func test_parseImportToken_validUniversalLink_returnsToken_expectedFromSpec() throws {
+        let built = try XCTUnwrap(
+            RecipeShareLinkBuilder.universalLink(token: validToken),
+            "universalLink must return non-nil for a valid token."
+        )
+        let token = RecipeShareLinkBuilder.parseImportToken(built)
+        XCTAssertEqual(token, validToken,
+                       "Spec §7.8: parseImportToken applied to a URL built by universalLink must return the original token. " +
+                           "Mutant: percent-encoding in the URL corrupts the token, returned value differs.")
     }
 
-    func test_parseImportURL_validCaloristScheme_returnsPayload_expectedFromSpec() throws {
-        let url = try RecipeShareLinkBuilder.customSchemeURL(for: [simpleDish()])
-        let payload = RecipeShareLinkBuilder.parseImportURL(url)
-        XCTAssertNotNil(payload,
-                        "ADR recipe-sharing.md: a URL produced by customSchemeURL must be parseable by " +
-                            "parseImportURL. Mutant: parseImportURL checks host case-sensitively while " +
-                            "customSchemeURL writes lower-case → nil returned.")
+    func test_parseImportToken_roundTrip_buildThenParse_expectedFromSpec() throws {
+        let originalToken = "Firestore22charAutoIdXY"
+        let built = try XCTUnwrap(
+            RecipeShareLinkBuilder.universalLink(token: originalToken),
+            "universalLink(token:) must succeed for a Firestore-id-length token."
+        )
+        let parsed = RecipeShareLinkBuilder.parseImportToken(built)
+        XCTAssertEqual(parsed, originalToken,
+                       "Spec §7.8: full round-trip universalLink→parseImportToken must return the exact original token. " +
+                           "Mutant: URL encoding mangles a token that contains uppercase letters.")
     }
 
-    func test_parseImportURL_wrongScheme_returnsNil_expectedFromSpec() throws {
-        let wrongSchemeURL = try XCTUnwrap(URL(string: "http://import?d=abc123"))
+    func test_parseImportToken_wrongScheme_http_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "http://caloriest-api.comeodore.services/r/\(validToken)"),
+            "Test precondition: URL must parse."
+        )
         XCTAssertNil(
-            RecipeShareLinkBuilder.parseImportURL(wrongSchemeURL),
-            "ADR: only 'caloriest' scheme is valid. http:// must return nil. " +
-                "Mutant: scheme check omitted → http links parsed as import URLs."
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8: only 'https' scheme is valid for Universal Link import. " +
+                "http:// must return nil. " +
+                "Mutant: scheme guard absent → http links parsed as import URLs, enabling token spoofing via http redirect."
         )
     }
 
-    func test_parseImportURL_wrongHost_returnsNil_expectedFromSpec() throws {
-        let wrongHostURL = try XCTUnwrap(URL(string: "caloriest://share?d=abc123"))
+    func test_parseImportToken_wrongHost_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "https://evil.comeodore.services/r/\(validToken)"),
+            "Test precondition: URL must parse."
+        )
         XCTAssertNil(
-            RecipeShareLinkBuilder.parseImportURL(wrongHostURL),
-            "ADR: host must be 'import'. 'share' host must return nil. " +
-                "Mutant: host check omitted → any caloriest:// URL parsed as import."
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8: host must be exactly 'caloriest-api.comeodore.services'. " +
+                "Wrong host must return nil. " +
+                "Mutant: host check omitted → any HTTPS URL with /r/<token> path treated as an import."
         )
     }
 
-    func test_parseImportURL_missingQueryParam_returnsNil_expectedFromSpec() throws {
-        let noParamURL = try XCTUnwrap(URL(string: "caloriest://import"))
+    func test_parseImportToken_missingRPrefix_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "https://caloriest-api.comeodore.services/\(validToken)"),
+            "Test precondition: URL must parse."
+        )
         XCTAssertNil(
-            RecipeShareLinkBuilder.parseImportURL(noParamURL),
-            "ADR: URL with correct scheme/host but no 'd' query item must return nil. " +
-                "Mutant: nil query items crash or return empty string instead of nil."
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8: path must start with '/r/'. " +
+                "A URL like '/token' (no 'r' prefix) must return nil. " +
+                "Mutant: prefix check absent → any /path token treated as import."
         )
     }
 
-    func test_customSchemeURL_roundTripsViaParseImportURLAndDecode_expectedFromSpec() throws {
-        let dish = simpleDish(name: "Round-trip Dish")
-        let url = try RecipeShareLinkBuilder.customSchemeURL(for: [dish])
-        let payload = try XCTUnwrap(
-            RecipeShareLinkBuilder.parseImportURL(url),
-            "ADR: a URL built by customSchemeURL must be parseable by parseImportURL."
+    func test_parseImportToken_wrongPathPrefix_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "https://caloriest-api.comeodore.services/recipe/\(validToken)"),
+            "Test precondition: URL must parse."
         )
-        let dishes = try RecipeShareCodec.decode(payload)
-        XCTAssertEqual(dishes.count, 1,
-                       "ADR: full link round-trip encode→URL→parseImportURL→decode must yield the original count. " +
-                           "Mutant: URL percent-encoding corrupts the base64url payload so decode throws.")
-        XCTAssertEqual(dishes[0].name, "Round-trip Dish",
-                       "ADR: dish name must survive the full link round-trip. " +
-                           "Mutant: URL encoding of the payload swaps '+' and '-', breaking base64url.")
-    }
-
-    func test_payloadData_roundTripsViaDecodeData_expectedFromSpec() throws {
-        let dish = simpleDish(name: "AirDrop Dish")
-        let data = try RecipeShareLinkBuilder.payloadData(for: [dish])
-        XCTAssertFalse(data.isEmpty,
-                       "ADR recipe-sharing.md §v1 AirDrop channel: payloadData produces UTF-8 bytes of the base64url string. " +
-                           "Mutant: empty data returned.")
-        let dishes = try RecipeShareLinkBuilder.decode(data: data)
-        XCTAssertEqual(dishes.count, 1,
-                       "ADR §AirDrop: the raw-file channel must round-trip: payloadData→decode(data:)→[Dish]. " +
-                           "Mutant: payloadData uses wrong encoding (e.g. UTF-16) so decode(data:) fails to parse.")
-        XCTAssertEqual(dishes[0].name, "AirDrop Dish",
-                       "ADR: name must survive the AirDrop channel round-trip. " +
-                           "Mutant: data/string conversion flips encoding.")
-    }
-
-    func test_payloadData_isUTF8EncodingOfBase64urlString_expectedFromSpec() throws {
-        let dish = simpleDish()
-        let data = try RecipeShareLinkBuilder.payloadData(for: [dish])
-        let string = try XCTUnwrap(
-            String(bytes: data, encoding: .utf8),
-            "ADR §AirDrop channel: payloadData is the UTF-8 encoding of the base64url string. " +
-                "Mutant: data uses UTF-16 or Latin-1 → String(bytes:encoding:.utf8) returns nil."
+        XCTAssertNil(
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8: first path component must be 'r'. 'recipe' prefix returns nil. " +
+                "Mutant: any single-segment prefix accepted."
         )
-        XCTAssertFalse(string.contains("="),
-                       "ADR: the codec strips base64 padding '=' chars (no-padding base64url). " +
-                           "Mutant: padding retained → URL query encoding breaks '='.")
-        XCTAssertFalse(string.contains("+") || string.contains("/"),
-                       "ADR: base64url uses '-'/'_' instead of '+'/'/' (RFC 4648 §5). " +
-                           "Mutant: standard base64 used instead of base64url → URL parsing corrupts payload.")
     }
 
-    func test_parseImportURL_uppercaseScheme_returnsPayload_expectedFromSpec() throws {
-        let url = try RecipeShareLinkBuilder.customSchemeURL(for: [simpleDish()])
-        let urlString = try XCTUnwrap(url.absoluteString)
-        let uppercased = try XCTUnwrap(URL(string: urlString.replacingOccurrences(of: "caloriest://", with: "CALORIEST://")))
-        let payload = RecipeShareLinkBuilder.parseImportURL(uppercased)
-        XCTAssertNotNil(payload,
-                        "ADR: parseImportURL lowercases the scheme before comparison — should accept CALORIEST:// too. " +
-                            "Mutant: case-sensitive scheme check rejects legitimate URLs from some iOS systems.")
+    func test_parseImportToken_noPathToken_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "https://caloriest-api.comeodore.services/r/"),
+            "Test precondition: URL must parse."
+        )
+        XCTAssertNil(
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8: URL with correct scheme/host/prefix but empty token segment must return nil. " +
+                "Mutant: empty token returned as '' → Firestore fetch with '' id."
+        )
     }
+
+    func test_parseImportToken_customCaloriestScheme_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "caloriest://import?d=abc123"),
+            "Test precondition: URL must parse."
+        )
+        XCTAssertNil(
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8 v2: the custom caloriest:// scheme is dropped in v2. " +
+                "parseImportToken must return nil for it. " +
+                "Mutant: old v1 scheme check left in place → caloriest:// URLs wrongly handled as v2 token imports."
+        )
+    }
+
+    func test_parseImportToken_googleOAuthCallbackScheme_returnsNil_expectedFromSpec() throws {
+        let url = try XCTUnwrap(
+            URL(string: "com.googleusercontent.apps.123456-abc:/oauth2callback"),
+            "Test precondition: URL must parse."
+        )
+        XCTAssertNil(
+            RecipeShareLinkBuilder.parseImportToken(url),
+            "Spec §7.8 + CLAUDE.md §5.2: the reversed-client-id OAuth scheme must not be consumed by the link builder. " +
+                "parseImportToken must return nil. " +
+                "Mutant: only 'https' scheme checked positively; " +
+                "'com.googleusercontent.apps.*' also returns nil by the same guard — expected pass."
+        )
+    }
+
 }

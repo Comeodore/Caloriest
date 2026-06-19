@@ -18,7 +18,10 @@ nonisolated enum LogCategory: String {
     case repositoryDish = "Repository.Dish"
     case repositoryIngredient = "Repository.Ingredient"
     case repositoryUsername = "Repository.Username"
+    case repositorySharedRecipe = "Repository.SharedRecipe"
     case networkingFood = "Networking.Food"
+    case networkingShare = "Networking.Share"
+    case networkingProxy = "Networking.Proxy"
     case sharing = "Sharing"
 }
 
