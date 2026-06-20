@@ -68,26 +68,21 @@ struct AddFoodLandingView: View {
     }
 
     private var bodyRegion: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             if showsEmptyState {
                 emptyRegion
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, fixedHeaderHeight)
                     .transition(.opacity)
             } else {
                 scroll
                     .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: showsEmptyState)
         .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase)
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
-    }
-
-    private var fixedHeaderHeight: CGFloat {
-        100
     }
 
     private var showsEmptyState: Bool {
@@ -287,7 +282,8 @@ struct AddFoodLandingView: View {
     private var productsEmpty: some View {
         AddEmptyStateView(
             title: "Not in your saved products",
-            message: "Choose one of the options below."
+            message: "Choose one of the options below.",
+            topAnchored: true
         ) {
             ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
                 Image(systemName: "barcode.viewfinder")
@@ -351,7 +347,8 @@ struct AddFoodLandingView: View {
     private var recipesEmpty: some View {
         AddEmptyStateView(
             title: "No matching recipes",
-            message: "Build it once and reuse it any time."
+            message: "Build it once and reuse it any time.",
+            topAnchored: true
         ) {
             NewRecipeButton(tint: AppColor.accentCarbs, onTap: handleCreateRecipe)
                 .accessibilityIdentifier("addFoodSheet.empty.createRecipe")
