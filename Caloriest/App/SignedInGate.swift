@@ -22,7 +22,7 @@ struct SignedInGate: View {
     @State private var prefetcher = LaunchPrefetcher()
 
     private var splashMotionDisabled: Bool {
-        reduceMotion
+        reduceMotion || UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild
     }
 
     private var splashVisible: Bool {
