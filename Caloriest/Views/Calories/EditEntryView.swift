@@ -11,6 +11,9 @@ struct EditEntryView: View {
 
     @State private var vm: EditEntryViewModel
     @State private var gramsText: String = ""
+    @State private var nameFocused = false
+    @State private var brandFocused = false
+    @State private var gramsFocused = false
     @Environment(\.dismiss) private var dismiss
 
     init(entry: DiaryEntry, uid: String) {
@@ -48,6 +51,9 @@ struct EditEntryView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: anyFieldFocused, onTap: dismissKeyboard)
+            }
         }
         .background(tapOutsideDismissLayer)
         .accessibilityElement(children: .contain)
@@ -72,7 +78,7 @@ struct EditEntryView: View {
 
     private var nameCard: some View {
         CaloriesCardSurface(padding: 16) {
-            QuickAddNameField(text: $vm.name, placeholder: "Food name")
+            QuickAddNameField(text: $vm.name, placeholder: "Food name", isFocused: $nameFocused)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 24)
                 .accessibilityIdentifier(AccessibilityID.Calories.EditEntry.nameField)
@@ -81,7 +87,7 @@ struct EditEntryView: View {
 
     private var brandCard: some View {
         CaloriesCardSurface(padding: 16) {
-            QuickAddNameField(text: $vm.brand, placeholder: "Brand (optional)")
+            QuickAddNameField(text: $vm.brand, placeholder: "Brand (optional)", isFocused: $brandFocused)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 24)
         }
@@ -99,6 +105,7 @@ struct EditEntryView: View {
                     }
                     NumericTextField(
                         text: $gramsText,
+                        isFocused: $gramsFocused,
                         maxIntDigits: 3,
                         precision: 1,
                         font: AppUIFont.numericInput,
@@ -178,6 +185,10 @@ struct EditEntryView: View {
                 .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: MacroFormat.grams(value))
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var anyFieldFocused: Bool {
+        nameFocused || brandFocused || gramsFocused
     }
 
     private var tapOutsideDismissLayer: some View {

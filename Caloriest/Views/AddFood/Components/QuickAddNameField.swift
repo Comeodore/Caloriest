@@ -10,6 +10,7 @@ struct QuickAddNameField: UIViewRepresentable {
 
     @Binding var text: String
     let placeholder: String
+    var isFocused: Binding<Bool>?
     var maxLength: Int = QuickAddNameField.defaultMaxLength
     var accessibilityIdentifier: String = AccessibilityID.AddFoodSheet.QuickAdd.nameField
     var accessibilityLabel: String = "Name"
@@ -59,13 +60,14 @@ struct QuickAddNameField: UIViewRepresentable {
         context.coordinator.text = $text
         context.coordinator.maxLength = maxLength
         context.coordinator.onReturn = onReturn
+        context.coordinator.isFocused = isFocused
         if uiView.text != text {
             uiView.text = text
         }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, maxLength: maxLength, onReturn: onReturn)
+        Coordinator(text: $text, maxLength: maxLength, onReturn: onReturn, isFocused: isFocused)
     }
 
     private func scheduleAutoFocus(on field: UITextField, coordinator: Coordinator) {
@@ -100,17 +102,31 @@ struct QuickAddNameField: UIViewRepresentable {
         var text: Binding<String>
         var maxLength: Int
         var onReturn: (() -> Void)?
+        var isFocused: Binding<Bool>?
         var didAutoFocus = false
 
-        init(text: Binding<String>, maxLength: Int, onReturn: (() -> Void)?) {
+        init(text: Binding<String>, maxLength: Int, onReturn: (() -> Void)?, isFocused: Binding<Bool>?) {
             self.text = text
             self.maxLength = maxLength
             self.onReturn = onReturn
+            self.isFocused = isFocused
         }
 
         @objc
         func editingChanged(_ field: UITextField) {
             text.wrappedValue = field.text ?? ""
+        }
+
+        func textFieldDidBeginEditing(_ textField: UITextField) {
+            if isFocused?.wrappedValue != true {
+                isFocused?.wrappedValue = true
+            }
+        }
+
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            if isFocused?.wrappedValue != false {
+                isFocused?.wrappedValue = false
+            }
         }
 
         func textField(

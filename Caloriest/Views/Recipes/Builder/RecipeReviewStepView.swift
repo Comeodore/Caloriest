@@ -46,6 +46,9 @@ struct RecipeReviewStepView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: cookedFocused, onTap: dismissKeyboard)
+            }
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)

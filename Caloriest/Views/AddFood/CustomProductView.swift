@@ -21,6 +21,12 @@ struct CustomProductView: View {
     @State private var protein: Double = 0
     @State private var fat: Double = 0
     @State private var carbs: Double = 0
+    @State private var nameFocused = false
+    @State private var brandFocused = false
+    @State private var kcalFocused = false
+    @State private var proteinFocused = false
+    @State private var fatFocused = false
+    @State private var carbsFocused = false
 
     init(prefillName: String?, route: Binding<[AddSheetRoute]>, onAdd: @escaping (CartItem) -> Void) {
         self.prefillName = prefillName
@@ -55,6 +61,9 @@ struct CustomProductView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: anyFieldFocused, onTap: dismissKeyboard)
+            }
         }
         .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -95,6 +104,7 @@ struct CustomProductView: View {
                     QuickAddNameField(
                         text: $name,
                         placeholder: "e.g. Homemade granola",
+                        isFocused: $nameFocused,
                         accessibilityIdentifier: "addFoodSheet.custom.name",
                         focusOnAppear: true,
                         autoFocusDelayMs: 520
@@ -109,6 +119,7 @@ struct CustomProductView: View {
                 QuickAddNameField(
                     text: $brand,
                     placeholder: "e.g. Trader Joe's",
+                    isFocused: $brandFocused,
                     accessibilityIdentifier: "addFoodSheet.custom.brand"
                 )
                 .frame(maxWidth: .infinity)
@@ -172,6 +183,7 @@ struct CustomProductView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     NumericTextField(
                         text: $kcalText,
+                        isFocused: $kcalFocused,
                         maxIntDigits: 4,
                         precision: 1,
                         font: AppUIFont.macroField,
@@ -203,14 +215,23 @@ struct CustomProductView: View {
                         tint: AppColor.accentProtein,
                         label: "Protein",
                         value: $protein,
+                        focused: $proteinFocused,
                         identifier: "addFoodSheet.custom.protein",
                         separator: false
                     )
-                    macroRow(tint: AppColor.accentFat, label: "Fat", value: $fat, identifier: "addFoodSheet.custom.fat", separator: true)
+                    macroRow(
+                        tint: AppColor.accentFat,
+                        label: "Fat",
+                        value: $fat,
+                        focused: $fatFocused,
+                        identifier: "addFoodSheet.custom.fat",
+                        separator: true
+                    )
                     macroRow(
                         tint: AppColor.accentCarbs,
                         label: "Carbs",
                         value: $carbs,
+                        focused: $carbsFocused,
                         identifier: "addFoodSheet.custom.carbs",
                         separator: true
                     )
@@ -219,8 +240,26 @@ struct CustomProductView: View {
         }
     }
 
-    private func macroRow(tint: Color, label: String, value: Binding<Double>, identifier: String, separator: Bool) -> some View {
-        CustomMacroField(tint: tint, label: label, value: value, identifier: identifier, showsSeparator: separator)
+    private func macroRow(
+        tint: Color,
+        label: String,
+        value: Binding<Double>,
+        focused: Binding<Bool>,
+        identifier: String,
+        separator: Bool
+    ) -> some View {
+        CustomMacroField(
+            tint: tint,
+            label: label,
+            value: value,
+            focused: focused,
+            identifier: identifier,
+            showsSeparator: separator
+        )
+    }
+
+    private var anyFieldFocused: Bool {
+        nameFocused || brandFocused || kcalFocused || proteinFocused || fatFocused || carbsFocused
     }
 
     private var tapDismissLayer: some View {
@@ -312,6 +351,7 @@ private struct CustomMacroField: View {
     let tint: Color
     let label: String
     @Binding var value: Double
+    @Binding var focused: Bool
     let identifier: String
     let showsSeparator: Bool
 
@@ -329,6 +369,7 @@ private struct CustomMacroField: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             NumericTextField(
                 text: $draft,
+                isFocused: $focused,
                 maxIntDigits: Self.maxIntDigits,
                 precision: Self.precision,
                 font: AppUIFont.macroField,

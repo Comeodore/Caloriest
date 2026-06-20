@@ -53,6 +53,9 @@ struct RecipeIngredientsStepView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: focusedRowId != nil, onTap: dismissKeyboard)
+            }
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -359,6 +362,7 @@ struct RecipeIngredientsStepView: View {
     }
 
     private func dismissKeyboard() {
+        focusedRowId = nil
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,

@@ -48,6 +48,9 @@ struct IngredientSearchView: View {
             } action: { newValue in
                 handleViewportHeightChange(newValue)
             }
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: searchFocused, onTap: dismissKeyboard)
+            }
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -488,6 +491,7 @@ struct IngredientSearchView: View {
     }
 
     private func dismissKeyboard() {
+        searchFocused = false
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,

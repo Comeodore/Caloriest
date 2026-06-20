@@ -15,6 +15,7 @@ struct AmountsView: View {
 
     @State private var vm: CartCommitViewModel
     @State private var invalidPulseCount: Int = 0
+    @State private var focusedItemId: String?
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -51,6 +52,7 @@ struct AmountsView: View {
                                 AmountRow(
                                     item: item,
                                     text: bindingFor(item),
+                                    focused: focusBinding(item),
                                     kcal: vm.scaledKcal(for: item)
                                 )
                                 .hairlineBelow(index < items.count - 1)
@@ -66,6 +68,9 @@ struct AmountsView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: focusedItemId != nil, onTap: dismissKeyboard)
+            }
         }
         .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -135,6 +140,19 @@ struct AmountsView: View {
         )
     }
 
+    private func focusBinding(_ item: CartItem) -> Binding<Bool> {
+        Binding(
+            get: { focusedItemId == item.id },
+            set: {
+                if $0 {
+                    focusedItemId = item.id
+                } else if focusedItemId == item.id {
+                    focusedItemId = nil
+                }
+            }
+        )
+    }
+
     private var softCapBinding: Binding<Bool> {
         Binding(
             get: { vm.showsSoftCapToast },
@@ -169,6 +187,7 @@ struct AmountsView: View {
     }
 
     private func dismissKeyboard() {
+        focusedItemId = nil
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,
@@ -203,6 +222,7 @@ private struct AmountRow: View {
 
     let item: CartItem
     @Binding var text: String
+    @Binding var focused: Bool
     let kcal: Double
 
     var body: some View {
@@ -251,6 +271,7 @@ private struct AmountRow: View {
             HStack(spacing: 3) {
                 NumericTextField(
                     text: $text,
+                    isFocused: $focused,
                     maxIntDigits: 3,
                     precision: 1,
                     font: AppUIFont.amountField,

@@ -38,6 +38,9 @@ struct IngredientSelectionView: View {
                 .padding(.top, 10)
             bodyRegion
         }
+        .safeAreaInset(edge: .bottom) {
+            KeyboardDismissButton(visible: filterFocused, onTap: dismissKeyboard)
+        }
         .background(OnbBackground().ignoresSafeArea())
         .onChange(of: sessionFound) { _, _ in
             ingestSessionFound(proxy: nil)
@@ -359,6 +362,7 @@ struct IngredientSelectionView: View {
     }
 
     private func dismissKeyboard() {
+        filterFocused = false
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
             to: nil,

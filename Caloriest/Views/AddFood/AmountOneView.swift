@@ -16,6 +16,7 @@ struct AmountOneView: View {
     @State private var vm: CartCommitViewModel
     @State private var gramsText: String
     @State private var invalidPulseCount: Int = 0
+    @State private var gramsFocused = false
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -64,6 +65,9 @@ struct AmountOneView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: gramsFocused, onTap: dismissKeyboard)
+            }
         }
         .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -103,6 +107,7 @@ struct AmountOneView: View {
                     }
                     NumericTextField(
                         text: $gramsText,
+                        isFocused: $gramsFocused,
                         maxIntDigits: 3,
                         precision: 1,
                         font: AppUIFont.numericInput,

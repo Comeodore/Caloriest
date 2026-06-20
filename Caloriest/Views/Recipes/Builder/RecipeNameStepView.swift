@@ -13,6 +13,7 @@ struct RecipeNameStepView: View {
     let onNext: () -> Void
 
     @State private var showDiscardAlert = false
+    @State private var nameFocused = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,6 +41,9 @@ struct RecipeNameStepView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                KeyboardDismissButton(visible: nameFocused, onTap: dismissKeyboard)
+            }
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -73,6 +77,7 @@ struct RecipeNameStepView: View {
                 QuickAddNameField(
                     text: $draft.name,
                     placeholder: "e.g. Flat white",
+                    isFocused: $nameFocused,
                     maxLength: RecipeDraftViewModel.nameMaxLength,
                     accessibilityIdentifier: AccessibilityID.Recipes.Builder.nameField,
                     accessibilityLabel: "Recipe name",
