@@ -10,6 +10,7 @@ struct IngredientSelectionView: View {
     let draft: RecipeDraftViewModel
     let history: [Ingredient]
     let sessionFound: [Ingredient]
+    let filterResetToken: Int
     let onBack: () -> Void
     let onAdd: ([Ingredient]) -> Void
     let onFindNew: (String) -> Void
@@ -40,6 +41,9 @@ struct IngredientSelectionView: View {
         .background(OnbBackground().ignoresSafeArea())
         .onChange(of: sessionFound) { _, _ in
             ingestSessionFound(proxy: nil)
+        }
+        .onChange(of: filterResetToken) { _, _ in
+            handleFilterReset()
         }
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
@@ -311,6 +315,12 @@ struct IngredientSelectionView: View {
 
     private func handleClearFilter() {
         Self.logger.info("[Recipe] IngredientSelection.clearFilter tap")
+        vm.clearQuery()
+    }
+
+    private func handleFilterReset() {
+        guard !vm.query.isEmpty else { return }
+        Self.logger.info("[Recipe] IngredientSelection.filterReset on pick")
         vm.clearQuery()
     }
 

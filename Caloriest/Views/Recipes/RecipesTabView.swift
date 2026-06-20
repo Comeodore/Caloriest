@@ -86,6 +86,7 @@ private struct RecipesTabBody: View {
     @State private var uiTestDishes: [Dish] = []
     @State private var uiTestIngredients: [Ingredient] = []
     @State private var sessionFound: [Ingredient] = []
+    @State private var ingredientFilterResetToken = 0
     @State private var selectionMode: Bool = false
     @State private var selectedDishIDs: Set<String> = []
     @State private var shareViewModel: RecipeShareViewModel?
@@ -483,6 +484,7 @@ private struct RecipesTabBody: View {
                 draft: draft,
                 history: effectiveHistory,
                 sessionFound: sessionFound,
+                filterResetToken: ingredientFilterResetToken,
                 onBack: handleSelectionBack,
                 onAdd: { handleSelectionAdd($0, draft: draft) },
                 onFindNew: { seed in push(.ingredientSearch(draft, seed: seed)) },
@@ -582,6 +584,7 @@ private struct RecipesTabBody: View {
             sessionFound.insert(ingredient, at: 0)
         }
         unwindToSelection()
+        ingredientFilterResetToken += 1
         guard ingredient.id == nil else { return }
         Task { @MainActor in
             let stored = await upsertIntoHistory(ingredient)

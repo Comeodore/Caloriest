@@ -24,6 +24,7 @@ private struct RecipeBuilderCoverBody: View {
 
     @State private var path: [RecipeRoute] = []
     @State private var sessionFound: [Ingredient] = []
+    @State private var ingredientFilterResetToken = 0
     @Environment(\.dismiss) private var dismiss
 
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -90,6 +91,7 @@ private struct RecipeBuilderCoverBody: View {
                 draft: draft,
                 history: ingredientHistory,
                 sessionFound: sessionFound,
+                filterResetToken: ingredientFilterResetToken,
                 onBack: handleSelectionBack,
                 onAdd: { handleSelectionAdd($0, draft: draft) },
                 onFindNew: { seed in push(.ingredientSearch(draft, seed: seed)) },
@@ -146,6 +148,7 @@ private struct RecipeBuilderCoverBody: View {
             sessionFound.insert(ingredient, at: 0)
         }
         unwindToSelection()
+        ingredientFilterResetToken += 1
         guard ingredient.id == nil else { return }
         Task { @MainActor in
             guard let stored = try? await ingredientRepository.upsert(
