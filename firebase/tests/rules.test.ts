@@ -23,7 +23,6 @@ const PROJECT_ID = 'caloriest-test';
 
 const OWNER_UID = 'user_alice';
 const STRANGER_UID = 'user_bob';
-const ALICE = 'alice';
 const DAY = '2026-05-15';
 
 let testEnv: RulesTestEnvironment;
@@ -67,7 +66,6 @@ async function seedData(
 
 function userDoc(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    username: ALICE,
     profileComplete: false,
     displayName: 'Alice',
     ...over,
@@ -76,13 +74,6 @@ function userDoc(over: Record<string, unknown> = {}): Record<string, unknown> {
 
 async function seedOwnerUser(): Promise<void> {
   await seedData('users', OWNER_UID, userDoc());
-}
-
-async function seedUsername(
-  name: string = ALICE,
-  uid: string = OWNER_UID
-): Promise<void> {
-  await seedData('usernames', name, { uid });
 }
 
 // ── Payload constants ─────────────────────────────────────────────────────────
@@ -196,12 +187,28 @@ function ownerOnlySuite(
 // ── users/{uid} ────────────────────────────────────────────────────────────────
 
 describe('users/{uid} — public profile', () => {
-  it('owner can create their own user doc with required fields', async () => {
+  it('owner can create their own user doc (request.auth.uid == uid)', async () => {
     await assertSucceeds(
       setDoc(doc(ownerDb(), 'users', OWNER_UID), {
-        username: ALICE,
         profileComplete: false,
         displayName: 'Alice',
+      })
+    );
+  });
+
+  it('owner with uid mismatch cannot create a user doc for another uid', async () => {
+    await assertFails(
+      setDoc(doc(strangerDb(), 'users', OWNER_UID), {
+        profileComplete: false,
+        displayName: 'Attacker',
+      })
+    );
+  });
+
+  it('unauthenticated user cannot create a user doc', async () => {
+    await assertFails(
+      setDoc(doc(anonDb(), 'users', OWNER_UID), {
+        profileComplete: false,
       })
     );
   });
@@ -216,21 +223,12 @@ describe('users/{uid} — public profile', () => {
     await assertFails(getDoc(doc(anonDb(), 'users', OWNER_UID)));
   });
 
-  it('owner can update profile without touching username', async () => {
+  it('owner can update profile fields in the whitelist', async () => {
     await seedData('users', OWNER_UID, userDoc());
     await assertSucceeds(
       updateDoc(doc(ownerDb(), 'users', OWNER_UID), {
         profileComplete: true,
         displayName: 'Alice B.',
-      })
-    );
-  });
-
-  it('owner cannot change username after creation (immutable)', async () => {
-    await seedData('users', OWNER_UID, userDoc());
-    await assertFails(
-      updateDoc(doc(ownerDb(), 'users', OWNER_UID), {
-        username: 'alice_renamed',
       })
     );
   });
@@ -245,15 +243,6 @@ describe('users/{uid} — public profile', () => {
   it('owner can delete their own user doc', async () => {
     await seedData('users', OWNER_UID, userDoc());
     await assertSucceeds(deleteDoc(doc(ownerDb(), 'users', OWNER_UID)));
-  });
-
-  it('unauthenticated user cannot create a user doc', async () => {
-    await assertFails(
-      setDoc(doc(anonDb(), 'users', OWNER_UID), {
-        username: ALICE,
-        profileComplete: false,
-      })
-    );
   });
 });
 
@@ -324,105 +313,6 @@ ownerOnlySuite('foods', oatsPayload);
 
 ownerOnlySuite('dishes', porridgePayload);
 
-// ── usernames/{username} ───────────────────────────────────────────────────────
-
-describe('usernames — uniqueness index', () => {
-  it('signed-in user can read a username doc', async () => {
-    await seedUsername();
-    await assertSucceeds(getDoc(doc(strangerDb(), 'usernames', ALICE)));
-  });
-
-  it('unauthenticated user cannot read a username doc', async () => {
-    await seedUsername();
-    await assertFails(getDoc(doc(anonDb(), 'usernames', ALICE)));
-  });
-
-  it('owner can claim a valid username pointing to their uid', async () => {
-    await assertSucceeds(
-      setDoc(doc(ownerDb(), 'usernames', ALICE), { uid: OWNER_UID })
-    );
-  });
-
-  it('user cannot create username doc pointing to another uid', async () => {
-    await assertFails(
-      setDoc(doc(strangerDb(), 'usernames', 'aliasforali'), { uid: OWNER_UID })
-    );
-  });
-
-  it('username cannot be claimed twice (second create fails)', async () => {
-    await seedUsername();
-    await assertFails(
-      setDoc(doc(strangerDb(), 'usernames', ALICE), { uid: STRANGER_UID })
-    );
-  });
-
-  const RESERVED_SAMPLES: readonly string[] = [
-    'admin', 'caloriest', 'me', 'support', 'system',
-    'anonymous', 'deleted', 'owner_',
-  ];
-  for (const name of RESERVED_SAMPLES) {
-    it(`reserved username "${name}" is denied`, async () => {
-      await assertFails(
-        setDoc(doc(ownerDb(), 'usernames', name), { uid: OWNER_UID })
-      );
-    });
-  }
-
-  const BAD_USERNAMES: [string, string][] = [
-    ['1alice',                'starts with digit'],
-    ['ab',                    'too short (< 3 chars)'],
-    ['abcdefghijklmnopqrstu', 'too long (> 20 chars)'],
-    ['Admin',                 'contains uppercase letter'],
-    ['abc def',               'contains space'],
-    ['abc!',                  'contains special char (!)'],
-  ];
-  for (const [name, reason] of BAD_USERNAMES) {
-    it(`username "${name}" is denied — ${reason}`, async () => {
-      await assertFails(
-        setDoc(doc(ownerDb(), 'usernames', name), { uid: OWNER_UID })
-      );
-    });
-  }
-
-  it('username update is denied', async () => {
-    await seedUsername();
-    await assertFails(
-      updateDoc(doc(ownerDb(), 'usernames', ALICE), { uid: OWNER_UID })
-    );
-  });
-
-  it('owner can delete a username doc they claimed', async () => {
-    await seedUsername();
-    await assertSucceeds(deleteDoc(doc(ownerDb(), 'usernames', ALICE)));
-  });
-
-  it('unauthenticated user cannot create a username doc', async () => {
-    await assertFails(
-      setDoc(doc(anonDb(), 'usernames', 'hacker'), { uid: 'any' })
-    );
-  });
-});
-
-// ── users/{uid} username immutability ─────────────────────────────────────────
-
-describe('users/{uid} username immutability', () => {
-  it('owner cannot change username field via users/{uid} update', async () => {
-    await seedData('users', OWNER_UID, userDoc({ profileComplete: true }));
-    await assertFails(
-      updateDoc(doc(ownerDb(), 'users', OWNER_UID), { username: 'newname' })
-    );
-  });
-
-  it('owner can update other fields while leaving username unchanged', async () => {
-    await seedData('users', OWNER_UID, userDoc());
-    await assertSucceeds(
-      updateDoc(doc(ownerDb(), 'users', OWNER_UID), {
-        profileComplete: true,
-      })
-    );
-  });
-});
-
 // ── users/{uid} update whitelist (hasOnly guard) ───────────────────────────────
 
 describe('users/{uid} update — hasOnly whitelist', () => {
@@ -460,12 +350,6 @@ describe('users/{uid} update — hasOnly whitelist', () => {
         profileComplete: true,
         updatedAt: new Date(),
       })
-    );
-  });
-
-  it('owner cannot update username (immutable — not in whitelist)', async () => {
-    await assertFails(
-      updateDoc(doc(ownerDb(), 'users', OWNER_UID), { username: 'alice_new' })
     );
   });
 
@@ -508,18 +392,6 @@ describe('owner-delete — users/{uid}', () => {
   });
 });
 
-describe('owner-delete — usernames/{username}', () => {
-  it('stranger cannot delete a username doc they do not own', async () => {
-    await seedUsername();
-    await assertFails(deleteDoc(doc(strangerDb(), 'usernames', ALICE)));
-  });
-
-  it('unauthenticated caller cannot delete a username doc', async () => {
-    await seedUsername();
-    await assertFails(deleteDoc(doc(anonDb(), 'usernames', ALICE)));
-  });
-});
-
 // ── Default deny — unknown collections ────────────────────────────────────────
 
 describe('default deny', () => {
@@ -538,5 +410,16 @@ describe('default deny', () => {
   it('signed-in user cannot read from an unknown top-level collection', async () => {
     await seedData('unknowncollection', 'docid', { value: 'test' });
     await assertFails(getDoc(doc(ownerDb(), 'unknowncollection', 'docid')));
+  });
+
+  it('signed-in user cannot access usernames collection (removed feature)', async () => {
+    await assertFails(
+      setDoc(doc(ownerDb(), 'usernames', 'alice'), { uid: OWNER_UID })
+    );
+  });
+
+  it('signed-in user cannot read usernames collection (removed feature)', async () => {
+    await seedData('usernames', 'alice', { uid: OWNER_UID });
+    await assertFails(getDoc(doc(ownerDb(), 'usernames', 'alice')));
   });
 });

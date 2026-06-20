@@ -68,10 +68,6 @@ enum UITestEnvironment {
         return ms
     }
 
-    static var mockUsernameAvailable: Bool {
-        argument(.mockUsernameAvailable)
-    }
-
     static var shouldMockFoodSearchResults: Bool {
         argument(.mockFoodSearchResults)
     }
@@ -391,10 +387,6 @@ enum UITestEnvironment {
 
     static var mockUid: String? {
         environment(.mockUid)
-    }
-
-    static var mockUsername: String? {
-        environment(.mockUsername)
     }
 
     static var mockDisplayName: String? {

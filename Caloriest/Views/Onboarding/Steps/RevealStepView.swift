@@ -14,7 +14,6 @@ struct RevealStepView: View {
     }
 
     private struct CommitInputs {
-        let username: String
         let displayName: String?
         let profile: PrivateProfile
         let currentKg: Double
@@ -27,7 +26,6 @@ struct RevealStepView: View {
     private static let dotBaseSize: CGFloat = 10
 
     let draft: OnboardingDraftViewModel
-    let router: OnboardingRouter
     let uid: String
     let profileRepo: ProfileRepository
     let onFinished: () -> Void
@@ -565,7 +563,6 @@ struct RevealStepView: View {
         }
 
         let inputs = CommitInputs(
-            username: draft.username,
             displayName: auth.displayName,
             profile: PrivateProfile(from: draft),
             currentKg: draft.currentKg ?? 0,
@@ -583,49 +580,20 @@ struct RevealStepView: View {
             try await commitWithTimeout(inputs)
             Self.logger.notice("[Onb] Onb.reveal.commit success uid=\(uid, privacy: .private)")
             onFinished()
-        } catch ProfileRepository.CommitError.usernameTaken {
-            Self.logger.warning("[Onb] Onb.reveal.commit usernameTaken — bounce to Username")
-            draft.usernameClaimError = true
-            router.popToUsername()
         } catch is CommitTimeout {
-            await resolveAmbiguousCommit(reason: "timeout", inputs: inputs, surfaceOffline: true)
+            Self.logger.warning("[Onb] Onb.reveal.commit timeout → offline toast")
+            showOfflineToast()
         } catch {
-            Self.logger.error(
-                "[Onb] Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public) — resolving before retry"
-            )
-            await resolveAmbiguousCommit(reason: "networkFailure", inputs: inputs, surfaceOffline: false)
+            await retryCommit(inputs)
         }
     }
 
-    private func resolveAmbiguousCommit(reason: String, inputs: CommitInputs, surfaceOffline: Bool) async {
-        if await claimAlreadyHeldByUs(username: inputs.username) {
-            Self.logger.notice(
-                "[Onb] Onb.reveal.commit claim already held by us → treating as success reason=\(reason, privacy: .public) uid=\(uid, privacy: .private)"
-            )
-            onFinished()
-            return
-        }
-
-        if surfaceOffline {
-            Self.logger.warning("[Onb] Onb.reveal.commit \(reason, privacy: .public) → offline toast")
-            showOfflineToast()
-            return
-        }
-
-        Self.logger.info("[Onb] Onb.reveal.commit retry (\(reason, privacy: .public)) uid=\(uid, privacy: .private)")
+    private func retryCommit(_ inputs: CommitInputs) async {
+        Self.logger.info("[Onb] Onb.reveal.commit retry uid=\(uid, privacy: .private)")
         do {
             try await commitWithTimeout(inputs)
             Self.logger.notice("[Onb] Onb.reveal.commit retry success uid=\(uid, privacy: .private)")
             onFinished()
-        } catch ProfileRepository.CommitError.usernameTaken {
-            if await claimAlreadyHeldByUs(username: inputs.username) {
-                Self.logger.notice("[Onb] Onb.reveal.commit retry usernameTaken but held by us → success")
-                onFinished()
-                return
-            }
-            Self.logger.warning("[Onb] Onb.reveal.commit retry usernameTaken — bounce to Username")
-            draft.usernameClaimError = true
-            router.popToUsername()
         } catch is CommitTimeout {
             Self.logger.error("[Onb] Onb.reveal.commit retry timed out → offline toast")
             showOfflineToast()
@@ -637,24 +605,11 @@ struct RevealStepView: View {
         }
     }
 
-    private func claimAlreadyHeldByUs(username: String) async -> Bool {
-        do {
-            let claimUid = try await profileRepo.usernameClaimUid(username: username)
-            return claimUid == uid
-        } catch {
-            Self.logger.error(
-                "[Onb] Onb.reveal.commit claim re-read failed: \(error.localizedDescription, privacy: .public)"
-            )
-            return false
-        }
-    }
-
     private func commitWithTimeout(_ inputs: CommitInputs) async throws {
         try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask {
                 try await profileRepo.commitOnboarding(
                     uid: uid,
-                    username: inputs.username,
                     displayName: inputs.displayName,
                     profile: inputs.profile,
                     currentWeightKg: inputs.currentKg,

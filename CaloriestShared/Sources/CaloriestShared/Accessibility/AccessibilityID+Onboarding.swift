@@ -7,15 +7,6 @@ extension AccessibilityID {
             public static let progressStrip = "onboarding.header.progress"
         }
 
-        public enum Username {
-            public static let textField = "onboarding.username.field"
-            public static let continueButton = "onboarding.username.continue"
-            public static let pillAvailable = "onboarding.username.pill.available"
-            public static let pillTaken = "onboarding.username.pill.taken"
-            public static let pillShort = "onboarding.username.pill.short"
-            public static let pillInvalid = "onboarding.username.pill.invalid"
-        }
-
         public enum About {
             public static let sexSegmented = "onboarding.about.sex"
             public static let sexMale = "onboarding.about.sex.male"
@@ -60,19 +51,6 @@ extension AccessibilityID {
             public static let macroRow = "onboarding.reveal.macros"
             public static let floorToast = "onboarding.reveal.floorToast"
             public static let startButton = "onboarding.reveal.start"
-        }
-    }
-}
-
-extension AccessibilityID.Onboarding.Username {
-
-    public static func pillID(for state: UsernamePillState) -> String? {
-        switch state {
-        case .empty: nil
-        case .available: pillAvailable
-        case .taken: pillTaken
-        case .short: pillShort
-        case .invalid: pillInvalid
         }
     }
 }

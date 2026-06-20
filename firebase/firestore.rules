@@ -1,18 +1,3 @@
-// Caloriest — Firestore Security Rules
-// Deployed via: firebase deploy --only firestore:rules
-// Reviewed on every change before deploy.
-//
-// Reserved usernames (blocked server-side AND client-side in Domain/ReservedUsernames.swift).
-// This set is deterministic and must stay in sync with the iOS client.
-// 32 entries covering: platform meta names, common impersonation targets,
-// and short words that would confuse the discovery UX (@me, @admin, etc.)
-//
-//   admin, support, help, caloriest, me, system, team,
-//   root, owner, official, staff, about, privacy, terms,
-//   app, api, www, mail, contact, info, security, test,
-//   null, undefined, true, false, moderator, bot, service,
-//   anonymous, deleted, owner_
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -27,21 +12,19 @@ service cloud.firestore {
     }
 
     // ── users/{uid} ── owner-only write; any signed-in user may read ───────
-    // Readable by any signed-in user (username, displayName, profileComplete,
+    // Readable by any signed-in user (displayName, profileComplete,
     // createdAt, updatedAt). These fields are safe to expose.
     // Diary, weights, private profile, ingredients, and dishes are in
     // subcollections that are NEVER readable by strangers (see rules below).
-    // Delete is owner-only (GDPR-aligned right to erasure; also used by the
-    // debug "Reset onboarding" flow to wipe and re-test the onboarding path).
+    // Delete is owner-only (GDPR-aligned right to erasure).
     match /users/{uid} {
       allow read: if isSignedIn();
 
-      allow create: if isOwner(uid)
-                    && request.resource.data.username is string;
+      allow create: if request.auth != null && request.auth.uid == uid;
 
       // Whitelist of mutable fields. hasOnly() denies any key not in the list,
       // so unknown-field injection (e.g. isAdmin, quotaOverride) is blocked by
-      // default. username and createdAt are intentionally absent — immutable.
+      // default. createdAt is intentionally absent — immutable.
       allow update: if isOwner(uid)
                     && request.resource.data.diff(resource.data).affectedKeys()
                          .hasOnly(['displayName', 'profileComplete', 'updatedAt']);
@@ -80,35 +63,6 @@ service cloud.firestore {
     match /users/{uid}/dishes/{dishId} {
       allow read: if isOwner(uid);
       allow write: if isOwner(uid);
-    }
-
-    // ── usernames/{username} ── uniqueness index, public read ─────────────
-    // Anyone signed-in can read (real-time availability check + discovery).
-    // Create is gated: must set uid == caller's uid, doc must not yet exist,
-    // username must match format, and must not be in the reserved set.
-    // Update is permanently denied — the username claim is immutable.
-    // Delete is allowed only by the user who originally claimed the name
-    // (resource.data.uid == request.auth.uid), enabling the debug "Reset
-    // onboarding" flow to release the username before wiping the user doc.
-    match /usernames/{username} {
-      allow read: if isSignedIn();
-
-      allow create: if isSignedIn()
-                    && request.resource.data.uid == request.auth.uid
-                    && !exists(/databases/$(database)/documents/usernames/$(username))
-                    && username.matches('^[a-z][a-z0-9_]{2,19}$')
-                    && !(username in [
-                         'admin', 'support', 'help', 'caloriest', 'me',
-                         'system', 'team', 'root', 'owner', 'official',
-                         'staff', 'about', 'privacy', 'terms', 'app',
-                         'api', 'www', 'mail', 'contact', 'info',
-                         'security', 'test', 'null', 'undefined', 'true',
-                         'false', 'moderator', 'bot', 'service',
-                         'anonymous', 'deleted', 'owner_'
-                       ]);
-
-      allow update: if false;
-      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
     // ── Default deny ── must be last ──────────────────────────────────────

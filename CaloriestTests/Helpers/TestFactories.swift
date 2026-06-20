@@ -6,12 +6,10 @@ import Foundation
 extension AppUser {
 
     static func makeMock(
-        username: String = "mock_user",
         displayName: String? = "Mock User",
         profileComplete: Bool = true
     ) -> AppUser {
         AppUser(
-            username: username,
             displayName: displayName,
             profileComplete: profileComplete
         )

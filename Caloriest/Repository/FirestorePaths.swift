@@ -11,7 +11,6 @@ nonisolated enum FirestorePaths {
     static let weightsCollection = "weights"
     static let privateCollection = "private"
     static let privateProfileDoc = "profile"
-    static let usernamesCollection = "usernames"
 
     static func users(_ db: Firestore) -> CollectionReference {
         db.collection(usersCollection)
@@ -43,13 +42,5 @@ nonisolated enum FirestorePaths {
 
     static func privateProfile(_ db: Firestore, _ uid: String) -> DocumentReference {
         userDoc(db, uid).collection(privateCollection).document(privateProfileDoc)
-    }
-
-    static func usernames(_ db: Firestore) -> CollectionReference {
-        db.collection(usernamesCollection)
-    }
-
-    static func usernameDoc(_ db: Firestore, _ name: String) -> DocumentReference {
-        usernames(db).document(name)
     }
 }

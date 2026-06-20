@@ -12,14 +12,12 @@ public enum UITestLaunchArgument: String, CaseIterable, Sendable {
     case seedDiaryFixtureLarge = "--seed-diary-fixture-large"
     case seedRecipesFixture = "--seed-recipes-fixture"
     case seedIngredientHistoryFixture = "--seed-ingredient-history-fixture"
-    case mockUsernameAvailable = "--mock-username-available"
     case mockFoodSearchResults = "--mock-food-search-results"
     case holdLaunch = "--hold-launch"
 }
 
 public enum UITestLaunchEnvironment: String, CaseIterable, Sendable {
     case mockUid = "CALORIEST_MOCK_UID"
-    case mockUsername = "CALORIEST_MOCK_USERNAME"
     case mockDisplayName = "CALORIEST_MOCK_DISPLAY_NAME"
     case mockProfileCompleteRaw = "CALORIEST_MOCK_PROFILE_COMPLETE"
     case fixedNowISO = "CALORIEST_FIXED_NOW_ISO"

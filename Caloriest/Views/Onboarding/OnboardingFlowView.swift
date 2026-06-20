@@ -76,8 +76,6 @@ struct OnboardingFlowView: View {
     @ViewBuilder
     private func stepContent(for step: OnboardingStep) -> some View {
         switch step {
-        case .username:
-            UsernameStepView(draft: draft) { handleNext(from: .username) }
         case .about:
             AboutStepView(
                 draft: draft,
@@ -95,7 +93,6 @@ struct OnboardingFlowView: View {
         case .reveal:
             RevealStepView(
                 draft: draft,
-                router: router,
                 uid: uid,
                 profileRepo: profileRepo
             ) {
@@ -115,19 +112,19 @@ struct OnboardingFlowView: View {
     }
 
     private func handleBack() {
-        if router.currentStep == .username {
+        if router.currentStep == .about {
             guard !isSigningOut else {
-                Self.logger.info("[Onb] Username back chevron tap ignored, signOut in flight")
+                Self.logger.info("[Onb] About back chevron tap ignored, signOut in flight")
                 return
             }
             isSigningOut = true
-            Self.logger.info("[Onb] Username back chevron → signOut")
+            Self.logger.info("[Onb] About back chevron → signOut")
             Task {
                 defer { isSigningOut = false }
                 do {
                     try await auth.signOut()
                 } catch {
-                    Self.logger.error("[Onb] Username back signOut failed: \(error.localizedDescription, privacy: .public)")
+                    Self.logger.error("[Onb] About back signOut failed: \(error.localizedDescription, privacy: .public)")
                 }
             }
             return

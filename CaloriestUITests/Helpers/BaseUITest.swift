@@ -102,10 +102,6 @@ class MockSignedInUITest: BaseUITest {
         "uitest-mock-uid"
     }
 
-    var mockUsername: String {
-        "uitest_user"
-    }
-
     var mockDisplayName: String {
         "UITest User"
     }
@@ -126,7 +122,6 @@ class MockSignedInUITest: BaseUITest {
     override var launchEnvironment: [UITestLaunchEnvironment: String] {
         var env: [UITestLaunchEnvironment: String] = [
             .mockUid: mockUid,
-            .mockUsername: mockUsername,
             .mockDisplayName: mockDisplayName,
             .mockProfileCompleteRaw: "true"
         ]
@@ -154,7 +149,7 @@ class OnboardingUITest: BaseUITest {
     }
 
     override var launchArguments: [UITestLaunchArgument] {
-        [.uiTesting, .resetState, .bypassFirebase, .mockSignedIn, .mockUsernameAvailable]
+        [.uiTesting, .resetState, .bypassFirebase, .mockSignedIn]
             + extraArguments
     }
 

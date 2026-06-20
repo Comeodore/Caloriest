@@ -107,11 +107,6 @@ struct ProfileView: View {
                         .kerning(-0.3)
                         .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
-                    Text(usernameHandle)
-                        .font(AppFont.secondaryNote)
-                        .kerning(-0.08)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -219,14 +214,6 @@ struct ProfileView: View {
             return candidate
         }
         return "You"
-    }
-
-    private var usernameHandle: String {
-        let raw = user?.username.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !raw.isEmpty {
-            return "@\(raw)"
-        }
-        return "@you"
     }
 
     private var initials: String {

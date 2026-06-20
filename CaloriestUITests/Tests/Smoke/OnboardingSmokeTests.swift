@@ -3,22 +3,16 @@ import XCTest
 
 final class OnboardingSmokeTests: OnboardingUITest {
 
-    func test_username_smokeReachable_textFieldAndContinueAndProgressStripVisible() {
-        let username = UsernameScreen()
-        assertHittable(username.rootElement)
-        softAssertTrue(username.usernameFieldIsVisible, message: "Username text field should be visible")
-        softAssertTrue(
-            username.header.progressStripIsVisible,
-            message: "Progress strip should be visible on Username step"
-        )
-    }
-
     func test_about_smokeReachable_sexSegmentedAndYearWheelAndContinueVisible() {
-        let about = navigateToAbout()
+        let about = AboutScreen()
         assertHittable(about.rootElement)
         softAssertTrue(about.sexSegmentedIsVisible, message: "Sex segmented should be visible on About step")
         softAssertTrue(about.yearWheelIsVisible, message: "Year wheel card should be visible on About step")
         softAssertTrue(about.continueIsVisible, message: "Continue button should be visible on About step")
+        softAssertTrue(
+            about.header.progressStripIsVisible,
+            message: "Progress strip should be visible on About step"
+        )
     }
 
     func test_body_smokeReachable_heightAndWeightFieldsAndContinueVisible() {
@@ -62,7 +56,10 @@ final class OnboardingSmokeTests: OnboardingUITest {
         assertHittable(reveal.rootElement)
         softAssertTrue(reveal.kcalHeroIsVisible, message: "Kcal hero should be visible on Reveal step")
         softAssertTrue(reveal.formulaChipIsVisible, message: "Formula chip should be visible on Reveal step")
-        softAssertTrue(reveal.paceSliderIsVisible, message: "Pace slider should be visible on Reveal with lose goal per CLAUDE.md §5.3")
+        softAssertTrue(
+            reveal.paceSliderIsVisible,
+            message: "Pace slider should be visible on Reveal with lose goal per CLAUDE.md §5.3"
+        )
         softAssertTrue(reveal.macroRowIsVisible, message: "Macro row should be visible on Reveal step")
         softAssertTrue(reveal.startButtonIsHittable, message: "Start tracking button should be hittable on Reveal step")
     }
@@ -70,15 +67,8 @@ final class OnboardingSmokeTests: OnboardingUITest {
 
 extension OnboardingSmokeTests {
 
-    private func navigateToAbout() -> AboutScreen {
-        UsernameScreen()
-            .enterUsername("uitestsmoke\(Int.random(in: 1000...9999))")
-            .waitForPillAvailable()
-            .tapContinue()
-    }
-
     private func navigateToBody() -> BodyScreen {
-        navigateToAbout()
+        AboutScreen()
             .selectSex(.male)
             .openYearWheel()
             .tapYearWheelDone()

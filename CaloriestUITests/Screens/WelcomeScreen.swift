@@ -10,11 +10,11 @@ final class WelcomeScreen: BaseScreen {
     private lazy var continueButton = button(AccessibilityID.Welcome.continueButton)
 
     @discardableResult
-    func tapContinue() -> UsernameScreen {
-        logger.step("Tap Welcome 'Continue with Google' → Username") { _ in
+    func tapContinue() -> AboutScreen {
+        logger.step("Tap Welcome 'Continue with Google' → About") { _ in
             _ = continueButton.tapWhenHittable()
         }
-        return UsernameScreen()
+        return AboutScreen()
     }
 
     var continueButtonIsHittable: Bool {

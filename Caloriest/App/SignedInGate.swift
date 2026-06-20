@@ -107,10 +107,10 @@ struct SignedInGate: View {
             }
             user = nextUser
             let next = nextUser?.profileComplete ?? false
-            if let nextUser {
+            if nextUser != nil {
                 Self.logger
                     .info(
-                        "[App] SignedInGate.identity resolved uid=\(uid, privacy: .private) username=\(nextUser.username, privacy: .public)"
+                        "[App] SignedInGate.identity resolved uid=\(uid, privacy: .private)"
                     )
             } else {
                 Self.logger.info("[App] SignedInGate.identity pending uid=\(uid, privacy: .private)")

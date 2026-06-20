@@ -8,8 +8,6 @@ enum AppMotion {
         static let onbBwd: Double = 0.36
         static let onbRise: Double = 0.54
         static let onbPop: Double = 0.42
-        static let usernamePillDotPop: Double = 0.32
-        static let pillFadeUp: Double = 0.28
         static let onbFadeUp: Double = 0.22
         static let onbFadeUpLong: Double = 0.24
         static let onbSheetIn: Double = 0.32

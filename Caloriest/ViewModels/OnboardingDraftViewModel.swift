@@ -4,7 +4,6 @@ import Foundation
 @Observable
 final nonisolated class OnboardingDraftViewModel {
 
-    var username: String = ""
     var sex: Sex? {
         didSet { reclampPace() }
     }
@@ -31,7 +30,6 @@ final nonisolated class OnboardingDraftViewModel {
 
     var paceFraction: Double = 0.10
     var targetKg: Double?
-    var usernameClaimError: Bool = false
 
     private func reclampPace() {
         guard let goal, goal != .maintain, let sex, let tdee else { return }

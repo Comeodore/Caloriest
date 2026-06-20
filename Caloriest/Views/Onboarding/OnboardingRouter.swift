@@ -3,7 +3,6 @@ import Foundation
 import OSLog
 
 nonisolated enum OnboardingStep: Hashable, CaseIterable {
-    case username
     case about
     case body
     case activity
@@ -18,12 +17,11 @@ extension OnboardingStep {
 
     var counterIndex: Int? {
         switch self {
-        case .username: 1
-        case .about: 2
-        case .body: 3
-        case .activity: 4
-        case .goal: 5
-        case .targetWeight: 6
+        case .about: 1
+        case .body: 2
+        case .activity: 3
+        case .goal: 4
+        case .targetWeight: 5
         case .reveal: nil
         }
     }
@@ -38,10 +36,10 @@ final nonisolated class OnboardingRouter {
 
     private static let logger: Logger = .caloriest(.onboarding)
 
-    var path: [OnboardingStep] = [.username]
+    var path: [OnboardingStep] = [.about]
 
     var currentStep: OnboardingStep {
-        path.last ?? .username
+        path.last ?? .about
     }
 
     func goNext(from current: OnboardingStep, goal: Goal?) {
@@ -55,7 +53,7 @@ final nonisolated class OnboardingRouter {
 
     func goBack(currentGoal: Goal?) -> Bool {
         guard path.count > 1 else {
-            Self.logger.info("[Onb] router goBack root (Username) — caller must sign out")
+            Self.logger.info("[Onb] router goBack root (About) — caller must sign out")
             return false
         }
         if currentStep == .reveal && currentGoal == .maintain {
@@ -75,17 +73,11 @@ final nonisolated class OnboardingRouter {
 
     func reset() {
         Self.logger.info("[Onb] router reset")
-        path = [.username]
-    }
-
-    func popToUsername() {
-        Self.logger.info("[Onb] router popToUsername")
-        path = [.username]
+        path = [.about]
     }
 
     private func nextStep(from current: OnboardingStep, goal: Goal?) -> OnboardingStep {
         switch current {
-        case .username: .about
         case .about: .body
         case .body: .activity
         case .activity: .goal

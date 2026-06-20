@@ -4,10 +4,7 @@ import XCTest
 final class OnboardingFlowTests: OnboardingUITest {
 
     func test_onboarding_loseFlow_endsOnCaloriesTab_perSchema5_3_5_4() {
-        let calories = UsernameScreen()
-            .enterUsername("uitestflow1")
-            .waitForPillAvailable()
-            .tapContinue()
+        let calories = AboutScreen()
             .selectSex(.male)
             .openYearWheel()
             .tapYearWheelDone()
@@ -43,10 +40,7 @@ final class OnboardingFlowTests: OnboardingUITest {
     }
 
     func test_onboarding_maintainSkipsPaceForwardAndBackward_perSchema5_3() {
-        let goal = UsernameScreen()
-            .enterUsername("uitestflow2")
-            .waitForPillAvailable()
-            .tapContinue()
+        let goal = AboutScreen()
             .selectSex(.female)
             .openYearWheel()
             .tapYearWheelDone()
@@ -87,10 +81,7 @@ final class OnboardingFlowTests: OnboardingUITest {
     }
 
     func test_onboarding_gainFlow_endsOnCaloriesTab_perSchema5_3() {
-        let calories = UsernameScreen()
-            .enterUsername("uitestflow3")
-            .waitForPillAvailable()
-            .tapContinue()
+        let calories = AboutScreen()
             .selectSex(.male)
             .openYearWheel()
             .tapYearWheelDone()

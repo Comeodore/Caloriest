@@ -5,22 +5,12 @@ import OSLog
 struct ProfileRepository {
 
     enum CommitError: Error, Equatable {
-        case usernameTaken
-        case usernamePermissionDenied
-        case invalidClaim(UsernameError)
         case networkFailure(NSError)
 
         static func == (lhs: CommitError, rhs: CommitError) -> Bool {
             switch (lhs, rhs) {
-            case (.usernameTaken, .usernameTaken),
-                 (.usernamePermissionDenied, .usernamePermissionDenied):
-                true
-            case let (.invalidClaim(a), .invalidClaim(b)):
-                a == b
             case let (.networkFailure(a), .networkFailure(b)):
                 a.matchesDomainAndCode(b)
-            default:
-                false
             }
         }
     }
@@ -35,22 +25,23 @@ struct ProfileRepository {
 
     func commitOnboarding(
         uid: String,
-        username: String,
         displayName: String?,
         profile: PrivateProfile,
         currentWeightKg: Double,
-        today: CalendarDay,
-        usernameRepo: UsernameRepository? = nil
+        today: CalendarDay
     ) async throws {
-        let usernameRepo = usernameRepo ?? UsernameRepository(db: db)
         let batch = db.batch()
 
-        try usernameRepo.addClaimOperations(
-            to: batch,
-            username: username,
-            uid: uid,
-            displayName: displayName
-        )
+        let userRef = FirestorePaths.userDoc(db, uid)
+        var userData: [String: Any] = [
+            "profileComplete": true,
+            "createdAt": FieldValue.serverTimestamp(),
+            "updatedAt": FieldValue.serverTimestamp()
+        ]
+        if let displayName, !displayName.isEmpty {
+            userData["displayName"] = displayName
+        }
+        batch.setData(userData, forDocument: userRef)
 
         let profileRef = FirestorePaths.privateProfile(db, uid)
         try batch.setData(from: profile, forDocument: profileRef, merge: false)
@@ -66,73 +57,23 @@ struct ProfileRepository {
 
         Self.logger
             .info(
-                "[Profile] commitOnboarding.batch.commit start: uid=\(uid, privacy: .private) username=\(username, privacy: .private) day=\(today.iso, privacy: .public)"
+                "[Profile] commitOnboarding.batch.commit start: uid=\(uid, privacy: .private) day=\(today.iso, privacy: .public)"
             )
         do {
             try await batch.commit()
             Self.logger.notice("[Profile] commitOnboarding.batch.commit success: uid=\(uid, privacy: .private)")
         } catch let error as NSError {
-
-            if error.domain == FirestoreErrorDomain {
-                switch error.code {
-                case FirestoreErrorCode.permissionDenied.rawValue,
-                     FirestoreErrorCode.alreadyExists.rawValue:
-                    Self.logger
-                        .notice(
-                            "[Profile] commitOnboarding usernameTaken bounce: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                    throw CommitError.usernameTaken
-                default:
-                    Self.logger
-                        .error(
-                            "[Profile] commitOnboarding.batch.commit failed: code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                    throw CommitError.networkFailure(error)
-                }
-            }
             Self.logger
                 .error(
                     "[Profile] commitOnboarding.batch.commit failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                 )
             throw CommitError.networkFailure(error)
-        } catch let claimError as UsernameError {
-            Self.logger.error("[Profile] commitOnboarding claim build failed: \(String(describing: claimError), privacy: .public)")
-            throw CommitError.invalidClaim(claimError)
-        }
-    }
-
-    func usernameClaimUid(username: String) async throws -> String? {
-        Self.logger.info("[Profile] usernameClaimUid start: username=\(username, privacy: .private)")
-        do {
-            let snap = try await FirestorePaths.usernameDoc(db, username).getDocument()
-            let uid = snap.exists ? snap.data()?["uid"] as? String : nil
-            Self.logger
-                .notice(
-                    "[Profile] usernameClaimUid success: username=\(username, privacy: .private) exists=\(snap.exists, privacy: .public) hasUid=\(uid != nil, privacy: .public)"
-                )
-            return uid
-        } catch {
-            Self.logger
-                .error(
-                    "[Profile] usernameClaimUid failed: username=\(username, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw error
         }
     }
 
     func purgeUserData(uid: String) async throws {
         Self.logger.info("[Profile] purgeUserData start uid=\(uid, privacy: .private)")
         let userRef = FirestorePaths.userDoc(db, uid)
-
-        let username: String?
-        do {
-            let userSnap = try await userRef.getDocument()
-            username = userSnap.data()?["username"] as? String
-        } catch {
-            Self.logger
-                .error("[Profile] purgeUserData read user doc failed: \(error.localizedDescription, privacy: .public)")
-            throw error
-        }
 
         let subcollections = ["private", "weights", "diary", "foods", "dishes", "ingredients"]
         for name in subcollections {
@@ -143,16 +84,6 @@ struct ProfileRepository {
 
         try await userRef.delete()
         Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")
-
-        if let username, !username.isEmpty {
-            try await FirestorePaths.usernameDoc(db, username).delete()
-            Self.logger
-                .notice(
-                    "[Profile] purgeUserData usernames/{name} deleted username=\(username, privacy: .private)"
-                )
-        } else {
-            Self.logger.notice("[Profile] purgeUserData no username on user doc; skipped usernames delete")
-        }
     }
 
     private func deleteAllDocs(in query: Query, label: String, uid: String) async throws {
