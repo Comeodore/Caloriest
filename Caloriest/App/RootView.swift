@@ -22,11 +22,6 @@ struct RootView: View {
         }
         .animation(AppMotion.Launch.overlayFade, value: launch.overlayDismissed)
         .preferredColorScheme(preferredColorScheme)
-        .transaction { txn in
-            if UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild {
-                txn.animation = nil
-            }
-        }
         .sheet(isPresented: importSheetPresented, onDismiss: handleImportDismiss) {
             importSheetContent
         }

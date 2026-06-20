@@ -38,20 +38,6 @@ enum UITestEnvironment {
         argument(.holdLaunch)
     }
 
-    static var forcedLaunchStatic: Bool? {
-        #if DEBUG
-        if hasRawArgument(forceLaunchStaticArgument) {
-            return true
-        }
-        if hasRawArgument(forceLaunchAnimatedArgument) {
-            return false
-        }
-        return nil
-        #else
-        nil
-        #endif
-    }
-
     static var shouldSeedDiaryFixture: Bool {
         argument(.seedDiaryFixture)
     }
@@ -483,15 +469,8 @@ enum UITestEnvironment {
         logger.info("UITest snapshot — args: \(args, privacy: .public)")
     }
 
-    private static let forceLaunchStaticArgument = "-ForceLaunchStatic"
-    private static let forceLaunchAnimatedArgument = "-ForceLaunchAnimated"
-
     private static func argument(_ key: UITestLaunchArgument) -> Bool {
         ProcessInfo.processInfo.arguments.contains(key.rawValue)
-    }
-
-    private static func hasRawArgument(_ name: String) -> Bool {
-        ProcessInfo.processInfo.arguments.contains(name)
     }
 
     private static func environment(_ key: UITestLaunchEnvironment) -> String? {

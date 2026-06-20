@@ -10,7 +10,7 @@ struct LaunchView: View {
     @Environment(LaunchCoordinator.self) private var launch
 
     private var motionDisabled: Bool {
-        reduceMotion || UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild
+        reduceMotion
     }
 
     var body: some View {
