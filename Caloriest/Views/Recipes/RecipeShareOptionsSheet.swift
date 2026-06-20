@@ -12,6 +12,7 @@ struct RecipeShareOptionsSheet: View {
     let onShared: () -> Void
 
     @State private var qrPresented: Bool = false
+    @State private var shareLinkPresented: Bool = false
     @State private var appearInstant: ContinuousClock.Instant?
 
     var body: some View {
@@ -26,10 +27,15 @@ struct RecipeShareOptionsSheet: View {
         .presentationDetents([.height(296)])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("recipes.share.options")
-        .sheet(isPresented: $qrPresented) {
+        .sheet(isPresented: $qrPresented, onDismiss: handleQRDismiss) {
             RecipeQRView(viewModel: viewModel)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $shareLinkPresented) {
+            if let shareURL = viewModel.shareURL {
+                ActivityShareSheet(item: shareURL, onComplete: handleShareLinkComplete)
+            }
         }
         .task {
             let gapMs = appearInstant.map { shareTimingMs(ContinuousClock().now - $0) }
@@ -127,12 +133,11 @@ struct RecipeShareOptionsSheet: View {
 
     @ViewBuilder
     private var shareLinkRow: some View {
-        if let shareURL = viewModel.shareURL {
-            ShareLink(item: shareURL) {
+        if viewModel.shareURL != nil {
+            Button(action: handleShareLinkTap) {
                 shareLinkLabel
             }
             .buttonStyle(.plain)
-            .simultaneousGesture(TapGesture().onEnded { handleShareLinkTap() })
             .accessibilityIdentifier("recipes.share.options.link")
         } else {
             shareLinkLabel
@@ -186,7 +191,20 @@ struct RecipeShareOptionsSheet: View {
     }
 
     private func handleShareLinkTap() {
-        Self.logger.info("[Sharing] OptionsSheet.link shared recipes=\(viewModel.recipeCount, privacy: .public)")
+        Self.logger.info("[Sharing] OptionsSheet.link present recipes=\(viewModel.recipeCount, privacy: .public)")
+        shareLinkPresented = true
+    }
+
+    private func handleShareLinkComplete(_ completed: Bool) {
+        Self.logger.info("[Sharing] OptionsSheet.link completed=\(completed, privacy: .public)")
+        guard completed else { return }
+        onShared()
+    }
+
+    private func handleQRDismiss() {
+        let succeeded = viewModel.phase == .ready
+        Self.logger.info("[Sharing] OptionsSheet.qr dismiss publishReady=\(succeeded, privacy: .public)")
+        guard succeeded else { return }
         onShared()
     }
 }

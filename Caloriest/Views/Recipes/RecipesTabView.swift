@@ -645,6 +645,10 @@ private struct RecipesTabBody: View {
     private func exitSelectionMode() {
         Self.logger
             .info("[Sharing] RecipesTab.selectionMode exit selected=\(selectedDishIDs.count, privacy: .public)")
+        resetSelection()
+    }
+
+    private func resetSelection() {
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
             selectionMode = false
             selectedDishIDs.removeAll()
@@ -686,7 +690,9 @@ private struct RecipesTabBody: View {
     }
 
     private func handleShareCompleted() {
-        Self.logger.info("[Sharing] RecipesTab.shareCompleted")
+        Self.logger.info("[Sharing] RecipesTab.shareCompleted — dismissing sheet and resetting selection")
+        shareViewModel = nil
+        resetSelection()
     }
 }
 
