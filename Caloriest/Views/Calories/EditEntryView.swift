@@ -18,7 +18,7 @@ struct EditEntryView: View {
         self.uid = uid
         let model = EditEntryViewModel(entry: entry)
         _vm = State(initialValue: model)
-        _gramsText = State(initialValue: String(model.grams))
+        _gramsText = State(initialValue: MacroFormat.oneDecimal(model.grams))
     }
 
     var body: some View {
@@ -59,14 +59,14 @@ struct EditEntryView: View {
             Self.logger.info("[Diary] EditEntryView.disappear id=\(entry.id ?? "—", privacy: .private)")
         }
         .onChange(of: vm.grams) { _, newValue in
-            if (Int(gramsText) ?? -1) != newValue {
-                gramsText = newValue == 0 ? "" : String(newValue)
+            if (Double(gramsText) ?? -1) != newValue {
+                gramsText = newValue == 0 ? "" : MacroFormat.oneDecimal(newValue)
             }
         }
         .alert("That's a large portion", isPresented: softCapBinding) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Capped at \(EditEntryViewModel.maxGrams) g.")
+            Text("Capped at \(MacroFormat.oneDecimal(EditEntryViewModel.maxGrams)) g.")
         }
     }
 
@@ -97,20 +97,20 @@ struct EditEntryView: View {
                     ) {
                         vm.adjustGrams(by: -10)
                     }
-                    TextField("100", text: $gramsText)
-                        .font(AppFont.numericInput)
-                        .kerning(-1.2)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .keyboardType(.numberPad)
+                    NumericTextField(
+                        text: $gramsText,
+                        maxIntDigits: 3,
+                        precision: 1,
+                        font: AppUIFont.numericInput,
+                        textColor: UIColor(AppColor.textPrimary),
+                        tintColor: UIColor(AppColor.accentSystem),
+                        alignment: .center,
+                        placeholder: "100",
+                        kerning: -1.2,
+                        accessibilityIdentifier: AccessibilityID.Calories.EditEntry.gramsField,
+                        accessibilityLabel: "Grams"
+                    ) { vm.setGramsFromText(Double($0) ?? 0) }
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Grams")
-                        .accessibilityIdentifier(AccessibilityID.Calories.EditEntry.gramsField)
-                        .onChange(of: gramsText) { _, newValue in
-                            let sanitized = String(newValue.digitsOnly.prefix(4))
-                            if sanitized != newValue { gramsText = sanitized }
-                            vm.setGramsFromText(Int(sanitized) ?? 0)
-                        }
                     stepperButton(
                         decrement: false,
                         identifier: AccessibilityID.Calories.EditEntry.stepperPlus
@@ -208,11 +208,9 @@ struct EditEntryView: View {
         Button(action: action) {
             ZStack {
                 Circle().fill(AppColor.bgTint)
-                if decrement {
-                    MinusIcon(size: 18, color: AppColor.textPrimary)
-                } else {
-                    PlusIcon(size: 18, color: AppColor.textPrimary)
-                }
+                Image(systemName: decrement ? "minus" : "plus")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(AppColor.textPrimary)
             }
             .frame(width: 44, height: 44)
         }

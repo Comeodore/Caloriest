@@ -33,7 +33,11 @@ struct GeminiSuggestionSection: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            GeminiSparkIcon(size: 15)
+            Image("GeminiSpark")
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: 15, height: 15)
             Text(headerTitle)
                 .font(AppFont.eyebrow)
                 .kerning(0.3)

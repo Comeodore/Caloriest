@@ -16,7 +16,9 @@ struct NewRecipeButton: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(tint.opacity(0.12))
-                    PlusIcon(size: 18, color: tint)
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(tint)
                 }
                 .frame(width: 30, height: 30)
             }

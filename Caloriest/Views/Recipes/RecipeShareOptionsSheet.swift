@@ -102,10 +102,6 @@ struct RecipeShareOptionsSheet: View {
         .accessibilityIdentifier("recipes.share.options.failed")
     }
 
-    private var ready: Bool {
-        viewModel.phase == .ready
-    }
-
     private var optionsCard: some View {
         GlassSurface(radius: Radius.recipeListCard, padding: 0) {
             VStack(spacing: 0) {
@@ -115,8 +111,6 @@ struct RecipeShareOptionsSheet: View {
                 shareLinkRow
             }
         }
-        .opacity(ready ? 1.0 : 0.5)
-        .disabled(!ready)
     }
 
     private var qrRow: some View {
@@ -148,7 +142,11 @@ struct RecipeShareOptionsSheet: View {
 
     private var shareLinkLabel: some View {
         optionRow(
-            icon: AnyView(ShareIcon(size: 21, color: AppColor.accentSystem)),
+            icon: AnyView(
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(AppColor.accentSystem)
+            ),
             title: "Share link",
             subtitle: "Send a link to import"
         )
@@ -173,7 +171,9 @@ struct RecipeShareOptionsSheet: View {
                     .foregroundStyle(AppColor.textSecondary)
             }
             Spacer(minLength: 0)
-            ChevronRightIcon(size: 14, color: AppColor.textTertiary)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(AppColor.textTertiary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 13)
@@ -197,7 +197,6 @@ private struct QRGlyph: View {
     let color: Color
 
     var body: some View {
-        // swiftlint:disable:next sf_symbol_needs_source_trace
         Image(systemName: "qrcode")
             .font(.system(size: size, weight: .regular))
             .foregroundStyle(color)

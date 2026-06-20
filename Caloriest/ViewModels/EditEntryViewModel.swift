@@ -16,8 +16,8 @@ final nonisolated class EditEntryViewModel {
         }
     }
 
-    static let minGrams = 1
-    static let maxGrams = 2000
+    static let minGrams: Double = 1
+    static let maxGrams: Double = 999
 
     private static let logger: Logger = .caloriest(.diary)
 
@@ -28,7 +28,7 @@ final nonisolated class EditEntryViewModel {
     let per100g: CachedMacros
     let isLiquid: Bool
 
-    var grams: Int
+    var grams: Double
     var name: String
     var brand: String
     var saving: Bool = false
@@ -47,8 +47,7 @@ final nonisolated class EditEntryViewModel {
         foodId = entry.foodId
         originalName = entry.name ?? ""
         originalBrand = entry.brand
-        let originalGrams = Int(entry.grams.rounded())
-        grams = Self.clampGrams(originalGrams)
+        grams = Self.clampGrams(entry.grams)
         name = entry.name ?? ""
         brand = entry.brand ?? ""
         per100g = Self.recoverPer100g(from: entry)
@@ -66,7 +65,7 @@ final nonisolated class EditEntryViewModel {
     }
 
     var computedMacros: CachedMacros {
-        let factor = Double(grams) / 100.0
+        let factor = grams / 100.0
         return CachedMacros(
             kcal: per100g.kcal * factor,
             p: per100g.p * factor,
@@ -75,11 +74,11 @@ final nonisolated class EditEntryViewModel {
         )
     }
 
-    func adjustGrams(by delta: Int) {
+    func adjustGrams(by delta: Double) {
         setGrams(max(Self.minGrams, grams) + delta)
     }
 
-    func setGrams(_ value: Int) {
+    func setGrams(_ value: Double) {
         let clamped = Self.clampGrams(value)
         if value > Self.maxGrams {
             showsSoftCapToast = true
@@ -88,7 +87,7 @@ final nonisolated class EditEntryViewModel {
         grams = clamped
     }
 
-    func setGramsFromText(_ value: Int) {
+    func setGramsFromText(_ value: Double) {
         if value > Self.maxGrams {
             showsSoftCapToast = true
             Self.logger.info("[Diary] EditEntryViewModel.softCap requested=\(value, privacy: .public)")
@@ -117,7 +116,7 @@ final nonisolated class EditEntryViewModel {
         do {
             try await diaryRepository.updateEntry(
                 id: entryId,
-                grams: Double(grams),
+                grams: grams,
                 cachedMacros: macros,
                 name: trimmedName,
                 brand: brandValue,
@@ -158,7 +157,7 @@ final nonisolated class EditEntryViewModel {
         )
     }
 
-    private static func clampGrams(_ value: Int) -> Int {
+    private static func clampGrams(_ value: Double) -> Double {
         min(max(minGrams, value), maxGrams)
     }
 }

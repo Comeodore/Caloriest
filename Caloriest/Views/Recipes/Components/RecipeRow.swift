@@ -14,25 +14,15 @@ struct RecipeRow: View {
     var selected: Bool = false
 
     var body: some View {
-        if selectionMode {
-            selectableRow
-        } else {
-            RecipeSwipeDeleteRow(
-                deleteLabel: "Delete \(dish.name)",
-                onDelete: onDelete,
-                onTap: handleOpen
-            ) {
-                rowContent
-            }
-        }
-    }
-
-    private var selectableRow: some View {
-        Button(action: handleToggle) {
+        RecipeSwipeDeleteRow(
+            deleteLabel: "Delete \(dish.name)",
+            onDelete: onDelete,
+            onTap: selectionMode ? handleToggle : handleOpen,
+            swipeEnabled: !selectionMode
+        ) {
             rowContent
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityAddTraits(selectionMode && selected ? [.isSelected] : [])
     }
 
     private var rowContent: some View {
@@ -47,7 +37,9 @@ struct RecipeRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     if dish.isLiquid == true {
-                        DropIcon(size: 12, color: AppColor.textTertiary)
+                        Image(systemName: "drop.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppColor.textTertiary)
                     }
                 }
                 Text(subline)
@@ -65,23 +57,27 @@ struct RecipeRow: View {
         .contentShape(Rectangle())
     }
 
-    @ViewBuilder
     private var trailingAffordance: some View {
-        if selectionMode {
-            selectToggle
-                .transition(.opacity.combined(with: .scale(scale: 0.7)))
-        } else {
-            ChevronRightIcon(size: 14, color: AppColor.textTertiary)
-        }
+        Image(systemName: trailingSymbol)
+            .font(.system(size: trailingSymbolSize, weight: .semibold))
+            .foregroundStyle(trailingSymbolColor)
+            .frame(width: 24, height: 24)
+            .contentTransition(.symbolEffect(.replace))
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selected)
     }
 
-    @ViewBuilder
-    private var selectToggle: some View {
-        if selected {
-            CheckmarkCircleFillIcon(size: 24, color: AppColor.accentSystem)
-        } else {
-            PlusCircleIcon(size: 24, color: AppColor.textTertiary)
-        }
+    private var trailingSymbol: String {
+        guard selectionMode else { return "chevron.right" }
+        return selected ? "checkmark.circle.fill" : "plus.circle"
+    }
+
+    private var trailingSymbolColor: Color {
+        selectionMode && selected ? AppColor.accentSystem : AppColor.textTertiary
+    }
+
+    private var trailingSymbolSize: CGFloat {
+        selectionMode ? 22 : 13
     }
 
     private var subline: String {

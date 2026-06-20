@@ -16,8 +16,8 @@ final nonisolated class CartCommitViewModel {
         }
     }
 
-    static let minGrams = 1
-    static let softCapGrams = 2000
+    static let minGrams: Double = 1
+    static let softCapGrams: Double = 999
 
     private static let logger: Logger = .caloriest(.addFood)
 
@@ -43,7 +43,7 @@ final nonisolated class CartCommitViewModel {
         self.day = day
         self.foodRepository = foodRepository
         for item in items where !item.isFixedRecipe {
-            gramsText[item.id] = String(item.defaultGrams)
+            gramsText[item.id] = MacroFormat.oneDecimal(Self.clampGrams(Double(item.defaultGrams)))
         }
         Self.logger
             .info(
@@ -81,48 +81,48 @@ final nonisolated class CartCommitViewModel {
         items.reduce(0) { $0 + scaledKcal(for: $1) }
     }
 
-    func currentGrams(for item: CartItem) -> Int {
-        Int((grams(for: item) ?? Double(item.defaultGrams)).rounded())
+    func currentGrams(for item: CartItem) -> Double {
+        grams(for: item) ?? Double(item.defaultGrams)
     }
 
     func hasCommonServings(for item: CartItem) -> Bool {
         commonServingGrams(for: item) != nil
     }
 
-    func commonServingGrams(for item: CartItem) -> [Int]? {
+    func commonServingGrams(for item: CartItem) -> [Double]? {
         guard !item.isFixedRecipe else { return nil }
-        let base = item.defaultGrams
+        let base = Double(item.defaultGrams)
         guard base > 0 else { return nil }
-        return [0.5, 1.0, 2.0].map { Self.clampGrams(Int((Double(base) * $0).rounded())) }
+        return [0.5, 1.0, 2.0].map { Self.clampGrams((base * $0).rounded()) }
     }
 
-    func adjustGrams(_ item: CartItem, by delta: Int) {
+    func adjustGrams(_ item: CartItem, by delta: Double) {
         setGrams(item, max(Self.minGrams, currentGrams(for: item)) + delta)
     }
 
-    func setGrams(_ item: CartItem, _ value: Int) {
+    func setGrams(_ item: CartItem, _ value: Double) {
         if value > Self.softCapGrams {
             showsSoftCapToast = true
             Self.logger.info("[AddFood] CartCommitViewModel.softCap requested=\(value, privacy: .public)")
         }
-        gramsText[item.id] = String(Self.clampGrams(value))
+        gramsText[item.id] = MacroFormat.oneDecimal(Self.clampGrams(value))
     }
 
-    func setGramsFromText(_ item: CartItem, _ value: Int) {
+    func setGramsFromText(_ item: CartItem, _ value: Double) {
         if value > Self.softCapGrams {
             showsSoftCapToast = true
             Self.logger.info("[AddFood] CartCommitViewModel.softCap requested=\(value, privacy: .public)")
-            gramsText[item.id] = String(Self.softCapGrams)
+            gramsText[item.id] = MacroFormat.oneDecimal(Self.softCapGrams)
         } else {
-            gramsText[item.id] = String(max(0, value))
+            gramsText[item.id] = MacroFormat.oneDecimal(max(0, value))
         }
     }
 
     func setGramsText(_ item: CartItem, raw: String) {
-        if let value = Double(raw), value > Double(Self.softCapGrams) {
+        if let value = Double(raw), value > Self.softCapGrams {
             showsSoftCapToast = true
             Self.logger.info("[AddFood] CartCommitViewModel.softCap requested=\(value, privacy: .public)")
-            gramsText[item.id] = String(Self.softCapGrams)
+            gramsText[item.id] = MacroFormat.oneDecimal(Self.softCapGrams)
         } else {
             gramsText[item.id] = raw
         }
@@ -131,7 +131,7 @@ final nonisolated class CartCommitViewModel {
     func isValid(_ item: CartItem) -> Bool {
         if item.isFixedRecipe { return true }
         guard let grams = grams(for: item) else { return false }
-        return grams >= Double(Self.minGrams) && grams <= Double(Self.softCapGrams)
+        return grams >= Self.minGrams && grams <= Self.softCapGrams
     }
 
     var canCommit: Bool {
@@ -205,7 +205,7 @@ final nonisolated class CartCommitViewModel {
         }
     }
 
-    private static func clampGrams(_ value: Int) -> Int {
+    private static func clampGrams(_ value: Double) -> Double {
         min(max(minGrams, value), softCapGrams)
     }
 }

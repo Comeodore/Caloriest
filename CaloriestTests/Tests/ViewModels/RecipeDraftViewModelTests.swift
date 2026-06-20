@@ -204,11 +204,13 @@ final class RecipeDraftViewModelTests: BaseTestCase {
     func test_setCookedText_sanitizesToDigitsAndCapsAtFiveDigits() {
         let vm = makeSheetPanDraft()
         vm.setCookedText("1a1.0b0")
-        XCTAssertEqual(vm.cookedWeightText, "1100",
-                       "PROTOTYPE_SPEC.md Step 3: the cooked field is numberPad-only — non-digits are stripped.")
+        XCTAssertEqual(vm.cookedWeightText, "11.0",
+                       "Plan §A (Phase 2): the cooked field is now precision=1 — letters stripped, " +
+                           "dot is the separator; digits before + one decimal digit preserved: '1a1.0b0' → '11.0'. " +
+                           "Mutant: precision=0 would strip the decimal part and return '11'.")
         vm.setCookedText("123456")
         XCTAssertEqual(vm.cookedWeightText, "12345",
-                       "recipes.md §4: cookedWeightG caps at 20000 — the field truncates to 5 digits as typed.")
+                       "recipes.md §4: cookedWeightG caps at 20000 — the field truncates to 5 integer digits as typed.")
     }
 
     func test_setGrams_sanitizesToDigitsAndCapsAtFourDigits() {
@@ -221,6 +223,118 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         vm.setGrams(rowId: rowId, text: "123456")
         XCTAssertEqual(vm.rows[0].gramsText, "1234",
                        "recipes.md §4: grams cap at 5000 — the field truncates to 4 digits as typed.")
+    }
+
+    func test_sanitizedGrams_exactlyFourDigits_returnsUnchanged_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams("1234"),
+            "1234",
+            "CLAUDE.md §7.7 maxGramsDigits=4: a 4-digit string is the boundary and must pass unchanged. " +
+                "Mutant: prefix(3) would drop the 4th digit and return '123'."
+        )
+    }
+
+    func test_sanitizedGrams_fiveDigits_truncatesToFour_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams("12345"),
+            "1234",
+            "CLAUDE.md §7.7 maxGramsDigits=4: the 5th digit must be dropped — this is the core of bug 2/4. " +
+                "Mutant: missing prefix cap returns '12345' in full, allowing values > 9999 to enter the field."
+        )
+    }
+
+    func test_sanitizedGrams_nonDigitsStripped_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams("12a3"),
+            "123",
+            "CLAUDE.md §7.7: sanitizer strips non-digit characters (letters, punctuation). " +
+                "Mutant: digit filter omitted — 'a' survives and Double('12a3') returns nil, breaking gramsValue."
+        )
+    }
+
+    func test_sanitizedGrams_zero_returnsZero_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams("0"),
+            "0",
+            "CLAUDE.md §7.7: '0' is a single digit and must pass through (the grams-range gate rejects it later). " +
+                "Mutant: a min-value guard would turn '0' into '' and prevent the user from seeing the invalid state."
+        )
+    }
+
+    func test_sanitizedGrams_empty_returnsEmpty_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams(""),
+            "",
+            "CLAUDE.md §7.7: empty input must produce empty output (the row stays in unfilled state). " +
+                "Mutant: crash or nil on empty string."
+        )
+    }
+
+    func test_sanitizedGrams_leadingZeroPadded_preservesAllDigits_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams("0050"),
+            "0050",
+            "CLAUDE.md §7.7: sanitizer does digit-filter + prefix only — no numeric normalisation. " +
+                "Leading zeros are preserved as typed so the user sees their exact input. " +
+                "Mutant: Int-conversion normalisation strips leading zeros and returns '50'."
+        )
+    }
+
+    func test_sanitizedCooked_exactlyFiveDigits_returnsUnchanged_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedCooked("12345"),
+            "12345",
+            "CLAUDE.md §7.7 maxCookedDigits=5: a 5-digit string is the boundary and must pass unchanged. " +
+                "Mutant: prefix(4) would drop the 5th digit and return '1234'."
+        )
+    }
+
+    func test_sanitizedCooked_sixDigits_truncatesToFive_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedCooked("123456"),
+            "12345",
+            "CLAUDE.md §7.7 maxCookedDigits=5: the 6th digit must be dropped. " +
+                "Mutant: missing prefix cap returns '123456', allowing cookedWeightG > 99999 to be parsed."
+        )
+    }
+
+    func test_sanitizedCooked_nonDigitsStripped_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedCooked("1a2.3b"),
+            "12.3",
+            "Plan §A (Phase 2): cooked field is now precision=1. " +
+                "Letters stripped; dot is the separator; integer part '12' + decimal part '3' → '12.3'. " +
+                "Mutant: precision=0 would return '12' (discarding '.3'); precision=2 would try to keep more decimals."
+        )
+    }
+
+    func test_sanitizedCooked_empty_returnsEmpty_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedCooked(""),
+            "",
+            "CLAUDE.md §7.7: empty input returns empty output (field in the nil/fixed placeholder state). " +
+                "Mutant: crash or returns '0' as a default."
+        )
+    }
+
+    func test_sanitizedGrams_inputWithDot_preservesOneDecimal_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedGrams("12.5"),
+            "12.5",
+            "Plan §A (Phase 2): sanitizedGrams delegates to NumericSanitizer.sanitize(precision: 1). " +
+                "precision=1 preserves exactly one decimal place — '12.5' passes through unchanged. " +
+                "Mutant: delegation using precision=0 would strip the dot and return '12'."
+        )
+    }
+
+    func test_sanitizedCooked_inputWithDot_preservesOneDecimal_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeDraftViewModel.sanitizedCooked("100.9"),
+            "100.9",
+            "Plan §A (Phase 2): sanitizedCooked delegates to NumericSanitizer.sanitize(precision: 1). " +
+                "precision=1 preserves exactly one decimal place — '100.9' passes through unchanged. " +
+                "Mutant: delegation using precision=0 would strip the dot and return '100'."
+        )
     }
 
     func test_isDirty_freshCreateDraft_isClean_perPrototypeStep1Cancel() {

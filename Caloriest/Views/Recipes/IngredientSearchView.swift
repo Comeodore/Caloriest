@@ -65,13 +65,19 @@ struct IngredientSearchView: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(AppColor.accentSystem.opacity(0.16))
                     .frame(width: 28, height: 28)
-                    .overlay(BarcodeViewfinderIcon(size: 17, color: AppColor.accentSystem))
+                    .overlay(
+                        Image(systemName: "barcode.viewfinder")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(AppColor.accentSystem)
+                    )
                 Text("Scan barcode")
                     .font(.system(size: 15, weight: .medium))
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ChevronRightIcon(size: 14, color: AppColor.textTertiary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(AppColor.textTertiary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
@@ -84,7 +90,9 @@ struct IngredientSearchView: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.textSecondary)
             TextField("Search ingredients", text: $vm.typed)
                 .font(AppFont.body)
                 .kerning(-0.43)
@@ -98,7 +106,9 @@ struct IngredientSearchView: View {
                 Button {
                     handleClearTap()
                 } label: {
-                    XmarkCircleFillIcon(size: 17, color: AppColor.textTertiary)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
@@ -122,7 +132,9 @@ struct IngredientSearchView: View {
                 tint: AppColor.accentSystem,
                 identifier: AccessibilityID.Recipes.Search.idleState
             ) {
-                PlusMagnifyingGlassIcon(size: 30, color: AppColor.accentSystem)
+                Image(systemName: "plus.magnifyingglass")
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(AppColor.accentSystem)
             }
         } else if vm.showsMiss {
             AddEmptyStateView(
@@ -130,7 +142,9 @@ struct IngredientSearchView: View {
                 message: "Try different words, or scan the barcode."
             ) {
                 ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
-                    BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
+                    Image(systemName: "barcode.viewfinder")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(AppColor.accentSystem)
                 }
                 .accessibilityIdentifier("recipes.search.miss.scan")
             }
@@ -303,7 +317,9 @@ struct IngredientSearchView: View {
 
     private var resolveErrorCaption: some View {
         HStack(spacing: 8) {
-            ExclamationTriangleIcon(size: 15, color: AppColor.accentWarn)
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 15))
+                .foregroundStyle(AppColor.accentWarn)
             Text("Couldn't load that ingredient. Try again.")
                 .font(.system(size: 13.5, weight: .regular))
                 .kerning(-0.08)

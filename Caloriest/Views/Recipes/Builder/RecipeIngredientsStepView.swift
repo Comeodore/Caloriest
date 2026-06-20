@@ -12,7 +12,7 @@ struct RecipeIngredientsStepView: View {
     let onNext: () -> Void
     let onAddIngredient: () -> Void
 
-    @FocusState private var focusedRowId: UUID?
+    @State private var focusedRowId: UUID?
     @State private var rowHeights: [UUID: CGFloat] = [:]
     @State private var emptyCaptionHeight: CGFloat = 0
 
@@ -164,6 +164,7 @@ struct RecipeIngredientsStepView: View {
             RecipeGramsChipField(row: row, focusedRowId: $focusedRowId) { text in
                 draft.setGrams(rowId: row.rowId, text: text)
             }
+            rowKcalSeparator
             rowKcal(row)
         }
         .padding(.horizontal, 14)
@@ -176,25 +177,37 @@ struct RecipeIngredientsStepView: View {
         .contentShape(Rectangle())
     }
 
+    private var rowKcalSeparator: some View {
+        Rectangle()
+            .fill(AppColor.separator)
+            .frame(width: 0.5, height: 20)
+    }
+
     private func rowKcal(_ row: RecipeDraftViewModel.Row) -> some View {
         Group {
             if let kcal = row.kcalForGrams {
                 AnimatedNumber(
                     value: kcal,
                     animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipeRowKcalTween),
-                    font: .system(size: 14, weight: .semibold, design: .rounded),
+                    font: .system(size: 14, weight: .semibold, design: .rounded).monospacedDigit(),
                     color: AppColor.textSecondary
                 ) { value in
                     KcalFormat.plain(value)
                 }
             } else {
                 Text("—")
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(AppColor.textSecondary)
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
-        .frame(minWidth: 34, alignment: .trailing)
+        .frame(width: rowKcalWidth, alignment: .trailing)
+    }
+
+    private var rowKcalWidth: CGFloat {
+        let measured = ("8888" as NSString)
+            .size(withAttributes: [.font: AppUIFont.recipeRowKcal])
+            .width
+        return ceil(measured)
     }
 
     private func highlightColor(for row: RecipeDraftViewModel.Row) -> Color {
@@ -215,7 +228,9 @@ struct RecipeIngredientsStepView: View {
     private var addIngredientRow: some View {
         Button(action: handleAddIngredient) {
             HStack(spacing: 7) {
-                PlusIcon(size: 16, color: AppColor.accentSystem)
+                Image(systemName: "plus")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(AppColor.accentSystem)
                 Text("Add ingredient")
                     .font(AppFont.rowTitle)
                     .kerning(-0.24)
@@ -356,55 +371,89 @@ struct RecipeIngredientsStepView: View {
 private struct RecipeGramsChipField: View {
 
     let row: RecipeDraftViewModel.Row
-    var focusedRowId: FocusState<UUID?>.Binding
+    @Binding var focusedRowId: UUID?
     let onChange: (String) -> Void
 
+    @State private var text: String
+
+    init(
+        row: RecipeDraftViewModel.Row,
+        focusedRowId: Binding<UUID?>,
+        onChange: @escaping (String) -> Void
+    ) {
+        self.row = row
+        _focusedRowId = focusedRowId
+        self.onChange = onChange
+        _text = State(initialValue: row.gramsText)
+    }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            TextField("0", text: gramsBinding)
-                .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(valueColor)
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.numberPad)
-                .focused(focusedRowId, equals: row.rowId)
-                .frame(width: fieldWidth)
-                .accessibilityLabel("\(row.name) amount")
-                .accessibilityIdentifier(AccessibilityID.Recipes.Builder.gramsFieldID(rowId: row.rowId))
+        HStack(alignment: .center, spacing: 5) {
+            chip
             Text(unit)
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .foregroundStyle(unitColor)
+                .frame(width: unitWidth, alignment: .leading)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
-                .fill(AppColor.bgTint)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
-                .strokeBorder(ringColor, lineWidth: 1.5)
-        )
-        .contentShape(Rectangle())
-        .onTapGesture {
-            focusedRowId.wrappedValue = row.rowId
-        }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: isFocused)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: row.isInvalid)
     }
 
-    private var gramsBinding: Binding<String> {
-        Binding(
-            get: { row.gramsText },
-            set: { onChange($0) }
-        )
+    private var chip: some View {
+        NumericTextField(
+            text: $text,
+            isFocused: focusBinding,
+            maxIntDigits: RecipeDraftViewModel.maxGramsDigits,
+            precision: 1,
+            font: AppUIFont.gramsChip,
+            textColor: UIColor(valueColor),
+            tintColor: UIColor(AppColor.accentSystem),
+            width: fieldWidth,
+            placeholder: "0",
+            accessibilityIdentifier: AccessibilityID.Recipes.Builder.gramsFieldID(rowId: row.rowId),
+            accessibilityLabel: "\(row.name) amount"
+        ) { onChange($0) }
+            .frame(width: fieldWidth)
+            .onChange(of: row.gramsText) { _, newValue in
+                if newValue != text {
+                    text = newValue
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
+                    .fill(AppColor.bgTint)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
+                    .strokeBorder(ringColor, lineWidth: 1.5)
+            )
+            .contentShape(Rectangle())
+            .onTapGesture {
+                focusedRowId = row.rowId
+            }
+            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: isFocused)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: row.isInvalid)
     }
 
     private var isFocused: Bool {
-        focusedRowId.wrappedValue == row.rowId
+        focusedRowId == row.rowId
+    }
+
+    private var focusBinding: Binding<Bool> {
+        Binding(
+            get: { focusedRowId == row.rowId },
+            set: {
+                if $0 {
+                    focusedRowId = row.rowId
+                } else if focusedRowId == row.rowId {
+                    focusedRowId = nil
+                }
+            }
+        )
     }
 
     private var hasValue: Bool {
-        !row.gramsText.isEmpty
+        !text.isEmpty
     }
 
     private var valueColor: Color {
@@ -426,6 +475,18 @@ private struct RecipeGramsChipField: View {
     }
 
     private var fieldWidth: CGFloat {
-        CGFloat(max(2, row.gramsText.count)) * 8.5 + 4
+        let placeholder = String(repeating: "8", count: RecipeDraftViewModel.maxGramsDigits) + ".8"
+        let measured = (placeholder as NSString)
+            .size(withAttributes: [.font: AppUIFont.gramsChip])
+            .width
+        return ceil(measured) + 2
+    }
+
+    private var unitWidth: CGFloat {
+        let unitFont = AppUIFont.rounded(size: 13, weight: .semibold)
+        let widest = ["ml", "g"]
+            .map { ($0 as NSString).size(withAttributes: [.font: unitFont]).width }
+            .max() ?? 0
+        return ceil(widest)
     }
 }

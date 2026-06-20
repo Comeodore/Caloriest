@@ -67,7 +67,9 @@ struct MealRow: View {
             handleDelete()
         } label: {
             VStack(spacing: 2) {
-                TrashIcon(size: 20, color: AppColor.textOnAccent)
+                Image(systemName: "trash")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(AppColor.textOnAccent)
                 Text("Delete")
                     .font(AppFont.inlineBadge)
                     .kerning(-0.08)

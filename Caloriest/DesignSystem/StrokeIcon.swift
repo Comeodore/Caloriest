@@ -30,25 +30,6 @@ extension StrokeStyle {
     }
 }
 
-struct StrokeIcon<S: Shape>: View {
-
-    let shape: S
-    let size: CGFloat
-    let color: Color
-
-    init(_ shape: S, size: CGFloat, color: Color) {
-        self.shape = shape
-        self.size = size
-        self.color = color
-    }
-
-    var body: some View {
-        shape
-            .stroke(color, style: .viewBox24Round(size: size))
-            .frame(width: size, height: size)
-    }
-}
-
 struct MinusShape: Shape {
 
     func path(in rect: CGRect) -> Path {
@@ -56,18 +37,6 @@ struct MinusShape: Shape {
         let g = ViewBox24(rect)
         path.move(to: g.point(5, 12))
         path.addLine(to: g.point(19, 12))
-        return path
-    }
-}
-
-struct ChevronRightShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let g = ViewBox24(rect)
-        path.move(to: g.point(9, 18))
-        path.addLine(to: g.point(15, 12))
-        path.addLine(to: g.point(9, 6))
         return path
     }
 }

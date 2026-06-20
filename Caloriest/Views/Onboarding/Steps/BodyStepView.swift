@@ -13,8 +13,8 @@ struct BodyStepView: View {
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
-    @FocusState private var heightFocused: Bool
-    @FocusState private var weightFocused: Bool
+    @State private var heightFocused: Bool = false
+    @State private var weightFocused: Bool = false
 
     private var canContinue: Bool {
         draft.heightCm != nil && draft.currentKg != nil

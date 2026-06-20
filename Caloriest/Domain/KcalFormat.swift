@@ -25,6 +25,14 @@ nonisolated enum MacroFormat {
         grams(value ?? 0)
     }
 
+    static func oneDecimal(_ value: Double) -> String {
+        let rounded = (value * 10).rounded() / 10
+        if rounded == rounded.rounded() {
+            return String(Int(rounded))
+        }
+        return String(format: "%.1f", rounded)
+    }
+
     static func unitShort(isLiquid: Bool) -> String {
         isLiquid ? "ml" : "g"
     }

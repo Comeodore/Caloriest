@@ -364,7 +364,9 @@ struct CaloriesView: View {
             Circle()
                 .fill(calendarOpen ? AppColor.bgTintStrong : AppColor.bgTint)
                 .animation(.easeInOut(duration: 0.2), value: calendarOpen)
-            ChevronDownIcon(size: 13, color: AppColor.textSecondary)
+            Image(systemName: "chevron.down")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(AppColor.textSecondary)
                 .rotationEffect(.degrees(calendarOpen ? 180 : 0))
                 .animation(
                     AppMotion.ease(duration: AppMotion.Duration.chevronRotate),

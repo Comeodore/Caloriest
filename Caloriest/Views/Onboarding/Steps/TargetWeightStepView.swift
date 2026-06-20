@@ -11,7 +11,7 @@ struct TargetWeightStepView: View {
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
-    @FocusState private var targetFocused: Bool
+    @State private var targetFocused: Bool = false
 
     private var signedDeltaKg: Double? {
         guard let current = draft.currentKg, let target = draft.targetKg else { return nil }

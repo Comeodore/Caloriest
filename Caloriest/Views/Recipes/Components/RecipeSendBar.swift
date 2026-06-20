@@ -8,7 +8,9 @@ struct RecipeSendBar: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 8) {
-                ShareIcon(size: 17, color: AppColor.textOnAccent)
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(AppColor.textOnAccent)
                 Text("Send \(count) \(count == 1 ? "recipe" : "recipes")")
                     .font(.system(size: 15.5, weight: .semibold, design: .default))
                     .kerning(-0.4)

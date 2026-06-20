@@ -294,7 +294,9 @@ private struct RecipeImportRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     if dish.isLiquid == true {
-                        DropIcon(size: 12, color: AppColor.textTertiary)
+                        Image(systemName: "drop.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppColor.textTertiary)
                     }
                 }
                 Text(subline)

@@ -134,7 +134,9 @@ private struct GoalCard: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    ChevronRightIcon(size: 14, color: AppColor.Onb.textTer)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(AppColor.Onb.textTer)
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)

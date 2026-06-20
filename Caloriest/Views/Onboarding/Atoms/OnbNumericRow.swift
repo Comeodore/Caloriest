@@ -1,5 +1,6 @@
 import OSLog
 import SwiftUI
+import UIKit
 
 private enum OnbNumericRowLog {
     static let logger: Logger = .caloriest(.onboarding)
@@ -22,7 +23,7 @@ struct OnbNumericRow<Accessory: View>: View {
     let hintAsSubtitle: Bool
     let accessory: Accessory
     @Binding var value: Double?
-    @FocusState.Binding var focused: Bool
+    @Binding var focused: Bool
 
     @State private var draft: String = ""
     @State private var isInvalid: Bool = false
@@ -32,7 +33,7 @@ struct OnbNumericRow<Accessory: View>: View {
     init(
         label: String,
         value: Binding<Double?>,
-        focused: FocusState<Bool>.Binding,
+        focused: Binding<Bool>,
         unit: String,
         minimum: Double,
         maximum: Double,
@@ -63,7 +64,7 @@ extension OnbNumericRow where Accessory == EmptyView {
     init(
         label: String,
         value: Binding<Double?>,
-        focused: FocusState<Bool>.Binding,
+        focused: Binding<Bool>,
         unit: String,
         minimum: Double,
         maximum: Double,
@@ -174,7 +175,7 @@ extension OnbNumericRow {
     }
 
     private var chromedPill: some View {
-        pill(usingPlaceholder: false)
+        pill
             .background(
                 RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
                     .fill(backgroundFill)
@@ -211,43 +212,31 @@ extension OnbNumericRow {
         return "Enter \(Int(minimum))\u{2013}\(Int(maximum)) \(unit)"
     }
 
-    private var sanitizedBinding: Binding<String> {
+    private var focusBinding: Binding<Bool> {
         Binding(
-            get: { draft },
-            set: { newValue in
-                let sanitized = sanitize(newValue)
-                draft = sanitized
-                evaluateValue(sanitized)
-            }
+            get: { focused },
+            set: { focused = $0 }
         )
     }
 
-    private func pill(usingPlaceholder: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if usingPlaceholder {
-                Text(widthPlaceholder)
-                    .font(AppFont.numericInput)
-                    .tracking(-0.9)
-                    .fixedSize()
-            } else {
-                TextField(
-                    "",
-                    text: sanitizedBinding,
-                    prompt: Text("\u{2014}").foregroundColor(AppColor.Onb.textTer)
-                )
-                .font(AppFont.numericInput)
-                .tracking(-0.9)
-                .multilineTextAlignment(.trailing)
-                .keyboardType(precision == 0 ? .numberPad : .decimalPad)
-                .focused($focused)
-                .tint(AppColor.Onb.accent)
-                .foregroundStyle(AppColor.Onb.text)
-                .fixedSize()
-                .onChange(of: focused) { _, isFocused in
-                    if !isFocused { commit() }
-                }
-                .onSubmit { commit() }
-            }
+    private var pill: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 6) {
+            NumericTextField(
+                text: $draft,
+                isFocused: focusBinding,
+                maxIntDigits: maxIntDigits,
+                precision: precision,
+                font: AppUIFont.numericInput,
+                textColor: UIColor(AppColor.Onb.text),
+                tintColor: UIColor(AppColor.Onb.accent),
+                width: fieldWidth,
+                placeholder: "\u{2014}",
+                placeholderColor: UIColor(AppColor.Onb.textTer),
+                kerning: -0.9,
+                onChange: { evaluateValue($0) },
+                onCommit: { commit() }
+            )
+            .frame(width: fieldWidth)
 
             Text(unit)
                 .font(AppFont.unitLabel)
@@ -272,22 +261,11 @@ extension OnbNumericRow {
             + String(repeating: "8", count: precision)
     }
 
-    private func sanitize(_ s: String) -> String {
-        let normalized = s.replacingOccurrences(of: ",", with: ".")
-        if precision == 0 {
-            return String(normalized.digitsOnly.prefix(maxIntDigits))
-        }
-        let allowed = normalized.filter { ch in ch.isNumber || ch == "." }
-        if let dotIndex = allowed.firstIndex(of: ".") {
-            let head = String(allowed[..<dotIndex])
-                .digitsOnly
-                .prefix(maxIntDigits)
-            let tail = String(allowed[allowed.index(after: dotIndex)...])
-                .digitsOnly
-                .prefix(precision)
-            return String(head) + "." + String(tail)
-        }
-        return String(allowed.digitsOnly.prefix(maxIntDigits))
+    private var fieldWidth: CGFloat {
+        let measured = (widthPlaceholder as NSString)
+            .size(withAttributes: [.font: AppUIFont.numericInput, .kern: -0.9])
+            .width
+        return ceil(measured) + 2
     }
 
     private func evaluateValue(_ sanitized: String) {
@@ -334,6 +312,7 @@ extension OnbNumericRow {
             if Task.isCancelled { return }
             if !focused {
                 draft = ""
+                isInvalid = false
             }
         }
     }

@@ -1,4 +1,22 @@
 import SwiftUI
+import UIKit
+
+enum AppUIFont {
+
+    static let numericInput = rounded(size: 44, weight: .bold)
+    static let amountField = rounded(size: 16, weight: .semibold)
+    static let macroField = rounded(size: 15, weight: .semibold)
+    static let gramsChip = rounded(size: 13, weight: .semibold)
+    static let recipeRowKcal = rounded(size: 14, weight: .semibold)
+    static let cookedWeight = rounded(size: 24, weight: .bold)
+    static let cookedWeightHero = rounded(size: 32, weight: .bold)
+
+    static func rounded(size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+        return UIFont(descriptor: descriptor, size: size)
+    }
+}
 
 enum AppFont {
 

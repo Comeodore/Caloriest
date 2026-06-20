@@ -9,10 +9,10 @@ struct RecipeQRView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let qrImage = viewModel.qrImage {
-                qrCard(qrImage)
-            } else {
+            if viewModel.phase == .failed || viewModel.phase == .offline {
                 failureState
+            } else {
+                qrCard
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -23,19 +23,28 @@ struct RecipeQRView: View {
         }
     }
 
-    private func qrCard(_ image: Image) -> some View {
+    private var qrCard: some View {
         VStack(spacing: 18) {
-            image
-                .resizable()
-                .interpolation(.none)
-                .scaledToFit()
-                .frame(width: 240, height: 240)
-                .padding(20)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                        .fill(Color.white)
-                )
-                .accessibilityIdentifier("recipes.share.qr.code")
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .fill(Color.white)
+                if let qrImage = viewModel.qrImage {
+                    qrImage
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: 240, height: 240)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("recipes.share.qr.code")
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(AppColor.accentSystem)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: 280, height: 280)
+            .animation(AppMotion.ease(duration: 0.28), value: qrReady)
             VStack(spacing: 6) {
                 Text(viewModel.recipeCount == 1 ? "1 recipe" : "\(viewModel.recipeCount) recipes")
                     .font(AppFont.headline)
@@ -49,6 +58,10 @@ struct RecipeQRView: View {
             }
         }
         .padding(28)
+    }
+
+    private var qrReady: Bool {
+        viewModel.qrImage != nil
     }
 
     private var failureState: some View {

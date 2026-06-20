@@ -90,7 +90,9 @@ struct AboutStepView: View {
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .tracking(10.5 * 0.06)
                                 .textCase(.uppercase)
-                            ChevronDownIcon(size: 11, color: AppColor.Onb.accent)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(AppColor.Onb.accent)
                         }
                         .foregroundStyle(AppColor.Onb.accent)
                     }

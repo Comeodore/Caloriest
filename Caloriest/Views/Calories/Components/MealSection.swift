@@ -93,7 +93,9 @@ struct MealSection: View {
                     .kerning(0.35)
                     .foregroundStyle(AppColor.textPrimary)
                 if hasItems {
-                    ChevronDownIcon(size: 14, color: AppColor.textSecondary)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(AppColor.textSecondary)
                         .rotationEffect(.degrees(open ? 0 : -90))
                         .animation(
                             AppMotion.ease(duration: AppMotion.Duration.chevronRotate),
@@ -160,7 +162,9 @@ struct MealSection: View {
                 onAdd()
             } label: {
                 HStack(spacing: 4) {
-                    PlusCircleIcon(size: 17, color: AppColor.textLink)
+                    Image(systemName: "plus.circle")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(AppColor.textLink)
                     Text("Add")
                         .font(.system(size: 15, weight: .medium, design: .default))
                         .foregroundStyle(AppColor.textLink)

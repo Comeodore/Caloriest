@@ -58,7 +58,9 @@ struct WeekNav: View {
             Self.logger.info("[Diary] WeekNav.prev tap weekStart=\(weekStartKey, privacy: .public)")
             onPrev()
         } label: {
-            ChevronLeftIcon(size: Self.chevronGlyphSize, color: AppColor.textPrimary)
+            Image(systemName: "chevron.left")
+                .font(.system(size: Self.chevronGlyphSize, weight: .medium))
+                .foregroundStyle(AppColor.textPrimary)
                 .frame(width: Self.prevNextSize, height: Self.prevNextSize)
                 .background(
                     Circle().fill(AppColor.bgTint)
@@ -73,7 +75,9 @@ struct WeekNav: View {
             Self.logger.info("[Diary] WeekNav.next tap weekStart=\(weekStartKey, privacy: .public)")
             onNext()
         } label: {
-            ChevronRightIcon(size: Self.chevronGlyphSize, color: AppColor.textPrimary)
+            Image(systemName: "chevron.right")
+                .font(.system(size: Self.chevronGlyphSize, weight: .medium))
+                .foregroundStyle(AppColor.textPrimary)
                 .frame(width: Self.prevNextSize, height: Self.prevNextSize)
                 .background(
                     Circle().fill(AppColor.bgTint)

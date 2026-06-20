@@ -11,7 +11,9 @@ struct CommitBar: View {
                 ZStack {
                     Circle()
                         .fill(Color.white.opacity(0.22))
-                    CheckmarkIcon(size: 13, color: .white)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white)
                 }
                 .frame(width: 21, height: 21)
                 Text("Add \(count) \(count == 1 ? "item" : "items")")

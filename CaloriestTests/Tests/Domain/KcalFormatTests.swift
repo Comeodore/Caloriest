@@ -94,6 +94,60 @@ final class KcalFormatTests: BaseTestCase {
         )
     }
 
+    func test_oneDecimal_100point0_stripsTrailingZero_returns100() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(100.0),
+            "100",
+            "Spec §task-2: 'trailing .0 stripped' — 100.0 → '100'. " +
+                "Catches: returning '100.0' when the integer check is omitted."
+        )
+    }
+
+    func test_oneDecimal_100point5_returnsOneDecimalString() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(100.5),
+            "100.5",
+            "Spec §task-2: 100.5 has a meaningful tenth → '100.5'. " +
+                "Catches: truncating to '100' (dropping the decimal half-gram)."
+        )
+    }
+
+    func test_oneDecimal_2point5_returnsOneDecimalString() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(2.5),
+            "2.5",
+            "Spec §task-2: 2.5 → '2.5'. " +
+                "Catches: Int conversion giving '2' (zero-decimal truncation)."
+        )
+    }
+
+    func test_oneDecimal_100point04_roundsDownToInteger() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(100.04),
+            "100",
+            "Spec §task-2: 'rounds at the tenth' — 100.04 rounds to 100.0, trailing .0 stripped → '100'. " +
+                "Catches: insufficient rounding showing '100.0' or '100.04'."
+        )
+    }
+
+    func test_oneDecimal_100point05_roundsUpToOneDecimal() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(100.05),
+            "100.1",
+            "Spec §task-2: 100.05 rounds to 100.1 at the tenth → '100.1'. " +
+                "Catches: floor-rounding that would keep '100.0' → stripped to '100'."
+        )
+    }
+
+    func test_oneDecimal_zero_returnsZeroString() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(0),
+            "0",
+            "Spec §task-2: 0 → '0' (integer path, trailing .0 stripped). " +
+                "Catches: returning '0.0' from a format string without the integer check."
+        )
+    }
+
     func test_unitShort_andUnitLong_areDistinct_perKcalFormatSpec() {
         XCTAssertNotEqual(
             MacroFormat.unitShort(isLiquid: true),

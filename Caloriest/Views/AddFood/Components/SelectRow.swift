@@ -92,9 +92,13 @@ struct SelectRow: View {
     private var toggle: some View {
         Group {
             if picked {
-                CheckmarkCircleFillIcon(size: 25, color: AppColor.accentCarbs)
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 25))
+                    .foregroundStyle(AppColor.accentCarbs)
             } else {
-                PlusCircleIcon(size: 25, color: AppColor.textTertiary)
+                Image(systemName: "plus.circle")
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(AppColor.textTertiary)
             }
         }
         .accessibilityHidden(true)

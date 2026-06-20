@@ -24,7 +24,9 @@ struct RecipeEmojiChip: View {
             Text(glyph)
                 .font(.system(size: (size * 0.55).rounded()))
         } else {
-            ChefPotIcon(size: (size * 0.55).rounded(), color: AppColor.accentWarn)
+            Image(systemName: "fork.knife")
+                .font(.system(size: (size * 0.55).rounded(), weight: .medium))
+                .foregroundStyle(AppColor.accentWarn)
         }
     }
 

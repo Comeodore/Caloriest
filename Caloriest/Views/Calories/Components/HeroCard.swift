@@ -69,7 +69,9 @@ struct HeroCard: View {
                     .font(AppFont.inlineBadge)
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textSecondary)
-                ChevronDownIcon(size: 12, color: AppColor.textSecondary)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(AppColor.textSecondary)
                     .rotationEffect(.degrees(expanded ? 180 : 0))
                     .animation(
                         AppMotion.ease(duration: AppMotion.Duration.chevronRotate),

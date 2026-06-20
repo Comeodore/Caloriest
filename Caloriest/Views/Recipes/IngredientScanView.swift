@@ -148,7 +148,9 @@ struct IngredientScanView: View {
                     handleBackTap()
                 } label: {
                     HStack(spacing: 4) {
-                        ChevronLeftIcon(size: 16, color: .white)
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.white)
                         Text("Back")
                             .font(AppFont.rowTitle)
                             .foregroundStyle(.white)
@@ -364,7 +366,9 @@ struct IngredientScanView: View {
 
     private func notFoundCenter(barcode: String) -> some View {
         VStack(spacing: 16) {
-            BarcodeViewfinderIcon(size: 36, color: .white.opacity(0.85))
+            Image(systemName: "barcode.viewfinder")
+                .font(.system(size: 36, weight: .medium))
+                .foregroundStyle(.white.opacity(0.85))
             Text("Couldn't find \(barcode)")
                 .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
@@ -385,7 +389,9 @@ struct IngredientScanView: View {
 
     private func errorCenter(message: String) -> some View {
         VStack(spacing: 16) {
-            ExclamationTriangleIcon(size: 36, color: AppColor.accentWarn)
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 36))
+                .foregroundStyle(AppColor.accentWarn)
             Text("Couldn't look that up")
                 .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)

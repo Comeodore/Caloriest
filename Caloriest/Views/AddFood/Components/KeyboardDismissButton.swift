@@ -15,7 +15,9 @@ struct KeyboardDismissButton: View {
                             .fill(.ultraThinMaterial)
                         Circle()
                             .strokeBorder(AppColor.borderGlass, lineWidth: 1)
-                        XmarkIcon(size: 18, color: AppColor.textSecondary)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(AppColor.textSecondary)
                     }
                     .frame(width: 48, height: 48)
                     .shadow(color: Color.black.opacity(0.12), radius: 12, x: 0, y: 5)

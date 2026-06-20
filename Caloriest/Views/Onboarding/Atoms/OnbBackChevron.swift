@@ -12,7 +12,9 @@ struct OnbBackChevron: View {
                     .fill(.ultraThinMaterial)
                 Circle()
                     .fill(AppColor.Onb.elevated)
-                ChevronLeftIcon(size: 17, color: AppColor.Onb.text)
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(AppColor.Onb.text)
             }
             .frame(width: 38, height: 38)
             .directionalBevel(

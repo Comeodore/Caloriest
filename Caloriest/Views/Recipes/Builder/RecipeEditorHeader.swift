@@ -53,7 +53,9 @@ struct RecipeEditorHeader: View {
         case let .back(onTap):
             Button(action: onTap) {
                 HStack(spacing: 4) {
-                    ChevronLeftIcon(size: 17, color: AppColor.textLink)
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(AppColor.textLink)
                     Text("Back")
                         .font(AppFont.body)
                         .foregroundStyle(AppColor.textLink)

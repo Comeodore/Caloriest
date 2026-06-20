@@ -208,7 +208,7 @@ final class EditEntryViewModelTests: BaseTestCase {
     }
 
     func test_setGrams_clampsAtMaximum_perSkillContract() {
-        XCTContext.runActivity(named: "setGrams(2001) → grams = 2000 (maxGrams)") { _ in }
+        XCTContext.runActivity(named: "setGrams(2001) → grams = maxGrams(999)") { _ in }
         let vm = EditEntryViewModel(
             entry: makeEntry(grams: 100),
             diaryRepository: MockDiaryRepository(),
@@ -218,7 +218,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         vm.setGrams(2001)
 
         XCTAssertEqual(vm.grams, EditEntryViewModel.maxGrams,
-                       "CLAUDE.md §7.2.4 grams range 1–2000; values above 2000 are clamped. " +
+                       "Plan §B: EditEntryViewModel.maxGrams changed from 2000 to 999; values above are clamped. " +
                            "Mutant: no upper clamp → grams could be 2001 and push kcal wildly high.")
     }
 
@@ -235,6 +235,37 @@ final class EditEntryViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.grams, EditEntryViewModel.minGrams,
                        "EditEntryViewModel.minGrams = 1; values below clamp up. " +
                            "Mutant: no lower clamp → grams = 0 passes, computedMacros.kcal = 0 always.")
+    }
+
+    func test_setGrams_decimalGrams100point5_roundTrip_perSkillContract() {
+        XCTContext.runActivity(named: "setGrams(100.5) → grams == 100.5") { _ in }
+        let vm = EditEntryViewModel(
+            entry: makeEntry(grams: 100),
+            diaryRepository: MockDiaryRepository(),
+            foodRepository: MockFoodRepository()
+        )
+
+        vm.setGrams(100.5)
+
+        XCTAssertEqual(vm.grams, 100.5, accuracy: 0.001,
+                       "Plan §B: grams is Double — 100.5 survives setGrams without truncation. " +
+                           "Mutant: Int(100.5) = 100 → losing the 0.5 decimal, computedMacros under-reports.")
+    }
+
+    func test_computedMacros_fractionalGrams_correctScaling_perSkillContract() {
+        XCTContext.runActivity(named: "Entry kcal=200/100g; setGrams(100.5) → computedMacros.kcal = 201.0") { _ in }
+        let entry = makeEntry(grams: 100, cachedMacros: CachedMacros(kcal: 200, p: 10, f: 5, c: 25))
+        let vm = EditEntryViewModel(
+            entry: entry,
+            diaryRepository: MockDiaryRepository(),
+            foodRepository: MockFoodRepository()
+        )
+
+        vm.setGrams(100.5)
+
+        XCTAssertEqual(vm.computedMacros.kcal, 201.0, accuracy: 0.01,
+                       "Plan §B one-decimal: per100g.kcal = 200; setGrams(100.5) → 200 × (100.5/100) = 201.0 kcal. " +
+                           "Mutant: grams truncated to Int(100) → 200 × (100/100) = 200.0 (misses the 0.5 g contribution).")
     }
 
     func test_commit_repoThrows_returnsFalse_setsError_perSkillContract() async {

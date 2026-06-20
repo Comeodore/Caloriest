@@ -141,7 +141,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
         XCTAssertTrue(vm.isValid(item),
-                      "CartCommitViewModel.isValid: food with default grams (100) in [1, 5000] is valid.")
+                      "CartCommitViewModel.isValid: food with default grams (100) in [1, 999] is valid.")
     }
 
     func test_isValid_food_minGrams1_isTrue() {
@@ -149,18 +149,38 @@ final class CartCommitViewModelTests: BaseTestCase {
         let vm = makeVM(items: [item])
         vm.setGramsFromText(item, 1)
         XCTAssertTrue(vm.isValid(item),
-                      "isValid at minGrams=1 boundary: grams >= 1 && grams <= 5000 → true. " +
+                      "isValid at minGrams=1 boundary: grams >= 1 && grams <= 999 → true. " +
                           "Catches off-by-one where minGrams guard uses > instead of >=.")
     }
 
-    func test_isValid_food_maxGrams5000_isTrue() {
+    func test_isValid_food_maxGrams999_isTrue() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.gramsText[item.id] = "5000"
+        vm.gramsText[item.id] = "999"
         XCTAssertTrue(vm.isValid(item),
-                      "isValid at maxGrams=5000 boundary: grams <= 5000 → true. " +
-                          "Spec source: CartCommitViewModel.maxGrams = 5000. " +
-                          "Catches maxGrams guard using softCapGrams (2000) instead.")
+                      "isValid at maxGrams=999 boundary: grams <= softCapGrams(999) → true. " +
+                          "Spec §task-1: product portion cap is 999. " +
+                          "Catches cap at 2000 or 5000 — would both pass 999 but cannot catch 1000 as invalid.")
+    }
+
+    func test_isValid_food_999point1_isFalse() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.gramsText[item.id] = "999.1"
+        XCTAssertFalse(vm.isValid(item),
+                       "isValid: 999.1 > softCapGrams(999.0) → false. " +
+                           "Spec §task-1: softCapGrams = 999; any Double above 999 is out-of-range. " +
+                           "Catches cap at 999.9 or 2000 — would incorrectly pass 999.1.")
+    }
+
+    func test_isValid_food_1000_isFalse() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.gramsText[item.id] = "1000"
+        XCTAssertFalse(vm.isValid(item),
+                       "isValid: 1000 > softCapGrams(999) → false. " +
+                           "Spec §task-1: max valid = 999; 1000 is above the cap. " +
+                           "Catches cap at 2000 — would pass 1000 as valid.")
     }
 
     func test_isValid_food_zeroGrams_isFalse() {
@@ -202,7 +222,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let items = [makeFoodItem(foodId: "f1"), makeFoodItem(foodId: "f2")]
         let vm = makeVM(items: items)
         XCTAssertTrue(vm.canCommit,
-                      "canCommit: all valid items (default grams in [1, 5000]) → true.")
+                      "canCommit: all valid items (default grams in [1, 999]) → true.")
     }
 
     func test_canCommit_oneInvalidItem_isFalse() {
@@ -235,38 +255,41 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches negative grams being allowed.")
     }
 
-    func test_setGrams_above2000_showsSoftCapToast_andClampsTo2000() {
+    func test_setGrams_above999_showsSoftCapToast_andClampsTo999() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGrams(item, 2500)
+        vm.setGrams(item, 1500)
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGrams(2500 > softCapGrams=2000): showsSoftCapToast=true. " +
-                          "Spec source: CartCommitViewModel.softCapGrams = 2000 (owner decision, overrides §7.2.4). " +
-                          "Catches toast not firing for values between 2001 and maxGrams.")
-        XCTAssertEqual(vm.currentGrams(for: item), 2000,
-                       "setGrams(2500): grams clamped to softCapGrams=2000 (clampGrams uses softCap as ceiling). " +
-                           "Catches maxGrams=5000 being used as the clamp ceiling.")
+                      "setGrams(1500 > softCapGrams=999): showsSoftCapToast=true. " +
+                          "Spec §task-1: product portion grams cap is 999. " +
+                          "Catches toast not firing; catches cap still at 2000 (1500 ≤ 2000 would NOT clamp).")
+        XCTAssertEqual(vm.currentGrams(for: item), 999,
+                       "setGrams(1500): grams clamped to softCapGrams=999. " +
+                           "Catches clamp returning 1500 because cap is still 2000.")
     }
 
-    func test_setGrams_exactly2000_noToast_gramsIs2000() {
+    func test_setGrams_exactly999_noToast_gramsIs999() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGrams(item, 2000)
+        vm.setGrams(item, 999)
         XCTAssertFalse(vm.showsSoftCapToast,
-                       "setGrams(2000 == softCapGrams): exactly at cap triggers no toast (> not >=). " +
-                           "Catches off-by-one triggering toast at the boundary.")
-        XCTAssertEqual(vm.currentGrams(for: item), 2000,
-                       "setGrams(2000): grams stays at 2000, not clamped further.")
+                       "setGrams(999 == softCapGrams): exactly at cap triggers no toast (> not >=). " +
+                           "Spec §task-1: 999 is the inclusive maximum. " +
+                           "Catches off-by-one triggering toast at the exact boundary.")
+        XCTAssertEqual(vm.currentGrams(for: item), 999,
+                       "setGrams(999): grams stays at 999, not clamped further.")
     }
 
-    func test_setGramsFromText_above2000_clampsTo2000AndShowsToast() {
+    func test_setGramsFromText_above999_clampsTo999AndShowsToast() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGramsFromText(item, 3000)
+        vm.setGramsFromText(item, 1500)
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGramsFromText(3000): soft cap toast fires.")
-        XCTAssertEqual(vm.currentGrams(for: item), 2000,
-                       "setGramsFromText(3000): clamped to softCapGrams=2000.")
+                      "setGramsFromText(1500): soft cap toast fires at > softCapGrams(999). " +
+                          "Spec §task-1. Catches cap at 2000 — 1500 ≤ 2000 would not fire toast.")
+        XCTAssertEqual(vm.currentGrams(for: item), 999,
+                       "setGramsFromText(1500): clamped to softCapGrams=999. " +
+                           "Catches old cap 2000 returning 1500.")
     }
 
     func test_setGramsFromText_zero_gramsBecomesZero() {
@@ -546,17 +569,17 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches meal being hardcoded to .breakfast.")
     }
 
-    func test_setGramsText_rawString2500_clampsTo2000AndSetsToast() {
+    func test_setGramsText_rawString1500_clampsTo999AndSetsToast() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGramsText(item, raw: "2500")
+        vm.setGramsText(item, raw: "1500")
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGramsText(raw:'2500'): 2500 > softCapGrams(2000) → showsSoftCapToast=true. " +
-                          "Spec: setGramsText sets the toast when Double(raw) > softCapGrams. " +
-                          "Catches: the String path bypassing the soft-cap guard checked only on Int setGrams.")
-        XCTAssertEqual(vm.gramsText[item.id], "2000",
-                       "setGramsText(raw:'2500'): gramsText stored as '2000' (String(softCapGrams)). " +
-                           "Catches: raw '2500' stored verbatim, or an Int-converted value instead of the cap string.")
+                      "setGramsText(raw:'1500'): 1500 > softCapGrams(999) → showsSoftCapToast=true. " +
+                          "Spec §task-1: setGramsText sets the toast when Double(raw) > softCapGrams(999). " +
+                          "Catches: the String path bypassing the soft-cap guard; catches cap still at 2000 (1500 ≤ 2000).")
+        XCTAssertEqual(vm.gramsText[item.id], "999",
+                       "setGramsText(raw:'1500'): gramsText stored as '999' (oneDecimal(softCapGrams)). " +
+                           "Catches: raw '1500' stored verbatim, or clamped to 2000.")
     }
 
     func test_setGramsText_decimalRaw12_5_preservedVerbatimNoToast() {
@@ -564,10 +587,33 @@ final class CartCommitViewModelTests: BaseTestCase {
         let vm = makeVM(items: [item])
         vm.setGramsText(item, raw: "12.5")
         XCTAssertFalse(vm.showsSoftCapToast,
-                       "setGramsText(raw:'12.5'): 12.5 ≤ softCapGrams(2000) → showsSoftCapToast stays false. " +
-                           "Catches: toast firing for any non-integer or any value below 2000.")
+                       "setGramsText(raw:'12.5'): 12.5 ≤ softCapGrams(999) → showsSoftCapToast stays false. " +
+                           "Catches: toast firing for any non-integer or any value below 999.")
         XCTAssertEqual(vm.gramsText[item.id], "12.5",
                        "setGramsText(raw:'12.5'): raw string preserved verbatim (else branch: 'gramsText[item.id] = raw'). " +
                            "Catches: decimal truncated to '12' via Int conversion, or '12.5' rounded to '13'.")
+    }
+
+    func test_setGramsText_decimalRaw999point9_clampsTo999AndSetsToast() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGramsText(item, raw: "999.9")
+        XCTAssertTrue(vm.showsSoftCapToast,
+                      "setGramsText(raw:'999.9'): 999.9 > softCapGrams(999.0) → showsSoftCapToast=true. " +
+                          "Spec §task-1: softCapGrams = 999; 999.9 exceeds it. " +
+                          "Catches: toast NOT firing because cap was incorrectly set to 999.9 or 2000.")
+        XCTAssertEqual(vm.gramsText[item.id], "999",
+                       "setGramsText(raw:'999.9'): clamped to '999' (oneDecimal(softCapGrams)). " +
+                           "Catches: raw '999.9' stored verbatim instead of being clamped.")
+    }
+
+    func test_setGrams_decimalGrams100point5_roundTrip() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setGrams(item, 100.5)
+        XCTAssertEqual(vm.currentGrams(for: item), 100.5, accuracy: 0.001,
+                       "setGrams(100.5): fractional gram survives the round-trip through gramsText. " +
+                           "Spec §task-1: 'one decimal allowed'. " +
+                           "Catches: Int truncation in setGrams (100.5 → 100, losing 0.5).")
     }
 }

@@ -65,7 +65,9 @@ struct SearchDBView: View {
 
     private var searchPill: some View {
         HStack(spacing: 6) {
-            MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.textSecondary)
             TextField("Search online", text: $vm.typed)
                 .font(AppFont.body)
                 .kerning(-0.43)
@@ -79,7 +81,9 @@ struct SearchDBView: View {
                 Button {
                     handleClearTap()
                 } label: {
-                    XmarkCircleFillIcon(size: 17, color: AppColor.textTertiary)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
@@ -256,7 +260,9 @@ struct SearchDBView: View {
 
     private var errorBanner: some View {
         HStack(alignment: .top, spacing: 10) {
-            ExclamationTriangleIcon(size: 16, color: AppColor.accentWarn)
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 16))
+                .foregroundStyle(AppColor.accentWarn)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Couldn't load results")
                     .font(AppFont.rowTitle)

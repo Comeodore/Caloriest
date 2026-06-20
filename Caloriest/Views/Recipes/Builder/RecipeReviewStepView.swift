@@ -6,17 +6,12 @@ import UIKit
 struct RecipeReviewStepView: View {
 
     private static let logger: Logger = .caloriest(.recipe)
-    private static let cookedFieldFont: UIFont = {
-        let base = UIFont.monospacedDigitSystemFont(ofSize: 24, weight: .bold)
-        guard let rounded = base.fontDescriptor.withDesign(.rounded) else { return base }
-        return UIFont(descriptor: rounded, size: 24)
-    }()
 
     let draft: RecipeDraftViewModel
     let onBack: () -> Void
     let onSave: () -> Void
 
-    @FocusState private var cookedFocused: Bool
+    @State private var cookedFocused: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -73,38 +68,21 @@ struct RecipeReviewStepView: View {
         }
     }
 
+    private static let thermoBadgeSize: CGFloat = 44
+
     private var cookedWeightCard: some View {
         GlassSurface(radius: Radius.recipeListCard, padding: 0) {
             HStack(alignment: .center, spacing: 12) {
-                ThermometerIcon(size: 22, color: draft.cookedDraftWarn ? AppColor.destructive : AppColor.accentWarn)
-                    .animation(
-                        AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                        value: draft.cookedDraftWarn
-                    )
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    TextField("Optional", text: cookedBinding)
-                        .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
-                        .kerning(-0.6)
-                        .foregroundStyle(cookedValueColor)
-                        .keyboardType(.numberPad)
-                        .focused($cookedFocused)
-                        .frame(width: cookedFieldWidth)
-                        .animation(
-                            AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                            value: draft.cookedDraftWarn
-                        )
-                        .accessibilityLabel("Cooked weight")
-                        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.cookedWeightField)
-                    if draft.cookedDraftValue != nil {
-                        Text(dishUnit)
-                            .font(AppFont.subhead.weight(.medium))
-                            .foregroundStyle(AppColor.textSecondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let delta = cookedDelta {
-                    deltaChip(delta)
-                }
+                thermometerBadge
+                    .frame(width: cookedSideWidth, alignment: .leading)
+                CookedWeightField(
+                    draft: draft,
+                    cookedFocused: $cookedFocused,
+                    dishUnit: dishUnit
+                )
+                .frame(maxWidth: .infinity)
+                deltaSlot
+                    .frame(width: cookedSideWidth, alignment: .trailing)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
@@ -116,23 +94,51 @@ struct RecipeReviewStepView: View {
         }
     }
 
-    private var cookedBinding: Binding<String> {
-        Binding(
-            get: { draft.cookedWeightText },
-            set: { draft.setCookedText($0) }
-        )
+    private var thermometerBadge: some View {
+        Image(systemName: "thermometer.medium")
+            .font(.system(size: 22))
+            .foregroundStyle(thermometerTint)
+            .frame(width: Self.thermoBadgeSize, height: Self.thermoBadgeSize)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.recipeThermoBadge, style: .continuous)
+                    .fill(thermometerBadgeFill)
+            )
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
+                value: draft.cookedDraftWarn
+            )
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
+                value: cookedHasValue
+            )
     }
 
-    private var cookedValueColor: Color {
-        draft.cookedDraftWarn ? AppColor.destructive : AppColor.textPrimary
+    private var thermometerTint: Color {
+        if draft.cookedDraftWarn {
+            return AppColor.destructive
+        }
+        return cookedHasValue ? AppColor.accentWarn : AppColor.textTertiary
     }
 
-    private var cookedFieldWidth: CGFloat {
-        let shown = draft.cookedWeightText.isEmpty ? "Optional" : draft.cookedWeightText
-        let measured = (shown as NSString)
-            .size(withAttributes: [.font: Self.cookedFieldFont, .kern: -0.6])
-            .width
-        return ceil(measured) + 2
+    private var thermometerBadgeFill: Color {
+        if draft.cookedDraftWarn {
+            return AppColor.destructive.opacity(0.14)
+        }
+        return cookedHasValue ? AppColor.accentWarn.opacity(0.14) : AppColor.bgTint
+    }
+
+    private var cookedHasValue: Bool {
+        draft.cookedDraftValue != nil
+    }
+
+    private var deltaSlot: some View {
+        ZStack(alignment: .trailing) {
+            if let delta = cookedDelta, delta < 0 {
+                deltaChip(delta)
+            }
+        }
+        .frame(width: deltaSlotWidth, alignment: .trailing)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: cookedDelta)
     }
 
     private var cookedDelta: Double? {
@@ -140,18 +146,36 @@ struct RecipeReviewStepView: View {
         return typed - draft.rawWeight
     }
 
+    private var deltaSlotWidth: CGFloat {
+        let sample = "\(String(repeating: "9", count: RecipeDraftViewModel.maxCookedDigits)) \(dishUnit)"
+        let textWidth = (sample as NSString)
+            .size(withAttributes: [.font: UIFont.systemFont(ofSize: 12, weight: .semibold)])
+            .width
+        return ceil(textWidth) + 33
+    }
+
+    private var cookedSideWidth: CGFloat {
+        max(Self.thermoBadgeSize, deltaSlotWidth)
+    }
+
     private func deltaChip(_ delta: Double) -> some View {
-        Text("\(delta >= 0 ? "+" : "−")\(MacroFormat.grams(abs(delta))) \(dishUnit)")
-            .font(AppFont.inlineBadge.monospacedDigit())
-            .foregroundStyle(AppColor.accentWarn)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .background(
-                Capsule()
-                    .fill(AppColor.accentWarn.opacity(0.14))
-            )
-            .lineLimit(1)
-            .fixedSize()
+        let tint = AppColor.accentWarn
+        return HStack(spacing: 3) {
+            DeltaTriangle(pointingUp: false)
+                .fill(tint)
+                .frame(width: 8, height: 7)
+            Text("\(MacroFormat.grams(abs(delta))) \(dishUnit)")
+                .font(AppFont.inlineBadge.monospacedDigit())
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(
+            Capsule()
+                .fill(tint.opacity(0.14))
+        )
+        .lineLimit(1)
+        .fixedSize()
     }
 
     private var cookedFooterCaption: some View {
@@ -159,7 +183,10 @@ struct RecipeReviewStepView: View {
             .font(.system(size: 12.5, weight: .regular))
             .kerning(-0.05)
             .foregroundStyle(draft.cookedDraftWarn ? AppColor.destructive : AppColor.textTertiary)
-            .lineSpacing(3)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: .infinity, minHeight: cookedCaptionHeight, alignment: .center)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .animation(
@@ -169,11 +196,15 @@ struct RecipeReviewStepView: View {
             .accessibilityIdentifier(AccessibilityID.Recipes.Builder.cookedWeightCaption)
     }
 
+    private var cookedCaptionHeight: CGFloat {
+        ceil(UIFont.systemFont(ofSize: 12.5, weight: .regular).lineHeight)
+    }
+
     private var cookedCaptionText: String {
         if draft.cookedDraftWarn {
-            return "That's far from the \(MacroFormat.grams(draft.rawWeight)) \(dishUnit) of ingredients — check the unit."
+            return "Far from the \(MacroFormat.grams(draft.rawWeight)) \(dishUnit) of ingredients — check the unit."
         }
-        return "Did the dish change weight after cooking? Weigh it and enter the final weight."
+        return "Changed weight after cooking? Enter the final weight."
     }
 
     private var editModeFooter: some View {
@@ -374,5 +405,89 @@ struct RecipePreviewCard: View {
 
     private var dishUnit: String {
         MacroFormat.unitShort(isLiquid: draft.isLiquid)
+    }
+}
+
+private struct CookedWeightField: View {
+
+    let draft: RecipeDraftViewModel
+    @Binding var cookedFocused: Bool
+    let dishUnit: String
+
+    @State private var text: String
+
+    init(draft: RecipeDraftViewModel, cookedFocused: Binding<Bool>, dishUnit: String) {
+        self.draft = draft
+        _cookedFocused = cookedFocused
+        self.dishUnit = dishUnit
+        _text = State(initialValue: draft.cookedWeightText)
+    }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            NumericTextField(
+                text: $text,
+                isFocused: $cookedFocused,
+                maxIntDigits: RecipeDraftViewModel.maxCookedDigits,
+                precision: 1,
+                font: AppUIFont.cookedWeightHero,
+                textColor: UIColor(valueColor),
+                tintColor: UIColor(AppColor.accentSystem),
+                width: fieldWidth,
+                alignment: .center,
+                placeholder: "—",
+                kerning: -0.6,
+                accessibilityIdentifier: AccessibilityID.Recipes.Builder.cookedWeightField,
+                accessibilityLabel: "Cooked weight"
+            ) { draft.setCookedText($0) }
+                .frame(width: fieldWidth)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
+                    value: draft.cookedDraftWarn
+                )
+                .onChange(of: draft.cookedWeightText) { _, newValue in
+                    if newValue != text {
+                        text = newValue
+                    }
+                }
+            Text("Final weight (\(dishUnit))")
+                .font(AppFont.caption1)
+                .kerning(-0.05)
+                .foregroundStyle(AppColor.textTertiary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var valueColor: Color {
+        draft.cookedDraftWarn ? AppColor.destructive : AppColor.textPrimary
+    }
+
+    private var fieldWidth: CGFloat {
+        let value = String(repeating: "8", count: RecipeDraftViewModel.maxCookedDigits) + ".8"
+        let widest = [value, "—"]
+            .map { ($0 as NSString).size(withAttributes: [.font: AppUIFont.cookedWeightHero, .kern: -0.6]).width }
+            .max() ?? 0
+        return ceil(widest) + 4
+    }
+}
+
+private struct DeltaTriangle: Shape {
+
+    let pointingUp: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        if pointingUp {
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        } else {
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        }
+        path.closeSubpath()
+        return path
     }
 }

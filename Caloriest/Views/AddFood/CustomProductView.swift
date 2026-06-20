@@ -5,18 +5,18 @@ import SwiftUI
 struct CustomProductView: View {
 
     private static let logger: Logger = .caloriest(.addFood)
-    private static let maxKcal = 9999
-    private static let maxMacro: Double = 999.99
+    private static let maxKcal: Double = 9999.9
 
     let prefillName: String?
     @Binding var route: [AddSheetRoute]
     let onAdd: (CartItem) -> Void
 
     @State private var step = 0
+    @State private var stepForward = true
     @State private var name: String
     @State private var brand: String = ""
     @State private var isLiquid = false
-    @State private var kcal: Int = 0
+    @State private var kcal: Double = 0
     @State private var kcalText: String = ""
     @State private var protein: Double = 0
     @State private var fat: Double = 0
@@ -49,9 +49,12 @@ struct CustomProductView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
+                .id(step)
+                .transition(stepTransition)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .scrollClipDisabled()
         }
         .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
@@ -63,8 +66,22 @@ struct CustomProductView: View {
         }
     }
 
+    private var stepTransition: AnyTransition {
+        .asymmetric(
+            insertion: .move(edge: stepForward ? .trailing : .leading).combined(with: .opacity),
+            removal: .move(edge: stepForward ? .leading : .trailing).combined(with: .opacity)
+        )
+    }
+
     private var canAdvance: Bool {
         step == 0 ? !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : kcal > 0
+    }
+
+    private var kcalFieldWidth: CGFloat {
+        let measured = ("8888.8" as NSString)
+            .size(withAttributes: [.font: AppUIFont.macroField])
+            .width
+        return ceil(measured) + 2
     }
 
     private var identityStep: some View {
@@ -72,7 +89,9 @@ struct CustomProductView: View {
             eyebrow("Name")
             CaloriesCardSurface(padding: 0) {
                 HStack(spacing: 8) {
-                    PencilIcon(size: 17, color: AppColor.textSecondary)
+                    Image(systemName: "pencil")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(AppColor.textSecondary)
                     QuickAddNameField(
                         text: $name,
                         placeholder: "e.g. Homemade granola",
@@ -151,25 +170,25 @@ struct CustomProductView: View {
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    TextField("0", text: $kcalText)
-                        .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(AppColor.textPrimary)
-                        .multilineTextAlignment(.trailing)
-                        .keyboardType(.numberPad)
-                        .frame(width: 76)
+                    NumericTextField(
+                        text: $kcalText,
+                        maxIntDigits: 4,
+                        precision: 1,
+                        font: AppUIFont.macroField,
+                        textColor: UIColor(AppColor.textPrimary),
+                        tintColor: UIColor(AppColor.accentSystem),
+                        width: kcalFieldWidth,
+                        placeholder: "0",
+                        accessibilityIdentifier: "addFoodSheet.custom.kcal",
+                        accessibilityLabel: "Calories"
+                    ) { kcal = min(Double($0) ?? 0, Self.maxKcal) }
+                        .frame(width: kcalFieldWidth)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(AppColor.bgTint)
                         )
-                        .accessibilityLabel("Calories")
-                        .accessibilityIdentifier("addFoodSheet.custom.kcal")
-                        .onChange(of: kcalText) { _, newValue in
-                            let sanitized = String(newValue.digitsOnly.prefix(4))
-                            if sanitized != newValue { kcalText = sanitized }
-                            kcal = min(Int(sanitized) ?? 0, Self.maxKcal)
-                        }
                     Text("kcal")
                         .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
@@ -237,7 +256,10 @@ struct CustomProductView: View {
         if step == 0 {
             Self.logger.info("[AddFood] CustomProductView.next")
             dismissKeyboard()
-            step = 1
+            stepForward = true
+            withAnimation(AppMotion.standard(duration: AppMotion.Duration.onbFwd)) {
+                step = 1
+            }
         } else {
             handleAdd()
         }
@@ -247,7 +269,7 @@ struct CustomProductView: View {
         dismissKeyboard()
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedBrand = brand.trimmingCharacters(in: .whitespacesAndNewlines)
-        let per100 = CachedMacros(kcal: Double(kcal), p: protein, f: fat, c: carbs)
+        let per100 = CachedMacros(kcal: kcal, p: protein, f: fat, c: carbs)
         let selected = SelectedFood(
             name: trimmedName,
             brand: trimmedBrand.isEmpty ? nil : trimmedBrand,
@@ -266,7 +288,10 @@ struct CustomProductView: View {
     private func handleBack() {
         dismissKeyboard()
         if step == 1 {
-            step = 0
+            stepForward = false
+            withAnimation(AppMotion.standard(duration: AppMotion.Duration.onbBwd)) {
+                step = 0
+            }
             return
         }
         popToRoot()
@@ -280,9 +305,9 @@ struct CustomProductView: View {
 
 private struct CustomMacroField: View {
 
-    private static let precision = 2
+    private static let precision = 1
     private static let maxIntDigits = 3
-    private static let maximum: Double = 999.99
+    private static let maximum: Double = 999.9
 
     let tint: Color
     let label: String
@@ -291,7 +316,6 @@ private struct CustomMacroField: View {
     let showsSeparator: Bool
 
     @State private var draft: String = ""
-    @FocusState private var focused: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -303,26 +327,27 @@ private struct CustomMacroField: View {
                 .kerning(-0.24)
                 .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TextField("0", text: $draft)
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .keyboardType(.decimalPad)
-                .focused($focused)
-                .frame(width: 64)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(AppColor.bgTint)
-                )
-                .accessibilityLabel(label)
-                .accessibilityIdentifier(identifier)
-                .onChange(of: draft) { _, _ in evaluateLive() }
-                .onChange(of: focused) { _, isFocused in
-                    if !isFocused { commit() }
-                }
-                .onSubmit { commit() }
+            NumericTextField(
+                text: $draft,
+                maxIntDigits: Self.maxIntDigits,
+                precision: Self.precision,
+                font: AppUIFont.macroField,
+                textColor: UIColor(AppColor.textPrimary),
+                tintColor: UIColor(AppColor.accentSystem),
+                width: fieldWidth,
+                placeholder: "0",
+                accessibilityIdentifier: identifier,
+                accessibilityLabel: label,
+                onChange: { evaluateLive($0) },
+                onCommit: commit
+            )
+            .frame(width: fieldWidth)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(AppColor.bgTint)
+            )
             Text("g")
                 .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
@@ -339,27 +364,7 @@ private struct CustomMacroField: View {
         }
     }
 
-    private func sanitize(_ raw: String) -> String {
-        let normalized = raw.replacingOccurrences(of: ",", with: ".")
-        let allowed = normalized.filter { $0.isNumber || $0 == "." }
-        if let dotIndex = allowed.firstIndex(of: ".") {
-            let head = String(allowed[..<dotIndex]).digitsOnly.prefix(Self.maxIntDigits)
-            let tail = String(allowed[allowed.index(after: dotIndex)...]).digitsOnly.prefix(Self.precision)
-            return String(head) + "." + String(tail)
-        }
-        return String(allowed.digitsOnly.prefix(Self.maxIntDigits))
-    }
-
-    private func evaluateLive() {
-        let sanitized = sanitize(draft)
-        if sanitized != draft {
-            draft = sanitized
-            return
-        }
-        if sanitized.isEmpty {
-            value = 0
-            return
-        }
+    private func evaluateLive(_ sanitized: String) {
         guard let parsed = Double(sanitized) else {
             value = 0
             return
@@ -384,5 +389,12 @@ private struct CustomMacroField: View {
             return String(Int(n))
         }
         return String(format: "%.\(Self.precision)f", n)
+    }
+
+    private var fieldWidth: CGFloat {
+        let measured = ("888.8" as NSString)
+            .size(withAttributes: [.font: AppUIFont.macroField])
+            .width
+        return ceil(measured) + 2
     }
 }

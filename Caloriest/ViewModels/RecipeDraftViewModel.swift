@@ -207,7 +207,7 @@ final nonisolated class RecipeDraftViewModel {
 
     func setGrams(rowId: UUID, text: String) {
         guard let index = rows.firstIndex(where: { $0.rowId == rowId }) else { return }
-        let sanitized = String(text.digitsOnly.prefix(Self.maxGramsDigits))
+        let sanitized = Self.sanitizedGrams(text)
         guard rows[index].gramsText != sanitized else { return }
         rows[index].gramsText = sanitized
     }
@@ -255,7 +255,7 @@ final nonisolated class RecipeDraftViewModel {
     }
 
     func setCookedText(_ raw: String) {
-        let sanitized = String(raw.digitsOnly.prefix(Self.maxCookedDigits))
+        let sanitized = Self.sanitizedCooked(raw)
         if cookedWeightText != sanitized {
             cookedWeightText = sanitized
         }
@@ -365,8 +365,16 @@ final nonisolated class RecipeDraftViewModel {
         )
     }
 
+    static func sanitizedGrams(_ text: String) -> String {
+        NumericSanitizer.sanitize(text, maxIntDigits: maxGramsDigits, precision: 1)
+    }
+
+    static func sanitizedCooked(_ text: String) -> String {
+        NumericSanitizer.sanitize(text, maxIntDigits: maxCookedDigits, precision: 1)
+    }
+
     static func weightText(from value: Double) -> String {
-        String(Int(value.rounded()))
+        MacroFormat.oneDecimal(value)
     }
 }
 

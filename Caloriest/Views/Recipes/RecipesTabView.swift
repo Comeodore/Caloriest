@@ -28,16 +28,28 @@ private struct RecipesTabPrewarmBody: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Recipes")
-                        .font(AppFont.dateTitle)
-                        .kerning(0.36)
-                        .foregroundStyle(AppColor.textPrimary)
+                    HStack(alignment: .center, spacing: 12) {
+                        Text("Recipes")
+                            .font(AppFont.dateTitle)
+                            .kerning(0.36)
+                            .foregroundStyle(AppColor.textPrimary)
+                            .lineLimit(1)
+                        Spacer(minLength: 12)
+                        ZStack {
+                            Circle()
+                                .fill(AppColor.bgTint)
+                                .frame(width: 38, height: 38)
+                            Image(systemName: "plus")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(AppColor.textPrimary)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+                    .padding(.bottom, 8)
+                    RecipeFieldLabel("Your recipes")
                         .padding(.horizontal, 16)
-                        .padding(.top, 6)
-                        .padding(.bottom, 8)
-                    NewRecipeCTA {}
-                        .padding(.horizontal, 16)
-                        .padding(.top, 6)
+                        .padding(.top, 8)
                     GlassSurface(radius: Radius.recipeListCard, padding: 0) {
                         VStack(spacing: 0) {
                             ForEach(dishes.prefix(3), id: \.id) { dish in
@@ -46,7 +58,7 @@ private struct RecipesTabPrewarmBody: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 14)
+                    .padding(.top, 8)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -73,7 +85,6 @@ private struct RecipesTabBody: View {
     @State private var dishPendingDelete: Dish?
     @State private var uiTestDishes: [Dish] = []
     @State private var uiTestIngredients: [Ingredient] = []
-    @State private var emptyStateAllowed: Bool = false
     @State private var sessionFound: [Ingredient] = []
     @State private var selectionMode: Bool = false
     @State private var selectedDishIDs: Set<String> = []
@@ -118,17 +129,6 @@ private struct RecipesTabBody: View {
                 uiTestIngredients = snapshot
             }
         }
-        .task(id: emptyStateGraceKey) {
-            guard !emptyStateAllowed, visibleDishes.isEmpty else { return }
-            if RepositoryFactory.isUITestBypassActive {
-                emptyStateAllowed = true
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(600))
-            guard !Task.isCancelled, visibleDishes.isEmpty else { return }
-            Self.logger.info("[Recipe] RecipesTab.emptyStateGrace elapsed → empty state allowed")
-            emptyStateAllowed = true
-        }
         .onAppear {
             Self.logger
                 .info(
@@ -155,10 +155,6 @@ private struct RecipesTabBody: View {
         }
     }
 
-    private var emptyStateGraceKey: Bool {
-        visibleDishes.isEmpty
-    }
-
     private var rootContent: some View {
         ScrollView {
             if !visibleDishes.isEmpty {
@@ -167,17 +163,11 @@ private struct RecipesTabBody: View {
                     listContent
                 }
                 .padding(.bottom, 4)
-            } else if emptyStateAllowed {
+            } else {
                 VStack(alignment: .leading, spacing: 0) {
                     titleRow
                     emptyState
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .containerRelativeFrame(.vertical, alignment: .top)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    titleRow
-                    Spacer(minLength: 0)
                 }
                 .containerRelativeFrame(.vertical, alignment: .top)
             }
@@ -220,56 +210,91 @@ private struct RecipesTabBody: View {
     }
 
     private var titleRow: some View {
-        HStack(alignment: .center, spacing: 0) {
+        HStack(alignment: .center, spacing: 12) {
             Text("Recipes")
                 .font(AppFont.dateTitle)
                 .kerning(0.36)
                 .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(1)
             Spacer(minLength: 12)
-            if !visibleDishes.isEmpty {
-                shareControl
-            }
+            trailingControls
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 8)
     }
 
-    @ViewBuilder
-    private var shareControl: some View {
-        if selectionMode {
-            Button(action: exitSelectionMode) {
-                Text("Done")
-                    .font(AppFont.headline)
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.accentSystem)
-                    .padding(.vertical, 6)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("recipes.share.doneButton")
-        } else {
-            Button(action: enterSelectionMode) {
-                ZStack {
-                    Circle()
-                        .fill(AppColor.bgTint)
-                        .frame(width: 38, height: 38)
-                    ShareIcon(size: 19, color: AppColor.textPrimary)
+    private var trailingControls: some View {
+        ZStack(alignment: .trailing) {
+            if selectionMode {
+                cancelControl
+                    .transition(.opacity.combined(with: .scale(scale: 0.85)))
+            } else {
+                HStack(alignment: .center, spacing: 10) {
+                    if !visibleDishes.isEmpty {
+                        shareControl
+                    }
+                    newRecipeControl
                 }
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Share recipes")
-            .accessibilityIdentifier("recipes.share.button")
+        }
+        .frame(height: 38, alignment: .trailing)
+    }
+
+    private var shareControl: some View {
+        Button(action: enterSelectionMode) {
+            headerCircle {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(AppColor.textPrimary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Share recipes")
+        .accessibilityIdentifier("recipes.share.button")
+    }
+
+    private var newRecipeControl: some View {
+        Button(action: handleNewRecipe) {
+            headerCircle {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(AppColor.textPrimary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New recipe")
+        .accessibilityIdentifier(AccessibilityID.Recipes.newRecipeCTA)
+    }
+
+    private var cancelControl: some View {
+        Button(action: exitSelectionMode) {
+            Text("Cancel")
+                .font(AppFont.headline)
+                .foregroundStyle(AppColor.accentSystem)
+                .padding(.trailing, 11)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Done sharing")
+        .accessibilityIdentifier("recipes.share.doneButton")
+    }
+
+    private func headerCircle(@ViewBuilder _ glyph: () -> some View) -> some View {
+        ZStack {
+            Circle()
+                .fill(AppColor.bgTint)
+                .frame(width: 38, height: 38)
+            glyph()
         }
     }
 
     private var listContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !selectionMode {
-                NewRecipeCTA(onTap: handleNewRecipe)
-                    .padding(.top, 6)
-            }
-            RecipeFieldLabel(selectionMode ? "Select recipes to share" : "Your recipes")
-                .padding(.top, selectionMode ? 6 : 14)
+            RecipeFieldLabel(selectionMode ? "Select to share" : "Your recipes")
+                .contentTransition(.opacity)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
+                .padding(.top, 8)
             GlassSurface(radius: Radius.recipeListCard, padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleDishes.enumerated()), id: \.element.id) { index, dish in
@@ -304,7 +329,11 @@ private struct RecipesTabBody: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppColor.accentWarn.opacity(0.14))
                 .frame(width: 60, height: 60)
-                .overlay(ChefPotIcon(size: 30, color: AppColor.accentWarn))
+                .overlay(
+                    Image(systemName: "fork.knife")
+                        .font(.system(size: 30, weight: .medium))
+                        .foregroundStyle(AppColor.accentWarn)
+                )
                 .padding(.bottom, 12)
             Text("No recipes yet")
                 .font(AppFont.headline)
@@ -328,7 +357,9 @@ private struct RecipesTabBody: View {
     private var emptyStateCTA: some View {
         Button(action: handleNewRecipe) {
             HStack(spacing: 6) {
-                PlusIcon(size: 18, color: .white)
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(.white)
                 Text("New recipe")
                     .font(AppFont.headline)
                     .kerning(-0.43)

@@ -10,6 +10,7 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
     let deleteLabel: String
     let onDelete: () -> Void
     var onTap: (() -> Void)?
+    var swipeEnabled: Bool = true
     @ViewBuilder let content: () -> Content
 
     @State private var dragTranslation: CGFloat = 0
@@ -17,15 +18,19 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            deleteAction
+            if swipeEnabled {
+                deleteAction
+            }
             content()
                 .background(AppColor.rowSolid)
                 .overlay {
-                    PassthroughRowSwipeRecognizer(
-                        onChanged: handleSwipeChanged,
-                        onEnded: handleSwipeEnded
-                    )
-                    .allowsHitTesting(false)
+                    if swipeEnabled {
+                        PassthroughRowSwipeRecognizer(
+                            onChanged: handleSwipeChanged,
+                            onEnded: handleSwipeEnded
+                        )
+                        .allowsHitTesting(false)
+                    }
                 }
                 .simultaneousGesture(
                     TapGesture().onEnded {
@@ -42,7 +47,9 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
             handleDelete()
         } label: {
             VStack(spacing: 2) {
-                TrashIcon(size: 20, color: AppColor.textOnAccent)
+                Image(systemName: "trash")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(AppColor.textOnAccent)
                 Text("Delete")
                     .font(AppFont.inlineBadge)
                     .kerning(-0.08)

@@ -48,7 +48,9 @@ struct UndoToastPlate: View {
             .fill(AppColor.destructive.opacity(0.16))
             .frame(width: Self.trashCircleSize, height: Self.trashCircleSize)
             .overlay {
-                TrashIcon(size: 15, color: AppColor.destructive)
+                Image(systemName: "trash")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(AppColor.destructive)
             }
     }
 

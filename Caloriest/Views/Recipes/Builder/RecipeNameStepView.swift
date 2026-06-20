@@ -67,7 +67,9 @@ struct RecipeNameStepView: View {
     private var nameCard: some View {
         GlassSurface(radius: Radius.recipeListCard, padding: 0) {
             HStack(spacing: 9) {
-                PencilIcon(size: 17, color: AppColor.textSecondary)
+                Image(systemName: "pencil")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(AppColor.textSecondary)
                 QuickAddNameField(
                     text: $draft.name,
                     placeholder: "e.g. Flat white",
@@ -95,7 +97,11 @@ struct RecipeNameStepView: View {
                 RoundedRectangle(cornerRadius: Radius.recipeIconBadge, style: .continuous)
                     .fill(AppColor.accentSystem.opacity(0.16))
                     .frame(width: 30, height: 30)
-                    .overlay(DropIcon(size: 17, color: AppColor.accentSystem))
+                    .overlay(
+                        Image(systemName: "drop.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(AppColor.accentSystem)
+                    )
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Liquid")
                         .font(AppFont.rowTitle)

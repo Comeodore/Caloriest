@@ -89,7 +89,11 @@ struct IngredientSelectionView: View {
                 RoundedRectangle(cornerRadius: Radius.recipeIconBadge, style: .continuous)
                     .fill(AppColor.accentSystem.opacity(0.16))
                     .frame(width: 32, height: 32)
-                    .overlay(PlusMagnifyingGlassIcon(size: 18, color: AppColor.accentSystem))
+                    .overlay(
+                        Image(systemName: "plus.magnifyingglass")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(AppColor.accentSystem)
+                    )
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Search online")
                         .font(AppFont.rowTitle)
@@ -101,7 +105,9 @@ struct IngredientSelectionView: View {
                         .foregroundStyle(AppColor.textTertiary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                ChevronRightIcon(size: 14, color: AppColor.textTertiary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(AppColor.textTertiary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
@@ -114,7 +120,9 @@ struct IngredientSelectionView: View {
 
     private var filterField: some View {
         HStack(spacing: 8) {
-            MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.textSecondary)
             TextField("Filter your ingredients", text: $vm.query)
                 .font(AppFont.body)
                 .kerning(-0.43)
@@ -127,7 +135,9 @@ struct IngredientSelectionView: View {
                 Button {
                     handleClearFilter()
                 } label: {
-                    XmarkCircleFillIcon(size: 17, color: AppColor.textTertiary)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear filter")
@@ -213,14 +223,18 @@ struct IngredientSelectionView: View {
 
     private var findActionChip: some View {
         ActionChip(label: "Search online", tint: AppColor.accentSystem, onTap: handleFindNew) {
-            PlusMagnifyingGlassIcon(size: 18, color: AppColor.accentSystem)
+            Image(systemName: "plus.magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.accentSystem)
         }
         .accessibilityIdentifier("recipes.selection.empty.findNew")
     }
 
     private var scanActionChip: some View {
         ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScan) {
-            BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
+            Image(systemName: "barcode.viewfinder")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.accentSystem)
         }
         .accessibilityIdentifier("recipes.selection.empty.scan")
     }
@@ -272,7 +286,11 @@ struct IngredientSelectionView: View {
                 Circle()
                     .fill(AppColor.accentCarbs)
                     .frame(width: 23, height: 23)
-                    .overlay(CheckmarkIcon(size: 12, color: .white))
+                    .overlay(
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white)
+                    )
             } else {
                 Circle()
                     .strokeBorder(AppColor.separator, lineWidth: 1.5)

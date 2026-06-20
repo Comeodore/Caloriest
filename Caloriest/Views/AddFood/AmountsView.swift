@@ -73,7 +73,7 @@ struct AmountsView: View {
         .alert("That's a large portion", isPresented: softCapBinding) {
             Button("OK", role: .cancel) { invalidPulseCount += 1 }
         } message: {
-            Text("Capped at \(CartCommitViewModel.softCapGrams) g.")
+            Text("Capped at \(MacroFormat.oneDecimal(CartCommitViewModel.softCapGrams)) g.")
         }
         .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
             Button("OK", role: .cancel) {}
@@ -102,7 +102,9 @@ struct AmountsView: View {
     private var primaryButton: some View {
         Button(action: handleConfirm) {
             HStack(spacing: 6) {
-                CheckmarkIcon(size: 16, color: AppColor.textOnAccent)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(AppColor.textOnAccent)
                 Text("Add to \(meal.displayName) · \(KcalFormat.plain(vm.totalKcal)) kcal")
                     .font(AppFont.headline)
                     .kerning(-0.4)
@@ -247,18 +249,19 @@ private struct AmountRow: View {
                 .foregroundStyle(AppColor.textSecondary)
         } else {
             HStack(spacing: 3) {
-                TextField("—", text: $text)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(AppColor.textPrimary)
-                    .multilineTextAlignment(.trailing)
-                    .keyboardType(.decimalPad)
-                    .frame(width: 46)
-                    .accessibilityLabel("Amount for \(item.displayName)")
-                    .accessibilityIdentifier("addFoodSheet.amounts.field.\(item.id)")
-                    .onChange(of: text) { _, newValue in
-                        let sanitized = sanitize(newValue)
-                        if sanitized != newValue { text = sanitized }
-                    }
+                NumericTextField(
+                    text: $text,
+                    maxIntDigits: 3,
+                    precision: 1,
+                    font: AppUIFont.amountField,
+                    textColor: UIColor(AppColor.textPrimary),
+                    tintColor: UIColor(AppColor.accentSystem),
+                    width: fieldWidth,
+                    placeholder: "—",
+                    accessibilityIdentifier: "addFoodSheet.amounts.field.\(item.id)",
+                    accessibilityLabel: "Amount for \(item.displayName)"
+                ) { _ in }
+                    .frame(width: fieldWidth)
                 Text(MacroFormat.unitShort(isLiquid: item.isLiquid))
                     .font(AppFont.footnote)
                     .foregroundStyle(AppColor.textSecondary)
@@ -284,14 +287,10 @@ private struct AmountRow: View {
         .frame(minWidth: 56, alignment: .trailing)
     }
 
-    private func sanitize(_ raw: String) -> String {
-        let normalized = raw.replacingOccurrences(of: ",", with: ".")
-        let allowed = normalized.filter { $0.isNumber || $0 == "." }
-        if let dotIndex = allowed.firstIndex(of: ".") {
-            let head = String(allowed[..<dotIndex]).digitsOnly.prefix(5)
-            let tail = String(allowed[allowed.index(after: dotIndex)...]).digitsOnly.prefix(1)
-            return String(head) + "." + String(tail)
-        }
-        return String(allowed.digitsOnly.prefix(5))
+    private var fieldWidth: CGFloat {
+        let measured = ("888.8" as NSString)
+            .size(withAttributes: [.font: AppUIFont.amountField])
+            .width
+        return ceil(measured) + 2
     }
 }

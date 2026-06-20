@@ -161,7 +161,9 @@ struct AddFoodLandingView: View {
     private var actionTilesBlock: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
-                PlusCircleIcon(size: 13, color: AppColor.textSecondary)
+                Image(systemName: "plus.circle")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(AppColor.textSecondary)
                 Text("Add a new product")
                     .font(AppFont.eyebrow)
                     .kerning(0.55)
@@ -172,15 +174,21 @@ struct AddFoodLandingView: View {
             .padding(.top, 16)
             HStack(spacing: 9) {
                 ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
-                    BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
+                    Image(systemName: "barcode.viewfinder")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(AppColor.accentSystem)
                 }
                 .accessibilityIdentifier("addFoodSheet.tile.scan")
                 ActionChip(label: "Search online", tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
-                    MagnifyingGlassIcon(size: 18, color: AppColor.accentCarbs)
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(AppColor.accentCarbs)
                 }
                 .accessibilityIdentifier("addFoodSheet.tile.search")
                 ActionChip(label: "Custom", tint: AppColor.accentCarbs, onTap: handleCustomTap) {
-                    PencilIcon(size: 18, color: AppColor.accentCarbs)
+                    Image(systemName: "pencil")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(AppColor.accentCarbs)
                 }
                 .accessibilityIdentifier("addFoodSheet.tile.custom")
             }
@@ -189,7 +197,9 @@ struct AddFoodLandingView: View {
 
     private var searchPill: some View {
         HStack(spacing: 6) {
-            MagnifyingGlassIcon(size: 18, color: AppColor.textSecondary)
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.textSecondary)
             TextField(searchPlaceholder, text: $query)
                 .font(AppFont.body)
                 .kerning(-0.43)
@@ -203,7 +213,9 @@ struct AddFoodLandingView: View {
                         query = ""
                     }
                 } label: {
-                    XmarkCircleFillIcon(size: 17, color: AppColor.textTertiary)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 17))
+                        .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
@@ -278,15 +290,21 @@ struct AddFoodLandingView: View {
             message: "Choose one of the options below."
         ) {
             ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
-                BarcodeViewfinderIcon(size: 18, color: AppColor.accentSystem)
+                Image(systemName: "barcode.viewfinder")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(AppColor.accentSystem)
             }
             .accessibilityIdentifier("addFoodSheet.empty.scan")
             ActionChip(label: "Search online", tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
-                MagnifyingGlassIcon(size: 18, color: AppColor.accentCarbs)
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(AppColor.accentCarbs)
             }
             .accessibilityIdentifier("addFoodSheet.empty.search")
             ActionChip(label: "Custom", tint: AppColor.accentCarbs, onTap: handleCustomTap) {
-                PencilIcon(size: 18, color: AppColor.accentCarbs)
+                Image(systemName: "pencil")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(AppColor.accentCarbs)
             }
             .accessibilityIdentifier("addFoodSheet.empty.custom")
         }

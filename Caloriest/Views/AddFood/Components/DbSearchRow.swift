@@ -10,7 +10,9 @@ struct DbSearchRow: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(AppColor.accentCarbs)
-                    MagnifyingGlassIcon(size: 18, color: .white)
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.white)
                 }
                 .frame(width: 32, height: 32)
                 VStack(alignment: .leading, spacing: 1) {
@@ -25,7 +27,9 @@ struct DbSearchRow: View {
                         .truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                ChevronRightIcon(size: 15, color: AppColor.textTertiary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(AppColor.textTertiary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)

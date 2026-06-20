@@ -34,7 +34,7 @@ struct AmountOneView: View {
         self.onCommitted = onCommitted
         let model = CartCommitViewModel(items: [item], meal: meal, day: day)
         self._vm = State(initialValue: model)
-        self._gramsText = State(initialValue: String(model.currentGrams(for: item)))
+        self._gramsText = State(initialValue: MacroFormat.oneDecimal(model.currentGrams(for: item)))
     }
 
     var body: some View {
@@ -69,15 +69,15 @@ struct AmountOneView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onChange(of: vm.gramsText[item.id]) { _, newValue in
-            let resolved = Int(newValue ?? "") ?? 0
-            if (Int(gramsText) ?? -1) != resolved {
-                gramsText = resolved == 0 ? "" : String(resolved)
+            let resolved = Double(newValue ?? "") ?? 0
+            if (Double(gramsText) ?? -1) != resolved {
+                gramsText = resolved == 0 ? "" : MacroFormat.oneDecimal(resolved)
             }
         }
         .alert("That's a large portion", isPresented: softCapBinding) {
             Button("OK", role: .cancel) { invalidPulseCount += 1 }
         } message: {
-            Text("Capped at \(CartCommitViewModel.softCapGrams) g.")
+            Text("Capped at \(MacroFormat.oneDecimal(CartCommitViewModel.softCapGrams)) g.")
         }
         .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
             Button("OK", role: .cancel) {}
@@ -101,20 +101,20 @@ struct AmountOneView: View {
                     stepperButton(decrement: true, identifier: "addFoodSheet.amountOne.stepperMinus") {
                         vm.adjustGrams(item, by: -10)
                     }
-                    TextField("100", text: $gramsText)
-                        .font(AppFont.numericInput)
-                        .kerning(-1.2)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .keyboardType(.numberPad)
+                    NumericTextField(
+                        text: $gramsText,
+                        maxIntDigits: 3,
+                        precision: 1,
+                        font: AppUIFont.numericInput,
+                        textColor: UIColor(AppColor.textPrimary),
+                        tintColor: UIColor(AppColor.accentSystem),
+                        alignment: .center,
+                        placeholder: "100",
+                        kerning: -1.2,
+                        accessibilityIdentifier: "addFoodSheet.amountOne.field",
+                        accessibilityLabel: "Amount"
+                    ) { vm.setGramsFromText(item, Double($0) ?? 0) }
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel("Amount")
-                        .accessibilityIdentifier("addFoodSheet.amountOne.field")
-                        .onChange(of: gramsText) { _, newValue in
-                            let sanitized = String(newValue.digitsOnly.prefix(4))
-                            if sanitized != newValue { gramsText = sanitized }
-                            vm.setGramsFromText(item, Int(sanitized) ?? 0)
-                        }
                     stepperButton(decrement: false, identifier: "addFoodSheet.amountOne.stepperPlus") {
                         vm.adjustGrams(item, by: 10)
                     }
@@ -130,7 +130,7 @@ struct AmountOneView: View {
         }
     }
 
-    private func commonServingsRow(_ chips: [Int]) -> some View {
+    private func commonServingsRow(_ chips: [Double]) -> some View {
         HStack(spacing: 10) {
             ForEach(Array(servingChips(chips).enumerated()), id: \.offset) { _, chip in
                 Button {
@@ -155,7 +155,9 @@ struct AmountOneView: View {
         CaloriesCardSurface(padding: 0) {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    FlameIcon(size: 18, color: AppColor.accentCalories)
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(AppColor.accentCalories)
                     Text("Total calories")
                         .font(AppFont.subhead)
                         .kerning(-0.24)
@@ -221,10 +223,10 @@ struct AmountOneView: View {
 
     private struct ServingChip {
         let label: String
-        let grams: Int
+        let grams: Double
     }
 
-    private func servingChips(_ grams: [Int]) -> [ServingChip] {
+    private func servingChips(_ grams: [Double]) -> [ServingChip] {
         zip(["0.5×", "1×", "2×"], grams).map { ServingChip(label: $0.0, grams: $0.1) }
     }
 
@@ -250,11 +252,9 @@ struct AmountOneView: View {
         Button(action: action) {
             ZStack {
                 Circle().fill(AppColor.bgTint)
-                if decrement {
-                    MinusIcon(size: 18, color: AppColor.textPrimary)
-                } else {
-                    PlusIcon(size: 18, color: AppColor.textPrimary)
-                }
+                Image(systemName: decrement ? "minus" : "plus")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(AppColor.textPrimary)
             }
             .frame(width: 44, height: 44)
         }
@@ -275,7 +275,7 @@ struct AmountOneView: View {
             .padding(.bottom, 8)
     }
 
-    private func handleServingTap(grams: Int) {
+    private func handleServingTap(grams: Double) {
         Self.logger.info("[AddFood] AmountOneView.serving tap grams=\(grams, privacy: .public)")
         vm.setGrams(item, grams)
     }
