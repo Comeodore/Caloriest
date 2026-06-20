@@ -99,17 +99,16 @@ struct ProfileView: View {
 
     private var identityCard: some View {
         glassCard(padding: 20, radius: 20) {
-            HStack(spacing: 14) {
+            VStack(alignment: .center, spacing: 14) {
                 avatarCircle
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(displayName)
-                        .font(.system(size: 20, weight: .bold, design: .default))
-                        .kerning(-0.3)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
+                Text(displayName)
+                    .font(.system(size: 20, weight: .bold, design: .default))
+                    .kerning(-0.3)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity)
         }
     }
 
