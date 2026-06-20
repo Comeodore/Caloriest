@@ -89,6 +89,7 @@ private struct RecipesTabBody: View {
     @State private var selectionMode: Bool = false
     @State private var selectedDishIDs: Set<String> = []
     @State private var shareViewModel: RecipeShareViewModel?
+    @State private var pendingSelectionReset: Bool = false
     @State private var showsCapToast: Bool = false
 
     private let dishRepository = RepositoryFactory.dishRepository()
@@ -188,7 +189,7 @@ private struct RecipesTabBody: View {
             capToastOverlay
                 .padding(.top, 8)
         }
-        .sheet(item: $shareViewModel) { viewModel in
+        .sheet(item: $shareViewModel, onDismiss: handleShareSheetDismissed) { viewModel in
             RecipeShareOptionsSheet(viewModel: viewModel, uid: uid) {
                 handleShareCompleted()
             }
@@ -690,8 +691,15 @@ private struct RecipesTabBody: View {
     }
 
     private func handleShareCompleted() {
-        Self.logger.info("[Sharing] RecipesTab.shareCompleted — dismissing sheet and resetting selection")
+        Self.logger.info("[Sharing] RecipesTab.shareCompleted — dismissing sheet, reset deferred until dismissal")
+        pendingSelectionReset = true
         shareViewModel = nil
+    }
+
+    private func handleShareSheetDismissed() {
+        guard pendingSelectionReset else { return }
+        pendingSelectionReset = false
+        Self.logger.info("[Sharing] RecipesTab.shareSheetDismissed — running deferred selection reset")
         resetSelection()
     }
 }

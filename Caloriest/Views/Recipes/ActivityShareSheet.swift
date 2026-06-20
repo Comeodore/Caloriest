@@ -1,29 +1,48 @@
 import OSLog
-import SwiftUI
 import UIKit
 
-struct ActivityShareSheet: UIViewControllerRepresentable {
+@MainActor
+enum ActivitySharePresenter {
 
     private static let logger: Logger = .caloriest(.sharing)
 
-    let item: URL
-    let onComplete: @MainActor @Sendable (Bool) -> Void
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+    static func present(url: URL, onComplete: @escaping @MainActor @Sendable (Bool) -> Void) {
+        guard let presenter = topViewController() else {
+            logger.error("[Sharing] ActivitySharePresenter.present missing presenting controller")
+            return
+        }
+        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         controller.completionWithItemsHandler = { activity, completed, _, error in
             if let error {
-                Self.logger
-                    .error("[Sharing] ActivityShareSheet.error msg=\(error.localizedDescription, privacy: .public)")
+                logger.error("[Sharing] ActivitySharePresenter.error msg=\(error.localizedDescription, privacy: .public)")
             }
-            Self.logger
+            logger
                 .info(
-                    "[Sharing] ActivityShareSheet.complete completed=\(completed, privacy: .public) activity=\(activity?.rawValue ?? "none", privacy: .public)"
+                    "[Sharing] ActivitySharePresenter.complete completed=\(completed, privacy: .public) activity=\(activity?.rawValue ?? "none", privacy: .public)"
                 )
             onComplete(completed)
         }
-        return controller
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(
+                x: presenter.view.bounds.midX,
+                y: presenter.view.bounds.midY,
+                width: 0,
+                height: 0
+            )
+            popover.permittedArrowDirections = []
+        }
+        logger.info("[Sharing] ActivitySharePresenter.present")
+        presenter.present(controller, animated: true)
     }
 
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let active = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        var top = active?.keyWindow?.rootViewController ?? active?.windows.first?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
+        }
+        return top
+    }
 }

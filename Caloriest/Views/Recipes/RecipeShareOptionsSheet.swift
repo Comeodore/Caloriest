@@ -12,7 +12,6 @@ struct RecipeShareOptionsSheet: View {
     let onShared: () -> Void
 
     @State private var qrPresented: Bool = false
-    @State private var shareLinkPresented: Bool = false
     @State private var appearInstant: ContinuousClock.Instant?
 
     var body: some View {
@@ -31,11 +30,6 @@ struct RecipeShareOptionsSheet: View {
             RecipeQRView(viewModel: viewModel)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $shareLinkPresented) {
-            if let shareURL = viewModel.shareURL {
-                ActivityShareSheet(item: shareURL, onComplete: handleShareLinkComplete)
-            }
         }
         .task {
             let gapMs = appearInstant.map { shareTimingMs(ContinuousClock().now - $0) }
@@ -191,14 +185,13 @@ struct RecipeShareOptionsSheet: View {
     }
 
     private func handleShareLinkTap() {
+        guard let shareURL = viewModel.shareURL else { return }
         Self.logger.info("[Sharing] OptionsSheet.link present recipes=\(viewModel.recipeCount, privacy: .public)")
-        shareLinkPresented = true
-    }
-
-    private func handleShareLinkComplete(_ completed: Bool) {
-        Self.logger.info("[Sharing] OptionsSheet.link completed=\(completed, privacy: .public)")
-        guard completed else { return }
-        onShared()
+        ActivitySharePresenter.present(url: shareURL) { completed in
+            Self.logger.info("[Sharing] OptionsSheet.link completed=\(completed, privacy: .public)")
+            guard completed else { return }
+            onShared()
+        }
     }
 
     private func handleQRDismiss() {
