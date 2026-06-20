@@ -5,7 +5,7 @@ import UIKit
 @MainActor
 struct QuickAddNameField: UIViewRepresentable {
 
-    static let defaultMaxLength = 40
+    static let defaultMaxLength = 60
     static let defaultAutoFocusDelayMs = 140
 
     @Binding var text: String
@@ -121,7 +121,7 @@ struct QuickAddNameField: UIViewRepresentable {
             let current = textField.text ?? ""
             guard let stringRange = Range(range, in: current) else { return true }
             let updated = current.replacingCharacters(in: stringRange, with: string)
-            return updated.count <= maxLength
+            return updated.count <= maxLength || updated.count <= current.count
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
