@@ -140,6 +140,11 @@ struct EditEntryView: View {
                     Text(KcalFormat.plain(vm.computedMacros.kcal))
                         .font(AppFont.mealKcal)
                         .foregroundStyle(AppColor.textPrimary)
+                        .contentTransition(.numericText(value: Double(KcalFormat.rounded(vm.computedMacros.kcal))))
+                        .animation(
+                            AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
+                            value: KcalFormat.rounded(vm.computedMacros.kcal)
+                        )
                     Text("kcal")
                         .font(AppFont.kcalUnitSmall)
                         .foregroundStyle(AppColor.textTertiary)
@@ -169,6 +174,8 @@ struct EditEntryView: View {
             Text("\(MacroFormat.grams(value)) g")
                 .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
+                .contentTransition(.numericText(value: Double(MacroFormat.grams(value))))
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: MacroFormat.grams(value))
         }
         .frame(maxWidth: .infinity)
     }
