@@ -21,4 +21,11 @@ extension Ingredient {
     var identity: IngredientIdentity {
         IngredientIdentity(barcode: barcode, name: name, brand: brand)
     }
+
+    var selectionKey: String {
+        if let id = id?.trimmedNonEmpty {
+            return "id:\(id)"
+        }
+        return "identity:\(identity.normalizedNameBrandKey)"
+    }
 }

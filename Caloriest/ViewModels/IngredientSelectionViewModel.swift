@@ -21,10 +21,7 @@ final nonisolated class IngredientSelectionViewModel {
     }
 
     func selectionKey(for ingredient: Ingredient) -> String {
-        if let id = ingredient.id?.trimmedNonEmpty {
-            return "id:\(id)"
-        }
-        return "identity:\(ingredient.identity.normalizedNameBrandKey)"
+        ingredient.selectionKey
     }
 
     func isSelected(_ ingredient: Ingredient) -> Bool {

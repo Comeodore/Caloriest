@@ -282,6 +282,43 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "Catches .gemini or .tkProxy (old case) being set on the TK DB search path.")
     }
 
+    func test_seedTyped_withoutRunSearch_leavesSearchedAndLoadingFalse_bugCRegression() async throws {
+        let client = MockFoodSearchClient()
+        let vm = NewIngredientSearchViewModel()
+
+        vm.typed = "espresso"
+        try await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertEqual(
+            vm.typed,
+            "espresso",
+            "Bug C regression: IngredientSearchView.onAppear seeds vm.typed from the caller's filter query — " +
+                "the typed value must be set."
+        )
+        XCTAssertFalse(
+            vm.searched,
+            "Bug C regression (CLAUDE.md §7.2.1 search-only-on-tap): seeding vm.typed must NOT flip searched to true — " +
+                "catches a typed-property observer firing runSearch automatically."
+        )
+        XCTAssertFalse(
+            vm.dbLoading,
+            "Bug C regression: seeding vm.typed must leave dbLoading false — " +
+                "catches any automatic search that would start the loading state."
+        )
+        XCTAssertEqual(
+            client.searchCallCount,
+            0,
+            "Bug C regression (CLAUDE.md §7.2.1): seeding the query via vm.typed must NOT call the proxy search — " +
+                "only an explicit runSearch(client:) invocation may trigger a remote call."
+        )
+        XCTAssertEqual(
+            client.aiLookupCallCount,
+            0,
+            "Bug C regression (CLAUDE.md §7.2.1): seeding the query must NOT fire the Gemini lookup either — " +
+                "search-on-tap applies to both the TK and AI paths."
+        )
+    }
+
     func test_clear_cancelsAndResetsEverything() async {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [self.espressoHit()] }

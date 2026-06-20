@@ -485,13 +485,14 @@ private struct RecipesTabBody: View {
                 sessionFound: sessionFound,
                 onBack: handleSelectionBack,
                 onAdd: { handleSelectionAdd($0, draft: draft) },
-                onFindNew: { push(.ingredientSearch(draft)) },
+                onFindNew: { seed in push(.ingredientSearch(draft, seed: seed)) },
                 onScan: { push(.scan(draft)) }
             )
-        case let .ingredientSearch(draft):
+        case let .ingredientSearch(draft, seed):
             IngredientSearchView(
                 uid: uid,
                 draft: draft,
+                seed: seed,
                 onBack: pop,
                 onScan: { push(.scan(draft)) },
                 onPick: { handleIngredientPick($0, draft: draft) }
@@ -583,8 +584,19 @@ private struct RecipesTabBody: View {
         unwindToSelection()
         guard ingredient.id == nil else { return }
         Task { @MainActor in
-            _ = await upsertIntoHistory(ingredient)
+            let stored = await upsertIntoHistory(ingredient)
+            adoptStoredIngredientID(stored, replacing: ingredient.identity)
         }
+    }
+
+    private func adoptStoredIngredientID(_ stored: Ingredient, replacing identity: IngredientIdentity) {
+        guard stored.id?.trimmedNonEmpty != nil else { return }
+        guard let index = sessionFound.firstIndex(where: { $0.id == nil && $0.identity.matches(identity) }) else { return }
+        sessionFound[index] = stored
+        Self.logger
+            .info(
+                "[Recipe] RecipesTab.ingredientPick adopted stored id ingredientId=\(stored.id ?? "—", privacy: .private)"
+            )
     }
 
     private func upsertIntoHistory(_ ingredient: Ingredient) async -> Ingredient {

@@ -12,7 +12,7 @@ struct IngredientSelectionView: View {
     let sessionFound: [Ingredient]
     let onBack: () -> Void
     let onAdd: ([Ingredient]) -> Void
-    let onFindNew: () -> Void
+    let onFindNew: (String) -> Void
     let onScan: () -> Void
 
     @State private var vm = IngredientSelectionViewModel()
@@ -184,9 +184,9 @@ struct IngredientSelectionView: View {
             RecipeFieldLabel("Your recent ingredients")
             GlassSurface(radius: Radius.recipeListCard, padding: 0) {
                 VStack(spacing: 0) {
-                    ForEach(Array(filteredIngredients.enumerated()), id: \.element.id) { index, ingredient in
+                    ForEach(Array(filteredIngredients.enumerated()), id: \.element.selectionKey) { index, ingredient in
                         selectionRow(ingredient, index: index)
-                            .id(vm.selectionKey(for: ingredient))
+                            .id(ingredient.selectionKey)
                             .hairlineBelow(index < filteredIngredients.count - 1)
                     }
                 }
@@ -315,9 +315,10 @@ struct IngredientSelectionView: View {
     }
 
     private func handleFindNew() {
-        Self.logger.info("[Recipe] IngredientSelection.findNew tap")
+        let seed = vm.query.trimmed
+        Self.logger.info("[Recipe] IngredientSelection.findNew tap seedLength=\(seed.count, privacy: .public)")
         dismissKeyboard()
-        onFindNew()
+        onFindNew(seed)
     }
 
     private func handleScan() {

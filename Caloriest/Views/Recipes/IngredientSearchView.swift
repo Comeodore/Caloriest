@@ -9,6 +9,7 @@ struct IngredientSearchView: View {
 
     let uid: String
     let draft: RecipeDraftViewModel
+    let seed: String
     let onBack: () -> Void
     let onScan: () -> Void
     let onPick: (Ingredient) -> Void
@@ -19,6 +20,7 @@ struct IngredientSearchView: View {
     @State private var spinnerSlug: String?
     @State private var resolveErrorVisible = false
     @State private var measuredViewportHeight: CGFloat = 0
+    @State private var didSeed = false
     @FocusState private var searchFocused: Bool
 
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -52,7 +54,15 @@ struct IngredientSearchView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Recipes.Search.view)
         .onAppear {
-            Self.logger.info("[Ingredients] IngredientSearch.appear draftRows=\(draft.rows.count, privacy: .public)")
+            Self.logger
+                .info(
+                    "[Ingredients] IngredientSearch.appear draftRows=\(draft.rows.count, privacy: .public) seedLength=\(seed.count, privacy: .public)"
+                )
+            guard !didSeed else { return }
+            didSeed = true
+            let trimmed = seed.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return }
+            vm.typed = trimmed
         }
         .onDisappear {
             Self.logger.info("[Ingredients] IngredientSearch.disappear")

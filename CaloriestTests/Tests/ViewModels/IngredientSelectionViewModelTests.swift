@@ -128,4 +128,74 @@ final class IngredientSelectionViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.query, "",
                        "The × clear affordance resets the live filter so the full history reappears.")
     }
+
+    func test_selectionKey_delegatesToIngredientSelectionKey() {
+        let vm = IngredientSelectionViewModel()
+        let withId = Ingredient.makeMock(id: "ing-onion", name: "Yellow Onion")
+        let withoutId = Ingredient.makeMock(id: nil, name: "Espresso", brand: nil)
+        XCTAssertEqual(
+            vm.selectionKey(for: withId),
+            withId.selectionKey,
+            "IngredientSelectionViewModel.selectionKey(for:) must equal ingredient.selectionKey (Bug B fix) — " +
+                "catches the VM computing a divergent key from the Model property, which would break ForEach identity."
+        )
+        XCTAssertEqual(
+            vm.selectionKey(for: withoutId),
+            withoutId.selectionKey,
+            "IngredientSelectionViewModel.selectionKey(for:) must equal ingredient.selectionKey for nil-id ingredients — " +
+                "catches divergence on the identity branch."
+        )
+    }
+
+    func test_toggle_twoNilIdSessionIngredients_areIndependentlyToggleable_bugBRegression() {
+        let vm = IngredientSelectionViewModel()
+        let espresso = Ingredient.makeMock(id: nil, name: "Espresso", brand: nil)
+        let cappuccino = Ingredient.makeMock(id: nil, name: "Cappuccino", brand: nil)
+
+        vm.toggle(espresso)
+
+        XCTAssertTrue(
+            vm.isSelected(espresso),
+            "Bug B regression: toggling a nil-id ingredient must select it — " +
+                "catches all nil-id ingredients collapsing to Optional<String>.none."
+        )
+        XCTAssertFalse(
+            vm.isSelected(cappuccino),
+            "Bug B regression: toggling espresso must NOT select cappuccino — " +
+                "catches shared-key bleed where one toggle selects every nil-id ingredient."
+        )
+
+        vm.toggle(cappuccino)
+
+        XCTAssertTrue(vm.isSelected(espresso),
+                      "espresso remains selected after cappuccino is also toggled.")
+        XCTAssertTrue(vm.isSelected(cappuccino),
+                      "cappuccino is now independently selected.")
+        XCTAssertEqual(
+            vm.selectedKeys.count,
+            2,
+            "Bug B regression: two distinct nil-id ingredients produce two distinct selected keys — " +
+                "catches key collision where both toggles mutate the same set entry."
+        )
+    }
+
+    func test_toggle_nilIdIngredient_untoggle_doesNotBleedToOtherNilIdIngredient() {
+        let vm = IngredientSelectionViewModel()
+        let espresso = Ingredient.makeMock(id: nil, name: "Espresso", brand: nil)
+        let cappuccino = Ingredient.makeMock(id: nil, name: "Cappuccino", brand: nil)
+
+        vm.toggle(espresso)
+        vm.toggle(cappuccino)
+        vm.toggle(espresso)
+
+        XCTAssertFalse(
+            vm.isSelected(espresso),
+            "Untogggling espresso deselects it."
+        )
+        XCTAssertTrue(
+            vm.isSelected(cappuccino),
+            "Bug B regression: untogggling espresso must NOT deselect cappuccino — " +
+                "catches the case where both share a key and one untoggle removes both."
+        )
+    }
 }
