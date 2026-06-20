@@ -63,6 +63,11 @@ struct IngredientSearchView: View {
             let trimmed = seed.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
             vm.typed = trimmed
+            searchFocused = false
+            resolveErrorVisible = false
+            Self.logger
+                .info("[Ingredients] IngredientSearch.seededAutoFire length=\(trimmed.count, privacy: .public)")
+            vm.runSearch(client: client)
         }
         .onDisappear {
             Self.logger.info("[Ingredients] IngredientSearch.disappear")
@@ -149,7 +154,8 @@ struct IngredientSearchView: View {
         } else if vm.showsMiss {
             AddEmptyStateView(
                 title: "Couldn't find that",
-                message: "Try different words, or scan the barcode."
+                message: "Try different words, or scan the barcode.",
+                topAnchored: true
             ) {
                 ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
                     Image(systemName: "barcode.viewfinder")
@@ -158,7 +164,7 @@ struct IngredientSearchView: View {
                 }
                 .accessibilityIdentifier("recipes.search.miss.scan")
             }
-            .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil)
+            .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
             .accessibilityIdentifier(AccessibilityID.Recipes.Search.missState)
             .transition(.opacity)
         } else {
@@ -258,7 +264,7 @@ struct IngredientSearchView: View {
     }
 
     private var databaseResultsHeader: some View {
-        Text("More from the food database")
+        Text("Food database results")
             .font(AppFont.eyebrow)
             .kerning(0.3)
             .textCase(.uppercase)
@@ -312,7 +318,7 @@ struct IngredientSearchView: View {
         if let message = vm.dbError?.message {
             return message
         }
-        return "Nothing in the database matches “\(vm.committedQuery)”."
+        return "Nothing found in food database"
     }
 
     private func sectionCaption(_ text: String) -> some View {
@@ -373,7 +379,8 @@ struct IngredientSearchView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 32)
-        .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil)
+        .padding(.top, 40)
+        .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
     }

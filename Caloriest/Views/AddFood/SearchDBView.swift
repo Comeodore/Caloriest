@@ -169,27 +169,35 @@ struct SearchDBView: View {
             description: Text("Type a name, then Search.")
         )
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
+        .padding(.top, 40)
     }
 
     private var resultsHeader: some View {
-        Text("Online results")
+        Text("Food database results")
             .font(AppFont.eyebrow)
-            .kerning(0.55)
+            .kerning(0.3)
             .textCase(.uppercase)
-            .foregroundStyle(AppColor.accentCarbs)
+            .foregroundStyle(AppColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var onlineEmptyState: some View {
         VStack(alignment: .leading, spacing: 8) {
             resultsHeader
-            Text("Nothing found online. Check the spelling or try another name.")
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 4)
+            GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+                sectionCaption("Nothing found in food database")
+            }
         }
+    }
+
+    private func sectionCaption(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13.5, weight: .regular))
+            .kerning(-0.08)
+            .foregroundStyle(AppColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
     }
 
     private var remoteResultsList: some View {
@@ -255,7 +263,7 @@ struct SearchDBView: View {
             description: Text("Create it as a custom product.")
         )
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
+        .padding(.top, 40)
     }
 
     private var errorBanner: some View {

@@ -282,7 +282,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "Catches .gemini or .tkProxy (old case) being set on the TK DB search path.")
     }
 
-    func test_seedTyped_withoutRunSearch_leavesSearchedAndLoadingFalse_bugCRegression() async throws {
+    func test_assigningTyped_doesNotAutoFireSearch_perKeystrokeGuard_perSpec7_2_1() async throws {
         let client = MockFoodSearchClient()
         let vm = NewIngredientSearchViewModel()
 
@@ -292,30 +292,29 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         XCTAssertEqual(
             vm.typed,
             "espresso",
-            "Bug C regression: IngredientSearchView.onAppear seeds vm.typed from the caller's filter query — " +
-                "the typed value must be set."
+            "CLAUDE.md §7.2.1: vm.typed is a plain stored property — assigning it must not fire any search."
         )
         XCTAssertFalse(
             vm.searched,
-            "Bug C regression (CLAUDE.md §7.2.1 search-only-on-tap): seeding vm.typed must NOT flip searched to true — " +
-                "catches a typed-property observer firing runSearch automatically."
+            "CLAUDE.md §7.2.1 per-keystroke guard: assigning typed must NOT flip searched — " +
+                "catches a didSet on typed that calls runSearch automatically."
         )
         XCTAssertFalse(
             vm.dbLoading,
-            "Bug C regression: seeding vm.typed must leave dbLoading false — " +
-                "catches any automatic search that would start the loading state."
+            "CLAUDE.md §7.2.1 per-keystroke guard: assigning typed must leave dbLoading false — " +
+                "catches any implicit search triggered by property assignment."
         )
         XCTAssertEqual(
             client.searchCallCount,
             0,
-            "Bug C regression (CLAUDE.md §7.2.1): seeding the query via vm.typed must NOT call the proxy search — " +
-                "only an explicit runSearch(client:) invocation may trigger a remote call."
+            "CLAUDE.md §7.2.1: only an explicit runSearch(client:) invocation may call the proxy — " +
+                "catches a didSet / property observer that fires the remote call on every keystroke."
         )
         XCTAssertEqual(
             client.aiLookupCallCount,
             0,
-            "Bug C regression (CLAUDE.md §7.2.1): seeding the query must NOT fire the Gemini lookup either — " +
-                "search-on-tap applies to both the TK and AI paths."
+            "CLAUDE.md §7.2.1: the per-keystroke guard covers both TK and Gemini paths — " +
+                "catches a property observer that also fires aiLookup automatically."
         )
     }
 

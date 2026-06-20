@@ -8,25 +8,34 @@ struct AddEmptyStateView<Actions: View>: View {
 
     let title: String
     let message: String?
+    let topAnchored: Bool
     @ViewBuilder let actions: () -> Actions
 
     init(
         title: String,
         message: String? = nil,
+        topAnchored: Bool = false,
         @ViewBuilder actions: @escaping () -> Actions
     ) {
         self.title = title
         self.message = message
+        self.topAnchored = topAnchored
         self.actions = actions
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            stackedGroup
-            Spacer(minLength: 0)
+            if topAnchored {
+                stackedGroup
+                    .padding(.top, 40)
+                Spacer(minLength: 0)
+            } else {
+                Spacer(minLength: 0)
+                stackedGroup
+                Spacer(minLength: 0)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var stackedGroup: some View {

@@ -156,31 +156,36 @@ struct IngredientSelectionView: View {
         )
     }
 
-    @ViewBuilder
     private var bodyRegion: some View {
-        if availableIngredients.isEmpty {
-            emptyStateView
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 16)
-                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: history.count)
-        } else if filteredIngredients.isEmpty {
-            noMatchStateView
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 16)
-                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: filteredIngredients.count)
-        } else {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    listContent
+        ZStack(alignment: .top) {
+            if availableIngredients.isEmpty {
+                emptyStateView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.horizontal, 16)
+                    .transition(.opacity)
+            } else if filteredIngredients.isEmpty {
+                noMatchStateView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.horizontal, 16)
+                    .transition(.opacity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        listContent
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.interactively)
+                    .scrollIndicators(.hidden)
+                    .onChange(of: sessionFound) { _, _ in
+                        ingestSessionFound(proxy: proxy)
+                    }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollDismissesKeyboard(.interactively)
-                .scrollIndicators(.hidden)
-                .onChange(of: sessionFound) { _, _ in
-                    ingestSessionFound(proxy: proxy)
-                }
+                .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: availableIngredients.isEmpty)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: filteredIngredients.isEmpty)
     }
 
     private var listContent: some View {
@@ -206,7 +211,8 @@ struct IngredientSelectionView: View {
             title: history.isEmpty ? "Nothing here yet" : "All your ingredients are in this recipe",
             message: history.isEmpty
                 ? "Search online for your first ingredient — it lands in your history for next time."
-                : "Search online for a new one to keep building."
+                : "Search online for a new one to keep building.",
+            topAnchored: true
         ) {
             findActionChip
             scanActionChip
@@ -217,7 +223,8 @@ struct IngredientSelectionView: View {
     private var noMatchStateView: some View {
         AddEmptyStateView(
             title: "No matches for “\(vm.query.trimmed)”",
-            message: "Try different words, or search online."
+            message: "Try different words, or search online.",
+            topAnchored: true
         ) {
             findActionChip
             scanActionChip
