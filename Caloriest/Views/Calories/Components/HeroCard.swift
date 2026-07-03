@@ -11,7 +11,7 @@ struct HeroCard: View {
     let goalMacros: MacroGrams
     let goalPending: Bool
 
-    @State private var expanded: Bool = false
+    @AppStorage("heroDetailsExpanded") private var expanded: Bool = false
     @State private var renderExpanded: Bool = false
     @State private var macroSectionMeasuredHeight: CGFloat = 0
 
@@ -51,6 +51,7 @@ struct HeroCard: View {
         .padding(.horizontal, 16)
         .onAppear {
             Self.logger.info("[Diary] HeroCard.appear expanded=\(expanded, privacy: .public)")
+            renderExpanded = expanded
         }
         .onChange(of: expanded) { _, newValue in
             Self.logger.info("[Diary] HeroCard.detailsHeightToggle expanded=\(newValue, privacy: .public)")

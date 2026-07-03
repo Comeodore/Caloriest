@@ -16,6 +16,7 @@ struct MealSection: View {
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
 
+    @AppStorage("heroDetailsExpanded") private var detailsExpanded: Bool = false
     @State private var open: Bool = true
     @State private var rowHeights: [String: CGFloat] = [:]
 
@@ -64,6 +65,14 @@ struct MealSection: View {
         Int(visibleEntries.reduce(0.0) { $0 + $1.cachedMacros.kcal }.rounded())
     }
 
+    private var totalMacros: CachedMacros {
+        visibleEntries.reduce(CachedMacros.zero) { $0 + $1.cachedMacros }
+    }
+
+    private var showMacros: Bool {
+        detailsExpanded && hasItems
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -104,7 +113,13 @@ struct MealSection: View {
                 }
             }
             Spacer(minLength: 0)
-            kcalTotal
+            HStack(alignment: .center, spacing: 0) {
+                macroInlineRow
+                    .opacity(showMacros ? 1 : 0)
+                    .accessibilityHidden(!showMacros)
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: showMacros)
+                kcalTotal
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -115,6 +130,22 @@ struct MealSection: View {
                 open.toggle()
             }
         }
+    }
+
+    private var macroInlineRow: some View {
+        HStack(alignment: .center, spacing: 8) {
+            MealMacroInline(name: "Protein", grams: totalMacros.p, color: AppColor.accentProtein)
+            MealMacroInline(name: "Fat", grams: totalMacros.f, color: AppColor.accentFat)
+            MealMacroInline(name: "Carbs", grams: totalMacros.c, color: AppColor.accentCarbs)
+            Capsule()
+                .fill(AppColor.separator)
+                .frame(width: 1, height: 13)
+                .padding(.leading, 2)
+                .padding(.trailing, 8)
+                .accessibilityHidden(true)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 
     private var kcalTotal: some View {
@@ -222,5 +253,26 @@ struct MealSection: View {
             return AccessibilityID.Calories.mealRowID(in: meal, at: -1)
         }
         return AccessibilityID.Calories.mealRowID(in: meal, at: index)
+    }
+}
+
+private struct MealMacroInline: View {
+
+    let name: String
+    let grams: Double
+    let color: Color
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text("\(Int(grams.rounded()))")
+                .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                .kerning(-0.1)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) \(Int(grams.rounded())) g")
     }
 }
