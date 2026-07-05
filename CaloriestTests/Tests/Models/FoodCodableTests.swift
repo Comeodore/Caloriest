@@ -35,6 +35,10 @@ final class FoodCodableTests: FirestoreTestCase {
                        "CLAUDE.md §6: source 'userCreated' raw value must be 'userCreated'")
         XCTAssertEqual(FoodSource.tk.rawValue, "tk",
                        "Owner decision (overrides CLAUDE.md §6): FoodSource split replaced 'tkProxy' with 'tk' and 'gemini'.")
+        XCTAssertEqual(FoodSource.zakaz.rawValue, "zakaz",
+                       "CLAUDE.md §6: FoodSource rev-2.0 adds 'zakaz' as a distinct proxy source.")
+        XCTAssertEqual(FoodSource.silpo.rawValue, "silpo",
+                       "CLAUDE.md §6: FoodSource rev-2.0 adds 'silpo' as a distinct proxy source.")
         XCTAssertEqual(FoodSource.gemini.rawValue, "gemini",
                        "Owner decision: 'gemini' is the wire-format value for AI-resolved foods.")
         XCTAssertEqual(FoodSource.system.rawValue, "system",

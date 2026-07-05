@@ -19,6 +19,8 @@ struct Food: Codable, Identifiable, Equatable {
 nonisolated enum FoodSource: String, Codable, CaseIterable {
     case userCreated
     case tk
+    case zakaz
+    case silpo
     case gemini
     case system
 
