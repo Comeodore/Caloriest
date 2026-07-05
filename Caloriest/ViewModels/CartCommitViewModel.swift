@@ -190,7 +190,7 @@ final nonisolated class CartCommitViewModel {
         case let .food(food):
             switch food.provenance {
             case let .ownLibrary(foodId): .ownLibraryFood(foodId: foodId)
-            case let .remote(slug, barcode, fromGemini): .remoteFood(slug: slug, barcode: barcode, fromGemini: fromGemini)
+            case let .remote(slug, barcode, source): .remoteFood(slug: slug, barcode: barcode, source: source)
             case .custom: .customFood
             }
         case let .recipe(dish, _):

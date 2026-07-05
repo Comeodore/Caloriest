@@ -35,7 +35,7 @@ final class SelectedFoodCodableTests: BaseTestCase {
             XCTAssertEqual(slug, "no-barcode-slug",
                            "CLAUDE.md §7.2: remote provenance slug must match the initialised value")
             XCTAssertNil(barcode,
-                         "CLAUDE.md §7.2: remote(slug:barcode:fromGemini:) allows nil barcode — " +
+                         "CLAUDE.md §7.2: remote(slug:barcode:source:) allows nil barcode — " +
                              "a search hit may have no barcode. " +
                              "Catches a non-nil default being inserted on decode.")
         } else {

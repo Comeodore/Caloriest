@@ -132,10 +132,11 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "to have RESOLVED empty.")
     }
 
-    func test_selectDB_mapsProductToIngredient_tkProxySourceAndMacros_perSpec3() async {
+    func test_selectDB_mapsProductToIngredient_zakazSourceAndMacros_perSpec3() async {
         let client = MockFoodSearchClient()
         client.productHandler = { slug, name, brand in
             MockFoodSearchClient.makeProduct(
+                source: "zakaz",
                 barcode: "4820000000123",
                 slug: slug,
                 name: name ?? "Espresso",
@@ -166,11 +167,39 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "recipes.md §3: per100g.c maps from the proxy carbs field.")
         XCTAssertEqual(ingredient?.isLiquid, true,
                        "recipes.md §3: the proxy isLiquid drives ml display for the ingredient row.")
-        XCTAssertEqual(ingredient?.source, .tk,
-                       "Owner decision: NewIngredientSearchViewModel.makeIngredient(product:) sets source: .tk " +
-                           "(catches the old .tkProxy case or .gemini being used on the DB-search path).")
+        XCTAssertEqual(ingredient?.source, .zakaz,
+                       "CLAUDE.md §6 (updated): NewIngredientSearchViewModel.makeIngredient(product:) resolves " +
+                           "FoodSource from the proxy's raw source string via FoodSource(rawValue:) — a 'zakaz' " +
+                           "product must resolve to .zakaz, not a hardcoded .tk/.system. " +
+                           "Catches the source being ignored and a fixed case being stamped instead.")
         XCTAssertNil(ingredient?.id,
                      "A freshly resolved ingredient has no history doc yet — the id is assigned by the Save upsert.")
+    }
+
+    func test_selectDB_unknownProxySourceString_mapsIngredientSourceToSystem() async {
+        let client = MockFoodSearchClient()
+        client.productHandler = { slug, name, brand in
+            MockFoodSearchClient.makeProduct(
+                source: "tk",
+                barcode: "4820000000199",
+                slug: slug,
+                name: name ?? "Espresso",
+                brand: brand,
+                kcal: 5,
+                protein: 0.1,
+                fat: 0,
+                carbs: 0.8
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+
+        let ingredient = await vm.selectDB(hit: espressoHit(), client: client)
+
+        XCTAssertEqual(ingredient?.source, .system,
+                       "CLAUDE.md §6 (updated): FoodSource dropped case .tk — a proxy source string of the " +
+                           "historical value 'tk' no longer resolves to a live case and must map to .system via " +
+                           "FoodSource(rawValue:) ?? .system. Catches the removed .tk case being resurrected, or the " +
+                           "unknown-source fallback silently defaulting to a different live case.")
     }
 
     func test_selectDB_foundFalseProduct_returnsNil_honestMiss() async {
@@ -268,18 +297,30 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "Catches .tk being set on the Gemini path or .system being returned.")
     }
 
-    func test_makeIngredientFromProduct_source_isTk() {
+    func test_makeIngredientFromProduct_zakazSource_resolvesToZakaz() {
         let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz",
             slug: "test-product", name: "Yoghurt",
             kcal: 120, protein: 8, fat: 5, carbs: 12
         )
         let ingredient = NewIngredientSearchViewModel.makeIngredient(
             product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
         )
-        XCTAssertEqual(ingredient.source, .tk,
-                       "NewIngredientSearchViewModel.makeIngredient(product:): source:.tk for DB search results. " +
-                           "Owner decision: 'makeIngredient(product:…) → source:.tk'. " +
-                           "Catches .gemini or .tkProxy (old case) being set on the TK DB search path.")
+        XCTAssertEqual(ingredient.source, .zakaz,
+                       "CLAUDE.md §6 (updated): NewIngredientSearchViewModel.makeIngredient(product:) resolves " +
+                           "FoodSource from product.source via FoodSource(rawValue:) ?? .system — a 'zakaz' proxy " +
+                           "source must resolve to .zakaz. Catches the source being ignored in favour of a fixed case.")
+    }
+
+    func test_makeIngredientFromProduct_nilSource_resolvesToSystem() {
+        let product = MockFoodSearchClient.makeNotFoundProduct(slug: "test-product")
+        let ingredient = NewIngredientSearchViewModel.makeIngredient(
+            product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
+        )
+        XCTAssertEqual(ingredient.source, .system,
+                       "CLAUDE.md §6: a nil/absent proxy source must resolve to .system via the " +
+                           "'?? .system' fallback in makeIngredient(product:). Catches a nil source crashing or " +
+                           "silently resolving to some other live case.")
     }
 
     func test_assigningTyped_doesNotAutoFireSearch_perKeystrokeGuard_perSpec7_2_1() async throws {

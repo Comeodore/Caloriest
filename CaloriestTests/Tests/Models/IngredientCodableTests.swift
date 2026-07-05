@@ -13,7 +13,7 @@ final class IngredientCodableTests: FirestoreTestCase {
             per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
             isLiquid: false,
             emoji: "🍗",
-            source: .tk
+            source: .zakaz
         )
         let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/ingredients/ing-1")
         XCTAssertEqual(decoded.name, "Chicken Thigh Raw",
@@ -30,12 +30,12 @@ final class IngredientCodableTests: FirestoreTestCase {
                        "recipes.md §3: isLiquid must survive round-trip")
         XCTAssertEqual(decoded.emoji, "🍗",
                        "recipes.md §3: emoji (Gemini-supplied when applicable) must survive round-trip")
-        XCTAssertEqual(decoded.source, .tk,
-                       "Owner decision: FoodSource split — search/scan acquisitions carry source:.tk. " +
-                           "Catches .tkProxy (deleted case) or .gemini being used for TK search results.")
+        XCTAssertEqual(decoded.source, .zakaz,
+                       "CLAUDE.md §6 (updated): FoodSource is 'userCreated|zakaz|silpo|gemini|system' — " +
+                           "the proxy-threaded source must round-trip exactly, not fall back to .system.")
     }
 
-    func test_ingredient_decode_legacyTkProxy_roundTrip_decodesAsTk_perDefensiveShim() throws {
+    func test_ingredient_decode_legacyTkProxy_roundTrip_decodesAsSystem_perUpdatedSpec() throws {
         let dict: [String: Any] = [
             "name": "Yellow Onion",
             "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
@@ -55,9 +55,25 @@ final class IngredientCodableTests: FirestoreTestCase {
                      "recipes.md §3: isLiquid optional — absent decodes nil (≡ solid, g)")
         XCTAssertNil(decoded.emoji,
                      "recipes.md §3: emoji optional — absent decodes nil")
-        XCTAssertEqual(decoded.source, .tk,
-                       "Owner decision: legacy 'tkProxy' raw value decodes to .tk via the defensive shim. " +
-                           "Catches old Ingredient documents written with source='tkProxy' failing to decode after the split.")
+        XCTAssertEqual(decoded.source, .system,
+                       "CLAUDE.md §6 (updated): FoodSource dropped case .tk — the legacy alias 'tkProxy' no longer " +
+                           "has anything to map to and falls through the catch-all to .system. " +
+                           "Catches a stale alias-to-.tk shim surviving after .tk was removed from the enum.")
+    }
+
+    func test_ingredient_decode_bareRawTk_roundTrip_decodesAsSystem_perUpdatedSpec() throws {
+        let dict: [String: Any] = [
+            "name": "Bare tk raw Ingredient",
+            "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
+            "source": "tk",
+            "lastUsedAt": NSNull(),
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/ing-bare-tk")
+        XCTAssertEqual(decoded.source, .system,
+                       "CLAUDE.md §6 (updated): 'tk' is no longer a live case raw value — a stored 'tk' string " +
+                           "must decode to .system, never throw and never resurrect the removed case.")
     }
 
     func test_ingredient_decode_geminiSource_roundTrips_perOwnerDecision() throws {

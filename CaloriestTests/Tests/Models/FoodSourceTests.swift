@@ -12,14 +12,14 @@ final class FoodSourceTests: FirestoreTestCase {
 
     func test_foodSource_rawValue_zakaz_expectedFromSpec() {
         XCTAssertEqual(FoodSource.zakaz.rawValue, "zakaz",
-                       "CLAUDE.md §6: FoodSource rev-2.0 wire format adds 'zakaz' — raw value must be exactly 'zakaz'. " +
-                           "Catches a typo'd raw string or the case being wired to the wrong literal.")
+                       "CLAUDE.md §6: FoodSource is 'userCreated|zakaz|silpo|gemini|system' — " +
+                           "raw value must be exactly 'zakaz'. Catches a typo'd raw string.")
     }
 
     func test_foodSource_rawValue_silpo_expectedFromSpec() {
         XCTAssertEqual(FoodSource.silpo.rawValue, "silpo",
-                       "CLAUDE.md §6: FoodSource rev-2.0 wire format adds 'silpo' — raw value must be exactly 'silpo'. " +
-                           "Catches a typo'd raw string or the case being wired to the wrong literal.")
+                       "CLAUDE.md §6: FoodSource is 'userCreated|zakaz|silpo|gemini|system' — " +
+                           "raw value must be exactly 'silpo'. Catches a typo'd raw string.")
     }
 
     func test_foodSource_rawValue_gemini_expectedFromSpec() {
@@ -27,23 +27,26 @@ final class FoodSourceTests: FirestoreTestCase {
                        "CLAUDE.md §6: FoodSource wire raw value for gemini must be exactly 'gemini'")
     }
 
-    func test_foodSource_rawValue_tk_expectedFromSpec() {
-        XCTAssertEqual(FoodSource.tk.rawValue, "tk",
-                       "CLAUDE.md §6: FoodSource wire raw value for tk (retained for decoding historical rows) must be exactly 'tk'")
-    }
-
     func test_foodSource_rawValue_system_expectedFromSpec() {
         XCTAssertEqual(FoodSource.system.rawValue, "system",
                        "CLAUDE.md §6: FoodSource wire raw value for system must be exactly 'system'")
     }
 
-    func test_foodSource_allSixCases_roundTripThroughFood_expectedFromSpec() throws {
+    func test_foodSource_tkCaseNoLongerExists_expectedFromSpec() {
+        XCTAssertEqual(FoodSource.allCases.count, 5,
+                       "CLAUDE.md §6: FoodSource is exactly 'userCreated|zakaz|silpo|gemini|system' — 5 cases. " +
+                           "The legacy .tk case was dropped. Catches a re-introduced .tk case going uncounted.")
+        XCTAssertFalse(FoodSource.allCases.map(\.rawValue).contains("tk"),
+                       "CLAUDE.md §6: 'tk' must not be a live case raw value anymore — " +
+                           "it is now only a historical wire string that decodes to .system.")
+    }
+
+    func test_foodSource_allFiveCases_roundTripThroughFood_expectedFromSpec() throws {
         let specDefinedCasesAndRawValues: [(FoodSource, String)] = [
             (.userCreated, "userCreated"),
             (.zakaz, "zakaz"),
             (.silpo, "silpo"),
             (.gemini, "gemini"),
-            (.tk, "tk"),
             (.system, "system")
         ]
         for (source, expectedRaw) in specDefinedCasesAndRawValues {
@@ -87,7 +90,23 @@ final class FoodSourceTests: FirestoreTestCase {
                            "not fall through the unknown-raw branch to .system")
     }
 
-    func test_foodSource_decode_legacyTkProxy_returnsTk_expectedFromSpec() throws {
+    func test_foodSource_decode_legacyRawTk_returnsSystem_expectedFromSpec() throws {
+        let dict: [String: Any] = [
+            "name": "Legacy tk Product",
+            "per100g": ["kcal": 90.0, "p": 3.0, "f": 1.0, "c": 14.0],
+            "source": "tk",
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/legacy-tk")
+        XCTAssertEqual(decoded.source, .system,
+                       "CLAUDE.md §6 (updated): FoodSource dropped case .tk; the historical raw string 'tk' now has " +
+                           "no matching case and must map to .system via the catch-all, never throw and never resurrect " +
+                           "a removed case. Pins the new spec behaviour so a future re-introduction of .tk is a " +
+                           "conscious, reviewed change.")
+    }
+
+    func test_foodSource_decode_legacyTkProxy_returnsSystem_expectedFromSpec() throws {
         let dict: [String: Any] = [
             "name": "Legacy tkProxy Product",
             "per100g": ["kcal": 90.0, "p": 3.0, "f": 1.0, "c": 14.0],
@@ -96,12 +115,13 @@ final class FoodSourceTests: FirestoreTestCase {
             "updatedAt": NSNull()
         ]
         let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/legacy-tkproxy")
-        XCTAssertEqual(decoded.source, .tk,
-                       "CLAUDE.md §6: legacy raw 'tkProxy' must map to .tk via the defensive shim, " +
-                           "not decode to .system or throw")
+        XCTAssertEqual(decoded.source, .system,
+                       "CLAUDE.md §6 (updated): the legacy alias 'tkProxy' no longer maps to .tk (that case is gone) " +
+                           "— it must fall through the catch-all to .system, never throw. " +
+                           "Catches the old alias-to-.tk shim being left in place after .tk was removed.")
     }
 
-    func test_foodSource_decode_legacyOpenFoodFacts_returnsTk_expectedFromSpec() throws {
+    func test_foodSource_decode_legacyOpenFoodFacts_returnsSystem_expectedFromSpec() throws {
         let dict: [String: Any] = [
             "name": "Legacy OFF Product",
             "per100g": ["kcal": 95.0, "p": 4.0, "f": 2.0, "c": 12.0],
@@ -110,9 +130,9 @@ final class FoodSourceTests: FirestoreTestCase {
             "updatedAt": NSNull()
         ]
         let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/legacy-off")
-        XCTAssertEqual(decoded.source, .tk,
-                       "CLAUDE.md §6: legacy raw 'openFoodFacts' must map to .tk via the defensive shim, " +
-                           "not decode to .system or throw")
+        XCTAssertEqual(decoded.source, .system,
+                       "CLAUDE.md §6 (updated): the legacy alias 'openFoodFacts' no longer maps to .tk (that case is " +
+                           "gone) — it must fall through the catch-all to .system, never throw.")
     }
 
     func test_foodSource_decode_unknownRawOFF_returnsSystem_expectedFromSpec() throws {
@@ -125,8 +145,7 @@ final class FoodSourceTests: FirestoreTestCase {
         ]
         let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/unknown-off")
         XCTAssertEqual(decoded.source, .system,
-                       "CLAUDE.md §6: an unrecognised raw value ('OFF', distinct from the exact legacy alias " +
-                           "'openFoodFacts') must map to .system, not .tk — catches an over-broad legacy-alias match")
+                       "CLAUDE.md §6: an unrecognised raw value ('OFF') must map to .system, not throw.")
     }
 
     func test_foodSource_decode_unknownRawTotallyUnknown_returnsSystem_expectedFromSpec() throws {
@@ -144,7 +163,7 @@ final class FoodSourceTests: FirestoreTestCase {
     }
 
     func test_foodSource_decode_neverThrows_forGarbageOrCaseMismatchedStrings_expectedFromSpec() {
-        let garbageRawValues = ["", "ZAKAZ", "Silpo", "null", "userCreated ", " tk"]
+        let garbageRawValues = ["", "ZAKAZ", "Silpo", "null", "userCreated ", " tk", "tk", "tkProxy", "openFoodFacts"]
         for garbageRaw in garbageRawValues {
             let dict: [String: Any] = [
                 "name": "Garbage Source Product",
@@ -156,13 +175,13 @@ final class FoodSourceTests: FirestoreTestCase {
             XCTAssertNoThrow(
                 try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/garbage"),
                 "CLAUDE.md §6: FoodSource.init(from:) must never throw for any raw string, including " +
-                    "case-mismatched near-misses of real cases ('\(garbageRaw)')"
+                    "case-mismatched near-misses of real cases ('\(garbageRaw)') and every historical/legacy alias"
             )
             let decoded = try? firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/garbage")
             XCTAssertEqual(decoded?.source, .system,
-                           "CLAUDE.md §6: a case-mismatched or empty raw value ('\(garbageRaw)') is not an exact " +
-                               "match for any known case or legacy alias, so it must map to .system, not silently " +
-                               "coerce to the nearest-looking real case")
+                           "CLAUDE.md §6: a case-mismatched, empty, or historical raw value ('\(garbageRaw)') is not " +
+                               "an exact match for any of the five live cases, so it must map to .system, never " +
+                               "silently coerce to the nearest-looking real case")
         }
     }
 }

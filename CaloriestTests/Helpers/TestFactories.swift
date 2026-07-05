@@ -132,7 +132,7 @@ extension Ingredient {
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
         emoji: String? = nil,
-        source: FoodSource = .tk
+        source: FoodSource = .zakaz
     ) -> Ingredient {
         Ingredient(
             id: id,
@@ -242,7 +242,7 @@ extension SelectedFood {
     static func makeMockRemote(
         slug: String = "mock-slug",
         barcode: String? = "1234567890123",
-        fromGemini: Bool = false,
+        source: String? = "zakaz",
         name: String = "Mock Remote Food",
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
@@ -259,7 +259,7 @@ extension SelectedFood {
             servingName: servingName,
             emoji: emoji,
             isLiquid: isLiquid,
-            provenance: .remote(slug: slug, barcode: barcode, fromGemini: fromGemini)
+            provenance: .remote(slug: slug, barcode: barcode, source: source)
         )
     }
 }

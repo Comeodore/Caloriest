@@ -28,7 +28,7 @@ nonisolated struct CartCommitItem {
 
     enum Kind {
         case ownLibraryFood(foodId: String)
-        case remoteFood(slug: String, barcode: String?, fromGemini: Bool)
+        case remoteFood(slug: String, barcode: String?, source: String?)
         case customFood
         case dish(dishId: String)
     }
@@ -287,13 +287,13 @@ struct FoodRepository: FoodRepositoryProtocol {
         switch item.kind {
         case let .ownLibraryFood(foodId):
             foodIdPath = "foods/\(foodId)"
-        case let .remoteFood(_, barcode, fromGemini):
+        case let .remoteFood(_, barcode, source):
             if let reusedId = resolvedRemoteFoodIds[index] {
                 foodIdPath = "foods/\(reusedId)"
             } else {
                 let foodRef = FirestorePaths.foods(db, uid).document()
-                let source: FoodSource = fromGemini ? .gemini : .tk
-                let food = makeFoodDoc(item: item, id: foodRef.documentID, barcode: barcode, source: source)
+                let resolvedSource = source.flatMap(FoodSource.init(rawValue:)) ?? .system
+                let food = makeFoodDoc(item: item, id: foodRef.documentID, barcode: barcode, source: resolvedSource)
                 try batch.setData(from: food, forDocument: foodRef, merge: false)
                 foodIdPath = "foods/\(foodRef.documentID)"
             }

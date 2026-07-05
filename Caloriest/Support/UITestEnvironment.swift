@@ -191,7 +191,7 @@ enum UITestEnvironment {
                 per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
                 isLiquid: false,
                 emoji: "🍗",
-                source: .tk,
+                source: .zakaz,
                 lastUsedAt: nil,
                 createdAt: nil,
                 updatedAt: nil
@@ -204,7 +204,7 @@ enum UITestEnvironment {
                 per100g: CachedMacros(kcal: 40, p: 1.1, f: 0.1, c: 9.3),
                 isLiquid: false,
                 emoji: "🧅",
-                source: .tk,
+                source: .zakaz,
                 lastUsedAt: nil,
                 createdAt: nil,
                 updatedAt: nil
@@ -217,7 +217,7 @@ enum UITestEnvironment {
                 per100g: CachedMacros(kcal: 86, p: 1.6, f: 0.1, c: 20.1),
                 isLiquid: false,
                 emoji: "🍠",
-                source: .tk,
+                source: .zakaz,
                 lastUsedAt: nil,
                 createdAt: nil,
                 updatedAt: nil
@@ -230,7 +230,7 @@ enum UITestEnvironment {
                 per100g: CachedMacros(kcal: 884, p: 0, f: 100, c: 0),
                 isLiquid: false,
                 emoji: "🫒",
-                source: .tk,
+                source: .zakaz,
                 lastUsedAt: nil,
                 createdAt: nil,
                 updatedAt: nil

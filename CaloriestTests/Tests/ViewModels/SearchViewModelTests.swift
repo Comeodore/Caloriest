@@ -250,7 +250,7 @@ final class SearchViewModelTests: BaseTestCase {
             MockFoodSearchClient.makeProduct(
                 found: true,
                 cached: true,
-                source: "tk",
+                source: "zakaz",
                 barcode: nil,
                 slug: slug,
                 name: "Whole Milk",
@@ -278,17 +278,47 @@ final class SearchViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.1: per100g.fat → CachedMacros.f")
         XCTAssertEqual(food.per100g.c, 4.8, accuracy: 0.001,
                        "CLAUDE.md §7.2.1: per100g.carbs → CachedMacros.c")
-        if case let .remote(slug, barcode, fromGemini) = food.provenance {
+        if case let .remote(slug, barcode, source) = food.provenance {
             XCTAssertEqual(slug, "moloko-1-galichyna",
                            "CLAUDE.md §7.2.1: selectRemote sets provenance .remote(slug:) from the product slug")
             XCTAssertNil(barcode,
                          "CLAUDE.md §7.2.1: barcode is nil for a search-path hit (no barcode in /v1/product response)")
-            XCTAssertFalse(fromGemini,
-                           "SearchViewModel.makeSelectedFood: TK search path is not Gemini — fromGemini must be false " +
-                               "(catches fromGemini=true, which would persist the food with source:.gemini instead of .tk)")
+            XCTAssertEqual(source, "zakaz",
+                           "SearchViewModel.makeSelectedFood: the proxy's raw source string threads through " +
+                               "verbatim into .remote(source:) — it is NOT hardcoded. " +
+                               "Catches the source being dropped (nil) or coerced to a fixed constant.")
         } else {
             XCTFail("selectRemote must produce .remote provenance, got \(String(describing: food.provenance))")
         }
+    }
+
+    func test_selectRemote_hit_legacyTkSourceString_threadsThroughUnchanged() async throws {
+        let mock = MockFoodSearchClient()
+        mock.productHandler = { slug, _, _ in
+            MockFoodSearchClient.makeProduct(
+                found: true,
+                cached: true,
+                source: "tk",
+                barcode: nil,
+                slug: slug,
+                name: "Legacy Sourced Bread",
+                kcal: 250
+            )
+        }
+        let vm = SearchViewModel()
+        let hit = MockFoodSearchClient.makeHit(slug: "legacy-bread", name: "Bread")
+        let selected = await vm.selectRemote(hit: hit, client: mock)
+
+        let food = try XCTUnwrap(selected, "selectRemote must return a SelectedFood for a proxy hit")
+        guard case let .remote(_, _, source) = food.provenance else {
+            return XCTFail("Expected .remote provenance, got \(food.provenance)")
+        }
+        XCTAssertEqual(source, "tk",
+                       "SearchViewModel.makeSelectedFood must NOT special-case or rewrite a legacy 'tk' proxy " +
+                           "source string — it threads through verbatim into .remote(source:) exactly as it does " +
+                           "for any other source string. FoodRepository (not this VM) is responsible for resolving " +
+                           "an unrecognised source to FoodSource.system. " +
+                           "Catches the VM hardcoding/rewriting historical source strings instead of passing them through.")
     }
 
     func test_selectRemote_productFoundFalse_returnsNil_perHonestMiss() async {
@@ -393,18 +423,16 @@ final class SearchViewModelTests: BaseTestCase {
         XCTAssertEqual(food.per100g.c, 13.7, accuracy: 0.001,
                        "makeAISelectedFood: per100g.c from product.per100g.carbs")
         XCTAssertFalse(food.isLiquid, "makeAISelectedFood: isLiquid=false from product.isLiquid (catches defaulting to true)")
-        if case let .remote(slug, barcode, fromGemini) = food.provenance {
-            XCTAssertEqual(slug, "gemini-burger",
-                           "makeAISelectedFood: provenance .remote(slug:) from product.slug (catches empty slug)")
-            XCTAssertNil(barcode,
-                         "makeAISelectedFood: barcode nil (no barcode on AI results)")
-            XCTAssertTrue(fromGemini,
-                          "SearchViewModel.makeAISelectedFood: AI path sets fromGemini=true — the commit path uses this " +
-                              "to persist Food.source=.gemini instead of .tk " +
-                              "(catches fromGemini=false which would stamp the wrong source on the materialized food doc)")
-        } else {
-            XCTFail("makeAISelectedFood must produce .remote provenance; got \(String(describing: food.provenance))")
+        guard case let .remote(slug, barcode, source) = food.provenance else {
+            return XCTFail("makeAISelectedFood must produce .remote provenance; got \(food.provenance)")
         }
+        XCTAssertEqual(slug, "gemini-burger",
+                       "makeAISelectedFood: provenance .remote(slug:) from product.slug (catches empty slug)")
+        XCTAssertNil(barcode,
+                     "makeAISelectedFood: barcode nil (no barcode on AI results)")
+        XCTAssertEqual(source, "gemini",
+                       "makeAISelectedFood: proxy source string threads unchanged into .remote(source:) — " +
+                           "resolved to FoodSource.gemini downstream. Catches source dropped or hardcoded.")
     }
 
     func test_runSearch_aiLookup_rateLimitedError_setsAIStateRateLimited() async {

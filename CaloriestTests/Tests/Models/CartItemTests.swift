@@ -13,8 +13,8 @@ final class CartItemTests: BaseTestCase {
                            "Spec source: CartItem.id switch. Catches 'food.remote.' or bare id without prefix.")
     }
 
-    func test_id_remoteFoodTK_prefixedFoodRemote() {
-        let food = SelectedFood.makeMockRemote(slug: "oat-biscuit", barcode: "4820000000099", fromGemini: false)
+    func test_id_remoteFoodZakaz_prefixedFoodRemote() {
+        let food = SelectedFood.makeMockRemote(slug: "oat-biscuit", barcode: "4820000000099", source: "zakaz")
         let item = CartItem.food(food)
         XCTAssertEqual(item.id, "food.remote.oat-biscuit",
                        "CartItem.id for remote provenance: 'food.remote.{slug}'. " +
@@ -22,11 +22,11 @@ final class CartItemTests: BaseTestCase {
     }
 
     func test_id_remoteFoodGemini_prefixedFoodRemote() {
-        let food = SelectedFood.makeMockRemote(slug: "gemini-burger", barcode: nil, fromGemini: true)
+        let food = SelectedFood.makeMockRemote(slug: "gemini-burger", barcode: nil, source: "gemini")
         let item = CartItem.food(food)
         XCTAssertEqual(item.id, "food.remote.gemini-burger",
-                       "CartItem.id for Gemini remote provenance uses the same 'food.remote.' prefix as TK " +
-                           "(fromGemini only affects the committed Food.source, not the cart key).")
+                       "CartItem.id for Gemini remote provenance uses the same 'food.remote.' prefix as any other " +
+                           "remote source (the proxy source string only affects the committed Food.source, not the cart key).")
     }
 
     func test_id_customFood_prefixedFoodCustom() {

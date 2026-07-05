@@ -139,9 +139,15 @@ final nonisolated class NewIngredientSearchViewModel {
     }
 
     static func makeIngredient(selected: SelectedFood) -> Ingredient {
-        let barcode: String? = switch selected.provenance {
-        case let .remote(_, code, _): code
-        case .ownLibrary, .custom: nil
+        let barcode: String?
+        let source: FoodSource
+        switch selected.provenance {
+        case let .remote(_, code, rawSource):
+            barcode = code
+            source = rawSource.flatMap(FoodSource.init(rawValue:)) ?? .system
+        case .ownLibrary, .custom:
+            barcode = nil
+            source = .system
         }
         return Ingredient(
             id: nil,
@@ -151,7 +157,7 @@ final nonisolated class NewIngredientSearchViewModel {
             per100g: selected.per100g,
             isLiquid: selected.isLiquid,
             emoji: selected.emoji,
-            source: .gemini,
+            source: source,
             lastUsedAt: nil,
             createdAt: nil,
             updatedAt: nil
@@ -176,7 +182,7 @@ final nonisolated class NewIngredientSearchViewModel {
             ),
             isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
             emoji: product.emoji,
-            source: .tk,
+            source: product.source.flatMap(FoodSource.init(rawValue:)) ?? .system,
             lastUsedAt: nil,
             createdAt: nil,
             updatedAt: nil

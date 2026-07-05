@@ -187,7 +187,7 @@ final nonisolated class ScanViewModel {
             servingName: nil,
             emoji: product.emoji,
             isLiquid: product.isLiquid ?? false,
-            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode, fromGemini: false)
+            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode, source: product.source)
         )
     }
 

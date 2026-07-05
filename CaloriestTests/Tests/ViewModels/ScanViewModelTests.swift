@@ -77,14 +77,15 @@ final class ScanViewModelTests: BaseTestCase {
         let selected = detectedFood(vm.stage)
         XCTAssertEqual(selected?.name, "Mock Bar",
                        "CLAUDE.md §7.2.2 step 5: a proxy hit produces a detected SelectedFood")
-        if case let .remote(slug, barcode, fromGemini) = selected?.provenance {
+        if case let .remote(slug, barcode, source) = selected?.provenance {
             XCTAssertEqual(slug, "mock-product-slug",
                            "CLAUDE.md §7.2.2: .remote provenance carries the slug from the proxy response")
             XCTAssertEqual(barcode, "0009800895007",
                            "CLAUDE.md §7.2.2: .remote provenance carries the scanned EAN as barcode")
-            XCTAssertFalse(fromGemini,
-                           "ScanViewModel.makeSelectedFood: scan path is never Gemini — fromGemini must be false " +
-                               "(catches the flag being hardcoded to true or inherited from the AI lookup path)")
+            XCTAssertEqual(source, "tk",
+                           "ScanViewModel.makeSelectedFood: the proxy's raw source string threads through verbatim " +
+                               "into .remote(source:) — it is NOT hardcoded to a fixed value. " +
+                               "Catches the source being dropped (nil) or overwritten with a constant.")
         } else {
             XCTFail(
                 "CLAUDE.md §7.2.2: proxy hit must carry .remote provenance, got \(String(describing: selected?.provenance))"
@@ -92,6 +93,35 @@ final class ScanViewModelTests: BaseTestCase {
         }
         XCTAssertEqual(repo.findByBarcodeCallCount, 1,
                        "CLAUDE.md §7.2.2 step 5: the local lookup is always attempted first before the proxy")
+    }
+
+    func test_handleBarcode_proxyHit_zakazSource_threadsIntoRemoteProvenance() async {
+        let repo = MockFoodRepository()
+        let client = MockFoodSearchClient()
+        client.barcodeHandler = { ean in
+            MockFoodSearchClient.makeProduct(
+                found: true,
+                cached: true,
+                source: "zakaz",
+                barcode: ean,
+                slug: "zakaz-product-slug",
+                name: "Zakaz Bar",
+                kcal: 300
+            )
+        }
+        let vm = makeVM(repo: repo, client: client)
+
+        vm.handleBarcode("4820000000200")
+        await vm.lookupTask?.value
+
+        let selected = detectedFood(vm.stage)
+        guard case let .remote(_, _, source) = selected?.provenance else {
+            return XCTFail("Expected .remote provenance, got \(String(describing: selected?.provenance))")
+        }
+        XCTAssertEqual(source, "zakaz",
+                       "ScanViewModel.makeSelectedFood: a proxy source of 'zakaz' must thread through unchanged — " +
+                           "this is the value FoodRepository later resolves to FoodSource.zakaz. " +
+                           "Catches the source being coerced to a hardcoded 'tk'/'gemini' constant.")
     }
 
     func test_handleBarcode_proxyHit_mapsMacros_correctlyFromProxyMacros() async throws {

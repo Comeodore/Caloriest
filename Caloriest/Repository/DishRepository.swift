@@ -73,7 +73,7 @@ struct DishRepository: DishRepositoryProtocol {
                         per100g: ingredient.per100g,
                         isLiquid: ingredient.isLiquid,
                         emoji: ingredient.emoji,
-                        source: .tk,
+                        source: .system,
                         lastUsedAt: nil,
                         createdAt: nil,
                         updatedAt: nil

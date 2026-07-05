@@ -84,11 +84,11 @@ final class IngredientScanViewModelTests: BaseTestCase {
                            "is backfilled so the next scan dedupes against history.")
     }
 
-    func test_handleBarcode_historyMiss_proxyHit_ingredientSourceIs_tk() async {
+    func test_handleBarcode_historyMiss_proxyHit_ingredientSource_resolvesFromProxySource() async {
         let repo = MockIngredientRepository()
         let client = MockFoodSearchClient()
         client.barcodeHandler = { _ in
-            MockFoodSearchClient.makeProduct(slug: "scanned-slug", name: "Scanned Product",
+            MockFoodSearchClient.makeProduct(source: "silpo", slug: "scanned-slug", name: "Scanned Product",
                                              kcal: 100, protein: 5, fat: 3, carbs: 10)
         }
         let vm = makeScanningVM(repo: repo, client: client)
@@ -96,9 +96,28 @@ final class IngredientScanViewModelTests: BaseTestCase {
         vm.handleBarcode("4820000000099")
         await vm.lookupTask?.value
 
-        XCTAssertEqual(detectedIngredient(vm.stage)?.source, .tk,
-                       "Owner decision: scan acquisitions from the proxy carry source .tk " +
-                           "(catches the old .tkProxy case or .gemini being set on the scan path).")
+        XCTAssertEqual(detectedIngredient(vm.stage)?.source, .silpo,
+                       "CLAUDE.md §6 (updated): scan acquisitions resolve FoodSource from the proxy's raw source " +
+                           "string ('silpo' here) via FoodSource(rawValue:) ?? .system, not a hardcoded case. " +
+                           "Catches the removed .tk case being resurrected or the proxy source being ignored.")
+    }
+
+    func test_handleBarcode_historyMiss_proxyHit_legacyTkSourceString_resolvesToSystem() async {
+        let repo = MockIngredientRepository()
+        let client = MockFoodSearchClient()
+        client.barcodeHandler = { _ in
+            MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-scanned-slug", name: "Legacy Scanned Product",
+                                             kcal: 100, protein: 5, fat: 3, carbs: 10)
+        }
+        let vm = makeScanningVM(repo: repo, client: client)
+
+        vm.handleBarcode("4820000000098")
+        await vm.lookupTask?.value
+
+        XCTAssertEqual(detectedIngredient(vm.stage)?.source, .system,
+                       "CLAUDE.md §6 (updated): FoodSource dropped case .tk — a proxy source string of the " +
+                           "historical value 'tk' must resolve to .system via the '?? .system' fallback, never " +
+                           "throw and never resurrect the removed case.")
     }
 
     func test_handleBarcode_proxyFoundFalse_transitionsToNotFound() async {

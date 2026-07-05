@@ -82,7 +82,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
     static func makeProduct(
         found: Bool = true,
         cached: Bool = true,
-        source: String = "tk",
+        source: String = "zakaz",
         barcode: String? = nil,
         slug: String = "mock-slug",
         name: String = "Mock Food",
