@@ -1,8 +1,11 @@
 import CaloriestShared
+import FirebaseFirestore
 import OSLog
 import SwiftUI
 
 struct ProfileView: View {
+
+    static let fallbackDailyKcal: Int = 2000
 
     private static let logger: Logger = .caloriest(.profile)
 
@@ -12,12 +15,29 @@ struct ProfileView: View {
     @Environment(AuthCoordinator.self) private var auth
     @AppStorage("appearance") private var appearance: String = "system"
 
+    @FirestoreQuery private var profiles: [PrivateProfile]
+    @FirestoreQuery private var latestWeights: [WeightEntry]
+
     @State private var phase: SignOutPhase = .idle
     @State private var signOutTapCount: Int = 0
     @State private var showSignOutConfirm: Bool = false
     @State private var deletePhase: DeleteAccountPhase = .idle
     @State private var showDeleteConfirm: Bool = false
     @State private var deleteAccountTapCount: Int = 0
+    @State private var editingDailyTarget: Bool = false
+
+    init(uid: String, user: AppUser?) {
+        self.uid = uid
+        self.user = user
+        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private")
+        self._latestWeights = FirestoreQuery(
+            collectionPath: "users/\(uid)/weights",
+            predicates: [
+                .order(by: "updatedAt", descending: true),
+                .limit(to: 1)
+            ]
+        )
+    }
 
     var body: some View {
         scrollContent
@@ -37,6 +57,10 @@ struct ProfileView: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
             .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
             .modifier(profileAlerts)
+            .sheet(isPresented: $editingDailyTarget) {
+                DailyTargetEditorView(uid: uid, viewModel: makeDailyTargetViewModel())
+                    .presentationDetents([.large])
+            }
     }
 
     private var scrollContent: some View {
@@ -52,6 +76,10 @@ struct ProfileView: View {
                     .padding(.bottom, 16)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.Profile.identityCard)
+
+                dailyTargetGroup
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
 
                 appearanceGroup
                     .padding(.horizontal, 16)
@@ -133,6 +161,32 @@ struct ProfileView: View {
         .frame(width: 64, height: 64)
     }
 
+    private var dailyTargetGroup: some View {
+        glassCard(padding: 0, radius: Radius.listGroupCard) {
+            Button(action: handleDailyTargetTap) {
+                HStack(spacing: 8) {
+                    Text("Daily target")
+                        .font(AppFont.headline)
+                        .kerning(-0.43)
+                        .foregroundStyle(AppColor.textPrimary)
+                    Spacer()
+                    Text("\(effectiveTargetKcal.formatted(.number.grouping(.automatic))) kcal")
+                        .font(AppFont.callout)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .redacted(reason: targetPending ? .placeholder : [])
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppColor.textTertiary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SignOutRowPressStyle())
+            .accessibilityIdentifier(AccessibilityID.Profile.dailyTargetRow)
+        }
+    }
+
     private var appearanceGroup: some View {
         VStack(alignment: .leading, spacing: 6) {
             sectionHeader("APPEARANCE")
@@ -196,6 +250,62 @@ struct ProfileView: View {
         @ViewBuilder content: @escaping () -> some View
     ) -> some View {
         GlassSurface(radius: radius, padding: padding, content: content)
+    }
+
+    private var profile: PrivateProfile? {
+        profiles.first
+    }
+
+    private var latestWeightKg: Double? {
+        latestWeights.first?.kg
+    }
+
+    private var dailyTargetInputs: DailyTarget.Inputs? {
+        guard let profile, let latestWeightKg else { return nil }
+        let dob = profile.dateOfBirth.dateValue()
+        guard let age = AppCalendar.shared.dateComponents([.year], from: dob, to: Date()).year else {
+            return nil
+        }
+        return DailyTarget.Inputs(
+            sex: profile.sex,
+            weightKg: latestWeightKg,
+            heightCm: profile.heightCm,
+            age: age,
+            activity: profile.activity,
+            goal: profile.goal,
+            deficitPct: profile.deficitPct
+        )
+    }
+
+    private var computedTargetKcal: Int? {
+        dailyTargetInputs.map(DailyTarget.kcal)
+    }
+
+    private var maintenanceKcal: Int? {
+        dailyTargetInputs.map(DailyTarget.maintenanceKcal)
+    }
+
+    private var effectiveTargetKcal: Int {
+        profile?.manualDailyKcal ?? computedTargetKcal ?? ProfileView.fallbackDailyKcal
+    }
+
+    private var targetPending: Bool {
+        profile?.manualDailyKcal == nil && computedTargetKcal == nil
+    }
+
+    private func makeDailyTargetViewModel() -> DailyTargetEditorViewModel {
+        DailyTargetEditorViewModel(
+            sex: profile?.sex ?? .preferNotToSay,
+            macroSplit: profile?.macroSplit ?? MacroSplit.default,
+            initialKcal: effectiveTargetKcal,
+            initialMacrosG: profile?.manualMacrosG,
+            maintenanceKcal: maintenanceKcal
+        )
+    }
+
+    private func handleDailyTargetTap() {
+        Self.logger.info("[Profile] dailyTarget tap uid=\(uid, privacy: .private)")
+        editingDailyTarget = true
     }
 
     private var buttonsDisabled: Bool {

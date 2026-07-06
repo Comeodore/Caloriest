@@ -13,6 +13,8 @@ struct PrivateProfile: Codable, Equatable {
     var targetKg: Double?
     var deficitPct: Double?
     var macroSplit: MacroSplit
+    var manualDailyKcal: Int?
+    var manualMacrosG: MacroTargetsG?
     @ServerTimestamp var updatedAt: Timestamp?
 }
 
@@ -48,6 +50,8 @@ extension PrivateProfile {
             targetKg: targetKg,
             deficitPct: deficitPct,
             macroSplit: draft.macroSplit,
+            manualDailyKcal: nil,
+            manualMacrosG: nil,
             updatedAt: nil
         )
     }

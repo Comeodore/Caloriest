@@ -104,6 +104,35 @@ final class PrivateProfileCodableTests: FirestoreTestCase {
                        "CLAUDE.md §6: activity field must survive Firestore encode/decode round-trip")
     }
 
+    func test_privateProfile_manualDailyKcalAndMacrosG_areNilByDefault_perSchema6_expectedFromSpec() throws {
+        let decoded = try firestoreRoundTrip(PrivateProfile.makeMock())
+        XCTAssertNil(decoded.manualDailyKcal,
+                     "CLAUDE.md §6: manualDailyKcal is only set by the Daily Target editor's save() path; " +
+                         "a profile that never opened the editor must decode with it nil, not 0. " +
+                         "Catches a Firestore default materializing 0 instead of absence.")
+        XCTAssertNil(decoded.manualMacrosG,
+                     "CLAUDE.md §6: manualMacrosG must likewise be nil, not a zero-filled MacroTargetsG.")
+    }
+
+    func test_privateProfile_manualDailyKcalAndMacrosG_roundTripWhenPresent_perSchema6_expectedFromSpec() throws {
+        var original = PrivateProfile.makeMock()
+        original.manualDailyKcal = 1840
+        original.manualMacrosG = MacroTargetsG(protein: 138.0, fat: 61.3, carbs: 184.0)
+        let decoded = try firestoreRoundTrip(original)
+        let manualDailyKcal = try XCTUnwrap(decoded.manualDailyKcal,
+                                            "manualDailyKcal must survive the Firestore round trip once set.")
+        XCTAssertEqual(manualDailyKcal, 1840,
+                       "Catches the field being dropped or truncated by the Firestore encoder.")
+        let manualMacrosG = try XCTUnwrap(decoded.manualMacrosG,
+                                          "manualMacrosG must survive the Firestore round trip once set.")
+        XCTAssertEqual(manualMacrosG.protein, 138.0, accuracy: 0.001,
+                       "Catches manualMacrosG.protein losing precision or key-mismatching through the nested encode.")
+        XCTAssertEqual(manualMacrosG.fat, 61.3, accuracy: 0.001,
+                       "Catches manualMacrosG.fat losing precision or key-mismatching through the nested encode.")
+        XCTAssertEqual(manualMacrosG.carbs, 184.0, accuracy: 0.001,
+                       "Catches manualMacrosG.carbs losing precision or key-mismatching through the nested encode.")
+    }
+
     func test_privateProfile_decodesLegacyDocWithPacePerWeekKey_ignoresIt_perSchema6() throws {
         let legacyDict: [String: Any] = [
             "sex": "male",

@@ -110,11 +110,11 @@ struct CaloriesView: View {
     }
 
     private var goalKcal: Int {
-        computedGoalKcal ?? CaloriesView.fallbackDailyKcal
+        profile?.manualDailyKcal ?? computedGoalKcal ?? CaloriesView.fallbackDailyKcal
     }
 
     private var goalPending: Bool {
-        computedGoalKcal == nil
+        computedGoalKcal == nil && profile?.manualDailyKcal == nil
     }
 
     private var goalSplit: MacroSplit {
@@ -122,7 +122,10 @@ struct CaloriesView: View {
     }
 
     private var goalMacros: MacroGrams {
-        MacroGrams.from(dailyKcal: Double(goalKcal), split: goalSplit)
+        if let manual = profile?.manualMacrosG {
+            return MacroGrams(protein: manual.protein, fat: manual.fat, carbs: manual.carbs)
+        }
+        return MacroGrams.from(dailyKcal: Double(goalKcal), split: goalSplit)
     }
 
     var body: some View {

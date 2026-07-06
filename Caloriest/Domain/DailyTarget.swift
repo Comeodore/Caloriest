@@ -29,4 +29,15 @@ nonisolated enum DailyTarget {
             sex: inputs.sex
         )
     }
+
+    static func maintenanceKcal(_ inputs: Inputs) -> Int {
+        let bmr = BMR.mifflinStJeor(
+            sex: inputs.sex,
+            kg: inputs.weightKg,
+            cm: inputs.heightCm,
+            age: inputs.age
+        )
+        let tdee = TDEE.tdee(bmr: bmr, activity: inputs.activity)
+        return Int((tdee / 10.0).rounded()) * 10
+    }
 }

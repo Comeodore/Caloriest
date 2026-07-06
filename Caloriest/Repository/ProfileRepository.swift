@@ -2,7 +2,27 @@
 import Foundation
 import OSLog
 
-struct ProfileRepository {
+protocol ProfileRepositoryProtocol {
+
+    func commitOnboarding(
+        uid: String,
+        displayName: String?,
+        profile: PrivateProfile,
+        currentWeightKg: Double,
+        today: CalendarDay
+    ) async throws
+
+    func updateDailyTarget(
+        uid: String,
+        dailyKcal: Int,
+        macrosG: MacroTargetsG,
+        macroSplit: MacroSplit
+    ) async throws
+
+    func purgeUserData(uid: String) async throws
+}
+
+struct ProfileRepository: ProfileRepositoryProtocol {
 
     enum CommitError: Error, Equatable {
         case networkFailure(NSError)
@@ -66,6 +86,35 @@ struct ProfileRepository {
             Self.logger
                 .error(
                     "[Profile] commitOnboarding.batch.commit failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw CommitError.networkFailure(error)
+        }
+    }
+
+    func updateDailyTarget(
+        uid: String,
+        dailyKcal: Int,
+        macrosG: MacroTargetsG,
+        macroSplit: MacroSplit
+    ) async throws {
+        let profileRef = FirestorePaths.privateProfile(db, uid)
+        let data: [String: Any] = [
+            "manualDailyKcal": dailyKcal,
+            "manualMacrosG": ["p": macrosG.protein, "f": macrosG.fat, "c": macrosG.carbs],
+            "macroSplit": ["p": macroSplit.protein, "f": macroSplit.fat, "c": macroSplit.carbs],
+            "updatedAt": FieldValue.serverTimestamp()
+        ]
+        Self.logger
+            .info(
+                "[Profile] updateDailyTarget start: uid=\(uid, privacy: .private) kcal=\(dailyKcal, privacy: .public) p=\(macrosG.protein, privacy: .public) f=\(macrosG.fat, privacy: .public) c=\(macrosG.carbs, privacy: .public)"
+            )
+        do {
+            try await profileRef.setData(data, merge: true)
+            Self.logger.notice("[Profile] updateDailyTarget success: uid=\(uid, privacy: .private)")
+        } catch let error as NSError {
+            Self.logger
+                .error(
+                    "[Profile] updateDailyTarget failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                 )
             throw CommitError.networkFailure(error)
         }

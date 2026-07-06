@@ -50,6 +50,8 @@ struct KcalValueLabel: View {
                 .font(unitFont)
                 .kerning(unitKerning)
                 .foregroundStyle(unitColor)
+                .fixedSize()
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 }

@@ -101,6 +101,8 @@ struct MealSection: View {
                     .font(AppFont.title2)
                     .kerning(0.35)
                     .foregroundStyle(AppColor.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 if hasItems {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 14, weight: .medium))
@@ -112,7 +114,7 @@ struct MealSection: View {
                         )
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
             HStack(alignment: .center, spacing: 0) {
                 macroInlineRow
                     .opacity(showMacros ? 1 : 0)
@@ -120,6 +122,7 @@ struct MealSection: View {
                     .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: showMacros)
                 kcalTotal
             }
+            .layoutPriority(1)
         }
         .contentShape(Rectangle())
         .onTapGesture {
