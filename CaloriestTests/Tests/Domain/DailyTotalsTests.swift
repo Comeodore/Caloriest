@@ -15,6 +15,10 @@ final class DailyTotalsTests: BaseTestCase {
             grams: 100,
             cachedMacros: CachedMacros(kcal: kcal, p: p, f: f, c: c),
             name: nil,
+            brand: nil,
+            isLiquid: nil,
+            emoji: nil,
+            imageURL: nil,
             createdAt: nil,
             updatedAt: nil
         )

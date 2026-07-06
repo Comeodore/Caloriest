@@ -13,6 +13,8 @@
 		409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A5 /* GoogleSignIn */; };
 		409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A6 /* GoogleSignInSwift */; };
 		40A35CBF2FC64570008956DC /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CBE2FC64570008956DC /* Alamofire */; };
+		40A35CD32FC64570008956DC /* Nuke in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CD12FC64570008956DC /* Nuke */; };
+		40A35CD42FC64570008956DC /* NukeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CD22FC64570008956DC /* NukeUI */; };
 		40A361522FC6583F008956DC /* CaloriestShared in Frameworks */ = {isa = PBXBuildFile; productRef = 40CFE0010000000000000002 /* CaloriestShared */; };
 		40A361532FC6583F008956DC /* CaloriestShared in Frameworks */ = {isa = PBXBuildFile; productRef = 40CFE0010000000000000003 /* CaloriestShared */; };
 		B2C1440020000000000000A1 /* CaloriestShared in Frameworks */ = {isa = PBXBuildFile; productRef = B2C1440021000000000000A1 /* CaloriestShared */; };
@@ -88,6 +90,8 @@
 				40A361522FC6583F008956DC /* CaloriestShared in Frameworks */,
 				409D79C72FB76BFC00BF7BFB /* GoogleSignInSwift in Frameworks */,
 				40A35CBF2FC64570008956DC /* Alamofire in Frameworks */,
+				40A35CD32FC64570008956DC /* Nuke in Frameworks */,
+				40A35CD42FC64570008956DC /* NukeUI in Frameworks */,
 				409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */,
 				409D79C42FB76BFC00BF7BFB /* FirebaseStorage in Frameworks */,
 				409D79C32FB76BFC00BF7BFB /* FirebaseFirestore in Frameworks */,
@@ -176,6 +180,8 @@
 				A1B7660001000000000000A5 /* GoogleSignIn */,
 				A1B7660001000000000000A6 /* GoogleSignInSwift */,
 				40A35CBE2FC64570008956DC /* Alamofire */,
+				40A35CD12FC64570008956DC /* Nuke */,
+				40A35CD22FC64570008956DC /* NukeUI */,
 				40CFE0010000000000000002 /* CaloriestShared */,
 			);
 			productName = Caloriest;
@@ -242,6 +248,7 @@
 				A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */,
+				40A35CD02FC64570008956DC /* XCRemoteSwiftPackageReference "Nuke" */,
 				40CFE0010000000000000001 /* XCLocalSwiftPackageReference "CaloriestShared" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -648,6 +655,14 @@
 				minimumVersion = 5.12.0;
 			};
 		};
+		40A35CD02FC64570008956DC /* XCRemoteSwiftPackageReference "Nuke" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kean/Nuke.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.9.0;
+			};
+		};
 		A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
@@ -671,6 +686,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */;
 			productName = Alamofire;
+		};
+		40A35CD12FC64570008956DC /* Nuke */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40A35CD02FC64570008956DC /* XCRemoteSwiftPackageReference "Nuke" */;
+			productName = Nuke;
+		};
+		40A35CD22FC64570008956DC /* NukeUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 40A35CD02FC64570008956DC /* XCRemoteSwiftPackageReference "Nuke" */;
+			productName = NukeUI;
 		};
 		40CFE0010000000000000002 /* CaloriestShared */ = {
 			isa = XCSwiftPackageProductDependency;

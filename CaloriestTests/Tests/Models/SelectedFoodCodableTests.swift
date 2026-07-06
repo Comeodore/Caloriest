@@ -69,6 +69,18 @@ final class SelectedFoodCodableTests: BaseTestCase {
                           "CLAUDE.md §7.2: ownLibrary and remote provenance cases are always distinct even if the id/slug strings match")
     }
 
+    func test_selectedFood_imageURL_differs_makesValuesUnequal_perImageWiringSpec() {
+        let withImage = SelectedFood.makeMockOwnLibrary(foodId: "img-food", imageURL: "https://example.com/a.jpg")
+        let withoutImage = SelectedFood.makeMockOwnLibrary(foodId: "img-food", imageURL: nil)
+        XCTAssertNotEqual(
+            withImage, withoutImage,
+            "Task spec (image wiring): SelectedFood.imageURL is a real stored field participating in the " +
+                "synthesized Hashable/Equatable conformance — two values differing only by imageURL must not be " +
+                "equal. Catches: imageURL declared but silently excluded from equality (e.g. via a manual == that " +
+                "forgot it)."
+        )
+    }
+
     func test_selectedFood_isNotCodable_perProductionDeclaration() {
         XCTAssertFalse(
             SelectedFood.self is any Encodable.Type,

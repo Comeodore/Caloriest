@@ -146,7 +146,7 @@ struct RecipeIngredientsStepView: View {
 
     private func ingredientRowContent(_ row: RecipeDraftViewModel.Row) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            RecipeEmojiChip(emoji: row.emoji, size: 32, radius: Radius.recipeIconBadge)
+            RecipeEmojiChip(imageURL: row.imageURL, emoji: row.emoji, size: 32, radius: Radius.recipeIconBadge)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.name)
                     .font(.system(size: 15, weight: .medium))

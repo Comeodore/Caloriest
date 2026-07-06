@@ -46,6 +46,9 @@ struct IngredientRepository: IngredientRepositoryProtocol {
             if let emoji = ingredient.emoji {
                 payload["emoji"] = emoji
             }
+            if let imageURL = ingredient.imageURL?.trimmedNonEmpty {
+                payload["imageURL"] = imageURL
+            }
             if let isLiquid = ingredient.isLiquid {
                 payload["isLiquid"] = isLiquid
             }
@@ -67,6 +70,7 @@ struct IngredientRepository: IngredientRepositoryProtocol {
             var merged = match
             merged.per100g = ingredient.per100g
             merged.emoji = ingredient.emoji ?? match.emoji
+            merged.imageURL = ingredient.imageURL ?? match.imageURL
             merged.isLiquid = ingredient.isLiquid ?? match.isLiquid
             merged.barcode = match.barcode ?? ingredient.barcode
             return merged

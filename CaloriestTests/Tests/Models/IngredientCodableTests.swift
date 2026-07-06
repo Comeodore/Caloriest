@@ -92,6 +92,37 @@ final class IngredientCodableTests: FirestoreTestCase {
                            "Catches .tk or .system being returned for the gemini raw value.")
     }
 
+    func test_ingredient_imageURL_roundTrips_perImageWiringSpec() throws {
+        let original = Ingredient.makeMock(
+            name: "Chicken Thigh Raw",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/chicken-thigh"
+        )
+        let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/ingredients/ing-image")
+        XCTAssertEqual(
+            decoded.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/chicken-thigh",
+            "Task spec (image wiring): Ingredient.imageURL must survive Firestore round-trip, mirroring emoji " +
+                "end-to-end. Catches: the field being dropped by the encoder."
+        )
+    }
+
+    func test_ingredient_imageURLAbsent_decodesAsNil_perImageWiringSpec() throws {
+        let dict: [String: Any] = [
+            "name": "Yellow Onion",
+            "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
+            "source": "zakaz",
+            "lastUsedAt": NSNull(),
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/ing-no-image")
+        XCTAssertNil(
+            decoded.imageURL,
+            "Task spec: a history doc without the imageURL key must decode nil, never crash or default to '' " +
+                "(catches a non-optional field declaration)."
+        )
+    }
+
     func test_ingredient_identity_usesBarcodeWhenPresent_perSpec3Dedupe() {
         let ingredient = Ingredient.makeMock(name: "Milk", barcode: "4820000000099")
         XCTAssertEqual(ingredient.identity.barcode, "4820000000099",

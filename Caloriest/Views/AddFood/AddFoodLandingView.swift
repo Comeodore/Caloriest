@@ -369,7 +369,7 @@ struct AddFoodLandingView: View {
     private func foodRows(_ foods: [Food]) -> some View {
         ForEach(Array(foods.enumerated()), id: \.element.id) { index, food in
             SelectRow(
-                thumb: .food(emoji: food.emoji, foodId: food.id, name: food.name),
+                thumb: .food(imageURL: food.imageURL, emoji: food.emoji),
                 name: food.name,
                 brand: food.brand,
                 serving: "100 \(MacroFormat.unitShort(isLiquid: food.isLiquid ?? false))",
@@ -624,6 +624,7 @@ struct AddFoodLandingView: View {
             defaultServingG: lastUsedGrams(foodId: foodId) ?? food.defaultServingG,
             servingName: nil,
             emoji: food.emoji,
+            imageURL: food.imageURL,
             isLiquid: food.isLiquid ?? false,
             provenance: .ownLibrary(foodId: foodId)
         )

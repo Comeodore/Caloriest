@@ -74,7 +74,8 @@ extension DiaryEntry {
         name: String? = nil,
         brand: String? = nil,
         isLiquid: Bool? = nil,
-        emoji: String? = nil
+        emoji: String? = nil,
+        imageURL: String? = nil
     ) -> DiaryEntry {
         DiaryEntry(
             id: nil,
@@ -88,6 +89,7 @@ extension DiaryEntry {
             brand: brand,
             isLiquid: isLiquid,
             emoji: emoji,
+            imageURL: imageURL,
             createdAt: nil,
             updatedAt: nil
         )
@@ -104,7 +106,8 @@ extension Food {
         defaultServingG: Double? = 100,
         source: FoodSource = .userCreated,
         isLiquid: Bool? = nil,
-        emoji: String? = nil
+        emoji: String? = nil,
+        imageURL: String? = nil
     ) -> Food {
         Food(
             id: nil,
@@ -116,6 +119,7 @@ extension Food {
             source: source,
             isLiquid: isLiquid,
             emoji: emoji,
+            imageURL: imageURL,
             createdAt: nil,
             updatedAt: nil
         )
@@ -132,6 +136,7 @@ extension Ingredient {
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
         emoji: String? = nil,
+        imageURL: String? = nil,
         source: FoodSource = .zakaz
     ) -> Ingredient {
         Ingredient(
@@ -142,6 +147,7 @@ extension Ingredient {
             per100g: per100g,
             isLiquid: isLiquid,
             emoji: emoji,
+            imageURL: imageURL,
             source: source,
             lastUsedAt: nil,
             createdAt: nil,
@@ -159,7 +165,8 @@ extension DishIngredient {
         grams: Double = 100,
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
-        emoji: String? = nil
+        emoji: String? = nil,
+        imageURL: String? = nil
     ) -> DishIngredient {
         DishIngredient(
             ingredientId: ingredientId,
@@ -168,7 +175,8 @@ extension DishIngredient {
             grams: grams,
             per100g: per100g,
             isLiquid: isLiquid,
-            emoji: emoji
+            emoji: emoji,
+            imageURL: imageURL
         )
     }
 }
@@ -225,6 +233,7 @@ extension SelectedFood {
         defaultServingG: Double? = 100,
         servingName: String? = nil,
         emoji: String? = nil,
+        imageURL: String? = nil,
         isLiquid: Bool = false
     ) -> SelectedFood {
         SelectedFood(
@@ -234,6 +243,7 @@ extension SelectedFood {
             defaultServingG: defaultServingG,
             servingName: servingName,
             emoji: emoji,
+            imageURL: imageURL,
             isLiquid: isLiquid,
             provenance: .ownLibrary(foodId: foodId)
         )
@@ -249,6 +259,7 @@ extension SelectedFood {
         defaultServingG: Double? = 150,
         servingName: String? = nil,
         emoji: String? = nil,
+        imageURL: String? = nil,
         isLiquid: Bool = false
     ) -> SelectedFood {
         SelectedFood(
@@ -258,6 +269,7 @@ extension SelectedFood {
             defaultServingG: defaultServingG,
             servingName: servingName,
             emoji: emoji,
+            imageURL: imageURL,
             isLiquid: isLiquid,
             provenance: .remote(slug: slug, barcode: barcode, source: source)
         )

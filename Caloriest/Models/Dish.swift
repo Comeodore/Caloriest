@@ -25,6 +25,7 @@ nonisolated struct DishIngredient: Codable, Hashable {
     var per100g: CachedMacros
     var isLiquid: Bool?
     var emoji: String?
+    var imageURL: String?
 }
 
 nonisolated extension DishIngredient {

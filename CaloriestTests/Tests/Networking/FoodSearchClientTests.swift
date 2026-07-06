@@ -20,7 +20,7 @@ final class FoodSearchClientTests: BaseTestCase {
             "kcal100": 38.0,
             "unit": "г",
             "isLiquid": true,
-            "hasImage": false
+            "imageURL": "https://cdn.zakaz.ua/images/moloko-1-galichyna.jpg"
         }
         """)
         let hit = try XCTContext.runActivity(named: "Decode FoodSearchHit from /v1/search items element") { _ in
@@ -40,8 +40,10 @@ final class FoodSearchClientTests: BaseTestCase {
                        "docs/decisions/food-data-source.md §Contract: unit field must decode")
         XCTAssertEqual(hit.isLiquid, true,
                        "docs/decisions/food-data-source.md §Contract: isLiquid (Bool) must decode")
-        XCTAssertEqual(hit.hasImage, false,
-                       "docs/decisions/food-data-source.md §Contract: hasImage (Bool) must decode")
+        XCTAssertEqual(hit.imageURL, "https://cdn.zakaz.ua/images/moloko-1-galichyna.jpg",
+                       "CLAUDE.md §6/§7.2.5 (image wiring): FoodSearchHit.imageURL is a direct retailer CDN URL " +
+                           "String? — replaces the removed hasImage Bool. Catches: field renamed but not re-decoded, " +
+                           "or the value being dropped/truncated.")
     }
 
     func test_foodSearchHit_decode_brandNil_whenAbsent_matchesProxyContract() throws {
@@ -53,7 +55,7 @@ final class FoodSearchClientTests: BaseTestCase {
             "kcal100": 52.0,
             "unit": "мл",
             "isLiquid": true,
-            "hasImage": true
+            "imageURL": "https://cdn.zakaz.ua/images/moloko-25.jpg"
         }
         """)
         let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
@@ -79,8 +81,27 @@ final class FoodSearchClientTests: BaseTestCase {
                      "docs/decisions/food-data-source.md §Contract: unit is optional")
         XCTAssertNil(hit.isLiquid,
                      "docs/decisions/food-data-source.md §Contract: isLiquid is optional")
-        XCTAssertNil(hit.hasImage,
-                     "docs/decisions/food-data-source.md §Contract: hasImage is optional")
+        XCTAssertNil(hit.imageURL,
+                     "CLAUDE.md §6 (image wiring): imageURL is String? — an absent key (e.g. a product with no " +
+                         "retailer photo) must decode as nil, never an empty string or a crash.")
+    }
+
+    func test_foodSearchHit_decode_imageURLAbsent_whenNoRetailerPhoto_perImageWiringSpec() throws {
+        let json = jsonData("""
+        {
+            "id": "7",
+            "slug": "no-photo-product",
+            "name": "No Photo Product",
+            "kcal100": 100.0,
+            "unit": "г",
+            "isLiquid": false
+        }
+        """)
+        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
+        XCTAssertNil(hit.imageURL,
+                     "CLAUDE.md §6 (image wiring): a search hit with no imageURL key (product has no retailer photo) " +
+                         "must decode to nil, never a placeholder string or empty string. " +
+                         "Catches: a default '' being substituted for a missing key.")
     }
 
     func test_foodProduct_decode_hitPayload_matchesProxyContract() throws {
@@ -118,6 +139,63 @@ final class FoodSearchClientTests: BaseTestCase {
                        "docs/decisions/food-data-source.md §Contract: name field must decode")
         XCTAssertEqual(product.brand, "Галичина",
                        "docs/decisions/food-data-source.md §Contract: brand field must decode")
+        XCTAssertNil(product.imageURL,
+                     "CLAUDE.md §6 (image wiring): imageURL is absent from this legacy-shaped payload — must decode nil.")
+    }
+
+    func test_foodProduct_decode_stableProxyImageURL_matchesImageWiringSpec() throws {
+        let json = jsonData("""
+        {
+            "found": true,
+            "cached": true,
+            "source": "zakaz",
+            "barcode": null,
+            "slug": "moloko-1-galichyna",
+            "name": "Молоко 1% Галичина",
+            "imageURL": "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
+            "per100g": {
+                "kcal": 38.0,
+                "protein": 3.0,
+                "fat": 1.0,
+                "carbs": 4.9
+            }
+        }
+        """)
+        let product = try XCTContext.runActivity(named: "Decode FoodProduct.imageURL — stable proxy URL shape") { _ in
+            try JSONDecoder().decode(FoodProduct.self, from: json)
+        }
+        XCTAssertEqual(
+            product.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
+            "Task spec: FoodProduct.imageURL is the stable proxy URL 'https://caloriest-api.comeodore.services/v1/image/{slug}' " +
+                "for retailer-sourced products. Catches: field dropped, or the raw retailer CDN URL leaking through " +
+                "/v1/product instead of the proxy-stable form."
+        )
+    }
+
+    func test_foodProduct_decode_geminiProduct_imageURLIsNil_perImageWiringSpec() throws {
+        let json = jsonData("""
+        {
+            "found": true,
+            "cached": false,
+            "source": "gemini",
+            "slug": "gemini-mock-burger",
+            "name": "Burger",
+            "per100g": {
+                "kcal": 225.0,
+                "protein": 9.7,
+                "fat": 14.4,
+                "carbs": 13.7
+            }
+        }
+        """)
+        let product = try JSONDecoder().decode(FoodProduct.self, from: json)
+        XCTAssertNil(
+            product.imageURL,
+            "Task spec: 'nil for Gemini/AI products' — an AI-resolved product payload omits imageURL entirely and " +
+                "must decode as nil, never a fabricated placeholder URL. Catches: a default image URL being " +
+                "substituted for AI-resolved foods."
+        )
     }
 
     func test_proxyMacros_decode_kcalProteinFatCarbs_matchesProxyContract() throws {
@@ -638,7 +716,7 @@ final class FoodSearchClientTests: BaseTestCase {
             "kcal100": 51.0,
             "unit": "мл",
             "isLiquid": true,
-            "hasImage": false
+            "imageURL": "https://cdn.zakaz.ua/images/kefir-25.jpg"
         }
         """)
         let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)

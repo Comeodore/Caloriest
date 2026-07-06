@@ -316,6 +316,7 @@ struct CustomProductView: View {
             defaultServingG: 100,
             servingName: nil,
             emoji: nil,
+            imageURL: nil,
             isLiquid: isLiquid,
             provenance: .custom(localId: UUID().uuidString)
         )

@@ -163,6 +163,36 @@ final class DiaryEntryCodableTests: FirestoreTestCase {
         )
     }
 
+    func test_diaryEntry_imageURL_roundTrips_perImageWiringSpec() throws {
+        let entry = DiaryEntry.makeMock(imageURL: "https://caloriest-api.comeodore.services/v1/image/rye-bread")
+        let decoded = try firestoreRoundTrip(entry, documentPath: "users/uid/diary/entry-image")
+        XCTAssertEqual(
+            decoded.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/rye-bread",
+            "Task spec (image wiring): DiaryEntry.imageURL is denormalised at write time (frozen, like " +
+                "cachedMacros/emoji per CLAUDE.md §6) and must survive round-trip. " +
+                "Catches: the field being dropped by the encoder."
+        )
+    }
+
+    func test_diaryEntry_decode_legacyDocWithoutImageURL_isNil_perImageWiringSpec() throws {
+        let legacyDict: [String: Any] = [
+            "day": "2026-05-27",
+            "meal": "breakfast",
+            "grams": 100.0,
+            "cachedMacros": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 10.0],
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(legacyDict, as: DiaryEntry.self,
+                                              documentPath: "users/uid/diary/legacy-no-image")
+        XCTAssertNil(
+            decoded.imageURL,
+            "Task spec: pre-existing diary docs written before the image feature landed have no imageURL key — " +
+                "must decode to nil, never crash. Catches: a non-optional field breaking legacy-doc decode."
+        )
+    }
+
     func test_diaryEntry_isLiquidAbsent_decodesAsNil_perSchema6() throws {
         let legacyDict: [String: Any] = [
             "day": "2026-05-27",

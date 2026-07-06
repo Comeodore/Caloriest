@@ -105,7 +105,7 @@ enum UITestEnvironment {
                 kcal100: 52,
                 unit: "g",
                 isLiquid: false,
-                hasImage: false
+                imageURL: nil
             ),
             FoodSearchHit(
                 id: "fixture-food-1",
@@ -115,7 +115,7 @@ enum UITestEnvironment {
                 kcal100: 89,
                 unit: "g",
                 isLiquid: false,
-                hasImage: false
+                imageURL: nil
             ),
             FoodSearchHit(
                 id: "fixture-food-2",
@@ -125,7 +125,7 @@ enum UITestEnvironment {
                 kcal100: 546,
                 unit: "g",
                 isLiquid: false,
-                hasImage: false
+                imageURL: nil
             ),
             FoodSearchHit(
                 id: "fixture-food-3",
@@ -135,7 +135,7 @@ enum UITestEnvironment {
                 kcal100: 52,
                 unit: "мл",
                 isLiquid: true,
-                hasImage: false
+                imageURL: nil
             )
         ]
     }
@@ -150,7 +150,7 @@ enum UITestEnvironment {
                 kcal100: 5,
                 unit: "g",
                 isLiquid: false,
-                hasImage: false
+                imageURL: nil
             ),
             FoodSearchHit(
                 id: "fixture-ing-hit-1",
@@ -160,7 +160,7 @@ enum UITestEnvironment {
                 kcal100: 207,
                 unit: "g",
                 isLiquid: false,
-                hasImage: false
+                imageURL: nil
             ),
             FoodSearchHit(
                 id: "fixture-ing-hit-2",
@@ -170,7 +170,7 @@ enum UITestEnvironment {
                 kcal100: 400,
                 unit: "g",
                 isLiquid: false,
-                hasImage: false
+                imageURL: nil
             )
         ]
     }
@@ -354,6 +354,7 @@ enum UITestEnvironment {
             defaultServingG: nil,
             servingName: nil,
             emoji: nil,
+            imageURL: nil,
             per100g: ProxyMacros(
                 kcal: hit?.kcal100 ?? 100,
                 protein: 1,
@@ -377,6 +378,7 @@ enum UITestEnvironment {
             defaultServingG: nil,
             servingName: nil,
             emoji: nil,
+            imageURL: nil,
             per100g: ProxyMacros(kcal: 250, protein: 8, fat: 12, carbs: 28)
         )
     }
@@ -395,6 +397,7 @@ enum UITestEnvironment {
             defaultServingG: 278,
             servingName: "1 serving",
             emoji: "🍔",
+            imageURL: nil,
             per100g: ProxyMacros(kcal: 225, protein: 9.7, fat: 14.4, carbs: 13.7)
         )
     }

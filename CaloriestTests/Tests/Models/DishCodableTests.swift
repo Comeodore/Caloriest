@@ -127,6 +127,53 @@ final class DishCodableTests: FirestoreTestCase {
                      "recipes.md §3: dish isLiquid is optional — absent decodes nil (≡ solid, g)")
     }
 
+    func test_dishIngredient_imageURL_roundTrips_perImageWiringSpec() throws {
+        let original = Dish.makeMock(
+            name: "Raf Coffee",
+            ingredients: [
+                DishIngredient.makeMock(
+                    name: "Espresso",
+                    imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso"
+                )
+            ]
+        )
+        let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/dishes/dish-image")
+        let ingredient = try XCTUnwrap(decoded.ingredients.first,
+                                       "Task spec: the embedded snapshot must decode")
+        XCTAssertEqual(
+            ingredient.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/espresso",
+            "Task spec (image wiring): DishIngredient.imageURL mirrors emoji end-to-end and must survive the " +
+                "embedded-snapshot round-trip inside a Dish document. " +
+                "Catches: the field being dropped when nested inside the ingredients array."
+        )
+    }
+
+    func test_dishIngredient_imageURLAbsent_decodesAsNil_perImageWiringSpec() throws {
+        let dict: [String: Any] = [
+            "name": "Minimal Dish",
+            "ingredients": [
+                [
+                    "name": "Yellow Onion",
+                    "grams": 350.0,
+                    "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3]
+                ]
+            ],
+            "rawWeightG": 350.0,
+            "totals": ["kcal": 140.0, "p": 3.85, "f": 0.35, "c": 32.55],
+            "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dict, as: Dish.self, documentPath: "users/uid/dishes/dish-no-image")
+        let snapshot = try XCTUnwrap(decoded.ingredients.first)
+        XCTAssertNil(
+            snapshot.imageURL,
+            "Task spec: an embedded ingredient snapshot without the imageURL key (pre-image-feature dish) must " +
+                "decode nil, never crash or default to an empty string."
+        )
+    }
+
     func test_dish_encode_nilCookedWeight_omitsKey_perFirestoreOptionalConvention() throws {
         let fixed = Dish.makeMock(name: "Раф", cookedWeightG: nil)
         let dict = try Firestore.Encoder().encode(fixed)

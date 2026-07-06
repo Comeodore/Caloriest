@@ -12,6 +12,7 @@ struct Food: Codable, Identifiable, Equatable {
     var source: FoodSource
     var isLiquid: Bool?
     var emoji: String?
+    var imageURL: String?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
 }

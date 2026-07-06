@@ -10,7 +10,7 @@ nonisolated struct FoodSearchHit: Codable, Hashable {
     let kcal100: Double?
     let unit: String?
     let isLiquid: Bool?
-    let hasImage: Bool?
+    let imageURL: String?
 }
 
 nonisolated struct ProxyMacros: Codable, Hashable {
@@ -33,6 +33,7 @@ nonisolated struct FoodProduct: Codable, Hashable {
     let defaultServingG: Double?
     let servingName: String?
     let emoji: String?
+    let imageURL: String?
     let per100g: ProxyMacros
 }
 

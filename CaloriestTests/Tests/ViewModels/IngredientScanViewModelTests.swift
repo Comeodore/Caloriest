@@ -120,6 +120,28 @@ final class IngredientScanViewModelTests: BaseTestCase {
                            "throw and never resurrect the removed case.")
     }
 
+    func test_handleBarcode_historyHit_imageURL_passesThroughFromIngredientDoc_perImageWiringSpec() async throws {
+        let repo = MockIngredientRepository()
+        let existing = Ingredient.makeMock(
+            id: "ing-history-image", name: "Imaged Ingredient", barcode: "4820000000020",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/imaged-ingredient"
+        )
+        repo.findByBarcodeHandler = { _, _ in existing }
+        let client = MockFoodSearchClient()
+        let vm = makeScanningVM(repo: repo, client: client)
+
+        vm.handleBarcode("4820000000020")
+        await vm.lookupTask?.value
+
+        let detected = try XCTUnwrap(detectedIngredient(vm.stage))
+        XCTAssertEqual(
+            detected.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/imaged-ingredient",
+            "Task spec (image wiring): a reused history Ingredient doc's imageURL survives the history-hit path " +
+                "unchanged (the doc itself is returned, no remapping needed)."
+        )
+    }
+
     func test_handleBarcode_proxyFoundFalse_transitionsToNotFound() async {
         let repo = MockIngredientRepository()
         let client = MockFoodSearchClient()

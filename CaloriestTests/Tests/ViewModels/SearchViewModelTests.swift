@@ -292,6 +292,47 @@ final class SearchViewModelTests: BaseTestCase {
         }
     }
 
+    func test_selectRemote_hit_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
+        let mock = MockFoodSearchClient()
+        mock.productHandler = { slug, _, _ in
+            MockFoodSearchClient.makeProduct(
+                slug: slug,
+                name: "Whole Milk",
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
+                kcal: 61
+            )
+        }
+        let vm = SearchViewModel()
+        let hit = MockFoodSearchClient.makeHit(slug: "moloko-1-galichyna", name: "Milk")
+        let selected = await vm.selectRemote(hit: hit, client: mock)
+
+        let food = try XCTUnwrap(selected, "selectRemote must return a SelectedFood for a proxy hit")
+        XCTAssertEqual(
+            food.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
+            "Task spec (image wiring): SearchViewModel.makeSelectedFood must pass product.imageURL straight " +
+                "into SelectedFood.imageURL — a direct passthrough, like emoji. " +
+                "Catches: imageURL dropped, or the hit's (missing) imageURL used instead of the resolved product's."
+        )
+    }
+
+    func test_selectRemote_hit_productImageURLNil_selectedFoodImageURLNil_perImageWiringSpec() async throws {
+        let mock = MockFoodSearchClient()
+        mock.productHandler = { slug, _, _ in
+            MockFoodSearchClient.makeProduct(slug: slug, name: "Gemini-only Salad", imageURL: nil, kcal: 40)
+        }
+        let vm = SearchViewModel()
+        let hit = MockFoodSearchClient.makeHit(slug: "gemini-only-salad", name: "Salad")
+        let selected = await vm.selectRemote(hit: hit, client: mock)
+
+        let food = try XCTUnwrap(selected)
+        XCTAssertNil(
+            food.imageURL,
+            "Task spec (image wiring): 'nil for Gemini/AI products' — a nil product.imageURL must not be " +
+                "backfilled with a fabricated value. Catches: a default placeholder URL being substituted."
+        )
+    }
+
     func test_selectRemote_hit_legacyTkSourceString_threadsThroughUnchanged() async throws {
         let mock = MockFoodSearchClient()
         mock.productHandler = { slug, _, _ in
@@ -435,6 +476,37 @@ final class SearchViewModelTests: BaseTestCase {
                            "resolved to FoodSource.gemini downstream. Catches source dropped or hardcoded.")
     }
 
+    func test_makeAISelectedFood_productImageURLNil_selectedFoodImageURLNil_perImageWiringSpec() {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "gemini", slug: "gemini-burger", name: "Burger", imageURL: nil, kcal: 225
+        )
+        let selected = SearchViewModel.makeAISelectedFood(query: "burger", product: product)
+        XCTAssertNil(
+            selected.imageURL,
+            "Task spec (image wiring): 'nil for Gemini/AI products' — a Gemini-resolved product carrying no " +
+                "imageURL must not have one fabricated by makeAISelectedFood. " +
+                "Catches: a placeholder image URL being defaulted in for AI results."
+        )
+    }
+
+    func test_makeAISelectedFood_imageURL_passesThroughWhenPresent_perImageWiringSpec() {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz",
+            slug: "gemini-with-image",
+            name: "Product With Image",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/gemini-with-image",
+            kcal: 100
+        )
+        let selected = SearchViewModel.makeAISelectedFood(query: "query", product: product)
+        XCTAssertEqual(
+            selected.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/gemini-with-image",
+            "Task spec (image wiring): makeAISelectedFood passes product.imageURL straight into " +
+                "SelectedFood.imageURL exactly like emoji — a direct passthrough. " +
+                "Catches: the field being dropped by the AI-path mapper."
+        )
+    }
+
     func test_runSearch_aiLookup_rateLimitedError_setsAIStateRateLimited() async {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in throw FoodSearchError.rateLimited }
@@ -502,6 +574,7 @@ final class SearchViewModelTests: BaseTestCase {
                 defaultServingG: product.defaultServingG,
                 servingName: product.servingName,
                 emoji: product.emoji,
+                imageURL: product.imageURL,
                 per100g: product.per100g
             )
             let selected = SearchViewModel.makeAISelectedFood(query: "fallback-query", product: productWithNilName)

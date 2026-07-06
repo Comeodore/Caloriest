@@ -176,6 +176,32 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                      "A freshly resolved ingredient has no history doc yet — the id is assigned by the Save upsert.")
     }
 
+    func test_selectDB_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
+        let client = MockFoodSearchClient()
+        client.productHandler = { slug, name, brand in
+            MockFoodSearchClient.makeProduct(
+                source: "zakaz",
+                slug: slug,
+                name: name ?? "Espresso",
+                brand: brand,
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso",
+                kcal: 5
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+
+        let selected = await vm.selectDB(hit: espressoHit(), client: client)
+        let ingredient = try XCTUnwrap(selected)
+
+        XCTAssertEqual(
+            ingredient.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/espresso",
+            "Task spec (image wiring): NewIngredientSearchViewModel.makeIngredient(product:) must pass " +
+                "product.imageURL straight through to Ingredient.imageURL, mirroring emoji. " +
+                "Catches: the field being dropped when resolving a DB-search pick."
+        )
+    }
+
     func test_selectDB_unknownProxySourceString_mapsIngredientSourceToSystem() async {
         let client = MockFoodSearchClient()
         client.productHandler = { slug, name, brand in
@@ -248,6 +274,33 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "payload cached at search time.")
         XCTAssertEqual(client.productCallCount, 0,
                        "Namespace + call-shape isolation: the Gemini select path never touches /v1/product.")
+    }
+
+    func test_selectGemini_imageURL_stillNilForGeminiPath_perImageWiringSpec() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        client.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(
+                source: "gemini",
+                slug: "gemini-burger",
+                name: "Big Tasty Single",
+                imageURL: nil,
+                kcal: 225
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "big tasty"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        let ingredient = vm.selectGemini()
+
+        XCTAssertNil(
+            ingredient?.imageURL,
+            "Task spec (image wiring): 'nil for Gemini/AI products' — makeIngredient(selected:) must not " +
+                "fabricate an imageURL for a Gemini-only pick that carried none. " +
+                "Catches: a placeholder image URL being substituted on the AI path."
+        )
     }
 
     func test_selectGemini_withoutLoadedState_returnsNil() {

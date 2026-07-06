@@ -186,6 +186,35 @@ final class FoodCodableTests: FirestoreTestCase {
         )
     }
 
+    func test_food_imageURL_roundTrips_perImageWiringSpec() throws {
+        let food = Food.makeMock(imageURL: "https://caloriest-api.comeodore.services/v1/image/brown-rice")
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/food-image")
+        XCTAssertEqual(
+            decoded.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/brown-rice",
+            "Task spec (image wiring): Food.imageURL must survive Firestore round-trip. " +
+                "Catches: encoder omitting the field, or the URL being truncated/mangled."
+        )
+    }
+
+    func test_food_imageURLAbsent_decodesAsNil_perImageWiringSpec() throws {
+        let dictWithoutImageURL: [String: Any] = [
+            "name": "Custom User Food",
+            "per100g": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 15.0],
+            "source": "userCreated",
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dictWithoutImageURL, as: Food.self,
+                                              documentPath: "users/uid/foods/food-no-image")
+        XCTAssertNil(
+            decoded.imageURL,
+            "Task spec: custom user-created foods carry imageURL nil — a Food doc without the imageURL key " +
+                "must decode to nil, never an empty string or a crash. " +
+                "Catches: a non-optional field that fails to decode a missing key."
+        )
+    }
+
     func test_food_isLiquidAbsent_decodesAsNil_perSchema6() throws {
         let dictWithoutIsLiquid: [String: Any] = [
             "name": "Legacy Solid Food",

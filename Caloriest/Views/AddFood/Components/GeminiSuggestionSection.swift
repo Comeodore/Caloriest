@@ -143,7 +143,7 @@ struct GeminiSuggestionSection: View {
                 onSelect(food)
             } label: {
                 HStack(alignment: .center, spacing: 10) {
-                    FoodEmojiChip(emoji: food.emoji, foodId: nil, name: food.name, size: 36, radius: 9)
+                    FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji, size: 36, radius: 9)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(food.name)
                             .font(AppFont.rowTitle)

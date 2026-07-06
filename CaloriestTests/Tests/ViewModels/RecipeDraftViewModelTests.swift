@@ -123,6 +123,60 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                        "recipes.md §4: ingredients 1…40 — a 41st row blocks the gate.")
     }
 
+    func test_appendIngredients_imageURL_threadsFromHistoryIngredientIntoRow_perImageWiringSpec() {
+        let vm = makeVM()
+        vm.appendIngredients([
+            Ingredient.makeMock(id: "ing-image", name: "Espresso",
+                                imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso")
+        ])
+        XCTAssertEqual(
+            vm.rows[0].imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/espresso",
+            "Task spec (image wiring): RecipeDraftViewModel.Row(history:) must carry imageURL from the picked " +
+                "Ingredient, mirroring emoji. Catches: the field being dropped when building a draft row."
+        )
+    }
+
+    func test_buildDish_imageURL_threadsFromRowIntoDishIngredientSnapshot_perImageWiringSpec() {
+        let vm = makeVM()
+        vm.appendIngredients([
+            Ingredient.makeMock(id: "ing-image", name: "Espresso",
+                                imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso")
+        ])
+        vm.setGrams(rowId: vm.rows[0].rowId, text: "40")
+
+        let dish = vm.buildDish()
+
+        XCTAssertEqual(
+            dish.ingredients[0].imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/espresso",
+            "Task spec (image wiring): RecipeDraftViewModel.buildDish must carry row.imageURL into the frozen " +
+                "DishIngredient snapshot, mirroring emoji end-to-end (CLAUDE.md §6 'frozen at save'). " +
+                "Catches: buildDish dropping imageURL while still carrying emoji."
+        )
+    }
+
+    func test_editMode_loadsExistingDish_imageURL_threadsFromSnapshotIntoRow_perImageWiringSpec() {
+        let dish = Dish.makeMock(
+            name: "Raf Coffee",
+            ingredients: [
+                DishIngredient.makeMock(
+                    name: "Espresso", grams: 40,
+                    imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso"
+                )
+            ],
+            rawWeightG: 40
+        )
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: MockDishRepository())
+        XCTAssertEqual(
+            vm.rows[0].imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/espresso",
+            "Task spec (image wiring): RecipeDraftViewModel.Row(snapshot:) must carry imageURL from the loaded " +
+                "DishIngredient snapshot when editing an existing recipe, mirroring emoji. " +
+                "Catches: the edit-mode loader dropping imageURL while emoji survives."
+        )
+    }
+
     func test_isFixed_derivedFromCookedWeight_noStoredModeFlag_perSpec1_1() {
         let vm = makeSheetPanDraft()
         XCTAssertTrue(vm.isFixed,

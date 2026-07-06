@@ -10,6 +10,7 @@ struct Ingredient: Codable, Identifiable, Equatable {
     var per100g: CachedMacros
     var isLiquid: Bool?
     var emoji: String?
+    var imageURL: String?
     var source: FoodSource
     @ServerTimestamp var lastUsedAt: Timestamp?
     @ServerTimestamp var createdAt: Timestamp?

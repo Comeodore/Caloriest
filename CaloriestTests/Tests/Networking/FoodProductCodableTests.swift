@@ -23,6 +23,7 @@ final class FoodProductCodableTests: XCTestCase {
             "defaultServingG": 278,
             "servingName": "1 serving",
             "emoji": "🍔",
+            "imageURL": "https://caloriest-api.comeodore.services/v1/image/gemini-mock-burger",
             "per100g": {
                 "kcal": 225,
                 "protein": 9.7,
@@ -44,6 +45,11 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertEqual(product.defaultServingG, 278, "defaultServingG must be 278 (catches dropped field or wrong key)")
             XCTAssertEqual(product.servingName, "1 serving", "servingName must be '1 serving' (catches dropped servingName field)")
             XCTAssertEqual(product.emoji, "🍔", "emoji must be '🍔' (catches dropped emoji field)")
+            XCTAssertEqual(
+                product.imageURL,
+                "https://caloriest-api.comeodore.services/v1/image/gemini-mock-burger",
+                "CLAUDE.md §6 (image wiring): imageURL must decode (catches dropped imageURL field)"
+            )
             XCTAssertEqual(product.per100g.kcal ?? -1, 225, accuracy: 0.001, "kcal must be 225 (catches kcal/protein swap)")
             XCTAssertEqual(product.per100g.protein ?? -1, 9.7, accuracy: 0.001, "protein must be 9.7 (catches kcal/protein swap)")
             XCTAssertEqual(product.per100g.fat ?? -1, 14.4, accuracy: 0.001, "fat must be 14.4 (catches fat/carbs swap)")
@@ -76,6 +82,9 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertNil(product.source, "source must be nil when absent")
             XCTAssertNil(product.slug, "slug must be nil when absent")
             XCTAssertNil(product.name, "name must be nil when absent")
+            XCTAssertNil(product.imageURL,
+                         "CLAUDE.md §6 (image wiring): imageURL must be nil when absent from a legacy/minimal payload " +
+                             "(catches a non-optional field that crashes decode, or a default placeholder URL)")
         }
     }
 
@@ -115,6 +124,7 @@ final class FoodProductCodableTests: XCTestCase {
             defaultServingG: 150.0,
             servingName: "1 cup",
             emoji: "🥗",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/gemini-mock-abc",
             per100g: ProxyMacros(kcal: 100, protein: 5, fat: 3, carbs: 15)
         )
 
@@ -130,6 +140,8 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertEqual(decoded.emoji, original.emoji, "emoji must survive round-trip (catches non-Codable or dropped field)")
             XCTAssertEqual(decoded.servingName, original.servingName, "servingName must survive round-trip")
             XCTAssertEqual(decoded.defaultServingG, original.defaultServingG, "defaultServingG must survive round-trip")
+            XCTAssertEqual(decoded.imageURL, original.imageURL,
+                           "CLAUDE.md §6 (image wiring): imageURL must survive round-trip (catches dropped field)")
             XCTAssertEqual(decoded.per100g.kcal, original.per100g.kcal)
             XCTAssertEqual(decoded.per100g.protein, original.per100g.protein)
         }

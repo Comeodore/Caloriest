@@ -259,7 +259,7 @@ struct IngredientSelectionView: View {
             handleToggle(ingredient)
         } label: {
             HStack(alignment: .center, spacing: 11) {
-                RecipeEmojiChip(emoji: ingredient.emoji, size: 32, radius: Radius.recipeIconBadge)
+                RecipeEmojiChip(imageURL: ingredient.imageURL, emoji: ingredient.emoji, size: 32, radius: Radius.recipeIconBadge)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ingredient.name)
                         .font(.system(size: 15, weight: .medium))

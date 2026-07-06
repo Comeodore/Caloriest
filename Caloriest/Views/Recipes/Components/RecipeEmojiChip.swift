@@ -2,16 +2,35 @@ import SwiftUI
 
 struct RecipeEmojiChip: View {
 
+    var imageURL: String?
     let emoji: String?
     var size: CGFloat = 38
     var radius: CGFloat = Radius.recipeEmojiChip
 
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(backgroundFill)
+        chip.accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var chip: some View {
+        if let url = resolvedImageURL {
+            ZStack {
+                AppColor.photoChipBackground
+                placeholderGlyph
+                FoodImageView(url: url, inset: (size * 0.08).rounded())
+            }
             .frame(width: size, height: size)
-            .overlay(glyph)
-            .accessibilityHidden(true)
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(AppColor.separator, lineWidth: 0.5)
+            )
+        } else {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(backgroundFill)
+                .frame(width: size, height: size)
+                .overlay(placeholderGlyph)
+        }
     }
 
     private var backgroundFill: Color {
@@ -19,7 +38,7 @@ struct RecipeEmojiChip: View {
     }
 
     @ViewBuilder
-    private var glyph: some View {
+    private var placeholderGlyph: some View {
         if let glyph = trimmedEmoji {
             Text(glyph)
                 .font(.system(size: (size * 0.55).rounded()))
@@ -28,6 +47,13 @@ struct RecipeEmojiChip: View {
                 .font(.system(size: (size * 0.55).rounded(), weight: .medium))
                 .foregroundStyle(AppColor.accentWarn)
         }
+    }
+
+    private var resolvedImageURL: URL? {
+        guard let imageURL else { return nil }
+        let cleaned = imageURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        return URL(string: cleaned)
     }
 
     private var trimmedEmoji: String? {

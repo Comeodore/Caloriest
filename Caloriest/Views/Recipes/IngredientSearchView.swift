@@ -248,7 +248,8 @@ struct IngredientSearchView: View {
             name: hit.name,
             brand: hit.brand,
             kcalPer100g: hit.kcal100,
-            servingText: "100 \(MacroFormat.unitShort(isLiquid: hit.isLiquid ?? false))"
+            servingText: "100 \(MacroFormat.unitShort(isLiquid: hit.isLiquid ?? false))",
+            imageURL: hit.imageURL
         ) {
             handleDBTap(hit)
         }

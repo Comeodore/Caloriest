@@ -73,6 +73,7 @@ struct DishRepository: DishRepositoryProtocol {
                         per100g: ingredient.per100g,
                         isLiquid: ingredient.isLiquid,
                         emoji: ingredient.emoji,
+                        imageURL: ingredient.imageURL,
                         source: .system,
                         lastUsedAt: nil,
                         createdAt: nil,
@@ -201,6 +202,9 @@ struct DishRepository: DishRepositoryProtocol {
         ]
         if let emoji = ingredient.emoji {
             payload["emoji"] = emoji
+        }
+        if let imageURL = ingredient.imageURL {
+            payload["imageURL"] = imageURL
         }
         if let isLiquid = ingredient.isLiquid {
             payload["isLiquid"] = isLiquid

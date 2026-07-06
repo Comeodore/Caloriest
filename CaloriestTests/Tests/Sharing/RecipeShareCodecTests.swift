@@ -35,7 +35,8 @@ final class RecipeShareCodecTests: BaseTestCase {
         grams: Double = 100,
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
-        emoji: String? = nil
+        emoji: String? = nil,
+        imageURL: String? = nil
     ) -> DishIngredient {
         DishIngredient(
             ingredientId: nil,
@@ -44,7 +45,8 @@ final class RecipeShareCodecTests: BaseTestCase {
             grams: grams,
             per100g: per100g,
             isLiquid: isLiquid,
-            emoji: emoji
+            emoji: emoji,
+            imageURL: imageURL
         )
     }
 
@@ -82,6 +84,48 @@ final class RecipeShareCodecTests: BaseTestCase {
             totals: totals,
             per100g: per100g,
             isLiquid: true
+        )
+    }
+
+    func test_sanitizedIngredient_imageURL_alwaysNil_perImageSharingSpec() throws {
+        let wireIngredient = RecipeShareIngredient(
+            name: "Espresso",
+            brand: nil,
+            grams: 40,
+            per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
+            isLiquid: nil,
+            emoji: "☕"
+        )
+
+        let sanitized = try RecipeShareCodec.sanitizedIngredient(from: wireIngredient)
+
+        XCTAssertNil(
+            sanitized.imageURL,
+            "CLAUDE.md §7.8 image-sharing spec: 'sanitizedIngredient forces imageURL = nil in share payloads — " +
+                "images are never shared.' RecipeShareCodec.sanitizedIngredient must hardcode imageURL: nil on the " +
+                "produced DishIngredient regardless of any other field. " +
+                "Mutant: a future field addition threading a URL through would leak retailer/private image links " +
+                "into a share payload sent to another user."
+        )
+    }
+
+    func test_codec_dishesFromEnvelope_ingredientImageURL_neverSurvivesRoundTrip_perImageSharingSpec() throws {
+        let ingredient = makeIngredient(
+            name: "Espresso",
+            grams: 40,
+            per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)
+        )
+        let dish = makeDish(name: "Raf Coffee", ingredients: [ingredient], rawWeightG: 40)
+        let envelope = RecipeShareEnvelope(dishes: [dish])
+        let decoded = try RecipeShareCodec.dishes(from: envelope)
+
+        let decodedIngredient = try XCTUnwrap(decoded.first?.ingredients.first)
+        XCTAssertNil(
+            decodedIngredient.imageURL,
+            "CLAUDE.md §7.8 image-sharing spec: images are never shared — even though the source DishIngredient " +
+                "(via a Dish embedded snapshot) could in principle carry an imageURL, the wire envelope " +
+                "(RecipeShareIngredient) has no imageURL field at all, so a decoded share import can never " +
+                "produce one. Mutant: a wire field added without updating sanitizedIngredient would leak it."
         )
     }
 

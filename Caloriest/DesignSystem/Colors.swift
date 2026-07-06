@@ -23,6 +23,7 @@ enum AppColor {
     static let borderGlass = Color("border.glass")
     static let borderGlassDark = Color("border.glassDark")
     static let separator = Color("separator")
+    static let photoChipBackground = Color.white
     static let ringTintProtein = Color("ringTint.protein")
     static let ringTintFat = Color("ringTint.fat")
     static let ringTintCarbs = Color("ringTint.carbs")

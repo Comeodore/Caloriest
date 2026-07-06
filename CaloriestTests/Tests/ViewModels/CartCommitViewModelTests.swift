@@ -23,6 +23,7 @@ final class CartCommitViewModelTests: BaseTestCase {
             defaultServingG: defaultServingG,
             servingName: nil,
             emoji: nil,
+            imageURL: nil,
             isLiquid: isLiquid,
             provenance: .ownLibrary(foodId: foodId)
         )
@@ -419,6 +420,39 @@ final class CartCommitViewModelTests: BaseTestCase {
         } else {
             XCTFail("Expected .remoteFood kind, got \(String(describing: commits[0].kind))")
         }
+    }
+
+    func test_buildCommitItems_food_imageURL_threadsIntoCommitItem_perImageWiringSpec() {
+        let food = SelectedFood.makeMockOwnLibrary(
+            foodId: "lib-food-image",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/lib-food-image"
+        )
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertEqual(
+            commits[0].imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/lib-food-image",
+            "Task spec (image wiring): CartCommitViewModel.buildCommitItems must carry item.imageURL into " +
+                "CartCommitItem.imageURL — this is what FoodRepository denormalises into the materialized Food " +
+                "doc AND the diary entry. Catches: the field being dropped between the cart item and the commit item."
+        )
+    }
+
+    func test_buildCommitItems_recipe_imageURL_isNil_perImageWiringSpec() {
+        let dish = Dish.makeMock(id: "dish-commit-image", rawWeightG: 200, cookedWeightG: nil)
+        let item = CartItem.recipe(dish)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertNil(
+            commits[0].imageURL,
+            "Task spec: 'recipe pick → nil' — a recipe commit item must carry no imageURL, since Dish has no " +
+                "image field. Catches: a stray non-nil value leaking through for recipe commits."
+        )
     }
 
     func test_buildCommitItems_fixedRecipe_gramsIsRawWeightG_macrosIsTotals() {

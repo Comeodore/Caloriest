@@ -51,7 +51,8 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
             grams: grams,
             per100g: per100g,
             isLiquid: nil,
-            emoji: nil
+            emoji: nil,
+            imageURL: nil
         )
         let portion = RecipeIngredientPortion(grams: grams, per100g: per100g)
         let rawWeight = RecipeMath.rawWeight(of: [portion])

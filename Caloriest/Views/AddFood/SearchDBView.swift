@@ -207,7 +207,7 @@ struct SearchDBView: View {
                 brand: hit.brand,
                 kcalPer100g: hit.kcal100,
                 servingText: "100 \(MacroFormat.unitShort(isLiquid: hit.isLiquid ?? false))",
-                foodId: hit.id
+                imageURL: hit.imageURL
             ) {
                 handleRemoteTap(hit: hit)
             }

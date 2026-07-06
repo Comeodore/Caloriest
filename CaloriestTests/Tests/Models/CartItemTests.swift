@@ -37,6 +37,7 @@ final class CartItemTests: BaseTestCase {
             defaultServingG: nil,
             servingName: nil,
             emoji: nil,
+            imageURL: nil,
             isLiquid: false,
             provenance: .custom(localId: "local-xyz")
         )
@@ -207,6 +208,37 @@ final class CartItemTests: BaseTestCase {
                        "CartItem.summaryKcal for RESCALED recipe: dish.per100g.kcal (per-100g baseline). " +
                            "Spec §7.7: RESCALED → per-100 g/ml display. " +
                            "Catches totals.kcal (820) being returned for RESCALED.")
+    }
+
+    func test_imageURL_food_passesThroughFromSelectedFood_perImageWiringSpec() {
+        let food = SelectedFood.makeMockOwnLibrary(imageURL: "https://caloriest-api.comeodore.services/v1/image/x")
+        let item = CartItem.food(food)
+        XCTAssertEqual(
+            item.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/x",
+            "Task spec: CartItem.imageURL for a .food pick is a direct passthrough of SelectedFood.imageURL, " +
+                "mirroring the emoji computed property. Catches: the computed property returning nil unconditionally."
+        )
+    }
+
+    func test_imageURL_food_nilWhenSelectedFoodImageURLNil_perImageWiringSpec() {
+        let food = SelectedFood.makeMockOwnLibrary(imageURL: nil)
+        let item = CartItem.food(food)
+        XCTAssertNil(
+            item.imageURL,
+            "Task spec: a food with no imageURL must surface CartItem.imageURL as nil, not a fabricated value."
+        )
+    }
+
+    func test_imageURL_recipe_alwaysNil_perImageWiringSpec() {
+        let dish = Dish.makeMock(id: "dish-image-test", name: "Borscht")
+        let item = CartItem.recipe(dish)
+        XCTAssertNil(
+            item.imageURL,
+            "Task spec: 'recipe pick → nil' — CartItem.imageURL for a .recipe case must always be nil " +
+                "regardless of any dish-level data, since Dish carries no imageURL field at all. " +
+                "Catches: the computed property accidentally deriving an image from an ingredient snapshot."
+        )
     }
 
     func test_isLiquid_food_passesThrough() {

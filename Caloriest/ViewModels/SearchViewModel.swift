@@ -182,6 +182,7 @@ final nonisolated class SearchViewModel {
             defaultServingG: product.defaultServingG,
             servingName: nil,
             emoji: product.emoji,
+            imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? hit.isLiquid ?? false,
             provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode, source: product.source)
         )
@@ -201,6 +202,7 @@ final nonisolated class SearchViewModel {
             defaultServingG: product.defaultServingG,
             servingName: product.servingName,
             emoji: product.emoji,
+            imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? false,
             provenance: .remote(slug: product.slug ?? "", barcode: product.barcode, source: product.source)
         )

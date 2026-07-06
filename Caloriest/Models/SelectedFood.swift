@@ -14,6 +14,7 @@ nonisolated struct SelectedFood: Hashable {
     var defaultServingG: Double?
     var servingName: String?
     var emoji: String?
+    var imageURL: String?
     var isLiquid: Bool
     var provenance: Provenance
 }

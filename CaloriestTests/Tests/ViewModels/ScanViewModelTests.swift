@@ -217,6 +217,55 @@ final class ScanViewModelTests: BaseTestCase {
                            "lastHandled only blocks the identical-barcode re-fire, not sequential different barcodes.")
     }
 
+    func test_handleBarcode_proxyHit_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
+        let repo = MockFoodRepository()
+        let client = MockFoodSearchClient()
+        client.barcodeHandler = { ean in
+            MockFoodSearchClient.makeProduct(
+                barcode: ean,
+                slug: "imaged-product",
+                name: "Imaged Product",
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/imaged-product",
+                kcal: 200
+            )
+        }
+        let vm = makeVM(repo: repo, client: client)
+
+        vm.handleBarcode("4820000000300")
+        await vm.lookupTask?.value
+
+        let selected = try XCTUnwrap(detectedFood(vm.stage))
+        XCTAssertEqual(
+            selected.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/imaged-product",
+            "Task spec (image wiring): ScanViewModel.makeSelectedFood must pass product.imageURL straight " +
+                "through into SelectedFood.imageURL, mirroring emoji. " +
+                "Catches: the field being dropped on the barcode-scan path."
+        )
+    }
+
+    func test_handleBarcode_localLibraryHit_imageURL_passesThroughFromFoodDoc_perImageWiringSpec() async throws {
+        let repo = MockFoodRepository()
+        var food = Food.makeMock(name: "Library Food With Image", barcode: "8410999999999",
+                                 imageURL: "https://caloriest-api.comeodore.services/v1/image/library-food")
+        food.id = "food-local-image"
+        repo.findByBarcodeHandler = { _, _ in food }
+        let client = MockFoodSearchClient()
+        let vm = makeVM(repo: repo, client: client)
+
+        vm.handleBarcode("8410999999999")
+        await vm.lookupTask?.value
+
+        let selected = try XCTUnwrap(detectedFood(vm.stage))
+        XCTAssertEqual(
+            selected.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/library-food",
+            "Task spec (image wiring): a reused own-library Food doc's imageURL must pass through into the " +
+                "detected SelectedFood exactly like emoji. Catches: the local-hit branch dropping imageURL " +
+                "while the remote-hit branch keeps it."
+        )
+    }
+
     func test_handleBarcode_localHit_withoutId_transitionsToError() async {
         let repo = MockFoodRepository()
         var food = Food.makeMock(name: "Food Without ID", barcode: "9999999999999")
