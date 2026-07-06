@@ -22,24 +22,60 @@ enum FoodImagePipeline {
     }()
 }
 
-struct FoodImageView: View {
+struct FoodImageView<Placeholder: View>: View {
 
     let url: URL
     let inset: CGFloat
+    let radius: CGFloat
+    @ViewBuilder let placeholder: () -> Placeholder
+
+    @State private var resolvedSynchronously = false
 
     var body: some View {
         LazyImage(url: url) { state in
-            if let image = state.image {
-                image
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .padding(inset)
-                    .transition(.opacity)
-            } else {
-                Color.clear
-            }
+            content(for: state)
+                .onAppear { markSynchronousResolution(state) }
         }
         .pipeline(FoodImagePipeline.shared)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade), value: url)
+        .id(url)
+        .onChange(of: url) { resolvedSynchronously = false }
+    }
+
+    @ViewBuilder
+    private func content(for state: LazyImageState) -> some View {
+        if let image = state.image {
+            loadedImage(image)
+                .transition(resolvedSynchronously ? .identity : .opacity)
+                .animation(
+                    resolvedSynchronously ? nil : AppMotion.ease(duration: AppMotion.Duration.foodImageFade),
+                    value: state.imageContainer != nil
+                )
+        } else if state.error != nil {
+            placeholder()
+        } else {
+            skeleton
+        }
+    }
+
+    private func loadedImage(_ image: Image) -> some View {
+        ZStack {
+            AppColor.photoChipBackground
+            image
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .padding(inset)
+        }
+    }
+
+    private var skeleton: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(AppColor.bgTint)
+            .modifier(ConditionalShimmer(active: true))
+    }
+
+    private func markSynchronousResolution(_ state: LazyImageState) {
+        if state.image != nil, !state.isLoading {
+            resolvedSynchronously = true
+        }
     }
 }

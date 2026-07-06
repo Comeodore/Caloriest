@@ -14,10 +14,8 @@ struct RecipeEmojiChip: View {
     @ViewBuilder
     private var chip: some View {
         if let url = resolvedImageURL {
-            ZStack {
-                AppColor.photoChipBackground
-                placeholderGlyph
-                FoodImageView(url: url, inset: (size * 0.08).rounded())
+            FoodImageView(url: url, inset: (size * 0.08).rounded(), radius: radius) {
+                fallbackFill.overlay(placeholderGlyph)
             }
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -26,11 +24,15 @@ struct RecipeEmojiChip: View {
                     .strokeBorder(AppColor.separator, lineWidth: 0.5)
             )
         } else {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(backgroundFill)
+            fallbackFill
                 .frame(width: size, height: size)
                 .overlay(placeholderGlyph)
         }
+    }
+
+    private var fallbackFill: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(backgroundFill)
     }
 
     private var backgroundFill: Color {
