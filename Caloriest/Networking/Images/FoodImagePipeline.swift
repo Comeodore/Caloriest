@@ -4,6 +4,20 @@ import NukeUI
 import OSLog
 import SwiftUI
 
+enum FoodImageCachePolicy {
+
+    static let proxyHost = "caloriest-api.comeodore.services"
+
+    nonisolated static func isProxyHosted(_ url: URL) -> Bool {
+        guard let host = url.host()?.lowercased() else { return false }
+        return host == proxyHost
+    }
+
+    nonisolated static func requestOptions(for url: URL) -> ImageRequest.Options {
+        isProxyHosted(url) ? [] : [.disableDiskCacheReads, .disableDiskCacheWrites]
+    }
+}
+
 enum FoodImagePipeline {
 
     nonisolated static let logger: Logger = .caloriest(.networkingImages)
@@ -20,6 +34,15 @@ enum FoodImagePipeline {
         logger.info("[Images] pipeline configured diskLimitMB=\(diskCacheSizeLimit / 1024 / 1024, privacy: .public)")
         return ImagePipeline(configuration: configuration)
     }()
+
+    nonisolated static func request(for url: URL, priority: ImageRequest.Priority = .normal) -> ImageRequest {
+        ImageRequest(
+            url: url,
+            processors: [PackshotTrimProcessor()],
+            priority: priority,
+            options: FoodImageCachePolicy.requestOptions(for: url)
+        )
+    }
 }
 
 struct FoodImageView<Placeholder: View>: View {
@@ -42,7 +65,7 @@ struct FoodImageView<Placeholder: View>: View {
     }
 
     private var request: ImageRequest {
-        ImageRequest(url: url, processors: [PackshotTrimProcessor()])
+        FoodImagePipeline.request(for: url)
     }
 
     @ViewBuilder

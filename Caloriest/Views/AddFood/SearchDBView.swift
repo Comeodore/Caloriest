@@ -12,6 +12,7 @@ struct SearchDBView: View {
 
     @State private var vm = SearchViewModel()
     @State private var client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
+    @State private var prefetcher = FoodImagePrefetcher()
     @State private var spinnerVisible = false
     @State private var resolvingSlug: String?
     @State private var noMatchMessageVisible = false
@@ -49,6 +50,9 @@ struct SearchDBView: View {
         .onChange(of: vm.searchLoading) { _, loading in
             handleLoadingChange(loading)
         }
+        .onChange(of: vm.remoteResults) { _, hits in
+            prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
+        }
         .onAppear {
             Self.logger.info("[AddFood] SearchDBView.appear seedLength=\(seed.count, privacy: .public)")
             guard !didSeed else { return }
@@ -60,6 +64,7 @@ struct SearchDBView: View {
         }
         .onDisappear {
             Self.logger.info("[AddFood] SearchDBView.disappear")
+            prefetcher.stop()
         }
     }
 

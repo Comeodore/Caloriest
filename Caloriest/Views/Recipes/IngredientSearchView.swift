@@ -16,6 +16,7 @@ struct IngredientSearchView: View {
 
     @State private var vm = NewIngredientSearchViewModel()
     @State private var client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
+    @State private var prefetcher = FoodImagePrefetcher()
     @State private var resolvingSlug: String?
     @State private var spinnerSlug: String?
     @State private var resolveErrorVisible = false
@@ -72,8 +73,12 @@ struct IngredientSearchView: View {
                 .info("[Ingredients] IngredientSearch.seededAutoFire length=\(trimmed.count, privacy: .public)")
             vm.runSearch(client: client)
         }
+        .onChange(of: vm.dbResults) { _, hits in
+            prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
+        }
         .onDisappear {
             Self.logger.info("[Ingredients] IngredientSearch.disappear")
+            prefetcher.stop()
         }
     }
 
