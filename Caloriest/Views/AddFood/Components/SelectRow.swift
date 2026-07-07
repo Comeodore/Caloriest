@@ -83,9 +83,9 @@ struct SelectRow: View {
     private var thumbView: some View {
         switch thumb {
         case let .food(imageURL, emoji):
-            FoodEmojiChip(imageURL: imageURL, emoji: emoji, size: 36, radius: 9)
+            FoodEmojiChip(imageURL: imageURL, emoji: emoji)
         case let .recipe(emoji):
-            RecipeEmojiChip(emoji: emoji, size: 36, radius: 9)
+            RecipeEmojiChip(emoji: emoji)
         }
     }
 

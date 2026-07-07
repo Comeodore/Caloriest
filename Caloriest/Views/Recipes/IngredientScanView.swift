@@ -235,7 +235,7 @@ struct IngredientScanView: View {
 
     private func detectedHeader(ingredient: Ingredient) -> some View {
         HStack(spacing: 12) {
-            RecipeEmojiChip(emoji: ingredient.emoji, size: 48, radius: 12)
+            RecipeEmojiChip(emoji: ingredient.emoji, size: 56, radius: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel(ingredient: ingredient))")
                     .font(AppFont.eyebrow)

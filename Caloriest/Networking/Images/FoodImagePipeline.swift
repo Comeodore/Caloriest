@@ -32,13 +32,17 @@ struct FoodImageView<Placeholder: View>: View {
     @State private var resolvedSynchronously = false
 
     var body: some View {
-        LazyImage(url: url) { state in
+        LazyImage(request: request) { state in
             content(for: state)
                 .onAppear { markSynchronousResolution(state) }
         }
         .pipeline(FoodImagePipeline.shared)
         .id(url)
         .onChange(of: url) { resolvedSynchronously = false }
+    }
+
+    private var request: ImageRequest {
+        ImageRequest(url: url, processors: [PackshotTrimProcessor()])
     }
 
     @ViewBuilder

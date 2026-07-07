@@ -248,7 +248,7 @@ struct ScanView: View {
 
     private func detectedHeader(food: SelectedFood) -> some View {
         HStack(spacing: 12) {
-            FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji, size: 48, radius: 12)
+            FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji, size: 56, radius: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel)")
                     .font(AppFont.eyebrow)

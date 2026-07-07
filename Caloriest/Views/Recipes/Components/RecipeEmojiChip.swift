@@ -4,7 +4,7 @@ struct RecipeEmojiChip: View {
 
     var imageURL: String?
     let emoji: String?
-    var size: CGFloat = 38
+    var size: CGFloat = 48
     var radius: CGFloat = Radius.recipeEmojiChip
 
     var body: some View {
@@ -14,7 +14,7 @@ struct RecipeEmojiChip: View {
     @ViewBuilder
     private var chip: some View {
         if let url = resolvedImageURL {
-            FoodImageView(url: url, inset: (size * 0.08).rounded(), radius: radius) {
+            FoodImageView(url: url, inset: (size * 0.04).rounded(), radius: radius) {
                 fallbackFill.overlay(placeholderGlyph)
             }
             .frame(width: size, height: size)

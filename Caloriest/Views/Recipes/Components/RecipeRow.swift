@@ -27,7 +27,7 @@ struct RecipeRow: View {
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 12) {
-            RecipeEmojiChip(emoji: dish.emoji, size: 38)
+            RecipeEmojiChip(emoji: dish.emoji)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .center, spacing: 5) {
                     Text(dish.name)
@@ -53,7 +53,7 @@ struct RecipeRow: View {
             trailingAffordance
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.vertical, 9)
         .contentShape(Rectangle())
     }
 
