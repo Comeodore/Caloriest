@@ -93,7 +93,7 @@ struct FoodImageView<Placeholder: View>: View {
 
     private var skeleton: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(AppColor.bgTint)
+            .fill(AppColor.skeletonFill)
             .modifier(ConditionalShimmer(active: true))
     }
 }

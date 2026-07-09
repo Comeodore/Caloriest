@@ -106,19 +106,19 @@ struct GeminiSuggestionSection: View {
         GlassSurface(radius: Radius.listGroupCard, padding: 0, alignment: .leading) {
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(AppColor.bgTint)
+                    .fill(AppColor.skeletonFill)
                     .frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(AppColor.bgTint)
+                        .fill(AppColor.skeletonFill)
                         .frame(width: 140, height: 12)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(AppColor.bgTint)
+                        .fill(AppColor.skeletonFill)
                         .frame(width: 90, height: 10)
                 }
                 Spacer(minLength: 0)
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(AppColor.bgTint)
+                    .fill(AppColor.skeletonFill)
                     .frame(width: 40, height: 14)
             }
             .padding(.horizontal, 12)
