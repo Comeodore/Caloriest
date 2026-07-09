@@ -25,6 +25,7 @@ struct AddFoodLandingView: View {
     @State private var recipeBuilderOpen = false
     @State private var recipeBuilderSeed = ""
     @State private var prefetcher = FoodImagePrefetcher()
+    @State private var cartInteractionToken = 0
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -126,10 +127,7 @@ struct AddFoodLandingView: View {
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase)
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
-        .animation(
-            route.isEmpty ? AppMotion.ease(duration: AppMotion.Duration.recipeRowInsert) : nil,
-            value: extraRecentsKey
-        )
+        .animation(nil, value: extraRecentsKey)
     }
 
     private var searching: Bool {
@@ -370,10 +368,7 @@ struct AddFoodLandingView: View {
                     .transition(.offset(y: 26).combined(with: .opacity))
             }
         }
-        .animation(
-            route.isEmpty ? AppMotion.ease(duration: AppMotion.Duration.segmentedThumb) : nil,
-            value: cart.count
-        )
+        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: cartInteractionToken)
     }
 
     private func foodRows(_ foods: [Food]) -> some View {
@@ -655,6 +650,7 @@ struct AddFoodLandingView: View {
     }
 
     private func toggle(_ item: CartItem) {
+        cartInteractionToken += 1
         if let index = cart.firstIndex(where: { $0.id == item.id }) {
             cart.remove(at: index)
             Self.logger.info("[AddFood] cart.remove id=\(item.id, privacy: .public)")
