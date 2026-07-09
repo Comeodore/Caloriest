@@ -34,4 +34,21 @@ final class FoodImagePrefetcher {
             return URL(string: raw)
         }
     }
+
+    nonisolated static func imageURLs(from hits: [FoodSearchHit], limit: Int) -> [URL] {
+        imageURLs(from: Array(hits.prefix(limit)))
+    }
+
+    nonisolated static func imageURLs(from entries: [DiaryEntry]) -> [URL] {
+        var seen = Set<String>()
+        var result: [URL] = []
+        for entry in entries {
+            guard let raw = entry.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+                continue
+            }
+            guard seen.insert(raw).inserted, let url = URL(string: raw) else { continue }
+            result.append(url)
+        }
+        return result
+    }
 }

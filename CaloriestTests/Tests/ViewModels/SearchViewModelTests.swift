@@ -600,4 +600,152 @@ final class SearchViewModelTests: BaseTestCase {
                        "SearchViewModel.clear: aiState must reset to .idle on clear " +
                            "(catches clear() not resetting aiState, leaving stale AI result visible on next search)")
     }
+
+    func test_runSearch_warmsFirstEightImageURLs_withDeadlinePoint6() async throws {
+        let mock = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let hits = (1...10).map { i in
+            MockFoodSearchClient.makeHit(slug: "slug-\(i)", name: "Food \(i)", imageURL: "https://x.test/\(i).jpg")
+        }
+        mock.searchHandler = { _, _ in hits }
+        let vm = SearchViewModel(imageWarmer: warmer)
+        vm.typed = "food"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+
+        XCTAssertEqual(warmer.callCount, 1,
+                       "Task spec: runSearch must warm exactly once per successful search.")
+        let expectedURLs = try (1...8).map { i in try XCTUnwrap(URL(string: "https://x.test/\(i).jpg")) }
+        XCTAssertEqual(warmer.lastURLs, expectedURLs,
+                       "Task spec: 'warm(urls: first-8 image URLs of hits, deadline: 0.6)' — with 10 hits, " +
+                           "exactly hits 1-8's URLs, in order, must be warmed. Catches wrong limit (e.g. all 10, " +
+                           "or 7) and catches passing an unrelated/reordered URL set.")
+        XCTAssertEqual(warmer.lastDeadline, 0.6,
+                       "Task spec: the warm deadline is a fixed 0.6s. Catches a wrong literal or a dropped parameter.")
+        XCTAssertEqual(vm.remoteResults.count, 10,
+                       "All 10 hits still publish to remoteResults regardless of the 8-URL warm cap.")
+    }
+
+    func test_runSearch_hitsWithoutImageURL_excludedFromWarmList_butAllStillPublished() async throws {
+        let mock = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let hits = [
+            MockFoodSearchClient.makeHit(slug: "no-image", name: "No Image", imageURL: nil),
+            MockFoodSearchClient.makeHit(slug: "has-image", name: "Has Image", imageURL: "https://x.test/img.jpg"),
+            MockFoodSearchClient.makeHit(slug: "blank-image", name: "Blank Image", imageURL: "   ")
+        ]
+        mock.searchHandler = { _, _ in hits }
+        let vm = SearchViewModel(imageWarmer: warmer)
+        vm.typed = "mixed"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+
+        XCTAssertEqual(warmer.lastURLs, try [XCTUnwrap(URL(string: "https://x.test/img.jpg"))],
+                       "Task spec: a hit with a nil or whitespace-only imageURL contributes nothing to the warm " +
+                           "list, while a hit with a real imageURL does. Catches the exclusion being applied " +
+                           "backwards or all-or-nothing.")
+        XCTAssertEqual(vm.remoteResults.count, 3,
+                       "Task spec: publishing is unaffected by which hits have images — all 3 hits land in " +
+                           "remoteResults even though only 1 had an image to warm. Catches a bug that filters " +
+                           "published results down to only image-bearing hits.")
+    }
+
+    func test_runSearch_emptyResults_stillCallsWarmer_withEmptyURLs() async {
+        let mock = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel(imageWarmer: warmer)
+        vm.typed = "nothing"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+
+        XCTAssertEqual(warmer.callCount, 1,
+                       "Task spec: 'on successful client.search, the VM awaits warm(...)' unconditionally on the " +
+                           "success path — even a zero-hit result must still call warm (with an empty URL list), " +
+                           "not skip the gate. Catches a guard on !hits.isEmpty around the warm call.")
+        XCTAssertEqual(warmer.lastURLs, [],
+                       "An empty hit list warms an empty URL list, not a stale/previous value.")
+    }
+
+    func test_runSearch_doesNotPublishResults_whileWarmerPending() async {
+        let mock = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        warmer.warmHandler = { _, _ in
+            await entryGate.open()
+            await releaseGate.wait()
+        }
+        mock.searchHandler = { _, _ in
+            [MockFoodSearchClient.makeHit(slug: "gated", name: "Gated Food", imageURL: "https://x.test/gated.jpg")]
+        }
+        let vm = SearchViewModel(imageWarmer: warmer)
+        vm.typed = "gated"
+        vm.runSearch(client: mock)
+
+        await entryGate.wait()
+
+        XCTAssertTrue(vm.searchLoading,
+                      "Task spec: 'the VM awaits warm(...) BEFORE ... flipping searchLoading = false' — while " +
+                          "the warmer is still pending, searchLoading must still be true. Catches " +
+                          "publish-before-warm reordering.")
+        XCTAssertTrue(vm.remoteResults.isEmpty,
+                      "Task spec: remoteResults must stay empty while the warmer has not yet resolved. Catches " +
+                          "publishing remoteResults before awaiting warm.")
+
+        await releaseGate.open()
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+
+        XCTAssertEqual(vm.remoteResults.map(\.slug), ["gated"],
+                       "Task spec: once the warmer resolves, the search results DO publish.")
+    }
+
+    func test_runSearch_errorPath_neverCallsWarmer() async {
+        let mock = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        mock.searchHandler = { _, _ in throw FoodSearchError.offline }
+        let vm = SearchViewModel(imageWarmer: warmer)
+        vm.typed = "offline-query"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.searchError != nil }
+
+        XCTAssertEqual(warmer.callCount, 0,
+                       "Task spec: 'error paths ... do not change' — when client.search throws, warm must never " +
+                           "be called; the guard is 'on successful client.search'. Catches warm being called " +
+                           "unconditionally before the throwing call is checked.")
+    }
+
+    func test_runSearch_cancellationWhileWarmerPending_suppressesPublish() async {
+        let mock = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        warmer.warmHandler = { _, _ in
+            await entryGate.open()
+            await releaseGate.wait()
+        }
+        mock.searchHandler = { _, _ in
+            [MockFoodSearchClient.makeHit(slug: "should-not-publish", name: "Should Not Publish",
+                                          imageURL: "https://x.test/x.jpg")]
+        }
+        let vm = SearchViewModel(imageWarmer: warmer)
+        vm.typed = "cancel-me"
+        vm.runSearch(client: mock)
+
+        await entryGate.wait()
+        vm.clear()
+        await releaseGate.open()
+
+        try? await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertTrue(vm.remoteResults.isEmpty,
+                      "Task spec: 'cancellation between warm and publish suppresses publishing' — clear() " +
+                          "cancels the in-flight search task while it is suspended inside warm(); once warm() " +
+                          "resumes, the post-warm Task.checkCancellation() must throw and the cancelled task " +
+                          "must NOT overwrite remoteResults with the stale hit it fetched before cancellation. " +
+                          "Catches a missing/removed second checkCancellation() call after the warm() await.")
+        XCTAssertEqual(warmer.callCount, 1,
+                       "Sanity: warm was entered exactly once for the cancelled task (clear() does not " +
+                           "retrigger a second search).")
+    }
 }

@@ -29,7 +29,7 @@ enum FoodImagePipeline {
             name: "com.caloriest.food-images",
             sizeLimit: diskCacheSizeLimit
         )
-        configuration.dataCachePolicy = .storeOriginalData
+        configuration.dataCachePolicy = .storeAll
         configuration.isStoringPreviewsInMemoryCache = true
         logger.info("[Images] pipeline configured diskLimitMB=\(diskCacheSizeLimit / 1024 / 1024, privacy: .public)")
         return ImagePipeline(configuration: configuration)
@@ -52,16 +52,16 @@ struct FoodImageView<Placeholder: View>: View {
     let radius: CGFloat
     @ViewBuilder let placeholder: () -> Placeholder
 
-    @State private var resolvedSynchronously = false
-
     var body: some View {
-        LazyImage(request: request) { state in
-            content(for: state)
-                .onAppear { markSynchronousResolution(state) }
+        if let cached = FoodImagePipeline.shared.cache[request] {
+            loadedImage(Image(uiImage: cached.image))
+        } else {
+            LazyImage(request: request) { state in
+                content(for: state)
+            }
+            .pipeline(FoodImagePipeline.shared)
+            .id(url)
         }
-        .pipeline(FoodImagePipeline.shared)
-        .id(url)
-        .onChange(of: url) { resolvedSynchronously = false }
     }
 
     private var request: ImageRequest {
@@ -72,11 +72,8 @@ struct FoodImageView<Placeholder: View>: View {
     private func content(for state: LazyImageState) -> some View {
         if let image = state.image {
             loadedImage(image)
-                .transition(resolvedSynchronously ? .identity : .opacity)
-                .animation(
-                    resolvedSynchronously ? nil : AppMotion.ease(duration: AppMotion.Duration.foodImageFade),
-                    value: state.imageContainer != nil
-                )
+                .transition(.opacity)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade), value: state.image != nil)
         } else if state.error != nil {
             placeholder()
         } else {
@@ -98,11 +95,5 @@ struct FoodImageView<Placeholder: View>: View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(AppColor.bgTint)
             .modifier(ConditionalShimmer(active: true))
-    }
-
-    private func markSynchronousResolution(_ state: LazyImageState) {
-        if state.image != nil, !state.isLoading {
-            resolvedSynchronously = true
-        }
     }
 }

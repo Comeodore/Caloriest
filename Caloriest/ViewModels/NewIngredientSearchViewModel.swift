@@ -14,10 +14,12 @@ final nonisolated class NewIngredientSearchViewModel {
     var dbError: SearchError?
     var aiState: AISuggestionState = .idle
 
+    private let imageWarmer: FoodImageWarming
     private var searchTask: Task<Void, Never>?
     private var aiTask: Task<Void, Never>?
 
-    init() {
+    init(imageWarmer: FoodImageWarming = FoodImageWarmer()) {
+        self.imageWarmer = imageWarmer
         Self.logger.info("[Ingredients] NewIngredientSearchViewModel.init")
     }
 
@@ -97,6 +99,8 @@ final nonisolated class NewIngredientSearchViewModel {
     private func executeSearch(client: FoodSearchClientProtocol, query: String) async {
         do {
             let hits = try await client.search(query: query, page: 0)
+            try Task.checkCancellation()
+            await imageWarmer.warm(urls: FoodImagePrefetcher.imageURLs(from: hits, limit: 8), deadline: 0.6)
             try Task.checkCancellation()
             dbResults = hits
             dbLoading = false

@@ -42,6 +42,7 @@ struct CaloriesView: View {
     @State private var displayedContent: DayContent
     @State private var entriesByDay: [CalendarDay: [DiaryEntry]] = [:]
     @State private var slideForward: Bool = true
+    @State private var prefetcher = FoodImagePrefetcher()
 
     init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
         self.uid = uid
@@ -274,6 +275,7 @@ struct CaloriesView: View {
     private func reconcileDisplayedDay() {
         guard let loadedDay = dayViewModel.loadedDay, loadedDay == selectedDay else { return }
         entriesByDay[loadedDay] = dayViewModel.entries
+        prefetchCachedDayImages()
         if !didInitialLoad {
             displayedDay = loadedDay
             displayedContent = .loaded(dayViewModel.entries)
@@ -292,6 +294,12 @@ struct CaloriesView: View {
                 )
         }
         displayedContent = .loaded(dayViewModel.entries)
+    }
+
+    private func prefetchCachedDayImages() {
+        let urls = FoodImagePrefetcher.imageURLs(from: entriesByDay.values.flatMap(\.self))
+        Self.logger.debug("[Diary] CaloriesView.prefetchImages count=\(urls.count, privacy: .public)")
+        prefetcher.prefetch(urls: urls)
     }
 
     private var titleRow: some View {

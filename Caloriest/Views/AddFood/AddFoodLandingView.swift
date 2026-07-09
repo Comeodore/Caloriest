@@ -122,7 +122,10 @@ struct AddFoodLandingView: View {
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase)
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeRowInsert), value: extraRecentsKey)
+        .animation(
+            route.isEmpty ? AppMotion.ease(duration: AppMotion.Duration.recipeRowInsert) : nil,
+            value: extraRecentsKey
+        )
     }
 
     private var searching: Bool {
@@ -363,7 +366,10 @@ struct AddFoodLandingView: View {
                     .transition(.offset(y: 26).combined(with: .opacity))
             }
         }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: cart.count)
+        .animation(
+            route.isEmpty ? AppMotion.ease(duration: AppMotion.Duration.segmentedThumb) : nil,
+            value: cart.count
+        )
     }
 
     private func foodRows(_ foods: [Food]) -> some View {
