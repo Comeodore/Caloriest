@@ -6,6 +6,7 @@ struct AddFoodLandingView: View {
 
     private static let logger: Logger = .caloriest(.addFood)
     private static let recentCap = 5
+    private static let warmCap = 20
 
     let meal: Meal
     let uid: String
@@ -23,6 +24,7 @@ struct AddFoodLandingView: View {
     @State private var tab: AddCartTab = .products
     @State private var recipeBuilderOpen = false
     @State private var recipeBuilderSeed = ""
+    @State private var prefetcher = FoodImagePrefetcher()
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -47,9 +49,11 @@ struct AddFoodLandingView: View {
         }
         .onAppear {
             Self.logger.info("[AddFood] AddFoodLandingView.appear meal=\(meal.rawValue, privacy: .public)")
+            warmProductImages()
         }
         .onDisappear {
             Self.logger.info("[AddFood] AddFoodLandingView.disappear meal=\(meal.rawValue, privacy: .public)")
+            prefetcher.stop()
         }
     }
 
@@ -667,6 +671,14 @@ struct AddFoodLandingView: View {
             tab = next
             query = ""
         }
+    }
+
+    private func warmProductImages() {
+        let visible = recentProducts + restProducts.prefix(Self.warmCap)
+        let urls = FoodImagePrefetcher.imageURLs(from: visible)
+        guard !urls.isEmpty else { return }
+        Self.logger.info("[AddFood] landing.warmImages count=\(urls.count, privacy: .public)")
+        prefetcher.prefetch(urls: urls)
     }
 
     private func dismissKeyboard() {
