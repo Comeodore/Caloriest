@@ -52,6 +52,9 @@ struct AddFoodLandingView: View {
             Self.logger.info("[AddFood] AddFoodLandingView.appear meal=\(meal.rawValue, privacy: .public)")
             warmProductImages()
         }
+        .onChange(of: warmTargets) { _, _ in
+            warmProductImages()
+        }
         .onDisappear {
             Self.logger.info("[AddFood] AddFoodLandingView.disappear meal=\(meal.rawValue, privacy: .public)")
             prefetcher.stop()
@@ -669,9 +672,12 @@ struct AddFoodLandingView: View {
         }
     }
 
+    private var warmTargets: [URL] {
+        FoodImagePrefetcher.imageURLs(from: recentProducts + restProducts.prefix(Self.warmCap))
+    }
+
     private func warmProductImages() {
-        let visible = recentProducts + restProducts.prefix(Self.warmCap)
-        let urls = FoodImagePrefetcher.imageURLs(from: visible)
+        let urls = warmTargets
         guard !urls.isEmpty else { return }
         Self.logger.info("[AddFood] landing.warmImages count=\(urls.count, privacy: .public)")
         prefetcher.prefetch(urls: urls)

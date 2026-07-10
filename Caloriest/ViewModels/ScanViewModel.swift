@@ -23,6 +23,7 @@ final nonisolated class ScanViewModel {
 
     private let foodRepository: FoodRepositoryProtocol
     private let client: FoodSearchClientProtocol
+    private let imageWarmer: FoodImageWarming
     private let uid: String
     private var lastHandled: String?
     private(set) var lookupTask: Task<Void, Never>?
@@ -30,11 +31,13 @@ final nonisolated class ScanViewModel {
     init(
         uid: String,
         foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository(),
-        client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
+        client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient(),
+        imageWarmer: FoodImageWarming = FoodImageWarmer()
     ) {
         self.uid = uid
         self.foodRepository = foodRepository
         self.client = client
+        self.imageWarmer = imageWarmer
         Self.logger.info("[Scan] ScanViewModel.init uid=\(uid, privacy: .private)")
     }
 
@@ -142,7 +145,7 @@ final nonisolated class ScanViewModel {
                     isLiquid: existing.isLiquid ?? false,
                     provenance: .ownLibrary(foodId: foodId)
                 )
-                transition(to: .detected(selected))
+                await presentDetected(selected)
                 return
             }
         } catch is CancellationError {
@@ -161,7 +164,7 @@ final nonisolated class ScanViewModel {
                 return
             }
             let selected = Self.makeSelectedFood(barcode: barcode, product: product)
-            transition(to: .detected(selected))
+            await presentDetected(selected)
         } catch is CancellationError {
             return
         } catch let food as FoodSearchError {
@@ -191,6 +194,18 @@ final nonisolated class ScanViewModel {
             isLiquid: product.isLiquid ?? false,
             provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode, source: product.source)
         )
+    }
+
+    @MainActor
+    private func presentDetected(_ selected: SelectedFood) async {
+        if let raw = selected.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !raw.isEmpty,
+           let url = URL(string: raw)
+        {
+            await imageWarmer.warm(urls: [url], deadline: 0.6)
+        }
+        guard !Task.isCancelled else { return }
+        transition(to: .detected(selected))
     }
 
     @MainActor

@@ -141,8 +141,11 @@ struct SearchDBView: View {
     @ViewBuilder
     private var results: some View {
         if spinnerVisible {
-            skeletonList
-                .transition(.opacity)
+            VStack(alignment: .leading, spacing: 8) {
+                resultsHeader
+                skeletonList
+            }
+            .transition(.opacity)
         } else if vm.searched, noMatchMessageVisible {
             noMatchState
                 .transition(.opacity)
@@ -241,9 +244,9 @@ struct SearchDBView: View {
 
     private func skeletonRow(titleWidth: CGFloat, subWidth: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(AppColor.bgTint)
-                .frame(width: 36, height: 36)
+                .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 6) {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(AppColor.bgTint)

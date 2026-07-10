@@ -105,9 +105,9 @@ struct GeminiSuggestionSection: View {
     private var skeletonCard: some View {
         GlassSurface(radius: Radius.listGroupCard, padding: 0, alignment: .leading) {
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(AppColor.bgTint)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .fill(AppColor.bgTint)

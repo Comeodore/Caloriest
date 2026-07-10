@@ -1,6 +1,5 @@
 import Foundation
 import Nuke
-import NukeUI
 import OSLog
 import SwiftUI
 
@@ -35,10 +34,20 @@ enum FoodImagePipeline {
         return ImagePipeline(configuration: configuration)
     }()
 
+    private static let chipTargetPixels = CGSize(width: 192, height: 192)
+
     nonisolated static func request(for url: URL, priority: ImageRequest.Priority = .normal) -> ImageRequest {
         ImageRequest(
             url: url,
-            processors: [PackshotTrimProcessor()],
+            processors: [
+                PackshotTrimProcessor(),
+                ImageProcessors.Resize(
+                    size: chipTargetPixels,
+                    unit: .pixels,
+                    contentMode: .aspectFit,
+                    upscale: false
+                )
+            ],
             priority: priority,
             options: FoodImageCachePolicy.requestOptions(for: url)
         )
@@ -52,32 +61,51 @@ struct FoodImageView<Placeholder: View>: View {
     let radius: CGFloat
     @ViewBuilder let placeholder: () -> Placeholder
 
+    @State private var loadedByURL: [URL: UIImage] = [:]
+    @State private var failedURL: URL?
+
     var body: some View {
-        if let cached = FoodImagePipeline.shared.cache[request] {
-            loadedImage(Image(uiImage: cached.image))
-        } else {
-            LazyImage(request: request) { state in
-                content(for: state)
+        ZStack {
+            if let image = displayImage {
+                loadedImage(Image(uiImage: image))
+                    .transition(.opacity)
+            } else if failedURL == url {
+                placeholder()
+                    .transition(.opacity)
+            } else {
+                skeleton
+                    .transition(.opacity)
             }
-            .pipeline(FoodImagePipeline.shared)
-            .id(url)
         }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade), value: phase)
+        .task(id: url) { await load() }
     }
 
     private var request: ImageRequest {
         FoodImagePipeline.request(for: url)
     }
 
-    @ViewBuilder
-    private func content(for state: LazyImageState) -> some View {
-        if let image = state.image {
-            loadedImage(image)
-                .transition(.opacity)
-                .animation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade), value: state.image != nil)
-        } else if state.error != nil {
-            placeholder()
-        } else {
-            skeleton
+    private var displayImage: UIImage? {
+        loadedByURL[url] ?? FoodImagePipeline.shared.cache[request]?.image
+    }
+
+    private var phase: Int {
+        if displayImage != nil { return 2 }
+        if failedURL == url { return 1 }
+        return 0
+    }
+
+    private func load() async {
+        guard displayImage == nil else { return }
+        let target = url
+        do {
+            let image = try await FoodImagePipeline.shared.image(for: request)
+            loadedByURL = [target: image]
+        } catch is CancellationError {
+            return
+        } catch {
+            FoodImagePipeline.logger.debug("[Images] chip load failed url=\(target.absoluteString, privacy: .public)")
+            failedURL = target
         }
     }
 
