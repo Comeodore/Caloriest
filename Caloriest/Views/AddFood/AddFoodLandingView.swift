@@ -77,40 +77,52 @@ struct AddFoodLandingView: View {
 
     private var bodyRegion: some View {
         ZStack(alignment: .top) {
-            if showsEmptyState {
-                emptyRegion
+            tabRegion(for: .products)
+            tabRegion(for: .recipes)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
+    }
+
+    private func tabRegion(for regionTab: AddCartTab) -> some View {
+        let active = tab == regionTab
+        return ZStack(alignment: .top) {
+            if showsEmptyState(for: regionTab) {
+                emptyRegion(for: regionTab)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.horizontal, 16)
                     .transition(.opacity)
             } else {
-                scroll
+                scroll(for: regionTab)
                     .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: showsEmptyState)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase(for: regionTab))
+        .animation(nil, value: extraRecentsKey)
+        .opacity(active ? 1 : 0)
+        .allowsHitTesting(active)
+        .accessibilityHidden(!active)
     }
 
-    private var showsEmptyState: Bool {
+    private func showsEmptyState(for regionTab: AddCartTab) -> Bool {
         guard searching else { return false }
-        return tab == .products ? productHits.isEmpty : recipeHits.isEmpty
+        return regionTab == .products ? productHits.isEmpty : recipeHits.isEmpty
     }
 
     @ViewBuilder
-    private var emptyRegion: some View {
-        if tab == .products {
+    private func emptyRegion(for regionTab: AddCartTab) -> some View {
+        if regionTab == .products {
             productsEmpty
         } else {
             recipesEmpty
         }
     }
 
-    private var scroll: some View {
+    private func scroll(for regionTab: AddCartTab) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                transitioningRegion
+                regionContent(for: regionTab)
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
                     .padding(.bottom, cart.isEmpty ? 28 : 96)
@@ -120,16 +132,15 @@ struct AddFoodLandingView: View {
         .scrollIndicators(.hidden)
     }
 
-    private var transitioningRegion: some View {
+    private func regionContent(for regionTab: AddCartTab) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if tab == .products, !searching {
+            if regionTab == .products, !searching {
                 actionTilesBlock
                     .transition(.opacity)
             }
-            content
+            content(for: regionTab)
         }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase(for: regionTab))
         .animation(nil, value: extraRecentsKey)
     }
 
@@ -141,13 +152,13 @@ struct AddFoodLandingView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    private var contentPhase: String {
+    private func contentPhase(for regionTab: AddCartTab) -> String {
         guard searching else {
-            return "\(tab.rawValue)|resting"
+            return "\(regionTab.rawValue)|resting"
         }
-        let hitCount = tab == .products ? productHits.count : recipeHits.count
+        let hitCount = regionTab == .products ? productHits.count : recipeHits.count
         let empty = hitCount == 0
-        return "\(tab.rawValue)|q=\(normalizedQuery)|hits=\(hitCount)|empty=\(empty)"
+        return "\(regionTab.rawValue)|q=\(normalizedQuery)|hits=\(hitCount)|empty=\(empty)"
     }
 
     private var extraRecentsKey: String {
@@ -237,8 +248,8 @@ struct AddFoodLandingView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        switch (tab, searching) {
+    private func content(for regionTab: AddCartTab) -> some View {
+        switch (regionTab, searching) {
         case (.products, false): productsResting.transition(.opacity)
         case (.products, true): productsSearch.transition(.opacity)
         case (.recipes, false): recipesResting.transition(.opacity)
