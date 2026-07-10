@@ -43,7 +43,7 @@ struct Shimmer: ViewModifier {
         }
         return [
             Color.black.opacity(0),
-            Color.black.opacity(0.9),
+            Color.black.opacity(0.45),
             Color.black.opacity(0)
         ]
     }
