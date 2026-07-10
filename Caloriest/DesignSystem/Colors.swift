@@ -7,7 +7,6 @@ enum AppColor {
     static let bgOverlay = Color("bg.overlay")
     static let bgTint = Color("bg.tint")
     static let bgTintStrong = Color("bg.tintStrong")
-    static let skeletonFill = Color("skeleton.fill")
     static let segmentThumb = Color("segment.thumb")
     static let textPrimary = Color("text.primary")
     static let textSecondary = Color("text.secondary")

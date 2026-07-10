@@ -242,19 +242,19 @@ struct SearchDBView: View {
     private func skeletonRow(titleWidth: CGFloat, subWidth: CGFloat) -> some View {
         HStack(alignment: .center, spacing: 10) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(AppColor.skeletonFill)
+                .fill(AppColor.bgTint)
                 .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 6) {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(AppColor.skeletonFill)
+                    .fill(AppColor.bgTint)
                     .frame(width: titleWidth, height: 12)
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(AppColor.skeletonFill)
+                    .fill(AppColor.bgTint)
                     .frame(width: subWidth, height: 10)
             }
             Spacer(minLength: 0)
             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(AppColor.skeletonFill)
+                .fill(AppColor.bgTint)
                 .frame(width: 40, height: 14)
         }
         .padding(.horizontal, 12)

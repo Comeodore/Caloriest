@@ -3,7 +3,6 @@ import SwiftUI
 struct Shimmer: ViewModifier {
 
     var running: Bool = true
-    @Environment(\.colorScheme) private var colorScheme
 
     @State private var phase: CGFloat = -1
 
@@ -23,33 +22,18 @@ struct Shimmer: ViewModifier {
         GeometryReader { geometry in
             let width = geometry.size.width
             LinearGradient(
-                colors: sweepColors,
+                colors: [
+                    AppColor.bgTint.opacity(0),
+                    AppColor.bgTintStrong.opacity(0.85),
+                    AppColor.bgTint.opacity(0)
+                ],
                 startPoint: .leading,
                 endPoint: .trailing
             )
             .frame(width: width * 0.6)
             .offset(x: phase * width * 1.3)
-            .blendMode(sweepBlend)
+            .blendMode(.plusLighter)
         }
-    }
-
-    private var sweepColors: [Color] {
-        if colorScheme == .dark {
-            return [
-                AppColor.bgTint.opacity(0),
-                AppColor.bgTintStrong.opacity(0.85),
-                AppColor.bgTint.opacity(0)
-            ]
-        }
-        return [
-            Color.black.opacity(0),
-            Color.black.opacity(0.45),
-            Color.black.opacity(0)
-        ]
-    }
-
-    private var sweepBlend: BlendMode {
-        colorScheme == .dark ? .plusLighter : .normal
     }
 
     private func syncAnimation() {
