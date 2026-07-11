@@ -217,6 +217,8 @@ final class CaretEndTextField: UITextField {
     var contentInsets: UIEdgeInsets = .zero
     var onWindowAttach: (() -> Void)?
 
+    private var acquiringFocus = false
+
     override func textRect(forBounds bounds: CGRect) -> CGRect {
         super.textRect(forBounds: bounds.inset(by: contentInsets))
     }
@@ -229,8 +231,23 @@ final class CaretEndTextField: UITextField {
         super.placeholderRect(forBounds: bounds.inset(by: contentInsets))
     }
 
-    override func closestPosition(to _: CGPoint) -> UITextPosition? {
-        endOfDocument
+    override func becomeFirstResponder() -> Bool {
+        let wasFirstResponder = isFirstResponder
+        let became = super.becomeFirstResponder()
+        if became, !wasFirstResponder {
+            acquiringFocus = true
+            Task { @MainActor in
+                self.acquiringFocus = false
+            }
+        }
+        return became
+    }
+
+    override func closestPosition(to point: CGPoint) -> UITextPosition? {
+        if acquiringFocus {
+            return endOfDocument
+        }
+        return super.closestPosition(to: point)
     }
 
     override func didMoveToWindow() {

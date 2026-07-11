@@ -280,7 +280,6 @@ private struct AmountRow: View {
                 cornerRadius: 9,
                 horizontalPadding: 10,
                 verticalPadding: 6,
-                unitSpacing: 3,
                 accessibilityIdentifier: "addFoodSheet.amounts.field.\(item.id)",
                 accessibilityLabel: "Amount for \(item.displayName)"
             )

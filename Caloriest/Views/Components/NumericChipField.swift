@@ -29,6 +29,17 @@ struct NumericChipField: View {
     var onCommit: (() -> Void)?
 
     var body: some View {
+        HStack(alignment: .center, spacing: unitSpacing) {
+            pill
+            Text(unit)
+                .font(Font(unitFont))
+                .foregroundStyle(unitColor)
+                .frame(width: unitWidth, alignment: .leading)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var pill: some View {
         NumericTextField(
             text: $text,
             isFocused: isFocused,
@@ -44,7 +55,7 @@ struct NumericChipField: View {
                 top: verticalPadding,
                 left: horizontalPadding,
                 bottom: verticalPadding,
-                right: horizontalPadding + unitSpacing + unitWidth
+                right: horizontalPadding
             ),
             accessibilityIdentifier: accessibilityIdentifier,
             accessibilityLabel: accessibilityLabel,
@@ -60,13 +71,6 @@ struct NumericChipField: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(ringColor, lineWidth: ringWidth)
         )
-        .overlay(alignment: .trailing) {
-            Text(unit)
-                .font(Font(unitFont))
-                .foregroundStyle(unitColor)
-                .allowsHitTesting(false)
-                .padding(.trailing, horizontalPadding)
-        }
         .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .animation(ringAnimation, value: focused)
         .animation(ringAnimation, value: isInvalid)
@@ -97,7 +101,7 @@ struct NumericChipField: View {
     }
 
     private var fieldWidth: CGFloat {
-        horizontalPadding * 2 + numberWidth + unitSpacing + unitWidth
+        horizontalPadding * 2 + numberWidth
     }
 
     private var digitTemplate: String {
