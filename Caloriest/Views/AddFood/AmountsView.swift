@@ -276,7 +276,7 @@ private struct AmountRow: View {
                 font: AppUIFont.amountField,
                 unit: MacroFormat.unitShort(isLiquid: item.isLiquid),
                 unitFont: .systemFont(ofSize: 13, weight: .regular),
-                placeholder: "—",
+                placeholder: "0",
                 cornerRadius: 9,
                 horizontalPadding: 10,
                 verticalPadding: 6,

@@ -98,12 +98,15 @@ struct NumericTextField: UIViewRepresentable {
         ]
         field.textAlignment = alignment
         if !placeholder.isEmpty {
+            let paragraphStyle = NSMutableParagraphStyle()
+            paragraphStyle.alignment = alignment
             field.attributedPlaceholder = NSAttributedString(
                 string: placeholder,
                 attributes: [
                     .font: font,
                     .kern: kerning,
-                    .foregroundColor: placeholderColor
+                    .foregroundColor: placeholderColor,
+                    .paragraphStyle: paragraphStyle
                 ]
             )
         }
