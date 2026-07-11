@@ -1,8 +1,11 @@
+import OSLog
 import SwiftUI
 import UIKit
 
 @MainActor
 struct NumericTextField: UIViewRepresentable {
+
+    nonisolated static let logger: Logger = .caloriest(.numericField)
 
     @Binding var text: String
     var isFocused: Binding<Bool>?
@@ -16,14 +19,16 @@ struct NumericTextField: UIViewRepresentable {
     var placeholder: String = ""
     var placeholderColor: UIColor = .init(AppColor.textTertiary)
     var kerning: CGFloat = 0
+    var contentInsets: UIEdgeInsets = .zero
     var accessibilityIdentifier: String?
     var accessibilityLabel: String?
     let onChange: (String) -> Void
     var onCommit: (() -> Void)?
 
     func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+        let field = CaretEndTextField()
         field.delegate = context.coordinator
+        field.contentInsets = contentInsets
         field.keyboardType = precision <= 0 ? .numberPad : .decimalPad
         field.borderStyle = .none
         field.clearButtonMode = .never
@@ -49,18 +54,25 @@ struct NumericTextField: UIViewRepresentable {
         )
         field.accessibilityIdentifier = accessibilityIdentifier
         field.accessibilityLabel = accessibilityLabel
+        context.coordinator.field = field
+        field.onWindowAttach = { [weak coordinator = context.coordinator] in
+            coordinator?.scheduleReconcile()
+        }
         return field
     }
 
     func updateUIView(_ uiView: UITextField, context: Context) {
         context.coordinator.parent = self
+        if let field = uiView as? CaretEndTextField, field.contentInsets != contentInsets {
+            field.contentInsets = contentInsets
+        }
         if uiView.text != text {
             uiView.text = text
         }
         if uiView.textColor != textColor {
             applyTypography(to: uiView)
         }
-        reconcileFocus(uiView, context: context)
+        context.coordinator.scheduleReconcileIfNeeded()
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView _: UITextField, context _: Context) -> CGSize? {
@@ -71,7 +83,7 @@ struct NumericTextField: UIViewRepresentable {
     }
 
     private var stableHeight: CGFloat {
-        ceil(font.lineHeight)
+        ceil(font.lineHeight) + contentInsets.top + contentInsets.bottom
     }
 
     func makeCoordinator() -> Coordinator {
@@ -97,24 +109,47 @@ struct NumericTextField: UIViewRepresentable {
         }
     }
 
-    private func reconcileFocus(_ field: UITextField, context: Context) {
-        guard let isFocused else { return }
-        let desired = isFocused.wrappedValue
-        if desired, !field.isFirstResponder, !context.coordinator.isResigning {
-            field.becomeFirstResponder()
-        } else if !desired, field.isFirstResponder {
-            field.resignFirstResponder()
-        }
-    }
-
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {
 
         var parent: NumericTextField
-        var isResigning = false
+        weak var field: CaretEndTextField?
+        private var reconcileScheduled = false
+        private var justResigned = false
 
         init(parent: NumericTextField) {
             self.parent = parent
+        }
+
+        func scheduleReconcileIfNeeded() {
+            guard let field, let isFocused = parent.isFocused, field.window != nil else { return }
+            guard isFocused.wrappedValue != field.isFirstResponder else { return }
+            scheduleReconcile()
+        }
+
+        func scheduleReconcile() {
+            guard !reconcileScheduled else { return }
+            reconcileScheduled = true
+            Task { @MainActor in
+                self.reconcileScheduled = false
+                self.reconcileFocus()
+            }
+        }
+
+        private func reconcileFocus() {
+            guard let field, let isFocused = parent.isFocused, field.window != nil else { return }
+            let desired = isFocused.wrappedValue
+            if desired, !field.isFirstResponder {
+                if justResigned {
+                    NumericTextField.logger.debug("[NumericField] focus.skipBecome justResigned")
+                    return
+                }
+                NumericTextField.logger.debug("[NumericField] focus.become")
+                field.becomeFirstResponder()
+            } else if !desired, field.isFirstResponder {
+                NumericTextField.logger.debug("[NumericField] focus.resign")
+                field.resignFirstResponder()
+            }
         }
 
         @objc
@@ -149,23 +184,59 @@ struct NumericTextField: UIViewRepresentable {
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            if parent.isFocused?.wrappedValue != true {
-                parent.isFocused?.wrappedValue = true
+            justResigned = false
+            let binding = parent.isFocused
+            Task { @MainActor in
+                if binding?.wrappedValue != true {
+                    binding?.wrappedValue = true
+                }
             }
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
-            isResigning = true
-            if parent.isFocused?.wrappedValue != false {
-                parent.isFocused?.wrappedValue = false
-            }
+            justResigned = true
             parent.onCommit?()
-            isResigning = false
+            let binding = parent.isFocused
+            Task { @MainActor in
+                if binding?.wrappedValue != false {
+                    binding?.wrappedValue = false
+                }
+                self.justResigned = false
+            }
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
             textField.resignFirstResponder()
             return false
+        }
+    }
+}
+
+final class CaretEndTextField: UITextField {
+
+    var contentInsets: UIEdgeInsets = .zero
+    var onWindowAttach: (() -> Void)?
+
+    override func textRect(forBounds bounds: CGRect) -> CGRect {
+        super.textRect(forBounds: bounds.inset(by: contentInsets))
+    }
+
+    override func editingRect(forBounds bounds: CGRect) -> CGRect {
+        super.editingRect(forBounds: bounds.inset(by: contentInsets))
+    }
+
+    override func placeholderRect(forBounds bounds: CGRect) -> CGRect {
+        super.placeholderRect(forBounds: bounds.inset(by: contentInsets))
+    }
+
+    override func closestPosition(to _: CGPoint) -> UITextPosition? {
+        endOfDocument
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            onWindowAttach?()
         }
     }
 }

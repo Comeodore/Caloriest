@@ -376,71 +376,32 @@ private struct RecipeGramsChipField: View {
 
     let row: RecipeDraftViewModel.Row
     @Binding var focusedRowId: UUID?
-    let onChange: (String) -> Void
-
-    @State private var text: String
-
-    init(
-        row: RecipeDraftViewModel.Row,
-        focusedRowId: Binding<UUID?>,
-        onChange: @escaping (String) -> Void
-    ) {
-        self.row = row
-        _focusedRowId = focusedRowId
-        self.onChange = onChange
-        _text = State(initialValue: row.gramsText)
-    }
+    let onGramsChange: (String) -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 5) {
-            chip
-            Text(unit)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(unitColor)
-                .frame(width: unitWidth, alignment: .leading)
-        }
-    }
-
-    private var chip: some View {
-        NumericTextField(
-            text: $text,
+        NumericChipField(
+            text: gramsBinding,
             isFocused: focusBinding,
             maxIntDigits: RecipeDraftViewModel.maxGramsDigits,
             precision: 1,
             font: AppUIFont.gramsChip,
-            textColor: UIColor(valueColor),
-            tintColor: UIColor(AppColor.accentSystem),
-            width: fieldWidth,
-            placeholder: "0",
+            unit: unit,
+            unitFont: AppUIFont.rounded(size: 13, weight: .semibold),
+            isInvalid: row.isInvalid,
+            cornerRadius: Radius.recipeGramsChip,
+            horizontalPadding: 8,
+            verticalPadding: 3,
+            unitColor: unitColor,
             accessibilityIdentifier: AccessibilityID.Recipes.Builder.gramsFieldID(rowId: row.rowId),
             accessibilityLabel: "\(row.name) amount"
-        ) { onChange($0) }
-            .frame(width: fieldWidth)
-            .onChange(of: row.gramsText) { _, newValue in
-                if newValue != text {
-                    text = newValue
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
-                    .fill(AppColor.bgTint)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
-                    .strokeBorder(ringColor, lineWidth: 1.5)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                focusedRowId = row.rowId
-            }
-            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: isFocused)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: row.isInvalid)
+        )
     }
 
-    private var isFocused: Bool {
-        focusedRowId == row.rowId
+    private var gramsBinding: Binding<String> {
+        Binding(
+            get: { row.gramsText },
+            set: { onGramsChange($0) }
+        )
     }
 
     private var focusBinding: Binding<Bool> {
@@ -457,40 +418,14 @@ private struct RecipeGramsChipField: View {
     }
 
     private var hasValue: Bool {
-        !text.isEmpty
-    }
-
-    private var valueColor: Color {
-        row.isInvalid ? AppColor.destructive : AppColor.textPrimary
+        !row.gramsText.isEmpty
     }
 
     private var unitColor: Color {
         hasValue && !row.isInvalid ? AppColor.textSecondary : AppColor.textTertiary
     }
 
-    private var ringColor: Color {
-        if isFocused { return AppColor.accentSystem }
-        if row.isInvalid { return AppColor.destructive }
-        return .clear
-    }
-
     private var unit: String {
         MacroFormat.unitShort(isLiquid: row.isLiquid)
-    }
-
-    private var fieldWidth: CGFloat {
-        let placeholder = String(repeating: "8", count: RecipeDraftViewModel.maxGramsDigits) + ".8"
-        let measured = (placeholder as NSString)
-            .size(withAttributes: [.font: AppUIFont.gramsChip])
-            .width
-        return ceil(measured) + 2
-    }
-
-    private var unitWidth: CGFloat {
-        let unitFont = AppUIFont.rounded(size: 13, weight: .semibold)
-        let widest = ["ml", "g"]
-            .map { ($0 as NSString).size(withAttributes: [.font: unitFont]).width }
-            .max() ?? 0
-        return ceil(widest)
     }
 }

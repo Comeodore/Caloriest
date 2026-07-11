@@ -243,10 +243,18 @@ extension OnbNumericRow {
                 .tracking(-0.08)
                 .foregroundStyle(AppColor.Onb.textSec)
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 26, alignment: .leading)
+                .frame(width: unitLabelWidth, alignment: .leading)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
+    }
+
+    private var unitLabelWidth: CGFloat {
+        let font = UIFont.systemFont(ofSize: 14, weight: .medium)
+        let widest = ["cm", "kg"]
+            .map { ($0 as NSString).size(withAttributes: [.font: font, .kern: -0.08]).width }
+            .max() ?? 0
+        return ceil(widest)
     }
 
     private var maxIntDigits: Int {

@@ -23,6 +23,7 @@ nonisolated enum LogCategory: String {
     case networkingShare = "Networking.Share"
     case networkingProxy = "Networking.Proxy"
     case sharing = "Sharing"
+    case numericField = "UI.NumericField"
 }
 
 nonisolated extension Logger {

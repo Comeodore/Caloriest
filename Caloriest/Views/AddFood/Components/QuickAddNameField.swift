@@ -19,7 +19,7 @@ struct QuickAddNameField: UIViewRepresentable {
     var onReturn: (() -> Void)?
 
     func makeUIView(context: Context) -> UITextField {
-        let field = UITextField()
+        let field = WindowAwareTextField()
         field.delegate = context.coordinator
         field.autocorrectionType = .no
         field.spellCheckingType = .no
@@ -50,6 +50,10 @@ struct QuickAddNameField: UIViewRepresentable {
         )
         field.accessibilityIdentifier = accessibilityIdentifier
         field.accessibilityLabel = accessibilityLabel
+        context.coordinator.field = field
+        field.onWindowAttach = { [weak coordinator = context.coordinator] in
+            coordinator?.scheduleReconcile()
+        }
         if focusOnAppear {
             scheduleAutoFocus(on: field, coordinator: context.coordinator)
         }
@@ -64,6 +68,7 @@ struct QuickAddNameField: UIViewRepresentable {
         if uiView.text != text {
             uiView.text = text
         }
+        context.coordinator.scheduleReconcileIfNeeded()
     }
 
     func makeCoordinator() -> Coordinator {
@@ -103,7 +108,9 @@ struct QuickAddNameField: UIViewRepresentable {
         var maxLength: Int
         var onReturn: (() -> Void)?
         var isFocused: Binding<Bool>?
+        weak var field: WindowAwareTextField?
         var didAutoFocus = false
+        private var reconcileScheduled = false
 
         init(text: Binding<String>, maxLength: Int, onReturn: (() -> Void)?, isFocused: Binding<Bool>?) {
             self.text = text
@@ -112,20 +119,48 @@ struct QuickAddNameField: UIViewRepresentable {
             self.isFocused = isFocused
         }
 
+        func scheduleReconcileIfNeeded() {
+            guard let field, let isFocused, field.window != nil else { return }
+            guard isFocused.wrappedValue, !field.isFirstResponder else { return }
+            scheduleReconcile()
+        }
+
+        func scheduleReconcile() {
+            guard !reconcileScheduled else { return }
+            reconcileScheduled = true
+            Task { @MainActor in
+                self.reconcileScheduled = false
+                self.reconcile()
+            }
+        }
+
+        private func reconcile() {
+            guard let field, let isFocused, field.window != nil else { return }
+            if isFocused.wrappedValue, !field.isFirstResponder {
+                field.becomeFirstResponder()
+            }
+        }
+
         @objc
         func editingChanged(_ field: UITextField) {
             text.wrappedValue = field.text ?? ""
         }
 
         func textFieldDidBeginEditing(_ textField: UITextField) {
-            if isFocused?.wrappedValue != true {
-                isFocused?.wrappedValue = true
+            let binding = isFocused
+            Task { @MainActor in
+                if binding?.wrappedValue != true {
+                    binding?.wrappedValue = true
+                }
             }
         }
 
         func textFieldDidEndEditing(_ textField: UITextField) {
-            if isFocused?.wrappedValue != false {
-                isFocused?.wrappedValue = false
+            let binding = isFocused
+            Task { @MainActor in
+                if binding?.wrappedValue != false {
+                    binding?.wrappedValue = false
+                }
             }
         }
 
@@ -144,6 +179,18 @@ struct QuickAddNameField: UIViewRepresentable {
             textField.resignFirstResponder()
             onReturn?()
             return false
+        }
+    }
+}
+
+final class WindowAwareTextField: UITextField {
+
+    var onWindowAttach: (() -> Void)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            onWindowAttach?()
         }
     }
 }

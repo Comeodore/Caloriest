@@ -268,30 +268,21 @@ private struct AmountRow: View {
                 .kerning(-0.1)
                 .foregroundStyle(AppColor.textSecondary)
         } else {
-            HStack(spacing: 3) {
-                NumericTextField(
-                    text: $text,
-                    isFocused: $focused,
-                    maxIntDigits: 3,
-                    precision: 1,
-                    font: AppUIFont.amountField,
-                    textColor: UIColor(AppColor.textPrimary),
-                    tintColor: UIColor(AppColor.accentSystem),
-                    width: fieldWidth,
-                    placeholder: "—",
-                    accessibilityIdentifier: "addFoodSheet.amounts.field.\(item.id)",
-                    accessibilityLabel: "Amount for \(item.displayName)"
-                ) { _ in }
-                    .frame(width: fieldWidth)
-                Text(MacroFormat.unitShort(isLiquid: item.isLiquid))
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(AppColor.bgTint)
+            NumericChipField(
+                text: $text,
+                isFocused: $focused,
+                maxIntDigits: 3,
+                precision: 1,
+                font: AppUIFont.amountField,
+                unit: MacroFormat.unitShort(isLiquid: item.isLiquid),
+                unitFont: .systemFont(ofSize: 13, weight: .regular),
+                placeholder: "—",
+                cornerRadius: 9,
+                horizontalPadding: 10,
+                verticalPadding: 6,
+                unitSpacing: 3,
+                accessibilityIdentifier: "addFoodSheet.amounts.field.\(item.id)",
+                accessibilityLabel: "Amount for \(item.displayName)"
             )
         }
     }
@@ -301,17 +292,17 @@ private struct AmountRow: View {
             Text(KcalFormat.plain(kcal))
                 .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
+                .frame(minWidth: kcalNumberWidth, alignment: .trailing)
             Text("kcal")
                 .font(.system(size: 11, weight: .medium, design: .default))
                 .foregroundStyle(AppColor.textTertiary)
         }
-        .frame(minWidth: 56, alignment: .trailing)
     }
 
-    private var fieldWidth: CGFloat {
-        let measured = ("888.8" as NSString)
-            .size(withAttributes: [.font: AppUIFont.amountField])
+    private var kcalNumberWidth: CGFloat {
+        let measured = ("8888" as NSString)
+            .size(withAttributes: [.font: AppUIFont.macroField])
             .width
-        return ceil(measured) + 2
+        return ceil(measured)
     }
 }
