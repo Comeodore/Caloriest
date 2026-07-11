@@ -3,19 +3,31 @@ import SwiftUI
 struct Shimmer: ViewModifier {
 
     var running: Bool = true
+    var masksToContent: Bool = true
 
     @State private var phase: CGFloat = -1
 
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                if running {
-                    sweep.allowsHitTesting(false)
-                }
-            }
-            .mask(content)
+        masked(content)
             .onAppear(perform: syncAnimation)
             .onChange(of: running) { _, _ in syncAnimation() }
+    }
+
+    @ViewBuilder
+    private func masked(_ content: Content) -> some View {
+        if masksToContent {
+            overlaid(content).mask(content)
+        } else {
+            overlaid(content)
+        }
+    }
+
+    private func overlaid(_ content: Content) -> some View {
+        content.overlay {
+            if running {
+                sweep.allowsHitTesting(false)
+            }
+        }
     }
 
     private var sweep: some View {

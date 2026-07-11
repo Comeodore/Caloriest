@@ -96,7 +96,11 @@ struct FoodImageView<Placeholder: View>: View {
     }
 
     private func load() async {
-        guard displayImage == nil else { return }
+        if loadedByURL[url] != nil { return }
+        if let cached = FoodImagePipeline.shared.cache[request]?.image {
+            loadedByURL = [url: cached]
+            return
+        }
         let target = url
         do {
             let image = try await FoodImagePipeline.shared.image(for: request)
@@ -122,6 +126,7 @@ struct FoodImageView<Placeholder: View>: View {
     private var skeleton: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(AppColor.bgTint)
-            .modifier(ConditionalShimmer(active: true))
+            .modifier(Shimmer(masksToContent: false))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
