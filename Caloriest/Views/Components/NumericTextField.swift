@@ -231,7 +231,7 @@ final class CaretEndTextField: UITextField {
     }
 
     override func placeholderRect(forBounds bounds: CGRect) -> CGRect {
-        super.placeholderRect(forBounds: bounds.inset(by: contentInsets))
+        textRect(forBounds: bounds)
     }
 
     override func becomeFirstResponder() -> Bool {
