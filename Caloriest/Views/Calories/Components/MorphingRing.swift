@@ -7,8 +7,6 @@ struct MorphingRing: View {
     let expanded: Bool
     var size: CGFloat = 128
 
-    private static let kcalExtraStartDegrees: Double = 3
-
     private var ringSpec: RingSpec {
         RingSpec(size: size, expanded: expanded)
     }
@@ -25,8 +23,7 @@ struct MorphingRing: View {
                 trackColor: AppColor.ringTintCalories,
                 fillColor: AppColor.accentCalories,
                 fillFraction: fillFractions.kcal,
-                opacity: 1.0,
-                startOffsetDegrees: expanded ? 0 : Self.kcalExtraStartDegrees
+                opacity: 1.0
             )
             ringPair(
                 radius: ringSpec.proteinRadius,
@@ -55,7 +52,7 @@ struct MorphingRing: View {
         }
         .frame(width: size, height: size)
         .animation(
-            AppMotion.ease(duration: AppMotion.Duration.ringRadius),
+            AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
             value: ringSpec
         )
         .animation(
@@ -63,7 +60,7 @@ struct MorphingRing: View {
             value: fillFractions
         )
         .animation(
-            .easeInOut(duration: AppMotion.Duration.chevronRotate),
+            AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
             value: expanded
         )
     }
@@ -74,16 +71,15 @@ struct MorphingRing: View {
         trackColor: Color,
         fillColor: Color,
         fillFraction: Double,
-        opacity: Double,
-        startOffsetDegrees: Double = 0
+        opacity: Double
     ) -> some View {
         ZStack {
-            ArcShape(radius: radius, sweepFraction: 1.0, startOffsetDegrees: startOffsetDegrees)
+            ArcShape(radius: radius, sweepFraction: 1.0)
                 .stroke(
                     trackColor,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .butt)
                 )
-            ArcShape(radius: radius, sweepFraction: fillFraction, startOffsetDegrees: startOffsetDegrees)
+            ArcShape(radius: radius, sweepFraction: fillFraction)
                 .stroke(
                     fillColor,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .round)
@@ -112,32 +108,28 @@ private struct RingSpec: Equatable {
     }
 
     var kcalRadius: CGFloat {
-        let stroke = kcalStroke
-        return size / 2 - stroke / 2 - Self.outerMargin
+        size / 2 - Self.collapsedStroke / 2 - Self.outerMargin
     }
 
     var proteinRadius: CGFloat {
         if expanded {
             return kcalRadius - Self.expandedStroke - Self.interRingGap
         }
-        let collapsedOuter = size / 2 - Self.collapsedStroke / 2 - Self.outerMargin
-        return collapsedOuter * 0.62
+        return kcalRadius * 0.62
     }
 
     var fatRadius: CGFloat {
         if expanded {
             return proteinRadius - Self.expandedStroke - Self.interRingGap
         }
-        let collapsedOuter = size / 2 - Self.collapsedStroke / 2 - Self.outerMargin
-        return collapsedOuter * 0.42
+        return kcalRadius * 0.42
     }
 
     var carbsRadius: CGFloat {
         if expanded {
             return fatRadius - Self.expandedStroke - Self.interRingGap
         }
-        let collapsedOuter = size / 2 - Self.collapsedStroke / 2 - Self.outerMargin
-        return collapsedOuter * 0.22
+        return kcalRadius * 0.22
     }
 }
 
@@ -165,7 +157,6 @@ private struct ArcShape: Shape {
 
     var radius: CGFloat
     var sweepFraction: Double
-    var startOffsetDegrees: Double = 0
 
     var animatableData: AnimatablePair<CGFloat, Double> {
         get { AnimatablePair(radius, sweepFraction) }
@@ -180,7 +171,7 @@ private struct ArcShape: Shape {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         let safeFraction = max(0, min(sweepFraction, 1))
         guard safeFraction > 0 else { return path }
-        let base = -90 + LaunchRingGeometry.nudgeDegrees + startOffsetDegrees
+        let base = -90 + LaunchRingGeometry.nudgeDegrees
         let startAngle = Angle.degrees(base)
         let endAngle = Angle.degrees(base + 360 * safeFraction)
         path.addArc(
