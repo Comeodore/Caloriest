@@ -1,16 +1,72 @@
 import SwiftUI
 
+nonisolated enum ShimmerTiming {
+
+    static let period: TimeInterval = 1.3
+    static let bandWidthFraction: CGFloat = 0.6
+    static let overshoot: CGFloat = 1.3
+
+    static func progress(at time: TimeInterval) -> Double {
+        guard period > 0 else { return 0 }
+        let wrapped = time.truncatingRemainder(dividingBy: period)
+        let normalized = wrapped < 0 ? wrapped + period : wrapped
+        return normalized / period
+    }
+
+    static func bandOffset(
+        progress: Double,
+        containerWidth: CGFloat,
+        overshoot: CGFloat = overshoot
+    ) -> CGFloat {
+        let phase = progress * 2 - 1
+        return CGFloat(phase) * containerWidth * overshoot
+    }
+
+    static func bandWidth(containerWidth: CGFloat, fraction: CGFloat = bandWidthFraction) -> CGFloat {
+        containerWidth * fraction
+    }
+}
+
 struct Shimmer: ViewModifier {
 
     var running: Bool = true
     var masksToContent: Bool = true
-
-    @State private var phase: CGFloat = -1
+    var overrideProgress: Double?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         masked(content)
-            .onAppear(perform: syncAnimation)
-            .onChange(of: running) { _, _ in syncAnimation() }
+    }
+
+    private var staticProgress: Double? {
+        if let overrideProgress { return overrideProgress }
+        if UITestEnvironment.shouldDisableAnimations { return 0 }
+        return nil
+    }
+
+    private var gradient: LinearGradient {
+        if colorScheme == .dark {
+            LinearGradient(
+                colors: [
+                    AppColor.bgTint.opacity(0),
+                    AppColor.bgTintStrong.opacity(0.85),
+                    AppColor.bgTint.opacity(0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        } else {
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0),
+                    Color.white.opacity(0.9),
+                    Color.white.opacity(0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
     }
 
     @ViewBuilder
@@ -25,43 +81,34 @@ struct Shimmer: ViewModifier {
     private func overlaid(_ content: Content) -> some View {
         content.overlay {
             if running {
-                sweep.allowsHitTesting(false)
+                if colorScheme == .dark {
+                    sweep.allowsHitTesting(false).blendMode(.plusLighter)
+                } else {
+                    sweep.allowsHitTesting(false)
+                }
             }
         }
     }
 
+    @ViewBuilder
     private var sweep: some View {
+        if reduceMotion {
+            Color.clear
+        } else if let staticProgress {
+            band(progress: staticProgress)
+        } else {
+            TimelineView(.animation(minimumInterval: nil, paused: !running)) { context in
+                band(progress: ShimmerTiming.progress(at: context.date.timeIntervalSinceReferenceDate))
+            }
+        }
+    }
+
+    private func band(progress: Double) -> some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            LinearGradient(
-                colors: [
-                    AppColor.bgTint.opacity(0),
-                    AppColor.bgTintStrong.opacity(0.85),
-                    AppColor.bgTint.opacity(0)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            .frame(width: width * 0.6)
-            .offset(x: phase * width * 1.3)
-            .blendMode(.plusLighter)
-        }
-    }
-
-    private func syncAnimation() {
-        guard !UITestEnvironment.shouldDisableAnimations else {
-            phase = running ? -1 : 1
-            return
-        }
-        if running {
-            phase = -1
-            withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) {
-                phase = 1
-            }
-        } else {
-            withAnimation(.linear(duration: 0)) {
-                phase = 1
-            }
+            gradient
+                .frame(width: ShimmerTiming.bandWidth(containerWidth: width))
+                .offset(x: ShimmerTiming.bandOffset(progress: progress, containerWidth: width))
         }
     }
 }
