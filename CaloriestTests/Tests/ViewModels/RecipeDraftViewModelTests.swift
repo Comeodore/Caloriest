@@ -156,6 +156,73 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         )
     }
 
+    func test_appendIngredients_source_threadsFromHistoryIngredientIntoRow_expectedFromSpec() {
+        let vm = makeVM()
+        vm.appendIngredients([
+            Ingredient.makeMock(id: "ing-source", name: "Espresso", source: .silpo)
+        ])
+        XCTAssertEqual(
+            vm.rows[0].source,
+            .silpo,
+            "docs/decisions/food-data-source.md rev 2.3: RecipeDraftViewModel.Row(history:) must carry source " +
+                "from the picked Ingredient, mirroring emoji/imageURL. Catches: the field being dropped when " +
+                "building a draft row from history."
+        )
+    }
+
+    func test_buildDish_source_threadsFromRowIntoDishIngredientSnapshot_expectedFromSpec() {
+        let vm = makeVM()
+        vm.appendIngredients([
+            Ingredient.makeMock(id: "ing-source", name: "Espresso", source: .off)
+        ])
+        vm.setGrams(rowId: vm.rows[0].rowId, text: "40")
+
+        let dish = vm.buildDish()
+
+        XCTAssertEqual(
+            dish.ingredients[0].source,
+            .off,
+            "docs/decisions/food-data-source.md rev 2.3: RecipeDraftViewModel.buildDish must carry row.source into " +
+                "the frozen DishIngredient snapshot, mirroring emoji/imageURL end-to-end. " +
+                "Catches: buildDish dropping source while still carrying emoji."
+        )
+    }
+
+    func test_editMode_loadsExistingDish_source_threadsFromSnapshotIntoRow_expectedFromSpec() {
+        let dish = Dish.makeMock(
+            name: "Raf Coffee",
+            ingredients: [
+                DishIngredient.makeMock(name: "Espresso", grams: 40, source: .gemini)
+            ],
+            rawWeightG: 40
+        )
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: MockDishRepository())
+        XCTAssertEqual(
+            vm.rows[0].source,
+            .gemini,
+            "docs/decisions/food-data-source.md rev 2.3: RecipeDraftViewModel.Row(snapshot:) must carry source " +
+                "from the loaded DishIngredient snapshot when editing an existing recipe, mirroring emoji. " +
+                "Catches: the edit-mode loader dropping source while emoji survives."
+        )
+    }
+
+    func test_editMode_loadsExistingDish_nilSource_threadsAsNilIntoRow_perLegacyDishSpec() {
+        let dish = Dish.makeMock(
+            name: "Legacy Soup",
+            ingredients: [
+                DishIngredient.makeMock(name: "Legacy Onion", grams: 50, source: nil)
+            ],
+            rawWeightG: 50
+        )
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: MockDishRepository())
+        XCTAssertNil(
+            vm.rows[0].source,
+            "docs/decisions/food-data-source.md rev 2.3: 'legacy dish docs without the key decode to nil' — " +
+                "RecipeDraftViewModel.Row(snapshot:) must carry a nil source through as nil, never fabricate a " +
+                "default case for a legacy ingredient snapshot."
+        )
+    }
+
     func test_editMode_loadsExistingDish_imageURL_threadsFromSnapshotIntoRow_perImageWiringSpec() {
         let dish = Dish.makeMock(
             name: "Raf Coffee",

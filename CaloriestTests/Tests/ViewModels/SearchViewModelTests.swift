@@ -287,6 +287,22 @@ final class SearchViewModelTests: BaseTestCase {
         }
     }
 
+    func test_selectRemote_hit_source_zakaz_threadsIntoSelectedFood_expectedFromSpec() async throws {
+        let mock = MockFoodSearchClient()
+        mock.productHandler = { slug, _, _ in
+            MockFoodSearchClient.makeProduct(source: "zakaz", slug: slug, name: "Milk", kcal: 61)
+        }
+        let vm = SearchViewModel()
+        let hit = MockFoodSearchClient.makeHit(slug: "moloko-1-galichyna", name: "Milk")
+        let selected = await vm.selectRemote(hit: hit, client: mock)
+
+        let food = try XCTUnwrap(selected, "selectRemote must return a SelectedFood for a proxy hit")
+        XCTAssertEqual(food.source, .zakaz,
+                       "docs/decisions/food-data-source.md rev 2.3: SelectedFood.source is parsed from the " +
+                           "proxy's raw source string at construction — a 'zakaz' hit must carry source == .zakaz. " +
+                           "Catches source dropped or defaulted despite a valid, parseable proxy string.")
+    }
+
     func test_selectRemote_hit_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
         let mock = MockFoodSearchClient()
         mock.productHandler = { slug, _, _ in
@@ -350,6 +366,70 @@ final class SearchViewModelTests: BaseTestCase {
         let selected = await vm.selectRemote(hit: hit, client: mock)
         XCTAssertNil(selected,
                      "CLAUDE.md §7.2.1: selectRemote returns nil when client.product returns nil (HTTP 404 path)")
+    }
+
+    func test_selectRemote_unparseableSourceString_returnsNil_failsPickHonestly_expectedFromSpec() async {
+        let mock = MockFoodSearchClient()
+        mock.productHandler = { slug, _, _ in
+            MockFoodSearchClient.makeProduct(
+                found: true,
+                cached: true,
+                source: "tk",
+                barcode: nil,
+                slug: slug,
+                name: "Legacy Sourced Bread",
+                kcal: 250
+            )
+        }
+        let vm = SearchViewModel()
+        let hit = MockFoodSearchClient.makeHit(slug: "legacy-bread", name: "Bread")
+        let selected = await vm.selectRemote(hit: hit, client: mock)
+
+        XCTAssertNil(selected,
+                     "docs/decisions/food-data-source.md rev 2.3: an unparseable proxy source string (e.g. the " +
+                         "historical 'tk') must fail the pick into the EXISTING miss path — selectRemote returns " +
+                         "nil rather than threading a legacy string through or fabricating a default FoodSource. " +
+                         "Catches the VM inventing/coercing a source instead of failing the pick.")
+    }
+
+    func test_makeSelectedFood_unparseableSourceString_returnsNil_expectedFromSpec() {
+        let product = MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-slug", name: "Legacy Product", kcal: 100)
+        let hit = MockFoodSearchClient.makeHit(slug: "legacy-slug", name: "Legacy Product")
+
+        let selected = SearchViewModel.makeSelectedFood(hit: hit, product: product)
+
+        XCTAssertNil(selected,
+                     "docs/decisions/food-data-source.md rev 2.3: makeSelectedFood must return nil for an " +
+                         "unparseable proxy source rather than fabricating a FoodSource via a catch-all fallback.")
+    }
+
+    func test_makeAISelectedFood_unparseableSourceString_returnsNil_expectedFromSpec() {
+        let product = MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-ai-slug", name: "Legacy AI Product", kcal: 100)
+
+        let selected = SearchViewModel.makeAISelectedFood(query: "legacy", product: product)
+
+        XCTAssertNil(selected,
+                     "docs/decisions/food-data-source.md rev 2.3: makeAISelectedFood must return nil for an " +
+                         "unparseable proxy source — the AI path routes this into aiState = .failed, never a " +
+                         "fabricated FoodSource.")
+    }
+
+    func test_runSearch_aiLookup_unparseableSourceProduct_setsAIStateFailed_expectedFromSpec() async {
+        let mock = MockFoodSearchClient()
+        mock.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-ai-burger", name: "Legacy Burger", kcal: 225)
+        }
+        mock.searchHandler = { _, _ in [] }
+        let vm = SearchViewModel()
+        vm.typed = "legacy burger"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        XCTAssertEqual(vm.aiState, .failed,
+                       "docs/decisions/food-data-source.md rev 2.3: an unparseable proxy source on the AI path " +
+                           "must route aiState to .failed (the existing miss path), never .loaded with a " +
+                           "fabricated source. Catches makeAISelectedFood's nil being ignored and .loaded being " +
+                           "set anyway.")
     }
 
     func test_runSearch_setsAIStateLoading_beforeAIClientReturns() {

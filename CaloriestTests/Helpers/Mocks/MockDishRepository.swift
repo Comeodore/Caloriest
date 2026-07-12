@@ -8,6 +8,9 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
     private(set) var saveDishLastDish: Dish?
     private(set) var saveDishLastHistory: [Ingredient]?
     private(set) var saveDishLastUid: String?
+    private(set) var saveDishHistoryCreatedIngredients: [Ingredient] = []
+    private(set) var saveDishHistoryUpdatedCount = 0
+    private(set) var saveDishHistorySkippedIngredientNames: [String] = []
 
     var deleteDishHandler: ((String, String) async throws -> Void)?
     private(set) var deleteDishCallCount = 0
@@ -31,6 +34,36 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
         saveDishLastUid = uid
         if let handler = saveDishHandler {
             return try await handler(dish, history, uid)
+        }
+        saveDishHistoryCreatedIngredients = []
+        saveDishHistoryUpdatedCount = 0
+        saveDishHistorySkippedIngredientNames = []
+        for ingredient in dish.ingredients {
+            let match = history.first { ingredient.identity.matches($0.identity) }
+            if let match, match.id != nil {
+                saveDishHistoryUpdatedCount += 1
+                continue
+            }
+            guard let source = ingredient.source else {
+                saveDishHistorySkippedIngredientNames.append(ingredient.name)
+                continue
+            }
+            saveDishHistoryCreatedIngredients.append(
+                Ingredient(
+                    id: nil,
+                    name: ingredient.name,
+                    brand: ingredient.brand,
+                    barcode: nil,
+                    per100g: ingredient.per100g,
+                    isLiquid: ingredient.isLiquid,
+                    emoji: ingredient.emoji,
+                    imageURL: ingredient.imageURL,
+                    source: source,
+                    lastUsedAt: nil,
+                    createdAt: nil,
+                    updatedAt: nil
+                )
+            )
         }
         return "mock-dish-id"
     }

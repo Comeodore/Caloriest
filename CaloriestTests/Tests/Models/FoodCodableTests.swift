@@ -73,7 +73,16 @@ final class FoodCodableTests: FirestoreTestCase {
         let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/gemini-food")
         XCTAssertEqual(decoded.source, .gemini,
                        "Owner decision: FoodSource.gemini must survive round-trip with raw value 'gemini'. " +
-                           "Catches the source being mapped to .tk or .system on decode.")
+                           "Catches the source being mapped to any other live FoodSource case on decode.")
+    }
+
+    func test_food_off_source_roundTrip_perOwnerDecision() throws {
+        let food = Food.makeMock(source: .off)
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/off-food")
+        XCTAssertEqual(decoded.source, .off,
+                       "docs/decisions/food-data-source.md rev 2.3: FoodSource.off must survive round-trip with " +
+                           "raw value 'off'. Catches the newly added case being dropped on encode or decoded as " +
+                           "a different case.")
     }
 
     func test_food_allSourceCases_roundTrip_perSchema6() throws {

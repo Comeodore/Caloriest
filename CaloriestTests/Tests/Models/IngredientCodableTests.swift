@@ -31,8 +31,30 @@ final class IngredientCodableTests: FirestoreTestCase {
         XCTAssertEqual(decoded.emoji, "🍗",
                        "recipes.md §3: emoji (Gemini-supplied when applicable) must survive round-trip")
         XCTAssertEqual(decoded.source, .zakaz,
-                       "CLAUDE.md §6 (updated): FoodSource is 'userCreated|zakaz|silpo|gemini|system' — " +
-                           "the proxy-threaded source must round-trip exactly, not fall back to .system.")
+                       "CLAUDE.md §6: FoodSource is 'userCreated|zakaz|silpo|off|gemini' — " +
+                           "the proxy-threaded source must round-trip exactly, never coerced to a different case.")
+    }
+
+    func test_ingredient_decode_unknownRawValueSource_throwsDecodingError_expectedFromSpec() {
+        let dict: [String: Any] = [
+            "name": "Legacy tk Ingredient",
+            "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
+            "source": "tk",
+            "lastUsedAt": NSNull(),
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        XCTAssertThrowsError(
+            try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/legacy-tk"),
+            "docs/decisions/food-data-source.md rev 2.3: strict FoodSource decoding applies identically to " +
+                "Ingredient.source — a stored legacy 'tk' raw value must throw a DecodingError, not silently " +
+                "resolve to a removed catch-all or any live case."
+        ) { error in
+            guard case DecodingError.dataCorrupted = error else {
+                XCTFail("Expected DecodingError.dataCorrupted for an unrecognised FoodSource raw value, got \(error)")
+                return
+            }
+        }
     }
 
     func test_ingredient_decode_geminiSource_roundTrips_perOwnerDecision() throws {
@@ -48,7 +70,7 @@ final class IngredientCodableTests: FirestoreTestCase {
         let decoded = try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/ing-gemini")
         XCTAssertEqual(decoded.source, .gemini,
                        "Owner decision: ingredients acquired via the Gemini AI path carry source:.gemini. " +
-                           "Catches .tk or .system being returned for the gemini raw value.")
+                           "Catches the raw value 'gemini' being mapped to any other live FoodSource case.")
     }
 
     func test_ingredient_imageURL_roundTrips_perImageWiringSpec() throws {

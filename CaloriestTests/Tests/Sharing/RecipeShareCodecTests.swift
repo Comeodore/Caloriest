@@ -36,7 +36,8 @@ final class RecipeShareCodecTests: BaseTestCase {
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
         emoji: String? = nil,
-        imageURL: String? = nil
+        imageURL: String? = nil,
+        source: FoodSource? = nil
     ) -> DishIngredient {
         DishIngredient(
             ingredientId: nil,
@@ -46,7 +47,8 @@ final class RecipeShareCodecTests: BaseTestCase {
             per100g: per100g,
             isLiquid: isLiquid,
             emoji: emoji,
-            imageURL: imageURL
+            imageURL: imageURL,
+            source: source
         )
     }
 
@@ -126,6 +128,138 @@ final class RecipeShareCodecTests: BaseTestCase {
                 "(via a Dish embedded snapshot) could in principle carry an imageURL, the wire envelope " +
                 "(RecipeShareIngredient) has no imageURL field at all, so a decoded share import can never " +
                 "produce one. Mutant: a wire field added without updating sanitizedIngredient would leak it."
+        )
+    }
+
+    func test_sanitizedIngredient_source_threadsThrough_expectedFromSpec() throws {
+        let wireIngredient = RecipeShareIngredient(
+            name: "Espresso",
+            brand: nil,
+            grams: 40,
+            per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
+            isLiquid: nil,
+            emoji: "☕",
+            source: .zakaz
+        )
+
+        let sanitized = try RecipeShareCodec.sanitizedIngredient(from: wireIngredient)
+
+        XCTAssertEqual(
+            sanitized.source,
+            .zakaz,
+            "docs/decisions/food-data-source.md rev 2.3: RecipeShareCodec.sanitizedIngredient must carry " +
+                "wire.source verbatim into the produced DishIngredient. " +
+                "Catches: the source being dropped or hardcoded during import sanitization."
+        )
+    }
+
+    func test_sanitizedIngredient_nilSource_staysNil_expectedFromSpec() throws {
+        let wireIngredient = RecipeShareIngredient(
+            name: "Legacy Espresso",
+            brand: nil,
+            grams: 40,
+            per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
+            isLiquid: nil,
+            emoji: nil
+        )
+
+        let sanitized = try RecipeShareCodec.sanitizedIngredient(from: wireIngredient)
+
+        XCTAssertNil(
+            sanitized.source,
+            "docs/decisions/food-data-source.md rev 2.3: a wire ingredient carrying no source (legacy share " +
+                "payload) must sanitize to a nil DishIngredient.source, never a fabricated default case."
+        )
+    }
+
+    func test_recipeShareIngredient_initFromDishIngredient_threadsSource_expectedFromSpec() {
+        let ingredient = makeIngredient(name: "Cream 20%", source: .silpo)
+
+        let wire = RecipeShareIngredient(from: ingredient)
+
+        XCTAssertEqual(
+            wire.source,
+            .silpo,
+            "docs/decisions/food-data-source.md rev 2.3: RecipeShareIngredient(from:) must carry " +
+                "DishIngredient.source through onto the wire envelope. Catches the outbound share path dropping " +
+                "the source field."
+        )
+    }
+
+    func test_recipeShareIngredient_encode_usesShortWireKey_s_expectedFromSpec() throws {
+        let wireIngredient = RecipeShareIngredient(
+            name: "Burger",
+            brand: nil,
+            grams: 250,
+            per100g: RecipeShareMacros(CachedMacros(kcal: 225, p: 9.7, f: 14.4, c: 13.7)),
+            isLiquid: nil,
+            emoji: "🍔",
+            source: .gemini
+        )
+
+        let data = try JSONEncoder().encode(wireIngredient)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        XCTAssertEqual(
+            json["s"] as? String,
+            "gemini",
+            "docs/decisions/food-data-source.md rev 2.3: RecipeShareIngredient.source encodes under the short " +
+                "wire key 's' (CodingKeys). Catches the CodingKey reverting to the long property name 'source' " +
+                "or the raw value being wrong."
+        )
+    }
+
+    func test_recipeShareIngredient_encodeDecode_roundTrip_preservesSource_expectedFromSpec() throws {
+        let original = RecipeShareIngredient(
+            name: "OFF Product",
+            brand: nil,
+            grams: 100,
+            per100g: RecipeShareMacros(CachedMacros(kcal: 150, p: 6, f: 3, c: 20)),
+            isLiquid: nil,
+            emoji: nil,
+            source: .off
+        )
+
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(RecipeShareIngredient.self, from: data)
+
+        XCTAssertEqual(
+            decoded.source,
+            .off,
+            "docs/decisions/food-data-source.md rev 2.3: the newly added '.off' case must survive an " +
+                "encode→decode round trip through the wire envelope exactly like any other FoodSource case."
+        )
+    }
+
+    func test_recipeShareIngredient_decode_legacyPayloadWithoutSKey_sourceDecodesNil_expectedFromSpec() throws {
+        let legacyJSON = """
+        {"n": "Legacy Ingredient", "g": 40, "p": {"k": 5, "p": 0.1, "f": 0, "c": 0.8}}
+        """
+
+        let decoded = try JSONDecoder().decode(RecipeShareIngredient.self, from: Data(legacyJSON.utf8))
+
+        XCTAssertNil(
+            decoded.source,
+            "docs/decisions/food-data-source.md rev 2.3: 'old payloads without \"s\" decode nil' — a legacy share " +
+                "payload predating source attribution must decode with source == nil, never throw and never " +
+                "fabricate a default case for the missing key."
+        )
+    }
+
+    func test_codec_dishesFromEnvelope_ingredientSource_survivesFullRoundTrip_expectedFromSpec() throws {
+        let ingredient = makeIngredient(name: "Cream 20%", grams: 100, source: .silpo)
+        let dish = makeDish(name: "Raf Coffee", ingredients: [ingredient], rawWeightG: 100)
+        let envelope = RecipeShareEnvelope(dishes: [dish])
+
+        let decoded = try RecipeShareCodec.dishes(from: envelope)
+
+        let decodedIngredient = try XCTUnwrap(decoded.first?.ingredients.first)
+        XCTAssertEqual(
+            decodedIngredient.source,
+            .silpo,
+            "docs/decisions/food-data-source.md rev 2.3: unlike imageURL (which is deliberately stripped for " +
+                "sharing), source DOES survive the full Dish→RecipeShareEnvelope(dishes:)→RecipeShareCodec.dishes " +
+                "round trip. Catches source being silently stripped alongside imageURL."
         )
     }
 

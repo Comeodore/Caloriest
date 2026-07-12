@@ -56,6 +56,76 @@ final class ScanViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.2 step 5: the proxy is not called when the user already has this barcode in their library")
     }
 
+    func test_handleBarcode_proxyHit_detectsWithRemoteProvenanceAndParsedSource_perSchema7_2_2() async {
+        let repo = MockFoodRepository()
+        let client = MockFoodSearchClient()
+        client.barcodeHandler = { ean in
+            MockFoodSearchClient.makeProduct(
+                found: true,
+                cached: true,
+                source: "zakaz",
+                barcode: ean,
+                slug: "mock-product-slug",
+                name: "Mock Bar",
+                brand: "Brand X",
+                kcal: 250,
+                protein: 8,
+                fat: 10,
+                carbs: 35
+            )
+        }
+        let vm = makeVM(repo: repo, client: client)
+
+        vm.handleBarcode("0009800895007")
+        await vm.lookupTask?.value
+
+        let selected = detectedFood(vm.stage)
+        XCTAssertEqual(selected?.name, "Mock Bar",
+                       "CLAUDE.md §7.2.2 step 5: a proxy hit produces a detected SelectedFood")
+        XCTAssertEqual(selected?.source, .zakaz,
+                       "docs/decisions/food-data-source.md rev 2.3: SelectedFood.source is parsed from the proxy's " +
+                           "raw source string at construction — a 'zakaz' barcode hit must carry source == .zakaz. " +
+                           "Catches the source being dropped or defaulted to a fixed case.")
+        if case let .remote(slug, barcode) = selected?.provenance {
+            XCTAssertEqual(slug, "mock-product-slug",
+                           "CLAUDE.md §7.2.2: .remote provenance carries the slug from the proxy response")
+            XCTAssertEqual(barcode, "0009800895007",
+                           "CLAUDE.md §7.2.2: .remote provenance carries the scanned EAN as barcode")
+        } else {
+            XCTFail(
+                "CLAUDE.md §7.2.2: proxy hit must carry .remote provenance, got \(String(describing: selected?.provenance))"
+            )
+        }
+        XCTAssertEqual(repo.findByBarcodeCallCount, 1,
+                       "CLAUDE.md §7.2.2 step 5: the local lookup is always attempted first before the proxy")
+    }
+
+    func test_handleBarcode_proxyHit_unparseableSource_transitionsToNotFound_perStrictAttributionSpec() async {
+        let repo = MockFoodRepository()
+        let client = MockFoodSearchClient()
+        client.barcodeHandler = { ean in
+            MockFoodSearchClient.makeProduct(
+                source: "tk",
+                barcode: ean,
+                slug: "legacy-slug",
+                name: "Legacy Bar",
+                kcal: 250
+            )
+        }
+        let vm = makeVM(repo: repo, client: client)
+
+        vm.handleBarcode("4820000000098")
+        await vm.lookupTask?.value
+
+        XCTAssertEqual(notFoundBarcode(vm.stage), "4820000000098",
+                       "docs/decisions/food-data-source.md rev 2.3: an unparseable proxy source string (e.g. the " +
+                           "historical 'tk') must fail the pick into the EXISTING miss path — makeSelectedFood " +
+                           "returns nil and handleBarcode transitions to .notFound, never a fabricated FoodSource. " +
+                           "Catches the source falling back to a default case instead of failing the pick.")
+        XCTAssertNil(detectedFood(vm.stage),
+                     "An unparseable source must never produce a .detected SelectedFood.")
+    }
+
     func test_handleBarcode_proxyHit_mapsMacros_correctlyFromProxyMacros() async throws {
         let repo = MockFoodRepository()
         let client = MockFoodSearchClient()

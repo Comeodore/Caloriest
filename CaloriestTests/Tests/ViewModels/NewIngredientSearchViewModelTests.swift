@@ -170,7 +170,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         XCTAssertEqual(ingredient?.source, .zakaz,
                        "CLAUDE.md §6 (updated): NewIngredientSearchViewModel.makeIngredient(product:) resolves " +
                            "FoodSource from the proxy's raw source string via FoodSource(rawValue:) — a 'zakaz' " +
-                           "product must resolve to .zakaz, not a hardcoded .tk/.system. " +
+                           "product must resolve to .zakaz, not a hardcoded case. " +
                            "Catches the source being ignored and a fixed case being stamped instead.")
         XCTAssertNil(ingredient?.id,
                      "A freshly resolved ingredient has no history doc yet — the id is assigned by the Save upsert.")
@@ -200,6 +200,31 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                 "product.imageURL straight through to Ingredient.imageURL, mirroring emoji. " +
                 "Catches: the field being dropped when resolving a DB-search pick."
         )
+    }
+
+    func test_selectDB_unparseableSourceProduct_returnsNil_honestMiss_expectedFromSpec() async {
+        let client = MockFoodSearchClient()
+        client.productHandler = { slug, name, brand in
+            MockFoodSearchClient.makeProduct(
+                source: "tk",
+                barcode: "4820000000199",
+                slug: slug,
+                name: name ?? "Espresso",
+                brand: brand,
+                kcal: 5,
+                protein: 0.1,
+                fat: 0,
+                carbs: 0.8
+            )
+        }
+        let vm = NewIngredientSearchViewModel()
+
+        let ingredient = await vm.selectDB(hit: espressoHit(), client: client)
+
+        XCTAssertNil(ingredient,
+                     "docs/decisions/food-data-source.md rev 2.3: a proxy source string that no longer parses to " +
+                         "a live FoodSource case (the historical 'tk') must fail the pick into the EXISTING miss " +
+                         "path — selectDB returns nil, never resurrects the removed case or fabricates a default.")
     }
 
     func test_selectDB_foundFalseProduct_returnsNil_honestMiss() async {
@@ -321,7 +346,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         XCTAssertEqual(ingredient?.source, .gemini,
                        "NewIngredientSearchViewModel.makeIngredient(selected:): Gemini-selected ingredient carries source:.gemini. " +
                            "Owner decision: 'makeIngredient(selected:) → source:.gemini'. " +
-                           "Catches .tk being set on the Gemini path or .system being returned.")
+                           "Catches any other live FoodSource case being set on the Gemini path.")
     }
 
     func test_makeIngredientFromProduct_zakazSource_resolvesToZakaz() throws {
@@ -337,6 +362,24 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "CLAUDE.md §6 (updated): NewIngredientSearchViewModel.makeIngredient(product:) resolves " +
                            "FoodSource from product.source via FoodSource(rawValue:) — a 'zakaz' proxy " +
                            "source must resolve to .zakaz. Catches the source being ignored in favour of a fixed case.")
+    }
+
+    func test_makeIngredientFromProduct_unparseableSource_returnsNil_expectedFromSpec() {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "tk",
+            slug: "test-product", name: "Yoghurt",
+            kcal: 120, protein: 8, fat: 5, carbs: 12
+        )
+
+        let ingredient = NewIngredientSearchViewModel.makeIngredient(
+            product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
+        )
+
+        XCTAssertNil(ingredient,
+                     "docs/decisions/food-data-source.md rev 2.3: an unparseable proxy source (the historical " +
+                         "'tk', same as a nil/absent source) must resolve to nil via FoodSource(rawValue:), never " +
+                         "a fabricated default case — the caller (selectDB) is responsible for turning this into " +
+                         "the honest-miss path.")
     }
 
     func test_assigningTyped_doesNotAutoFireSearch_perKeystrokeGuard_perSpec7_2_1() async throws {

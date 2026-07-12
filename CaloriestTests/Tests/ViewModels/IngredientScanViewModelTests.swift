@@ -98,8 +98,29 @@ final class IngredientScanViewModelTests: BaseTestCase {
 
         XCTAssertEqual(detectedIngredient(vm.stage)?.source, .silpo,
                        "CLAUDE.md §6 (updated): scan acquisitions resolve FoodSource from the proxy's raw source " +
-                           "string ('silpo' here) via FoodSource(rawValue:) ?? .system, not a hardcoded case. " +
-                           "Catches the removed .tk case being resurrected or the proxy source being ignored.")
+                           "string ('silpo' here) via FoodSource(rawValue:), not a hardcoded case. " +
+                           "Catches the proxy source being ignored in favour of a fixed case.")
+    }
+
+    func test_handleBarcode_historyMiss_proxyHit_unparseableSource_transitionsToNotFound_expectedFromSpec() async {
+        let repo = MockIngredientRepository()
+        let client = MockFoodSearchClient()
+        client.barcodeHandler = { _ in
+            MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-scanned-slug", name: "Legacy Scanned Product",
+                                             kcal: 100, protein: 5, fat: 3, carbs: 10)
+        }
+        let vm = makeScanningVM(repo: repo, client: client)
+
+        vm.handleBarcode("4820000000098")
+        await vm.lookupTask?.value
+
+        XCTAssertEqual(notFoundBarcode(vm.stage), "4820000000098",
+                       "docs/decisions/food-data-source.md rev 2.3: FoodSource dropped case .tk under strict " +
+                           "decoding — a proxy source string of the historical value 'tk' no longer resolves to " +
+                           "any live case and must fail the pick into the EXISTING miss path (.notFound), never " +
+                           "resurrect the removed case or fabricate a default.")
+        XCTAssertNil(detectedIngredient(vm.stage),
+                     "An unparseable source must never produce a .detected Ingredient.")
     }
 
     func test_handleBarcode_historyHit_imageURL_passesThroughFromIngredientDoc_perImageWiringSpec() async throws {
