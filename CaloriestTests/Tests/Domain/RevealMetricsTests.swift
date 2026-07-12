@@ -104,8 +104,4 @@ final class RevealMetricsTests: BaseTestCase {
     func test_formulaCopy_lose_includesPace() {
         XCTAssertEqual(loseExample().formulaCopy, "Mifflin–St Jeor × your activity × your pace")
     }
-
-    func test_activityLabel_moderate_returnsModerate() {
-        XCTAssertEqual(loseExample().activityLabel, "moderate")
-    }
 }

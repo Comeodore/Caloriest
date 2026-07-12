@@ -50,12 +50,6 @@ nonisolated struct RevealMetrics {
         }
     }
 
-    var paceString: String {
-        let kgPerWeek = pacePerWeekKgDerived ?? 0
-        let formatted = String(format: "%.2f", kgPerWeek)
-        return formatted.hasPrefix("0.") ? String(formatted.dropFirst()) : formatted
-    }
-
     var paceFractionPercentString: String {
         let percent = Int((paceFraction * 100.0).rounded())
         return "\(percent)%"
@@ -66,17 +60,6 @@ nonisolated struct RevealMetrics {
         case .gain: "CALORIE SURPLUS"
         case .lose: "CALORIE DEFICIT"
         case .maintain, .none: ""
-        }
-    }
-
-    var activityLabel: String {
-        guard let activity else { return "" }
-        switch activity {
-        case .sedentary: return "sedentary"
-        case .light: return "light"
-        case .moderate: return "moderate"
-        case .active: return "active"
-        case .veryActive: return "very active"
         }
     }
 

@@ -4,7 +4,6 @@ enum AppColor {
 
     static let bgBase = Color("bg.base")
     static let bgElevated = Color("bg.elevated")
-    static let bgOverlay = Color("bg.overlay")
     static let bgTint = Color("bg.tint")
     static let bgTintStrong = Color("bg.tintStrong")
     static let segmentThumb = Color("segment.thumb")
@@ -57,9 +56,7 @@ enum AppColor {
         static let cta = Color("onb.cta")
         static let ctaShadow = Color("onb.ctaShadow")
         static let elevationShadow = Color("onb.elevationShadow")
-        static let positive = Color("onb.positive")
         static let negative = Color("onb.negative")
-        static let warn = Color("onb.warn")
         static let border = Color("onb.border")
         static let borderDark = Color("onb.borderDark")
         static let separator = Color("onb.separator")

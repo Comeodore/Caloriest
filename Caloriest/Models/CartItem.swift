@@ -93,14 +93,4 @@ enum CartItem: Identifiable, Hashable {
         case let .recipe(dish, _): dish.per100g
         }
     }
-
-    var summaryKcal: Double {
-        switch self {
-        case let .food(food):
-            let serving = food.defaultServingG ?? 100
-            return food.per100g.kcal * serving / 100.0
-        case let .recipe(dish, _):
-            return isFixedRecipe ? dish.totals.kcal : dish.per100g.kcal
-        }
-    }
 }

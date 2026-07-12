@@ -8,7 +8,6 @@ enum AppUIFont {
     static let macroField = rounded(size: 15, weight: .semibold)
     static let gramsChip = rounded(size: 13, weight: .semibold)
     static let recipeRowKcal = rounded(size: 14, weight: .semibold)
-    static let cookedWeight = rounded(size: 24, weight: .bold)
     static let cookedWeightHero = rounded(size: 32, weight: .bold)
 
     static func rounded(size: CGFloat, weight: UIFont.Weight) -> UIFont {
@@ -21,17 +20,11 @@ enum AppUIFont {
 enum AppFont {
 
     static let revealHero = Font.system(size: 88, weight: .bold, design: .rounded).monospacedDigit()
-    static let quickAddKcal = Font.system(size: 56, weight: .bold, design: .rounded).monospacedDigit()
-    static let heroMetric = Font.system(size: 48, weight: .bold, design: .rounded).monospacedDigit()
-    static let numericInput = Font.system(size: 44, weight: .bold, design: .rounded).monospacedDigit()
     static let welcomeH1 = Font.system(size: 38, weight: .bold, design: .default)
     static let heroRemaining = Font.system(size: 36, weight: .bold, design: .rounded).monospacedDigit()
-    static let launchWordmark = Font.system(size: 42, weight: .bold, design: .rounded)
-    static let largeTitle = Font.system(size: 34, weight: .bold, design: .default)
     static let dateTitle = Font.system(size: 30, weight: .bold, design: .default)
     static let title1 = Font.system(size: 28, weight: .bold, design: .default)
     static let paceBig = Font.system(size: 28, weight: .bold, design: .rounded).monospacedDigit()
-    static let weeklyAvg = Font.system(size: 24, weight: .bold, design: .rounded).monospacedDigit()
     static let title2 = Font.system(size: 22, weight: .bold, design: .default)
     static let mealKcal = Font.system(size: 17, weight: .bold, design: .rounded).monospacedDigit()
     static let title3 = Font.system(size: 20, weight: .semibold, design: .default)
@@ -42,7 +35,6 @@ enum AppFont {
     static let callout = Font.system(size: 16, weight: .regular, design: .default)
     static let kcalRowValue = Font.system(size: 16, weight: .bold, design: .rounded).monospacedDigit()
     static let rowTitle = Font.system(size: 15, weight: .semibold, design: .default)
-    static let launchTagline = Font.system(size: 17, weight: .medium, design: .default)
     static let subhead = Font.system(size: 15, weight: .regular, design: .default)
     static let secondaryNote = Font.system(size: 14, weight: .regular, design: .default)
     static let unitLabel = Font.system(size: 14, weight: .medium, design: .default)
@@ -55,5 +47,4 @@ enum AppFont {
     static let caption1 = Font.system(size: 12, weight: .regular, design: .default)
     static let caption2 = Font.system(size: 11, weight: .medium, design: .default)
     static let stepCounter = Font.system(size: 11, weight: .medium, design: .monospaced)
-    static let tabBarLabel = Font.system(size: 10, weight: .medium, design: .default)
 }

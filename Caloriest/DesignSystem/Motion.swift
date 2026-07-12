@@ -13,8 +13,6 @@ enum AppMotion {
         static let onbSheetIn: Double = 0.32
         static let onbSheetOut: Double = 0.28
         static let backdropFade: Double = 0.22
-        static let sheetUp: Double = 0.28
-        static let sheetDown: Double = 0.26
         static let toastIn: Double = 0.28
         static let swipeSettle: Double = 0.52
         static let deleteBrightness: Double = 0.18
@@ -33,7 +31,6 @@ enum AppMotion {
         static let countTweenShort: Double = 0.56
         static let countLabelSlide: Double = 0.36
         static let undoPlateIn: Double = 0.48
-        static let ringRadius: Double = 0.42
         static let ringDashoffset: Double = 0.54
         static let macroBarFill: Double = 0.54
         static let weekStripSlide: Double = 0.32
@@ -55,7 +52,6 @@ enum AppMotion {
         static let recipeRowInsert: Double = 0.32
         static let recipeFocusRing: Double = 0.16
         static let recipeHighlightFade: Double = 0.6
-        static let recipeOverlineSwap: Double = 0.36
         static let recipeCtaColor: Double = 0.18
         static let foodImageFade: Double = 0.22
         static let authRoute: Double = 0.5

@@ -28,8 +28,6 @@ extension DiaryEntry {
 
 nonisolated struct DiaryEntriesSnapshot: Equatable {
 
-    static let emptyFromCache = DiaryEntriesSnapshot(entries: [], isFromCache: true)
-
     let entries: [DiaryEntry]
     let isFromCache: Bool
 }

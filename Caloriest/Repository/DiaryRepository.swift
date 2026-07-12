@@ -80,13 +80,6 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         }
     }
 
-    func groupedByMeal(_ entries: [DiaryEntry]) -> [(meal: Meal, entries: [DiaryEntry])] {
-        let buckets = Dictionary(grouping: entries, by: \.meal)
-        return Meal.allCases
-            .sorted { $0.sortOrder < $1.sortOrder }
-            .map { meal in (meal: meal, entries: buckets[meal] ?? []) }
-    }
-
     func addEntry(_ entry: DiaryEntry, uid: String) async throws {
         let ref = FirestorePaths.diary(db, uid).document()
         var copy = entry

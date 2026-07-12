@@ -166,50 +166,6 @@ final class CartItemTests: BaseTestCase {
                        "CartItem.per100g for recipe: passes through Dish.per100g.kcal unchanged.")
     }
 
-    func test_summaryKcal_food_usesDefaultServingG() {
-        let food = SelectedFood.makeMockOwnLibrary(
-            per100g: CachedMacros(kcal: 200, p: 8, f: 4, c: 30),
-            defaultServingG: 150
-        )
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.summaryKcal, 300, accuracy: 0.001,
-                       "CartItem.summaryKcal for food: per100g.kcal × defaultServingG / 100 = 200 × 150/100 = 300. " +
-                           "Catches: summaryKcal returning per100g.kcal (ignoring serving) or returning totals.kcal.")
-    }
-
-    func test_summaryKcal_food_nilDefaultServingG_uses100() {
-        let food = SelectedFood.makeMockOwnLibrary(
-            per100g: CachedMacros(kcal: 547, p: 25, f: 33, c: 38),
-            defaultServingG: nil
-        )
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.summaryKcal, 547, accuracy: 0.001,
-                       "CartItem.summaryKcal for food with nil defaultServingG: 547 × 100/100 = 547. " +
-                           "Catches nil defaultServingG defaulting to 0 (→ 0 kcal).")
-    }
-
-    func test_summaryKcal_fixedRecipe_returnsTotalsKcal() {
-        let totals = CachedMacros(kcal: 820, p: 40, f: 25, c: 70)
-        let dish = Dish.makeMock(id: "s1", cookedWeightG: nil,
-                                 totals: totals, per100g: CachedMacros(kcal: 200, p: 10, f: 6, c: 18))
-        let item = CartItem.recipe(dish)
-        XCTAssertEqual(item.summaryKcal, 820, accuracy: 0.001,
-                       "CartItem.summaryKcal for FIXED recipe: dish.totals.kcal (the full batch = one portion). " +
-                           "Spec §7.7: FIXED → whole portion headline. " +
-                           "Catches per100g.kcal (200) being returned instead of totals.kcal (820).")
-    }
-
-    func test_summaryKcal_rescaledRecipe_returnsPer100gKcal() {
-        let dish = Dish.makeMock(id: "s2", cookedWeightG: 300,
-                                 totals: CachedMacros(kcal: 820, p: 40, f: 25, c: 70),
-                                 per100g: CachedMacros(kcal: 150, p: 8, f: 4, c: 20))
-        let item = CartItem.recipe(dish)
-        XCTAssertEqual(item.summaryKcal, 150, accuracy: 0.001,
-                       "CartItem.summaryKcal for RESCALED recipe: dish.per100g.kcal (per-100g baseline). " +
-                           "Spec §7.7: RESCALED → per-100 g/ml display. " +
-                           "Catches totals.kcal (820) being returned for RESCALED.")
-    }
-
     func test_imageURL_food_passesThroughFromSelectedFood_perImageWiringSpec() {
         let food = SelectedFood.makeMockOwnLibrary(imageURL: "https://caloriest-api.comeodore.services/v1/image/x")
         let item = CartItem.food(food)
