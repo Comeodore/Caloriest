@@ -198,10 +198,8 @@ final nonisolated class ScanViewModel {
 
     @MainActor
     private func presentDetected(_ selected: SelectedFood) async {
-        if let raw = selected.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !raw.isEmpty,
-           let url = URL(string: raw)
-        {
+        let raw = selected.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !raw.isEmpty, let url = URL(string: raw) {
             await imageWarmer.warm(urls: [url], deadline: 0.6)
         }
         guard !Task.isCancelled else { return }
