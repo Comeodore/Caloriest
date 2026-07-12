@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 
 struct OnbSexSeg: View {
@@ -49,7 +48,6 @@ struct OnbSexSeg: View {
                             value = option.sex
                         }
                         .frame(width: widths[idx])
-                        .accessibilityIdentifier(AccessibilityID.Onboarding.About.sexButtonID(for: option.sex))
                     }
                 }
                 .padding(.horizontal, Self.innerPadding)
@@ -60,7 +58,6 @@ struct OnbSexSeg: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Onboarding.About.sexSegmented)
     }
 
     private func segmentWidths(trackWidth: CGFloat) -> [CGFloat] {

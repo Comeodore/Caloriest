@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 import UIKit
@@ -56,7 +55,6 @@ struct IngredientSearchView: View {
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Search.view)
         .onAppear {
             Self.logger
                 .info(
@@ -108,7 +106,6 @@ struct IngredientSearchView: View {
         }
         .buttonStyle(ScanChipPressStyle())
         .accessibilityLabel("Scan barcode")
-        .accessibilityIdentifier(AccessibilityID.Recipes.Search.scanChip)
     }
 
     private var searchField: some View {
@@ -124,7 +121,6 @@ struct IngredientSearchView: View {
                 .focused($searchFocused)
                 .onSubmit { handleSearchSubmit() }
                 .accessibilityLabel("Search ingredients")
-                .accessibilityIdentifier(AccessibilityID.Recipes.Search.field)
             if !vm.typed.isEmpty {
                 Button {
                     handleClearTap()
@@ -135,7 +131,6 @@ struct IngredientSearchView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search text")
-                .accessibilityIdentifier(AccessibilityID.Recipes.Search.clearButton)
             }
         }
         .padding(.horizontal, 11)
@@ -152,8 +147,7 @@ struct IngredientSearchView: View {
             emptyState(
                 title: "Search online",
                 sub: "Type a name and hit Search. Online results and a Gemini suggestion fill in the rest.",
-                tint: AppColor.accentSystem,
-                identifier: AccessibilityID.Recipes.Search.idleState
+                tint: AppColor.accentSystem
             ) {
                 Image(systemName: "plus.magnifyingglass")
                     .font(.system(size: 30, weight: .medium))
@@ -170,10 +164,8 @@ struct IngredientSearchView: View {
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(AppColor.accentSystem)
                 }
-                .accessibilityIdentifier("recipes.search.miss.scan")
             }
             .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
-            .accessibilityIdentifier(AccessibilityID.Recipes.Search.missState)
             .transition(.opacity)
         } else {
             sections
@@ -198,7 +190,6 @@ struct IngredientSearchView: View {
                 )
                 .transition(.opacity)
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Search.geminiSection)
             }
             databaseContent
         }
@@ -233,7 +224,6 @@ struct IngredientSearchView: View {
                     }
                 }
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Search.dbSection)
             }
             .transition(.opacity)
         } else if !vm.dbLoading {
@@ -241,7 +231,6 @@ struct IngredientSearchView: View {
                 databaseResultsHeader
                 GlassSurface(radius: Radius.card, padding: 0) {
                     sectionCaption(dbEmptyCaptionText)
-                        .accessibilityIdentifier(AccessibilityID.Recipes.Search.dbEmptyCaption)
                 }
             }
             .transition(.opacity)
@@ -269,7 +258,6 @@ struct IngredientSearchView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Search.dbRowID(at: index))
     }
 
     private var databaseResultsHeader: some View {
@@ -358,14 +346,12 @@ struct IngredientSearchView: View {
                 .fill(AppColor.bgTint)
         )
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Search.resolveError)
     }
 
     private func emptyState(
         title: String,
         sub: String,
         tint: Color,
-        identifier: String,
         @ViewBuilder glyph: () -> some View
     ) -> some View {
         VStack(spacing: 4) {
@@ -391,7 +377,6 @@ struct IngredientSearchView: View {
         .padding(.top, 40)
         .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(identifier)
     }
 
     private func handleViewportHeightChange(_ newValue: CGFloat) {

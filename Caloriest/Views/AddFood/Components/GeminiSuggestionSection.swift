@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 
 struct GeminiSuggestionSection: View {
@@ -28,7 +27,6 @@ struct GeminiSuggestionSection: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.aiSection)
     }
 
     private var header: some View {
@@ -91,14 +89,12 @@ struct GeminiSuggestionSection: View {
                         .padding(.horizontal, 16)
                         .id(overlayText)
                         .transition(.opacity)
-                        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.aiMessage)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Radius.listGroupCard, style: .continuous))
             .animation(AppMotion.ease(duration: 0.3), value: overlayText)
             .animation(AppMotion.ease(duration: 0.32), value: isLoading)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.aiLoading)
             .task(id: isLoading) { await scheduleReassurance() }
     }
 
@@ -167,7 +163,6 @@ struct GeminiSuggestionSection: View {
             .buttonStyle(.plain)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Search.aiResultCard)
     }
 
     private func kcalToShow(for food: SelectedFood) -> Double {

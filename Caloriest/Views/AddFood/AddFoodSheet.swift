@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -49,7 +48,6 @@ struct AddFoodSheet: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.sheet)
         .alert("Couldn't add to the diary", isPresented: fixedRecipeErrorBinding) {
             Button("OK", role: .cancel) {}
         } message: {

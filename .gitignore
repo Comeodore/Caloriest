@@ -17,8 +17,6 @@ xcuserdata/
 
 # Swift Package Manager per-user state
 .swiftpm/xcode/xcuserdata/
-CaloriestShared/.build/
-CaloriestShared/.swiftpm/
 
 # Editor / shell scratch
 *.bak

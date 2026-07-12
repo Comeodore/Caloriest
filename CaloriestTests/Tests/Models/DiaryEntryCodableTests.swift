@@ -1,4 +1,3 @@
-import CaloriestShared
 @preconcurrency import FirebaseFirestore
 import XCTest
 @testable import Caloriest
@@ -45,7 +44,7 @@ final class DiaryEntryCodableTests: FirestoreTestCase {
         let decoded = try firestoreDecodeDict(legacyDict, as: DiaryEntry.self,
                                               documentPath: "users/uid/diary/entry-1")
         XCTAssertEqual(decoded.meal, .other,
-                       "CaloriestShared/Meal.swift:17 shim: 'case \"other\", \"snack\": self = .other' — " +
+                       "Models/Meal.swift:17 shim: 'case \"other\", \"snack\": self = .other' — " +
                            "legacy 'snack' docs must decode to .other")
     }
 

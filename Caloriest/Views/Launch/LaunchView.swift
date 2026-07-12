@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -10,7 +9,7 @@ struct LaunchView: View {
     @Environment(LaunchCoordinator.self) private var launch
 
     private var motionDisabled: Bool {
-        reduceMotion || UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild
+        reduceMotion || launch.isFirstLaunchOfBuild
     }
 
     var body: some View {

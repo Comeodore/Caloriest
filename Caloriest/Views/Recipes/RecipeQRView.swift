@@ -17,7 +17,6 @@ struct RecipeQRView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(OnbBackground().ignoresSafeArea())
-        .accessibilityIdentifier("recipes.share.qr")
         .onAppear {
             Self.logger.info("[Sharing] QRView.appear recipes=\(viewModel.recipeCount, privacy: .public)")
         }
@@ -35,7 +34,6 @@ struct RecipeQRView: View {
                         .scaledToFit()
                         .frame(width: 240, height: 240)
                         .transition(.opacity)
-                        .accessibilityIdentifier("recipes.share.qr.code")
                 } else {
                     ProgressView()
                         .controlSize(.large)
@@ -70,6 +68,5 @@ struct RecipeQRView: View {
             systemImage: "qrcode",
             description: Text("Use Share link instead.")
         )
-        .accessibilityIdentifier("recipes.share.qr.error")
     }
 }

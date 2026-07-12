@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -23,7 +22,6 @@ struct UndoToastOverlay: View {
                             .combined(with: .opacity)
                     )
                     .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(AccessibilityID.Calories.undoToast)
             }
         }
         .frame(maxWidth: .infinity)
@@ -62,7 +60,6 @@ struct UndoToastOverlay: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Undo delete")
-            .accessibilityIdentifier(AccessibilityID.Calories.undoButton)
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)

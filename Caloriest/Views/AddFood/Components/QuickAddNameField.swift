@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 import UIKit
 
@@ -12,7 +11,6 @@ struct QuickAddNameField: UIViewRepresentable {
     let placeholder: String
     var isFocused: Binding<Bool>?
     var maxLength: Int = QuickAddNameField.defaultMaxLength
-    var accessibilityIdentifier: String = AccessibilityID.AddFoodSheet.QuickAdd.nameField
     var accessibilityLabel: String = "Name"
     var focusOnAppear: Bool = false
     var autoFocusDelayMs: Int = QuickAddNameField.defaultAutoFocusDelayMs
@@ -48,7 +46,6 @@ struct QuickAddNameField: UIViewRepresentable {
             action: #selector(Coordinator.editingChanged(_:)),
             for: .editingChanged
         )
-        field.accessibilityIdentifier = accessibilityIdentifier
         field.accessibilityLabel = accessibilityLabel
         context.coordinator.field = field
         field.onWindowAttach = { [weak coordinator = context.coordinator] in

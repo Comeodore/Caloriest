@@ -1,4 +1,3 @@
-import CaloriestShared
 import FirebaseFirestore
 import OSLog
 import SwiftUI
@@ -143,14 +142,12 @@ struct CaloriesView: View {
                     onNext: { shiftWeek(by: 1) }
                 )
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.Calories.weekNav)
                 dayContent
             }
             .padding(.bottom, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
-        .accessibilityIdentifier(AccessibilityID.Calories.view)
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
                 .padding(.bottom, 12)
@@ -325,7 +322,6 @@ struct CaloriesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(titleAccessibilityLabel)
-        .accessibilityIdentifier(AccessibilityID.Calories.titleRow)
     }
 
     private var titleDateText: some View {

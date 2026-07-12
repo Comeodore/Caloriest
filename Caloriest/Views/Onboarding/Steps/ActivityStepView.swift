@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -41,7 +40,6 @@ struct ActivityStepView: View {
             }
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Activity.continueButton)
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.activity.disappear") }
@@ -58,7 +56,6 @@ struct ActivityStepView: View {
                     ) {
                         select(spec.level)
                     }
-                    .accessibilityIdentifier(AccessibilityID.Onboarding.Activity.rowID(for: spec.level))
                 }
             }
             .padding(.vertical, 4)

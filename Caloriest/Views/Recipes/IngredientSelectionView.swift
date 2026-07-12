@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 import UIKit
@@ -26,7 +25,6 @@ struct IngredientSelectionView: View {
                 title: "Add ingredients",
                 leading: .back(onTap: handleBack),
                 ctaTitle: "Add",
-                ctaIdentifier: AccessibilityID.Recipes.Selection.addButton,
                 ctaEnabled: vm.hasSelection,
                 onCta: handleAdd
             )
@@ -50,7 +48,6 @@ struct IngredientSelectionView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.view)
         .onAppear {
             frozenExclusionRows = draft.rows
             ingestSessionFound(proxy: nil)
@@ -122,7 +119,6 @@ struct IngredientSelectionView: View {
         }
         .buttonStyle(FindNewRowPressStyle())
         .accessibilityLabel("Search online")
-        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.findNewRow)
     }
 
     private var filterField: some View {
@@ -137,7 +133,6 @@ struct IngredientSelectionView: View {
                 .focused($filterFocused)
                 .submitLabel(.done)
                 .accessibilityLabel("Filter your ingredients")
-                .accessibilityIdentifier(AccessibilityID.Recipes.Selection.filterField)
             if !vm.query.isEmpty {
                 Button {
                     handleClearFilter()
@@ -148,7 +143,6 @@ struct IngredientSelectionView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear filter")
-                .accessibilityIdentifier(AccessibilityID.Recipes.Selection.filterClearButton)
             }
         }
         .padding(.horizontal, 11)
@@ -220,7 +214,6 @@ struct IngredientSelectionView: View {
             findActionChip
             scanActionChip
         }
-        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.emptyState)
     }
 
     private var noMatchStateView: some View {
@@ -232,7 +225,6 @@ struct IngredientSelectionView: View {
             findActionChip
             scanActionChip
         }
-        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.emptyState)
     }
 
     private var findActionChip: some View {
@@ -241,7 +233,6 @@ struct IngredientSelectionView: View {
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(AppColor.accentSystem)
         }
-        .accessibilityIdentifier("recipes.selection.empty.findNew")
     }
 
     private var scanActionChip: some View {
@@ -250,7 +241,6 @@ struct IngredientSelectionView: View {
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(AppColor.accentSystem)
         }
-        .accessibilityIdentifier("recipes.selection.empty.scan")
     }
 
     private func selectionRow(_ ingredient: Ingredient, index: Int) -> some View {
@@ -291,7 +281,6 @@ struct IngredientSelectionView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(ingredient.name)\(selected ? ", selected" : "")")
-        .accessibilityIdentifier(AccessibilityID.Recipes.Selection.rowID(at: index))
     }
 
     private func selectionIndicator(selected: Bool) -> some View {

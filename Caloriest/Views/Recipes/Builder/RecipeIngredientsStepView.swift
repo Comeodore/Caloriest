@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 import UIKit
@@ -33,7 +32,6 @@ struct RecipeIngredientsStepView: View {
                 title: "Ingredients",
                 leading: .back(onTap: handleBack),
                 ctaTitle: "Next",
-                ctaIdentifier: AccessibilityID.Recipes.Builder.ingredientsNextButton,
                 ctaEnabled: draft.canProceedFromIngredients,
                 onCta: handleNext
             )
@@ -60,7 +58,6 @@ struct RecipeIngredientsStepView: View {
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.ingredientsStep)
         .overlay(alignment: .bottom) {
             rowUndoOverlay
                 .padding(.bottom, 12)
@@ -127,7 +124,6 @@ struct RecipeIngredientsStepView: View {
         )
         .hairlineBelow(!display.collapsed)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(rowIdentifier(display))
         .accessibilityHidden(display.collapsed)
         .collapsibleHeight(
             collapsed: display.collapsed,
@@ -135,13 +131,6 @@ struct RecipeIngredientsStepView: View {
         ) { height in
             rowHeights[display.id] = height
         }
-    }
-
-    private func rowIdentifier(_ display: DisplayRow) -> String {
-        guard let index = display.visibleIndex else {
-            return AccessibilityID.Recipes.Builder.ingredientRowID(at: -1)
-        }
-        return AccessibilityID.Recipes.Builder.ingredientRowID(at: index)
     }
 
     private func ingredientRowContent(_ row: RecipeDraftViewModel.Row) -> some View {
@@ -254,7 +243,6 @@ struct RecipeIngredientsStepView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .accessibilityLabel("Add ingredient")
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.addIngredientRow)
     }
 
     private var runningTotal: some View {
@@ -285,7 +273,6 @@ struct RecipeIngredientsStepView: View {
         .padding(.horizontal, 4)
         .padding(.top, 8)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.runningTotal)
     }
 
     private var rowUndoOverlay: some View {
@@ -293,7 +280,6 @@ struct RecipeIngredientsStepView: View {
             if let pending = draft.pendingRowDeletion {
                 UndoToastPlate(
                     message: "Removed «\(pending.row.name)»",
-                    undoIdentifier: AccessibilityID.Recipes.Builder.rowUndoButton,
                     onUndo: handleUndoRowDeletion
                 )
                 .id(pending.id)
@@ -303,7 +289,6 @@ struct RecipeIngredientsStepView: View {
                         .combined(with: .opacity)
                 )
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Builder.rowUndoToast)
             }
         }
         .frame(maxWidth: .infinity)
@@ -392,7 +377,6 @@ private struct RecipeGramsChipField: View {
             horizontalPadding: 8,
             verticalPadding: 3,
             unitColor: unitColor,
-            accessibilityIdentifier: AccessibilityID.Recipes.Builder.gramsFieldID(rowId: row.rowId),
             accessibilityLabel: "\(row.name) amount"
         )
     }

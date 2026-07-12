@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 
 struct RecipeEditorHeader: View {
@@ -11,7 +10,6 @@ struct RecipeEditorHeader: View {
     let title: String
     let leading: LeadingControl
     var ctaTitle: String?
-    var ctaIdentifier: String?
     var ctaEnabled: Bool = false
     var onCta: () -> Void = {}
 
@@ -49,7 +47,6 @@ struct RecipeEditorHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Cancel")
-            .accessibilityIdentifier(AccessibilityID.Recipes.Builder.cancelButton)
         case let .back(onTap):
             Button(action: onTap) {
                 HStack(spacing: 4) {
@@ -66,7 +63,6 @@ struct RecipeEditorHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back")
-            .accessibilityIdentifier(AccessibilityID.Recipes.Builder.backButton)
         }
     }
 
@@ -88,7 +84,6 @@ struct RecipeEditorHeader: View {
             .buttonStyle(.plain)
             .disabled(!ctaEnabled)
             .accessibilityLabel(ctaTitle)
-            .accessibilityIdentifier(ctaIdentifier ?? "")
         } else {
             Color.clear
                 .frame(width: 60, height: 44)

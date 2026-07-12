@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -85,7 +84,6 @@ struct ScanView: View {
                 }
             )
             .ignoresSafeArea()
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.viewfinder)
         }
     }
 
@@ -356,7 +354,6 @@ struct ScanView: View {
             }
             .buttonStyle(.plain)
         }
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.permissionDeniedState)
     }
 
     private var unsupportedCenter: some View {
@@ -371,7 +368,6 @@ struct ScanView: View {
             ScanPrimaryButton(title: "Add Manually", fullWidth: false, action: handleQuickAddFallback)
         }
         .padding(.horizontal, 24)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.unsupportedState)
     }
 
     private func notFoundCenter(barcode: String) -> some View {
@@ -388,11 +384,9 @@ struct ScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
             ScanPrimaryButton(title: "Add Manually", fullWidth: true, action: handleQuickAddFallback)
-                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.notFoundAddManuallyButton)
             ScanSecondaryButton(title: "Scan Again", action: handleScanAgain)
         }
         .padding(.horizontal, 24)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.notFoundState)
     }
 
     private func errorCenter(message: String) -> some View {
@@ -409,11 +403,9 @@ struct ScanView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             ScanPrimaryButton(title: "Add Manually", fullWidth: true, action: handleQuickAddFallback)
-                .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.errorAddManuallyButton)
             ScanSecondaryButton(title: "Scan Again", action: handleScanAgain)
         }
         .padding(.horizontal, 24)
-        .accessibilityIdentifier(AccessibilityID.AddFoodSheet.Scan.errorState)
     }
 
     private func handleBackTap() {

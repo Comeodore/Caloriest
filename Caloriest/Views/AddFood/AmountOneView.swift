@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -44,7 +43,6 @@ struct AmountOneView: View {
                 title: item.displayName,
                 leading: .back { handleBack() },
                 doneTitle: "Add",
-                doneIdentifier: "addFoodSheet.amountOne.add",
                 doneEnabled: vm.isValid(item) && !vm.saving,
                 onDone: handleAdd
             )
@@ -102,7 +100,7 @@ struct AmountOneView: View {
         CaloriesCardSurface(padding: 20) {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    stepperButton(decrement: true, identifier: "addFoodSheet.amountOne.stepperMinus") {
+                    stepperButton(decrement: true) {
                         vm.adjustGrams(item, by: -10)
                     }
                     NumericTextField(
@@ -116,11 +114,10 @@ struct AmountOneView: View {
                         alignment: .center,
                         placeholder: "100",
                         kerning: -1.2,
-                        accessibilityIdentifier: "addFoodSheet.amountOne.field",
                         accessibilityLabel: "Amount"
                     ) { vm.setGramsFromText(item, Double($0) ?? 0) }
                         .frame(maxWidth: .infinity)
-                    stepperButton(decrement: false, identifier: "addFoodSheet.amountOne.stepperPlus") {
+                    stepperButton(decrement: false) {
                         vm.adjustGrams(item, by: 10)
                     }
                 }
@@ -130,7 +127,6 @@ struct AmountOneView: View {
                     .foregroundStyle(AppColor.textTertiary)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
-                    .accessibilityIdentifier("addFoodSheet.amountOne.unitLabel")
             }
         }
     }
@@ -190,7 +186,6 @@ struct AmountOneView: View {
                 }
             }
         }
-        .accessibilityIdentifier("addFoodSheet.amountOne.preview")
     }
 
     private var macroRow: some View {
@@ -258,7 +253,6 @@ struct AmountOneView: View {
 
     private func stepperButton(
         decrement: Bool,
-        identifier: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -272,7 +266,6 @@ struct AmountOneView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(decrement ? "Decrease grams by 10" : "Increase grams by 10")
-        .accessibilityIdentifier(identifier)
     }
 
     private func eyebrow(_ text: String) -> some View {

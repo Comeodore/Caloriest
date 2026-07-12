@@ -25,7 +25,6 @@ struct RecipeShareOptionsSheet: View {
         .background(SheetBackground().ignoresSafeArea())
         .presentationDetents([.height(296)])
         .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("recipes.share.options")
         .sheet(isPresented: $qrPresented, onDismiss: handleQRDismiss) {
             RecipeQRView(viewModel: viewModel)
                 .presentationDetents([.large])
@@ -81,7 +80,6 @@ struct RecipeShareOptionsSheet: View {
             .foregroundStyle(AppColor.textTertiary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("recipes.share.options.validity")
     }
 
     private var offlineState: some View {
@@ -90,7 +88,6 @@ struct RecipeShareOptionsSheet: View {
             systemImage: "wifi.slash",
             description: Text("Connect to the internet to create a share link.")
         )
-        .accessibilityIdentifier("recipes.share.options.offline")
     }
 
     private var failedState: some View {
@@ -99,7 +96,6 @@ struct RecipeShareOptionsSheet: View {
             systemImage: "exclamationmark.triangle",
             description: Text("Something went wrong. Close and try again.")
         )
-        .accessibilityIdentifier("recipes.share.options.failed")
     }
 
     private var optionsCard: some View {
@@ -122,7 +118,6 @@ struct RecipeShareOptionsSheet: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("recipes.share.options.qr")
     }
 
     @ViewBuilder
@@ -132,10 +127,8 @@ struct RecipeShareOptionsSheet: View {
                 shareLinkLabel
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("recipes.share.options.link")
         } else {
             shareLinkLabel
-                .accessibilityIdentifier("recipes.share.options.link")
         }
     }
 

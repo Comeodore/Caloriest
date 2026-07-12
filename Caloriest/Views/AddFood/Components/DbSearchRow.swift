@@ -49,6 +49,5 @@ struct DbSearchRow: View {
                     shadow: AppColor.borderGlassDark
                 )
         )
-        .accessibilityIdentifier("addFoodSheet.dbSearchRow")
     }
 }

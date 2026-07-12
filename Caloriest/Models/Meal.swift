@@ -1,13 +1,13 @@
 import Foundation
 
-public enum Meal: String, Codable, CaseIterable, Identifiable, Sendable {
+nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
 
     case breakfast
     case lunch
     case dinner
     case other
 
-    public init(from decoder: any Decoder) throws {
+    init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         let raw = try container.decode(String.self)
         switch raw {
@@ -23,11 +23,11 @@ public enum Meal: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    public var id: String {
+    var id: String {
         rawValue
     }
 
-    public var displayName: String {
+    var displayName: String {
         switch self {
         case .breakfast: "Breakfast"
         case .lunch: "Lunch"
@@ -36,7 +36,7 @@ public enum Meal: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    public var sortOrder: Int {
+    var sortOrder: Int {
         switch self {
         case .breakfast: 0
         case .lunch: 1

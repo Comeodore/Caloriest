@@ -23,7 +23,6 @@ struct NumericChipField: View {
     var backgroundColor: Color = AppColor.bgTint
     var ringWidth: CGFloat = 1.5
     var ringAnimation: Animation = AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing)
-    var accessibilityIdentifier: String?
     var accessibilityLabel: String?
     var onChange: (String) -> Void = { _ in }
     var onCommit: (() -> Void)?
@@ -57,7 +56,6 @@ struct NumericChipField: View {
                 bottom: verticalPadding,
                 right: horizontalPadding
             ),
-            accessibilityIdentifier: accessibilityIdentifier,
             accessibilityLabel: accessibilityLabel,
             onChange: onChange,
             onCommit: onCommit

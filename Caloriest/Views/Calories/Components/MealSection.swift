@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 import UIKit
@@ -78,7 +77,6 @@ struct MealSection: View {
             header
                 .padding(.horizontal, 4)
                 .padding(.bottom, 8)
-                .accessibilityIdentifier(AccessibilityID.MealSection.header)
             CaloriesCardSurface(padding: 0) {
                 cardBody
             }
@@ -86,7 +84,6 @@ struct MealSection: View {
         .padding(.top, 20)
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Calories.mealSectionID(for: meal))
         .onChange(of: visibleEntries.count) { _, newCount in
             Self.logger
                 .info("[Diary] MealSection.rowsChanged meal=\(meal.rawValue, privacy: .public) visible=\(newCount, privacy: .public)")
@@ -206,7 +203,6 @@ struct MealSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.MealSection.addButton)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
@@ -237,7 +233,6 @@ struct MealSection: View {
                 MealRow(entry: row.entry, uid: uid, dishes: dishes, onEdit: onEdit)
                     .hairlineBelow(!row.collapsed && !row.isLastVisible)
                     .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier(rowIdentifier(row))
                     .accessibilityHidden(row.collapsed)
                     .collapsibleHeight(
                         collapsed: row.collapsed,
@@ -249,13 +244,6 @@ struct MealSection: View {
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse), value: visibleEntries.count)
-    }
-
-    private func rowIdentifier(_ row: DisplayRow) -> String {
-        guard let index = row.visibleIndex else {
-            return AccessibilityID.Calories.mealRowID(in: meal, at: -1)
-        }
-        return AccessibilityID.Calories.mealRowID(in: meal, at: index)
     }
 }
 

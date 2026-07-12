@@ -7,11 +7,6 @@ enum ProxyPrewarmer {
     private static let logger: Logger = .caloriest(.appLifecycle)
 
     static func prewarm() async {
-        guard !RepositoryFactory.isUITestBypassActive else {
-            logger.info("[App] ProxyPrewarmer skipped — UI-test bypass active")
-            return
-        }
-
         logger.info("[App] ProxyPrewarmer start")
 
         async let proxy: Void = ProxyAPI.prewarm()

@@ -1,13 +1,13 @@
 import Foundation
 
-public enum ActivityLevel: String, Codable, CaseIterable, Sendable {
+nonisolated enum ActivityLevel: String, Codable, CaseIterable {
     case sedentary
     case light
     case moderate
     case active
     case veryActive
 
-    public var multiplier: Double {
+    var multiplier: Double {
         switch self {
         case .sedentary: 1.2
         case .light: 1.375

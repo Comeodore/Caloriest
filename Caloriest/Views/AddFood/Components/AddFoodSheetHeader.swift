@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 
 struct AddFoodSheetHeader: View {
@@ -11,7 +10,6 @@ struct AddFoodSheetHeader: View {
     let title: String
     let leading: LeadingControl
     let doneTitle: String
-    let doneIdentifier: String?
     let doneEnabled: Bool
     let onDone: () -> Void
 
@@ -19,14 +17,12 @@ struct AddFoodSheetHeader: View {
         title: String,
         leading: LeadingControl,
         doneTitle: String = "Done",
-        doneIdentifier: String? = nil,
         doneEnabled: Bool,
         onDone: @escaping () -> Void
     ) {
         self.title = title
         self.leading = leading
         self.doneTitle = doneTitle
-        self.doneIdentifier = doneIdentifier
         self.doneEnabled = doneEnabled
         self.onDone = onDone
     }
@@ -65,7 +61,6 @@ struct AddFoodSheetHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Cancel")
-            .accessibilityIdentifier(AccessibilityID.AddFoodSheet.dismissButton)
         case let .back(onTap):
             Button(action: onTap) {
                 HStack(spacing: 4) {
@@ -100,6 +95,5 @@ struct AddFoodSheetHeader: View {
         .buttonStyle(.plain)
         .disabled(!doneEnabled)
         .accessibilityLabel(doneTitle)
-        .accessibilityIdentifier(doneIdentifier ?? "")
     }
 }

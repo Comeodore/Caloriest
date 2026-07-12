@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 import UIKit
@@ -19,7 +18,6 @@ struct RecipeReviewStepView: View {
                 title: "Review",
                 leading: .back(onTap: handleBack),
                 ctaTitle: "Save",
-                ctaIdentifier: AccessibilityID.Recipes.Builder.saveButton,
                 ctaEnabled: draft.canSave && !draft.saving,
                 onCta: handleSave
             )
@@ -53,7 +51,6 @@ struct RecipeReviewStepView: View {
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.reviewStep)
         .sensoryFeedback(.warning, trigger: draft.cookedRevertPulse)
         .onChange(of: cookedFocused) { _, isFocused in
             if !isFocused {
@@ -196,7 +193,6 @@ struct RecipeReviewStepView: View {
                 AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
                 value: draft.cookedDraftWarn
             )
-            .accessibilityIdentifier(AccessibilityID.Recipes.Builder.cookedWeightCaption)
     }
 
     private var cookedCaptionHeight: CGFloat {
@@ -228,7 +224,6 @@ struct RecipeReviewStepView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
             .padding(.top, 6)
-            .accessibilityIdentifier(AccessibilityID.Recipes.Builder.saveError)
     }
 
     private var dishUnit: String {
@@ -289,7 +284,6 @@ struct RecipePreviewCard: View {
         .background(washBackground)
         .glassSurfaceBackground(radius: Radius.recipePreviewCard)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.previewCard)
     }
 
     private var washBackground: some View {
@@ -440,7 +434,6 @@ private struct CookedWeightField: View {
                 alignment: .center,
                 placeholder: "—",
                 kerning: -0.6,
-                accessibilityIdentifier: AccessibilityID.Recipes.Builder.cookedWeightField,
                 accessibilityLabel: "Cooked weight"
             ) { draft.setCookedText($0) }
                 .frame(width: fieldWidth)

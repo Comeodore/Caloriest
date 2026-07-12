@@ -41,7 +41,6 @@ struct AddCartSegmented: View {
                         .buttonStyle(.plain)
                         .frame(width: segmentWidth)
                         .accessibilityLabel(option.displayName)
-                        .accessibilityIdentifier("addFoodSheet.tab.\(option.rawValue)")
                     }
                 }
                 .padding(.horizontal, Self.innerPadding)

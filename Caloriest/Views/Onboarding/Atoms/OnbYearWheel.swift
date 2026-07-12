@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -137,7 +136,6 @@ struct OnbYearWheel: View {
                     .padding(4)
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.Onboarding.About.yearWheelDoneButton)
         }
     }
 

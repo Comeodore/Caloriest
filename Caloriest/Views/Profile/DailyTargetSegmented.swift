@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 
 struct DailyTargetSegmented: View {
@@ -9,8 +8,8 @@ struct DailyTargetSegmented: View {
     @Binding var mode: DailyTargetEditorViewModel.Mode
 
     private let options: [Option] = [
-        Option(mode: .auto, label: "Auto", identifier: AccessibilityID.Profile.dailyTargetModeAuto),
-        Option(mode: .custom, label: "Custom", identifier: AccessibilityID.Profile.dailyTargetModeCustom)
+        Option(mode: .auto, label: "Auto"),
+        Option(mode: .custom, label: "Custom")
     ]
 
     var body: some View {
@@ -39,7 +38,6 @@ struct DailyTargetSegmented: View {
                             }
                         }
                         .frame(width: segmentWidth)
-                        .accessibilityIdentifier(option.identifier)
                     }
                 }
                 .padding(.horizontal, Self.innerPadding)
@@ -74,7 +72,6 @@ extension DailyTargetSegmented {
     private struct Option {
         let mode: DailyTargetEditorViewModel.Mode
         let label: String
-        let identifier: String
     }
 }
 

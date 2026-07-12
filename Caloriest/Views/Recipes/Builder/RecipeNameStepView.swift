@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 import UIKit
@@ -21,7 +20,6 @@ struct RecipeNameStepView: View {
                 title: draft.isEditing ? "Edit recipe" : "New recipe",
                 leading: .cancel(onTap: handleCancel),
                 ctaTitle: "Next",
-                ctaIdentifier: AccessibilityID.Recipes.Builder.nameNextButton,
                 ctaEnabled: draft.canProceedFromName,
                 onCta: handleNext
             )
@@ -48,7 +46,6 @@ struct RecipeNameStepView: View {
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Builder.nameStep)
         .alert(draft.isEditing ? "Discard changes?" : "Discard new recipe?", isPresented: $showDiscardAlert) {
             Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {
                 Self.logger.info("[Recipe] NameStep.discardAlert keepEditing")
@@ -79,7 +76,6 @@ struct RecipeNameStepView: View {
                     placeholder: "e.g. Flat white",
                     isFocused: $nameFocused,
                     maxLength: RecipeDraftViewModel.nameMaxLength,
-                    accessibilityIdentifier: AccessibilityID.Recipes.Builder.nameField,
                     accessibilityLabel: "Recipe name",
                     focusOnAppear: true,
                     autoFocusDelayMs: Self.autoFocusAfterPushMs,
@@ -89,7 +85,6 @@ struct RecipeNameStepView: View {
                 Text("\(draft.name.count)/\(RecipeDraftViewModel.nameMaxLength)")
                     .font(.system(size: 11.5, weight: .regular).monospacedDigit())
                     .foregroundStyle(AppColor.textTertiary)
-                    .accessibilityIdentifier(AccessibilityID.Recipes.Builder.nameCounter)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
@@ -121,7 +116,6 @@ struct RecipeNameStepView: View {
                 Toggle("Liquid", isOn: liquidBinding)
                     .labelsHidden()
                     .tint(AppColor.accentSystem)
-                    .accessibilityIdentifier(AccessibilityID.Recipes.Builder.liquidToggle)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 11)

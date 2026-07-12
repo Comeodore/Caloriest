@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -126,7 +125,6 @@ struct AmountsView: View {
         .buttonStyle(.plain)
         .disabled(!canCommit)
         .padding(.top, 18)
-        .accessibilityIdentifier("addFoodSheet.amounts.confirm")
     }
 
     private var canCommit: Bool {
@@ -280,7 +278,6 @@ private struct AmountRow: View {
                 cornerRadius: 9,
                 horizontalPadding: 10,
                 verticalPadding: 6,
-                accessibilityIdentifier: "addFoodSheet.amounts.field.\(item.id)",
                 accessibilityLabel: "Amount for \(item.displayName)"
             )
         }

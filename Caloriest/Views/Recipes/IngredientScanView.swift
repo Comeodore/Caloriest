@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -31,7 +30,6 @@ struct IngredientScanView: View {
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.view)
         .task {
             Self.logger.info("[Ingredients] IngredientScanView.appear")
             try? await Task.sleep(for: .milliseconds(320))
@@ -87,7 +85,6 @@ struct IngredientScanView: View {
                 }
             )
             .ignoresSafeArea()
-            .accessibilityIdentifier(AccessibilityID.Recipes.Scan.viewfinder)
         }
     }
 
@@ -230,7 +227,6 @@ struct IngredientScanView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.detectedCard)
     }
 
     private func detectedHeader(ingredient: Ingredient) -> some View {
@@ -272,7 +268,6 @@ struct IngredientScanView: View {
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
-            .accessibilityIdentifier(AccessibilityID.Recipes.Scan.scanAgainButton)
             Button {
                 handleAddToRecipe(ingredient: ingredient)
             } label: {
@@ -286,7 +281,6 @@ struct IngredientScanView: View {
                     )
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier(AccessibilityID.Recipes.Scan.addToRecipeButton)
         }
     }
 
@@ -339,11 +333,9 @@ struct IngredientScanView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             IngredientScanPrimaryButton(title: "Open Settings", fullWidth: false, action: handleOpenSettings)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Scan.openSettingsButton)
             searchInsteadLink
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.deniedState)
     }
 
     private var unsupportedCenter: some View {
@@ -357,11 +349,9 @@ struct IngredientScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
             IngredientScanPrimaryButton(title: "Search by Name", fullWidth: false, action: handleSearchInstead)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Scan.searchInsteadButton)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.unsupportedState)
     }
 
     private func notFoundCenter(barcode: String) -> some View {
@@ -378,13 +368,10 @@ struct IngredientScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
             IngredientScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Scan.scanAgainButton)
             IngredientScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Scan.searchInsteadButton)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.notFoundState)
     }
 
     private func errorCenter(message: String) -> some View {
@@ -401,13 +388,10 @@ struct IngredientScanView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             IngredientScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Scan.scanAgainButton)
             IngredientScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
-                .accessibilityIdentifier(AccessibilityID.Recipes.Scan.searchInsteadButton)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.errorState)
     }
 
     private var searchInsteadLink: some View {
@@ -419,7 +403,6 @@ struct IngredientScanView: View {
                 .foregroundStyle(Color.white.opacity(0.75))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.Scan.searchInsteadButton)
     }
 
     private func handleAddToRecipe(ingredient: Ingredient) {

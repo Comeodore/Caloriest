@@ -41,7 +41,6 @@ struct Shimmer: ViewModifier {
 
     private var staticProgress: Double? {
         if let overrideProgress { return overrideProgress }
-        if UITestEnvironment.shouldDisableAnimations { return 0 }
         return nil
     }
 

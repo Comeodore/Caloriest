@@ -1,4 +1,3 @@
-import CaloriestShared
 import SwiftUI
 
 struct AppearanceSegmented: View {
@@ -44,7 +43,6 @@ struct AppearanceSegmented: View {
                             }
                         }
                         .frame(width: segmentWidth)
-                        .accessibilityIdentifier(AccessibilityID.Profile.appearanceButtonID(for: option.value))
                     }
                 }
                 .padding(.horizontal, Self.innerPadding)

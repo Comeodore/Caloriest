@@ -20,22 +20,6 @@ enum AuthError: Error {
     case underlying(Error)
 }
 
-struct AuthEnvironment {
-    let isRunningUITests: @Sendable () -> Bool
-    let isMockSignedIn: @Sendable () -> Bool
-    let isMockSignedOut: @Sendable () -> Bool
-    let mockUid: @Sendable () -> String?
-    let mockDisplayName: @Sendable () -> String?
-
-    static let live = AuthEnvironment(
-        isRunningUITests: { UITestEnvironment.isRunningUITests },
-        isMockSignedIn: { UITestEnvironment.isMockSignedIn },
-        isMockSignedOut: { UITestEnvironment.isMockSignedOut },
-        mockUid: { UITestEnvironment.mockUid },
-        mockDisplayName: { UITestEnvironment.mockDisplayName }
-    )
-}
-
 @Observable
 final nonisolated class AuthCoordinator {
 
@@ -43,23 +27,9 @@ final nonisolated class AuthCoordinator {
 
     private(set) var state: AuthState
     private(set) var isDeletingAccount: Bool = false
-    private let env: AuthEnvironment
 
-    init(env: AuthEnvironment = .live) {
-        self.env = env
+    init() {
         Self.logger.info("[Auth] AuthCoordinator.init")
-        if env.isRunningUITests() {
-            state = Self.uiTestInitialState(env: env)
-            switch state {
-            case let .signedIn(uid):
-                Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=signedIn uid=\(uid, privacy: .private)")
-            case .signedOut:
-                Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=signedOut")
-            case .loading:
-                Self.logger.info("[Auth] AuthCoordinator.init test-mode initial=loading")
-            }
-            return
-        }
         if let user = Auth.auth().currentUser {
             state = .signedIn(uid: user.uid)
             Self.logger.info("[Auth] AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
@@ -70,17 +40,10 @@ final nonisolated class AuthCoordinator {
     }
 
     var displayName: String? {
-        if env.isRunningUITests() {
-            return env.mockDisplayName()
-        }
-        return Auth.auth().currentUser?.displayName
+        Auth.auth().currentUser?.displayName
     }
 
     func observe() async {
-        if env.isRunningUITests() {
-            Self.logger.info("[Auth] AuthCoordinator.observe test-mode (no Firebase listener)")
-            return
-        }
         Self.logger.info("[Auth] AuthCoordinator.observe attach")
         for await next in Self.authStateStream() where state != next {
             switch next {
@@ -97,12 +60,6 @@ final nonisolated class AuthCoordinator {
     }
 
     func signInWithGoogle() async throws {
-        if env.isRunningUITests() {
-            let uid = env.mockUid() ?? "uitest-mock-uid"
-            Self.logger.info("[Auth] signInWithGoogle test-mode → signedIn uid=\(uid, privacy: .private)")
-            state = .signedIn(uid: uid)
-            return
-        }
         Self.logger.info("[Auth] signInWithGoogle start")
         guard let rootViewController = await Self.activeRootViewController() else {
             Self.logger.error("[Auth] signInWithGoogle missing presenting scene")
@@ -137,11 +94,6 @@ final nonisolated class AuthCoordinator {
     }
 
     func signOut() async throws {
-        if env.isRunningUITests() {
-            Self.logger.info("[Auth] signOut test-mode")
-            await flipToSignedOutAwaitingTransition()
-            return
-        }
         Self.logger.info("[Auth] signOut start")
         do {
             try Auth.auth().signOut()
@@ -153,13 +105,6 @@ final nonisolated class AuthCoordinator {
     }
 
     func deleteAccount() async throws {
-        if env.isRunningUITests() {
-            Self.logger.info("[Auth] deleteAccount test-mode")
-            isDeletingAccount = true
-            defer { isDeletingAccount = false }
-            await flipToSignedOutAwaitingTransition()
-            return
-        }
         Self.logger.info("[Auth] deleteAccount start")
         isDeletingAccount = true
         defer { isDeletingAccount = false }
@@ -287,17 +232,6 @@ final nonisolated class AuthCoordinator {
     private static func isFailedPrecondition(_ error: NSError) -> Bool {
         error.domain == FirestoreErrorDomain
             && error.code == FirestoreErrorCode.failedPrecondition.rawValue
-    }
-
-    private static func uiTestInitialState(env: AuthEnvironment) -> AuthState {
-        if env.isMockSignedIn() {
-            let uid = env.mockUid() ?? "uitest-mock-uid"
-            return .signedIn(uid: uid)
-        }
-        if env.isMockSignedOut() {
-            return .signedOut
-        }
-        return .signedOut
     }
 
     private nonisolated static func authStateStream() -> AsyncStream<AuthState> {

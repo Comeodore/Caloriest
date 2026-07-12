@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -82,7 +81,6 @@ struct TargetWeightStepView: View {
             }
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Pace.continueButton)
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.targetWeight.disappear") }
@@ -117,7 +115,6 @@ struct TargetWeightStepView: View {
                 .animation(AppMotion.ease(duration: AppMotion.Duration.onbFadeUp), value: deltaChipText)
             }
             .padding(.vertical, 4)
-            .accessibilityIdentifier(AccessibilityID.Onboarding.Pace.targetWeightField)
         }
     }
 

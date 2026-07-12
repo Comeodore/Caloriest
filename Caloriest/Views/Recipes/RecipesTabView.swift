@@ -1,4 +1,3 @@
-import CaloriestShared
 import FirebaseFirestore
 import OSLog
 import SwiftUI
@@ -83,8 +82,6 @@ private struct RecipesTabBody: View {
     @State private var path: [RecipeRoute] = []
     @State private var deletionCoordinator = RecipeDeletionCoordinator()
     @State private var dishPendingDelete: Dish?
-    @State private var uiTestDishes: [Dish] = []
-    @State private var uiTestIngredients: [Ingredient] = []
     @State private var sessionFound: [Ingredient] = []
     @State private var ingredientFilterResetToken = 0
     @State private var selectionMode: Bool = false
@@ -116,24 +113,10 @@ private struct RecipesTabBody: View {
                 }
         }
         .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
-        .task {
-            guard RepositoryFactory.isUITestBypassActive else { return }
-            UITestDishStore.shared.seedFixtureIfNeeded()
-            UITestIngredientStore.shared.seedFixtureIfNeeded()
-            for await snapshot in UITestDishStore.shared.stream() {
-                uiTestDishes = snapshot
-            }
-        }
-        .task {
-            guard RepositoryFactory.isUITestBypassActive else { return }
-            for await snapshot in UITestIngredientStore.shared.stream() {
-                uiTestIngredients = snapshot
-            }
-        }
         .onAppear {
             Self.logger
                 .info(
-                    "[Recipe] RecipesTab.appear uid=\(uid, privacy: .private) dishes=\(effectiveDishes.count, privacy: .public)"
+                    "[Recipe] RecipesTab.appear uid=\(uid, privacy: .private) dishes=\(dishes.count, privacy: .public)"
                 )
         }
         .onDisappear {
@@ -141,16 +124,8 @@ private struct RecipesTabBody: View {
         }
     }
 
-    private var effectiveDishes: [Dish] {
-        RepositoryFactory.isUITestBypassActive ? uiTestDishes : dishes
-    }
-
-    private var effectiveHistory: [Ingredient] {
-        RepositoryFactory.isUITestBypassActive ? uiTestIngredients : ingredientHistory
-    }
-
     private var visibleDishes: [Dish] {
-        effectiveDishes.filter { dish in
+        dishes.filter { dish in
             guard let id = dish.id else { return true }
             return deletionCoordinator.pending[id] == nil
         }
@@ -176,7 +151,6 @@ private struct RecipesTabBody: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .background(OnbBackground().ignoresSafeArea())
-        .accessibilityIdentifier(AccessibilityID.Recipes.view)
         .overlay(alignment: .bottom) {
             undoToastOverlay
                 .padding(.bottom, 12)
@@ -253,7 +227,6 @@ private struct RecipesTabBody: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Share recipes")
-        .accessibilityIdentifier("recipes.share.button")
     }
 
     private var newRecipeControl: some View {
@@ -266,7 +239,6 @@ private struct RecipesTabBody: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("New recipe")
-        .accessibilityIdentifier(AccessibilityID.Recipes.newRecipeCTA)
     }
 
     private var cancelControl: some View {
@@ -278,7 +250,6 @@ private struct RecipesTabBody: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Done sharing")
-        .accessibilityIdentifier("recipes.share.doneButton")
     }
 
     private func headerCircle(@ViewBuilder _ glyph: () -> some View) -> some View {
@@ -309,7 +280,6 @@ private struct RecipesTabBody: View {
                         )
                         .hairlineBelow(index < visibleDishes.count - 1)
                         .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier(AccessibilityID.Recipes.rowID(at: index))
                     }
                 }
                 .animation(
@@ -320,7 +290,6 @@ private struct RecipesTabBody: View {
                 .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectedDishIDs)
             }
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(AccessibilityID.Recipes.listCard)
         }
         .padding(.horizontal, 16)
     }
@@ -352,7 +321,6 @@ private struct RecipesTabBody: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 32)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Recipes.emptyState)
     }
 
     private var emptyStateCTA: some View {
@@ -371,15 +339,13 @@ private struct RecipesTabBody: View {
         }
         .buttonStyle(EmptyStateCTAPressStyle())
         .accessibilityLabel("New recipe")
-        .accessibilityIdentifier(AccessibilityID.Recipes.emptyNewRecipeButton)
     }
 
     private var undoToastOverlay: some View {
         ZStack {
             if !selectionMode, let pending = deletionCoordinator.visibleToast {
                 UndoToastPlate(
-                    message: "Deleted «\(pending.dishName)»",
-                    undoIdentifier: AccessibilityID.Recipes.undoButton
+                    message: "Deleted «\(pending.dishName)»"
                 ) {
                     handleUndoDelete(pending)
                 }
@@ -390,7 +356,6 @@ private struct RecipesTabBody: View {
                         .combined(with: .opacity)
                 )
                 .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.Recipes.undoToast)
             }
         }
         .frame(maxWidth: .infinity)
@@ -434,7 +399,6 @@ private struct RecipesTabBody: View {
                             .fill(AppColor.accentWarn)
                     )
                     .transition(.offset(y: -16).combined(with: .opacity))
-                    .accessibilityIdentifier("recipes.share.capToast")
             }
         }
         .frame(maxWidth: .infinity)
@@ -482,7 +446,7 @@ private struct RecipesTabBody: View {
         case let .ingredientSelect(draft):
             IngredientSelectionView(
                 draft: draft,
-                history: effectiveHistory,
+                history: ingredientHistory,
                 sessionFound: sessionFound,
                 filterResetToken: ingredientFilterResetToken,
                 onBack: handleSelectionBack,
@@ -544,7 +508,7 @@ private struct RecipesTabBody: View {
 
     private func handleConfirmDelete(_ dish: Dish) {
         Self.logger.info("[Recipe] RecipesTab.deleteConfirm dishId=\(dish.id ?? "—", privacy: .private)")
-        let window: Duration = UITestEnvironment.isRunningUITests ? UITestEnvironment.undoWindowMs : .seconds(4)
+        let window: Duration = .seconds(4)
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             deletionCoordinator.scheduleDeletion(
                 of: dish,
@@ -604,7 +568,7 @@ private struct RecipesTabBody: View {
 
     private func upsertIntoHistory(_ ingredient: Ingredient) async -> Ingredient {
         do {
-            return try await ingredientRepository.upsert(ingredient, matching: effectiveHistory, uid: uid)
+            return try await ingredientRepository.upsert(ingredient, matching: ingredientHistory, uid: uid)
         } catch {
             Self.logger
                 .error(
@@ -631,7 +595,7 @@ private struct RecipesTabBody: View {
     private func handleSave(draft: RecipeDraftViewModel) {
         Self.logger.info("[Recipe] RecipesTab.save tap")
         Task {
-            let didSave = await draft.save(uid: uid, history: effectiveHistory)
+            let didSave = await draft.save(uid: uid, history: ingredientHistory)
             if didSave {
                 handleCloseBuilder()
             }

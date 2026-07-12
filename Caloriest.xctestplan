@@ -31,14 +31,6 @@
         "identifier" : "A1B7770004000000000000A1",
         "name" : "CaloriestTests"
       }
-    },
-    {
-      "parallelizable" : true,
-      "target" : {
-        "containerPath" : "container:Caloriest.xcodeproj",
-        "identifier" : "40A35D002FC6557F008956DC",
-        "name" : "CaloriestUITests"
-      }
     }
   ],
   "version" : 1

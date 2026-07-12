@@ -2,18 +2,12 @@ import Foundation
 import OSLog
 
 struct LaunchEnvironment {
-    let isRunningUITests: @Sendable () -> Bool
-    let shouldHoldLaunch: @Sendable () -> Bool
     let isFirstLaunchOfBuild: @Sendable () -> Bool
-    let forcedLaunchStatic: @Sendable () -> Bool?
     let persistLaunched: @Sendable () -> Void
     let safetyTimeout: Duration
 
     static let live = LaunchEnvironment(
-        isRunningUITests: { UITestEnvironment.isRunningUITests },
-        shouldHoldLaunch: { UITestEnvironment.shouldHoldLaunch },
         isFirstLaunchOfBuild: { FirstLaunchTracker.isFirstLaunchOfBuild() },
-        forcedLaunchStatic: { UITestEnvironment.forcedLaunchStatic },
         persistLaunched: { FirstLaunchTracker.persistLaunched() },
         safetyTimeout: .seconds(6)
     )
@@ -43,34 +37,17 @@ final nonisolated class LaunchCoordinator {
     @MainActor
     init(env: LaunchEnvironment = .live) {
         self.env = env
-        if env.isRunningUITests() {
-            isFirstLaunchOfBuild = false
-            Self.logger.info("[App] LaunchCoordinator init — UI-test mode, animated overlay forced off, real signals dismiss overlay")
+        FirstLaunchTracker.diagnose()
+        isFirstLaunchOfBuild = env.isFirstLaunchOfBuild()
+        if isFirstLaunchOfBuild {
+            Self.logger.info("[App] LaunchCoordinator init — new binary, static launch overlay (no spin)")
         } else {
-            FirstLaunchTracker.diagnose()
-            if let forcedStatic = env.forcedLaunchStatic() {
-                isFirstLaunchOfBuild = forcedStatic
-                Self.logger
-                    .info(
-                        "[App] LaunchCoordinator init — launch mode FORCED \(forcedStatic ? "static" : "animated", privacy: .public) via launch arg"
-                    )
-            } else {
-                isFirstLaunchOfBuild = env.isFirstLaunchOfBuild()
-                if isFirstLaunchOfBuild {
-                    Self.logger.info("[App] LaunchCoordinator init — new binary, static launch overlay (no spin)")
-                } else {
-                    Self.logger.info("[App] LaunchCoordinator init — known binary relaunch, animated overlay")
-                }
-            }
+            Self.logger.info("[App] LaunchCoordinator init — known binary relaunch, animated overlay")
         }
     }
 
     @MainActor
     func markReady(_ reason: ReadyReason) {
-        if env.shouldHoldLaunch() {
-            Self.logger.info("[App] LaunchCoordinator markReady(\(reason.rawValue, privacy: .public)) suppressed — hold-launch test mode")
-            return
-        }
         guard !appReady else {
             Self.logger.debug("[App] LaunchCoordinator markReady(\(reason.rawValue, privacy: .public)) ignored — already ready")
             return
@@ -99,10 +76,6 @@ final nonisolated class LaunchCoordinator {
 
     @MainActor
     func runSafetyTimeout() async {
-        if env.shouldHoldLaunch() {
-            Self.logger.info("[App] LaunchCoordinator safety timeout disabled — hold-launch test mode")
-            return
-        }
         try? await Task.sleep(for: env.safetyTimeout)
         guard !overlayDismissed else { return }
         Self.logger.warning("[App] LaunchCoordinator safety timeout fired — force-dismissing overlay")

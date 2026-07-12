@@ -20,7 +20,6 @@ struct NumericTextField: UIViewRepresentable {
     var placeholderColor: UIColor = .init(AppColor.textTertiary)
     var kerning: CGFloat = 0
     var contentInsets: UIEdgeInsets = .zero
-    var accessibilityIdentifier: String?
     var accessibilityLabel: String?
     let onChange: (String) -> Void
     var onCommit: (() -> Void)?
@@ -52,7 +51,6 @@ struct NumericTextField: UIViewRepresentable {
             action: #selector(Coordinator.editingChanged(_:)),
             for: .editingChanged
         )
-        field.accessibilityIdentifier = accessibilityIdentifier
         field.accessibilityLabel = accessibilityLabel
         context.coordinator.field = field
         field.onWindowAttach = { [weak coordinator = context.coordinator] in

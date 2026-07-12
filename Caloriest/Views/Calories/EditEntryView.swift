@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -30,7 +29,6 @@ struct EditEntryView: View {
                 title: "Edit",
                 leading: .cancel(onTap: handleCancel),
                 doneTitle: "Save",
-                doneIdentifier: AccessibilityID.Calories.EditEntry.saveButton,
                 doneEnabled: vm.canSave && !vm.saving,
                 onDone: handleCommit
             )
@@ -57,7 +55,6 @@ struct EditEntryView: View {
         }
         .background(tapOutsideDismissLayer)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Calories.EditEntry.sheet)
         .onAppear {
             Self.logger.info("[Diary] EditEntryView.appear id=\(entry.id ?? "—", privacy: .private)")
         }
@@ -81,7 +78,6 @@ struct EditEntryView: View {
             QuickAddNameField(text: $vm.name, placeholder: "Food name", isFocused: $nameFocused)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 24)
-                .accessibilityIdentifier(AccessibilityID.Calories.EditEntry.nameField)
         }
     }
 
@@ -97,10 +93,7 @@ struct EditEntryView: View {
         CaloriesCardSurface(padding: 20) {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    stepperButton(
-                        decrement: true,
-                        identifier: AccessibilityID.Calories.EditEntry.stepperMinus
-                    ) {
+                    stepperButton(decrement: true) {
                         vm.adjustGrams(by: -10)
                     }
                     NumericTextField(
@@ -114,14 +107,10 @@ struct EditEntryView: View {
                         alignment: .center,
                         placeholder: "100",
                         kerning: -1.2,
-                        accessibilityIdentifier: AccessibilityID.Calories.EditEntry.gramsField,
                         accessibilityLabel: "Grams"
                     ) { vm.setGramsFromText(Double($0) ?? 0) }
                         .frame(maxWidth: .infinity)
-                    stepperButton(
-                        decrement: false,
-                        identifier: AccessibilityID.Calories.EditEntry.stepperPlus
-                    ) {
+                    stepperButton(decrement: false) {
                         vm.adjustGrams(by: 10)
                     }
                 }
@@ -131,7 +120,6 @@ struct EditEntryView: View {
                     .foregroundStyle(AppColor.textTertiary)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
-                    .accessibilityIdentifier(AccessibilityID.Calories.EditEntry.unitLabel)
             }
         }
     }
@@ -165,7 +153,6 @@ struct EditEntryView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Calories.EditEntry.livePreview)
     }
 
     private func macroColumn(tint: Color, label: String, value: Double) -> some View {
@@ -220,7 +207,6 @@ struct EditEntryView: View {
 
     private func stepperButton(
         decrement: Bool,
-        identifier: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -234,7 +220,6 @@ struct EditEntryView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(decrement ? "Decrease grams by 10" : "Increase grams by 10")
-        .accessibilityIdentifier(identifier)
     }
 
     private func dismissKeyboard() {

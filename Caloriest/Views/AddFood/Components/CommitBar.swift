@@ -35,6 +35,5 @@ struct CommitBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add \(count) \(count == 1 ? "item" : "items")")
-        .accessibilityIdentifier("addFoodSheet.commitBar")
     }
 }

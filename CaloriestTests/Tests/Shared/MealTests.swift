@@ -1,5 +1,5 @@
-import CaloriestShared
 import XCTest
+@testable import Caloriest
 
 @MainActor
 final class MealTests: BaseTestCase {

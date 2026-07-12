@@ -1,4 +1,3 @@
-import CaloriestShared
 import Foundation
 
 nonisolated enum PaceKcal {

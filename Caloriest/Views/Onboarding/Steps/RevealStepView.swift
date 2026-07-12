@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -67,7 +66,6 @@ struct RevealStepView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 OnbCta("Start tracking", disabled: isCommitting, onTap: handleStartTracking)
-                    .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.startButton)
             }
 
             if showsFloorToast {
@@ -77,7 +75,6 @@ struct RevealStepView: View {
                     .transition(
                         .move(edge: .bottom).combined(with: .opacity)
                     )
-                    .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.floorToast)
             }
 
             if showsRetryToast {
@@ -87,7 +84,6 @@ struct RevealStepView: View {
                     .transition(
                         .move(edge: .bottom).combined(with: .opacity)
                     )
-                    .accessibilityIdentifier("onboarding.reveal.retryToast")
             }
 
             if showsOfflineToast {
@@ -97,7 +93,6 @@ struct RevealStepView: View {
                     .transition(
                         .move(edge: .bottom).combined(with: .opacity)
                     )
-                    .accessibilityIdentifier("onboarding.reveal.offlineToast")
             }
         }
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
@@ -140,11 +135,9 @@ struct RevealStepView: View {
             kcalHero
                 .padding(.top, 18)
                 .padding(.bottom, 14)
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.kcalHero)
 
             formulaChip
                 .padding(.top, 12)
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.formulaChip)
 
             if metrics.showsPaceCard {
                 paceCard
@@ -153,7 +146,6 @@ struct RevealStepView: View {
 
             macroLine
                 .padding(.top, 22)
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Reveal.macroRow)
 
             Spacer(minLength: 0)
         }
@@ -266,7 +258,6 @@ struct RevealStepView: View {
 
     private var paceSlider: some View {
         paceSliderBody
-            .accessibilityIdentifier(AccessibilityID.Onboarding.Pace.slider)
     }
 
     private var paceSliderBody: some View {
@@ -545,13 +536,6 @@ struct RevealStepView: View {
         Self.logger.info(
             "[Onb] Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(metrics.displayedKcal, privacy: .public)"
         )
-
-        if UITestEnvironment.isRunningUITests {
-            Self.logger.info("[Onb] Onb.reveal.startTracking test-mode → skip commit, call onFinished")
-            isCommitting = false
-            onFinished()
-            return
-        }
 
         if let goal, goal != .maintain, (draft.tdee ?? 0) <= 0 {
             Self.logger.fault(

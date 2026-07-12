@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -105,7 +104,6 @@ struct CustomProductView: View {
                         text: $name,
                         placeholder: "e.g. Homemade granola",
                         isFocused: $nameFocused,
-                        accessibilityIdentifier: "addFoodSheet.custom.name",
                         focusOnAppear: true,
                         autoFocusDelayMs: 520
                     )
@@ -119,8 +117,7 @@ struct CustomProductView: View {
                 QuickAddNameField(
                     text: $brand,
                     placeholder: "e.g. Trader Joe's",
-                    isFocused: $brandFocused,
-                    accessibilityIdentifier: "addFoodSheet.custom.brand"
+                    isFocused: $brandFocused
                 )
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
@@ -159,7 +156,6 @@ struct CustomProductView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("addFoodSheet.custom.unit.\(label)")
     }
 
     private var nutritionStep: some View {
@@ -191,7 +187,6 @@ struct CustomProductView: View {
                         tintColor: UIColor(AppColor.accentSystem),
                         width: kcalFieldWidth,
                         placeholder: "0",
-                        accessibilityIdentifier: "addFoodSheet.custom.kcal",
                         accessibilityLabel: "Calories"
                     ) { kcal = min(Double($0) ?? 0, Self.maxKcal) }
                         .frame(width: kcalFieldWidth)
@@ -216,7 +211,6 @@ struct CustomProductView: View {
                         label: "Protein",
                         value: $protein,
                         focused: $proteinFocused,
-                        identifier: "addFoodSheet.custom.protein",
                         separator: false
                     )
                     macroRow(
@@ -224,7 +218,6 @@ struct CustomProductView: View {
                         label: "Fat",
                         value: $fat,
                         focused: $fatFocused,
-                        identifier: "addFoodSheet.custom.fat",
                         separator: true
                     )
                     macroRow(
@@ -232,7 +225,6 @@ struct CustomProductView: View {
                         label: "Carbs",
                         value: $carbs,
                         focused: $carbsFocused,
-                        identifier: "addFoodSheet.custom.carbs",
                         separator: true
                     )
                 }
@@ -245,7 +237,6 @@ struct CustomProductView: View {
         label: String,
         value: Binding<Double>,
         focused: Binding<Bool>,
-        identifier: String,
         separator: Bool
     ) -> some View {
         CustomMacroField(
@@ -253,7 +244,6 @@ struct CustomProductView: View {
             label: label,
             value: value,
             focused: focused,
-            identifier: identifier,
             showsSeparator: separator
         )
     }
@@ -353,7 +343,6 @@ private struct CustomMacroField: View {
     let label: String
     @Binding var value: Double
     @Binding var focused: Bool
-    let identifier: String
     let showsSeparator: Bool
 
     @State private var draft: String = ""
@@ -378,7 +367,6 @@ private struct CustomMacroField: View {
                 tintColor: UIColor(AppColor.accentSystem),
                 width: fieldWidth,
                 placeholder: "0",
-                accessibilityIdentifier: identifier,
                 accessibilityLabel: label,
                 onChange: { evaluateLive($0) },
                 onCommit: commit

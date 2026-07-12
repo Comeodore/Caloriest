@@ -115,7 +115,6 @@ struct RootView: View {
     }
 
     private func warmQRPipeline() async {
-        guard !RepositoryFactory.isUITestBypassActive else { return }
         await Task.detached(priority: .background) {
             RecipeShareViewModel.warm()
         }.value

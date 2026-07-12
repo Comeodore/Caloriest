@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -48,14 +47,12 @@ struct LaunchSplash: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: Self.wordmarkWidth, height: Self.wordmarkHeight)
                     .padding(.bottom, Self.wordmarkBottomInset)
-                    .accessibilityIdentifier(AccessibilityID.Launch.wordmark)
                     .accessibilityLabel("Caloriest")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Launch.view)
         .onAppear(perform: handleAppear)
         .onChange(of: ready, handleReadyChange)
     }

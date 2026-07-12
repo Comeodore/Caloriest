@@ -1,4 +1,3 @@
-import CaloriestShared
 import XCTest
 @testable import Caloriest
 

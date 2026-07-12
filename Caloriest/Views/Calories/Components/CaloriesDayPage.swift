@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -26,7 +25,6 @@ struct CaloriesDayPage: View {
                 goalPending: goalPending
             )
             .padding(.top, 4)
-            .accessibilityIdentifier(AccessibilityID.Calories.heroCard)
             DiaryMealsView(
                 uid: uid,
                 day: day,

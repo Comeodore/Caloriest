@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -70,13 +69,11 @@ struct DailyTargetEditorView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("Cancel") { handleCancel() }
-                .accessibilityIdentifier(AccessibilityID.Profile.dailyTargetCancel)
         }
         ToolbarItem(placement: .confirmationAction) {
             Button("Save") { handleSave() }
                 .fontWeight(.semibold)
                 .disabled(vm.saving)
-                .accessibilityIdentifier(AccessibilityID.Profile.dailyTargetSave)
         }
     }
 
@@ -122,7 +119,6 @@ struct DailyTargetEditorView: View {
         .opacity(vm.mode == .custom ? 1 : 0)
         .scaleEffect(vm.mode == .custom ? 1 : 0.92)
         .allowsHitTesting(vm.mode == .custom)
-        .accessibilityIdentifier(AccessibilityID.Profile.dailyTargetFromMacros)
     }
 
     private var kcalFont: UIFont {
@@ -167,7 +163,6 @@ struct DailyTargetEditorView: View {
                         alignment: .left,
                         placeholder: "0",
                         kerning: -1.4,
-                        accessibilityIdentifier: AccessibilityID.Profile.dailyTargetKcalField,
                         accessibilityLabel: "Daily calorie target",
                         onChange: { vm.setTargetKcal(Int($0) ?? 0) },
                         onCommit: { vm.commitFloor() }
@@ -244,8 +239,7 @@ struct DailyTargetEditorView: View {
                 percent: vm.proteinPercent,
                 kcal: vm.proteinKcal,
                 grams: vm.protein,
-                text: $proteinText,
-                identifier: AccessibilityID.Profile.dailyTargetProteinField
+                text: $proteinText
             ) { vm.setProtein($0) },
             MacroSpec(
                 label: "Fat",
@@ -253,8 +247,7 @@ struct DailyTargetEditorView: View {
                 percent: vm.fatPercent,
                 kcal: vm.fatKcal,
                 grams: vm.fat,
-                text: $fatText,
-                identifier: AccessibilityID.Profile.dailyTargetFatField
+                text: $fatText
             ) { vm.setFat($0) },
             MacroSpec(
                 label: "Carbs",
@@ -262,8 +255,7 @@ struct DailyTargetEditorView: View {
                 percent: vm.carbsPercent,
                 kcal: vm.carbsKcal,
                 grams: vm.carbs,
-                text: $carbsText,
-                identifier: AccessibilityID.Profile.dailyTargetCarbsField
+                text: $carbsText
             ) { vm.setCarbs($0) }
         ]
     }
@@ -368,8 +360,7 @@ struct DailyTargetEditorView: View {
                     tintColor: UIColor(AppColor.accentSystem),
                     width: Self.macroValueWidth,
                     alignment: .right,
-                    placeholder: "0",
-                    accessibilityIdentifier: spec.identifier
+                    placeholder: "0"
                 ) { spec.onChange(Double($0) ?? 0) }
                     .frame(width: Self.macroValueWidth, height: Self.macroValueHeight, alignment: .trailing)
                     .opacity(isCustom ? 1 : 0)
@@ -456,7 +447,6 @@ extension DailyTargetEditorView {
         let kcal: Int
         let grams: Double
         let text: Binding<String>
-        let identifier: String
         let onChange: (Double) -> Void
 
         var id: String {

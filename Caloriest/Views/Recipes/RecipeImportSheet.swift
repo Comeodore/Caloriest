@@ -1,4 +1,3 @@
-import CaloriestShared
 import FirebaseFirestore
 import OSLog
 import SwiftUI
@@ -48,7 +47,6 @@ struct RecipeImportLoadingSheet: View {
         .background(SheetBackground().ignoresSafeArea())
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("recipes.import.loading")
     }
 }
 
@@ -65,7 +63,6 @@ struct RecipeImportFailureSheet: View {
                 systemImage: "exclamationmark.triangle",
                 description: Text(message)
             )
-            .accessibilityIdentifier("recipes.import.error")
             if let onRetry {
                 retryButton(onRetry)
                     .padding(.horizontal, 16)
@@ -107,7 +104,6 @@ struct RecipeImportFailureSheet: View {
                 .background(AppColor.accentSystem, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("recipes.import.errorRetryButton")
     }
 
     private var dismissButton: some View {
@@ -120,7 +116,6 @@ struct RecipeImportFailureSheet: View {
                 .frame(height: 52)
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("recipes.import.errorDismissButton")
     }
 }
 
@@ -144,7 +139,6 @@ private struct RecipeImportSheetBody: View {
         .background(SheetBackground().ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("recipes.import.sheet")
         .onAppear {
             Self.logger.info("[Sharing] ImportSheet.appear recipes=\(dishes.count, privacy: .public)")
         }
@@ -159,7 +153,6 @@ private struct RecipeImportSheetBody: View {
             .padding(.horizontal, 20)
             .padding(.top, 24)
             .padding(.bottom, 14)
-            .accessibilityIdentifier("recipes.import.header")
     }
 
     private var headerTitle: String {
@@ -203,7 +196,6 @@ private struct RecipeImportSheetBody: View {
                 .foregroundStyle(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("recipes.import.resultMessage")
         }
     }
 
@@ -228,7 +220,6 @@ private struct RecipeImportSheetBody: View {
         .buttonStyle(.plain)
         .disabled(addButtonDisabled)
         .opacity(addButtonDisabled ? 0.5 : 1.0)
-        .accessibilityIdentifier("recipes.import.addButton")
     }
 
     private var addButtonTitle: String {
@@ -257,7 +248,6 @@ private struct RecipeImportSheetBody: View {
                 .background(AppColor.bgTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("recipes.import.cancelButton")
     }
 
     private var cancelButtonTitle: String {

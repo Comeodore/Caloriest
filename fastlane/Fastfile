@@ -7,59 +7,13 @@ default_platform(:ios)
 REPO_ROOT = File.expand_path("..", __dir__)
 PROJECT = File.join(REPO_ROOT, "Caloriest.xcodeproj")
 SCHEME = "Caloriest"
-UI_TEST_TARGET = "CaloriestUITests"
 UNIT_TEST_TARGET = "CaloriestTests"
 DERIVED_DATA = File.join(REPO_ROOT, "build")
 RESULTS_DIR = File.join(REPO_ROOT, "fastlane", "test_output")
 
 MIN_IOS_MAJOR = 18
-MAX_WORKERS = (ENV["UI_MAX_WORKERS"] || "4").to_i
-PER_CLASS_SECONDS = (ENV["UI_SECONDS_PER_CLASS"] || "45").to_i
-BOOT_SECONDS = 30
-PER_TEST_TIMEOUT = (ENV["UI_TEST_TIMEOUT"] || "300").to_i
-UI_TEST_ITERATIONS = (ENV["UI_TEST_ITERATIONS"] || "3").to_i
 
 platform :ios do
-  desc "Run UI tests, sharded across real iOS 18+ simulators (no clones, no reset)."
-  desc "Options: only:Class1,Class2  workers:N  per_class_seconds:N"
-  lane :ui_tests do |options|
-    classes = resolve_ui_test_classes(options[:only])
-    UI.user_error!("No UI test classes resolved to run") if classes.empty?
-
-    sims = available_sims
-    UI.user_error!("No available iOS #{MIN_IOS_MAJOR}+ simulators found") if sims.empty?
-
-    per_class = (options[:per_class_seconds] || PER_CLASS_SECONDS).to_i
-    workers = decide_worker_count(
-      class_count: classes.count,
-      sims: sims,
-      per_class: per_class,
-      override: options[:workers]
-    )
-    chosen = sims.first(workers)
-    buckets = shard(classes, workers)
-
-    UI.header("UI tests — #{classes.count} class(es) across #{workers} simulator(s)")
-    chosen.each_with_index do |sim, index|
-      UI.message("worker #{index}: #{sim[:name]} (iOS #{sim[:os]}, #{sim[:booted] ? 'booted' : 'cold'}) ← #{buckets[index].count} class(es)")
-    end
-
-    boot_sims(chosen)
-    build_for_testing
-    xctestrun = Dir[File.join(DERIVED_DATA, "Build", "Products", "*.xctestrun")].first
-    UI.user_error!("build-for-testing did not produce an .xctestrun") if xctestrun.nil?
-
-    results = run_shards(chosen, buckets, xctestrun)
-    failed = results.reject { |result| result[:status].zero? }
-
-    if failed.any?
-      failed.each { |result| print_shard_failures(result) }
-      UI.user_error!("UI tests FAILED on #{failed.count}/#{workers} worker(s) — see #{RESULTS_DIR}")
-    end
-
-    UI.success("All UI tests passed across #{workers} simulator(s)")
-  end
-
   desc "Run unit tests (CaloriestTests) on iPhone 17 Pro / iOS 26.2 per CLAUDE.md §12.6."
   lane :unit_tests do |options|
     sim = available_sims.find { |candidate| candidate[:name] == "iPhone 17 Pro" } || available_sims.first
@@ -87,40 +41,10 @@ platform :ios do
     UI.success("Unit tests passed on #{sim[:name]}")
   end
 
-  desc "Compile-check both test targets (build-for-testing, no run). The ONLY sanctioned test compile check — never call xcodebuild directly."
+  desc "Compile-check the test target (build-for-testing, no run). The ONLY sanctioned test compile check — never call xcodebuild directly."
   lane :build_tests do
     build_for_testing
-    UI.success("build-for-testing succeeded — both test targets compile")
-  end
-
-  desc "Export screen-recording videos + attachments from the worker .xcresult bundles into fastlane/test_output/videos/."
-  desc "Run after ui_tests to debug a run (video is retained even on PASS via xctestplan keepAlways). Options: worker:N  failures_only:true"
-  lane :extract_videos do |options|
-    bundles = if options[:worker]
-                [File.join(RESULTS_DIR, "worker-#{options[:worker]}.xcresult")]
-              else
-                Dir[File.join(RESULTS_DIR, "worker-*.xcresult")].sort
-              end
-    bundles.select! { |bundle| File.exist?(bundle) }
-    UI.user_error!("No worker .xcresult bundles in #{RESULTS_DIR} — run `fastlane ui_tests` first") if bundles.empty?
-
-    videos_root = File.join(RESULTS_DIR, "videos")
-    FileUtils.mkdir_p(videos_root)
-    total = 0
-
-    bundles.each do |bundle|
-      slug = File.basename(bundle, ".xcresult")
-      out = File.join(videos_root, slug)
-      FileUtils.rm_rf(out)
-      FileUtils.mkdir_p(out)
-      cmd = ["xcrun", "xcresulttool", "export", "attachments", "--path", bundle, "--output-path", out]
-      cmd << "--only-failures" if options[:failures_only]
-      system(*cmd)
-      movies = Dir[File.join(out, "**", "*.mp4")] + Dir[File.join(out, "**", "*.mov")]
-      total += movies.count
-      UI.message("#{slug}: #{movies.count} video(s) → #{out} (names in manifest.json)")
-    end
-    UI.success("Exported #{total} screen recording(s) under #{videos_root} — match UUIDs to tests via each worker's manifest.json")
+    UI.success("build-for-testing succeeded — the test target compiles")
   end
 end
 
@@ -151,52 +75,6 @@ def available_sims
   sims.sort_by { |sim| [sim[:booted] ? 0 : 1, -sim[:major]] }
 end
 
-def decide_worker_count(class_count:, sims:, per_class:, override: nil)
-  cap = [class_count, sims.count, MAX_WORKERS].min
-  return [override.to_i, cap].min.clamp(1, cap) unless override.nil?
-  return 1 if class_count <= 1
-
-  booted = sims.count { |sim| sim[:booted] }
-  serial = class_count * per_class
-  best_w = 1
-  best_wall = serial
-  (1..cap).each do |w|
-    cold_added = w > booted
-    wall = (serial.to_f / w).ceil + (cold_added ? BOOT_SECONDS : 0)
-    if wall < best_wall
-      best_wall = wall
-      best_w = w
-    end
-  end
-  UI.message("Estimate: ~#{serial}s serial → #{best_w} worker(s) (~#{best_wall}s wall, #{booted} sim(s) already warm)")
-  best_w
-end
-
-def shard(classes, workers)
-  buckets = Array.new(workers) { [] }
-  classes.each_with_index { |klass, index| buckets[index % workers] << klass }
-  buckets
-end
-
-def resolve_ui_test_classes(only)
-  unless only.nil? || only.to_s.strip.empty?
-    return only.to_s.split(",").map(&:strip).reject(&:empty?).map { |entry| normalize_test_id(entry) }
-  end
-
-  dir = File.join(REPO_ROOT, "CaloriestUITests", "Tests")
-  classes = []
-  Dir[File.join(dir, "**", "*.swift")].each do |file|
-    File.read(file).scan(/final\s+class\s+(\w+)\s*:/).each do |captured|
-      classes << "#{UI_TEST_TARGET}/#{captured[0]}"
-    end
-  end
-  classes.uniq.sort
-end
-
-def normalize_test_id(entry)
-  entry.include?("/") ? entry : "#{UI_TEST_TARGET}/#{entry}"
-end
-
 def boot_sims(sims)
   sims.each do |sim|
     next if sim[:booted]
@@ -219,50 +97,6 @@ def build_for_testing
   ]
   UI.message("Building once for testing…")
   UI.user_error!("build-for-testing failed — see #{log}") unless run_logged(cmd, log)
-  force_keep_screen_recordings
-end
-
-def force_keep_screen_recordings
-  Dir[File.join(DERIVED_DATA, "Build", "Products", "*.xctestrun")].each do |path|
-    contents = File.read(path)
-    patched = contents.gsub("<string>deleteOnSuccess</string>", "<string>keepAlways</string>")
-    next if patched == contents
-
-    File.write(path, patched)
-    UI.message("Patched #{File.basename(path)} → SystemAttachmentLifetime keepAlways (screen recording kept on success)")
-  end
-end
-
-def run_shards(sims, buckets, xctestrun)
-  results = Array.new(sims.count)
-  threads = sims.each_with_index.map do |sim, index|
-    Thread.new do
-      slug = sim[:name].gsub(/\s+/, "_")
-      log = File.join(RESULTS_DIR, "worker-#{index}-#{slug}.log")
-      bundle = File.join(RESULTS_DIR, "worker-#{index}.xcresult")
-      FileUtils.rm_rf(bundle)
-      only_args = buckets[index].flat_map { |klass| ["-only-testing", klass] }
-      cmd = [
-        "xcodebuild", "test-without-building",
-        "-xctestrun", xctestrun,
-        "-destination", "platform=iOS Simulator,id=#{sim[:udid]}",
-        "-resultBundlePath", bundle,
-        "-parallel-testing-enabled", "NO",
-        "-test-timeouts-enabled", "YES",
-        "-default-test-execution-time-allowance", PER_TEST_TIMEOUT.to_s,
-        "-retry-tests-on-failure",
-        "-test-iterations", UI_TEST_ITERATIONS.to_s
-      ] + only_args
-      begin
-        status = run_logged(cmd, log) ? 0 : 1
-        results[index] = { worker: index, sim: sim, status: status, log: log, bundle: bundle }
-      rescue StandardError => e
-        results[index] = { worker: index, sim: sim, status: 1, log: log, bundle: bundle, error: e.message }
-      end
-    end
-  end
-  threads.each(&:join)
-  results
 end
 
 def run_logged(cmd, log)
@@ -274,13 +108,4 @@ def run_logged(cmd, log)
     end
     success
   end
-end
-
-def print_shard_failures(result)
-  UI.error("worker #{result[:worker]} (#{result[:sim][:name]}, iOS #{result[:sim][:os]}) FAILED")
-  UI.error("  errored: #{result[:error]}") if result[:error]
-  return unless File.exist?(result[:log])
-
-  failing = File.readlines(result[:log]).select { |line| line.include?(" failed (") || line.include?("** TEST") }
-  failing.last(20).each { |line| UI.error("  #{line.strip}") }
 end

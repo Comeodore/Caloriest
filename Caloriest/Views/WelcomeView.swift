@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -39,7 +38,6 @@ struct WelcomeView: View {
         }
         .animation(AppMotion.ease, value: phase)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(AccessibilityID.Welcome.view)
         .onAppear {
             Self.logger.info("[Onb] Welcome.appear")
             brandDotTriggered.toggle()
@@ -134,7 +132,6 @@ struct WelcomeView: View {
         }
         .buttonStyle(ContinueWithGooglePillStyle())
         .disabled(phase == .signingIn)
-        .accessibilityIdentifier(AccessibilityID.Welcome.continueButton)
     }
 
     private func handleContinueTap() {

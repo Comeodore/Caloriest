@@ -1,14 +1,14 @@
 import Foundation
 
-public enum SearchTab: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum SearchTab: String, CaseIterable, Identifiable {
     case library
     case recent
 
-    public var id: String {
+    var id: String {
         rawValue
     }
 
-    public var displayName: String {
+    var displayName: String {
         switch self {
         case .library: "Library"
         case .recent: "Recent"

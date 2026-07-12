@@ -30,6 +30,5 @@ struct RecipeSendBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Send \(count) \(count == 1 ? "recipe" : "recipes")")
-        .accessibilityIdentifier("recipes.share.sendBar")
     }
 }

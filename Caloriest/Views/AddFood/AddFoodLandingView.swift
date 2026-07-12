@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -192,19 +191,16 @@ struct AddFoodLandingView: View {
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(AppColor.accentSystem)
                 }
-                .accessibilityIdentifier("addFoodSheet.tile.scan")
                 ActionChip(label: "Search online", tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(AppColor.accentCarbs)
                 }
-                .accessibilityIdentifier("addFoodSheet.tile.search")
                 ActionChip(label: "Custom", tint: AppColor.accentCarbs, onTap: handleCustomTap) {
                     Image(systemName: "pencil")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(AppColor.accentCarbs)
                 }
-                .accessibilityIdentifier("addFoodSheet.tile.custom")
             }
         }
     }
@@ -220,7 +216,6 @@ struct AddFoodLandingView: View {
                 .foregroundStyle(AppColor.textPrimary)
                 .focused($searchFocused)
                 .autocorrectionDisabled()
-                .accessibilityIdentifier("addFoodSheet.localSearch.field")
             if !query.isEmpty {
                 Button {
                     withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
@@ -309,19 +304,16 @@ struct AddFoodLandingView: View {
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(AppColor.accentSystem)
             }
-            .accessibilityIdentifier("addFoodSheet.empty.scan")
             ActionChip(label: "Search online", tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(AppColor.accentCarbs)
             }
-            .accessibilityIdentifier("addFoodSheet.empty.search")
             ActionChip(label: "Custom", tint: AppColor.accentCarbs, onTap: handleCustomTap) {
                 Image(systemName: "pencil")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(AppColor.accentCarbs)
             }
-            .accessibilityIdentifier("addFoodSheet.empty.custom")
         }
     }
 
@@ -370,7 +362,6 @@ struct AddFoodLandingView: View {
             topAnchored: true
         ) {
             NewRecipeButton(tint: AppColor.accentCarbs, onTap: handleCreateRecipe)
-                .accessibilityIdentifier("addFoodSheet.empty.createRecipe")
         }
     }
 

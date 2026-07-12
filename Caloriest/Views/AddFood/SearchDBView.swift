@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -81,7 +80,6 @@ struct SearchDBView: View {
                 .focused($searchFocused)
                 .autocorrectionDisabled()
                 .onSubmit { handleSearchSubmit() }
-                .accessibilityIdentifier("addFoodSheet.searchDb.field")
             if !vm.typed.isEmpty {
                 Button {
                     handleClearTap()

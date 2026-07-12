@@ -7,7 +7,6 @@ struct UndoToastPlate: View {
     private static let trashCircleSize: CGFloat = 30
 
     let message: String
-    let undoIdentifier: String
     let onUndo: () -> Void
 
     var body: some View {
@@ -33,7 +32,6 @@ struct UndoToastPlate: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Undo delete")
-            .accessibilityIdentifier(undoIdentifier)
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)

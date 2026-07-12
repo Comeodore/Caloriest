@@ -1,4 +1,3 @@
-import CaloriestShared
 import Foundation
 import OSLog
 
@@ -31,18 +30,6 @@ final nonisolated class CaloriesDayViewModel {
 
     @MainActor
     func start(uid: String, day: CalendarDay) async {
-        if RepositoryFactory.shouldUseUITestDiaryStore {
-            UITestDiaryStore.shared.seedFixtureIfNeeded(day: day.iso)
-            Self.logger
-                .info("[Diary] CaloriesDayViewModel.uiTestStore day=\(day.iso, privacy: .public)")
-            for await snapshot in UITestDiaryStore.shared.stream(day: day.iso) {
-                entries = snapshot
-                loadedDay = day
-                phase = .loaded
-            }
-            return
-        }
-
         phase = .loading
         Self.logger
             .info("[Diary] CaloriesDayViewModel.start uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")

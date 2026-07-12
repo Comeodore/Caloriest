@@ -1,4 +1,3 @@
-import CaloriestShared
 import XCTest
 @testable import Caloriest
 
@@ -14,13 +13,13 @@ final class DiaryRepositoryGroupedByMealTests: FirestoreTestCase {
 
         XCTAssertEqual(result.count, 4,
                        "CLAUDE.md §6: 'The fourth meal slot is named \"other\", not \"snacks\"' — the four meal " +
-                           "slots are breakfast/lunch/dinner/other (Meal enum has 4 cases per CaloriestShared/Meal.swift). " +
+                           "slots are breakfast/lunch/dinner/other (Meal enum has 4 cases per Models/Meal.swift). " +
                            "groupedByMeal must return one bucket per meal even when no entries exist, so the View can " +
                            "render the four MealSection rows unconditionally per CLAUDE.md §7.1 'date strip + " +
                            "morphing nutrition ring + 4 meal sections … in fixed order'.")
         XCTAssertEqual(result.map(\.meal), [.breakfast, .lunch, .dinner, .other],
                        "CLAUDE.md §7.1: 'in fixed order' — Meal.sortOrder defines breakfast=0, lunch=1, dinner=2, " +
-                           "other=3 (CaloriestShared/Meal.swift:37-44). The DiaryRepository.groupedByMeal sort follows that order.")
+                           "other=3 (Models/Meal.swift:37-44). The DiaryRepository.groupedByMeal sort follows that order.")
         for bucket in result {
             XCTAssertTrue(bucket.entries.isEmpty,
                           "Empty input → every meal bucket is empty. Spec source: DiaryRepository.groupedByMeal " +

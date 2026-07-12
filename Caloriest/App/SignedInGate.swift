@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -22,7 +21,7 @@ struct SignedInGate: View {
     @State private var prefetcher = LaunchPrefetcher()
 
     private var splashMotionDisabled: Bool {
-        reduceMotion || UITestEnvironment.shouldDisableAnimations || launch.isFirstLaunchOfBuild
+        reduceMotion || launch.isFirstLaunchOfBuild
     }
 
     private var splashVisible: Bool {
@@ -92,12 +91,6 @@ struct SignedInGate: View {
     }
 
     private func observeProfile() async {
-        if UITestEnvironment.isRunningUITests {
-            let next = UITestEnvironment.mockProfileComplete ?? false
-            Self.logger.info("[App] SignedInGate test-mode profileComplete=\(next, privacy: .public) uid=\(uid, privacy: .private)")
-            profileComplete = next
-            return
-        }
         Self.logger.info("[App] SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
         let repo = ProfileRepository()
         for await nextUser in repo.observeUser(uid: uid) {
@@ -125,11 +118,6 @@ struct SignedInGate: View {
 
     private func runPrefetchIfNeeded() async {
         guard shouldPrefetch, !prefetchStarted else { return }
-        if UITestEnvironment.isRunningUITests {
-            Self.logger.info("[App] SignedInGate.prefetch skipped — UI-test mode uid=\(uid, privacy: .private)")
-            launch.markReady(.prefetch)
-            return
-        }
         prefetchStarted = true
         Self.logger.info("[App] SignedInGate.prefetch start uid=\(uid, privacy: .private)")
         await prefetcher.prefetch(uid: uid, day: .today())

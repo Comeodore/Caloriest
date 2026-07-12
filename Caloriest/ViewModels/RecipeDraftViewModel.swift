@@ -221,7 +221,7 @@ final nonisolated class RecipeDraftViewModel {
         pendingRowDeletion = PendingRowDeletion(id: pendingId, row: row, index: index)
         Self.logger
             .info("[Recipe] draft.deleteRow name=\(row.name, privacy: .public) remaining=\(self.rows.count, privacy: .public)")
-        let window: Duration = UITestEnvironment.isRunningUITests ? UITestEnvironment.undoWindowMs : .seconds(4)
+        let window: Duration = .seconds(4)
         rowDeletionTask = Task { @MainActor in
             try? await Task.sleep(for: window)
             if Task.isCancelled { return }

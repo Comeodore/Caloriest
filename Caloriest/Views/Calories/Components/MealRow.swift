@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -52,7 +51,6 @@ struct MealRow: View {
                     .foregroundStyle(AppColor.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .accessibilityIdentifier(AccessibilityID.MealSection.rowSubtitlePrefix)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             kcalTrailing
@@ -176,7 +174,7 @@ struct MealRow: View {
             .info(
                 "[Diary] MealRow.delete tap id=\(entryId, privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)"
             )
-        let window: Duration = UITestEnvironment.isRunningUITests ? UITestEnvironment.undoWindowMs : .seconds(4)
+        let window: Duration = .seconds(4)
         var resetTransaction = Transaction()
         resetTransaction.disablesAnimations = true
         withTransaction(resetTransaction) {

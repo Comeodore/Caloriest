@@ -14,18 +14,6 @@ struct CaloriestApp: App {
 
     init() {
         Self.logger.info("[App] CaloriestApp.init starting")
-        UITestEnvironment.logSnapshot()
-
-        if UITestEnvironment.shouldDisableAnimations {
-            UIView.setAnimationsEnabled(false)
-            Self.logger.info("[App] UI-test mode — UIView animations disabled")
-        }
-
-        if UITestEnvironment.isRunningUITests, UITestEnvironment.shouldResetState {
-            UITestDiaryStore.shared.reset()
-            UITestDishStore.shared.reset()
-            UITestIngredientStore.shared.reset()
-        }
 
         Self.logger.notice("[App] App Check provider not set — deferred until launch (CLAUDE.md §10)")
 
@@ -34,9 +22,7 @@ struct CaloriestApp: App {
         FirebaseApp.configure()
         Self.logger.info("[App] FirebaseApp.configure() done")
 
-        if UITestEnvironment.isRunningUITests {
-            Self.logger.info("[App] UI-test mode — skipping GIDSignIn configuration")
-        } else if let clientID = FirebaseApp.app()?.options.clientID {
+        if let clientID = FirebaseApp.app()?.options.clientID {
             GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
             Self.logger.info("[App] GIDSignIn configured")
         } else {

@@ -1,4 +1,3 @@
-import CaloriestShared
 import OSLog
 import SwiftUI
 
@@ -53,7 +52,6 @@ struct GoalStepView: View {
             }
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Goal.continueButton)
         }
         .onAppear(perform: handleAppear)
         .onDisappear { Self.logger.info("[Onb] Onb.goal.disappear") }
@@ -68,7 +66,6 @@ struct GoalStepView: View {
                 ) {
                     select(spec.goal)
                 }
-                .accessibilityIdentifier(AccessibilityID.Onboarding.Goal.cardID(for: spec.goal))
             }
         }
     }

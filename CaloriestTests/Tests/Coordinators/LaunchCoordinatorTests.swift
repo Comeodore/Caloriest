@@ -6,18 +6,12 @@ import XCTest
 final class LaunchCoordinatorTests: BaseTestCase {
 
     private func makeEnv(
-        isRunningUITests: Bool = false,
-        shouldHoldLaunch: Bool = false,
         isFirstLaunchOfBuild: Bool = false,
-        forcedLaunchStatic: @escaping @Sendable () -> Bool? = { nil },
         persistLaunched: @escaping @Sendable () -> Void = {},
         safetyTimeout: Duration = .seconds(6)
     ) -> LaunchEnvironment {
         LaunchEnvironment(
-            isRunningUITests: { isRunningUITests },
-            shouldHoldLaunch: { shouldHoldLaunch },
             isFirstLaunchOfBuild: { isFirstLaunchOfBuild },
-            forcedLaunchStatic: forcedLaunchStatic,
             persistLaunched: persistLaunched,
             safetyTimeout: safetyTimeout
         )
@@ -51,29 +45,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
         XCTAssertTrue(coordinator.appReady,
                       "LaunchCoordinator: once appReady is true, a second markReady is a no-op (the `guard !appReady` " +
                           "returns early). Spec source: LaunchCoordinator.markReady idempotency guard.")
-    }
-
-    func test_markReady_uiTestMode_flipsAppReadyImmediately() {
-        let coordinator = LaunchCoordinator(env: makeEnv(isRunningUITests: true))
-
-        coordinator.markReady(.today)
-
-        XCTAssertTrue(coordinator.appReady,
-                      "CLAUDE.md §12.6 (--disable-animations / UI-test mode): the first real-signal markReady flips appReady. " +
-                          "Spec source: LaunchCoordinator.markReady — no min-display branch remains.")
-    }
-
-    func test_markReady_holdLaunchTestMode_isSuppressed_bothFlagsStayFalse() {
-        let coordinator = LaunchCoordinator(env: makeEnv(shouldHoldLaunch: true))
-
-        coordinator.markReady(.today)
-
-        XCTAssertFalse(coordinator.appReady,
-                       "CLAUDE.md §12.6 (--hold-launch test mode): markReady is suppressed so a UI test can assert the launch " +
-                           "overlay stays on screen. Spec source: LaunchCoordinator.markReady leading guard " +
-                           "`if env.shouldHoldLaunch() { return }`.")
-        XCTAssertFalse(coordinator.overlayDismissed,
-                       "CLAUDE.md §12.6 (--hold-launch test mode): the overlay stays pinned. Spec source: same guard.")
     }
 
     func test_dismissOverlay_setsOverlayDismissed() {
@@ -117,16 +88,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
                       "Owner directive: the safety timeout also force-sets appReady. Spec source: same — both flags forced.")
     }
 
-    func test_runSafetyTimeout_holdLaunchTestMode_doesNotForceDismiss() async {
-        let coordinator = LaunchCoordinator(env: makeEnv(shouldHoldLaunch: true, safetyTimeout: .milliseconds(20)))
-
-        await coordinator.runSafetyTimeout()
-
-        XCTAssertFalse(coordinator.overlayDismissed,
-                       "CLAUDE.md §12.6 (--hold-launch test mode): the safety timeout is disabled so the overlay stays pinned " +
-                           "for the UI test. Spec source: runSafetyTimeout leading guard `if env.shouldHoldLaunch() { return }`.")
-    }
-
     func test_runSafetyTimeout_afterAlreadyDismissed_isNoOp() async {
         let coordinator = LaunchCoordinator(env: makeEnv(safetyTimeout: .milliseconds(20)))
         coordinator.markReady(.today)
@@ -166,64 +127,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
                            "with env reporting false. Catches: coordinator always returning true.")
     }
 
-    func test_init_uiTestMode_forcesFirstLaunchOfBuildFalse_evenWhenEnvReportsFirstLaunch() {
-        let coordinator = LaunchCoordinator(env: makeEnv(isRunningUITests: true, isFirstLaunchOfBuild: true))
-
-        XCTAssertFalse(coordinator.isFirstLaunchOfBuild,
-                       "Owner directive: in UI-test mode the static-first-launch branch is forced OFF — " +
-                           "UITests manage their own animation-disable via shouldDisableAnimations. Spec source: " +
-                           "LaunchCoordinator.init UI-test branch sets `isFirstLaunchOfBuild = false` before reading env. " +
-                           "Catches: missing UITest guard that would propagate env value.")
-    }
-
-    func test_init_forcedLaunchStaticTrue_overridesEnvDetection_evenWhenEnvReportsNotFirstLaunch() {
-        let forceStatic: @Sendable () -> Bool? = { true }
-        let coordinator = LaunchCoordinator(env: makeEnv(isFirstLaunchOfBuild: false, forcedLaunchStatic: forceStatic))
-
-        XCTAssertTrue(coordinator.isFirstLaunchOfBuild,
-                      "Dev override: -ForceLaunchStatic forces the STATIC launch (isFirstLaunchOfBuild == true) and takes " +
-                          "precedence over the automatic UUID detection, even when env.isFirstLaunchOfBuild() reports false. " +
-                          "Spec source: LaunchCoordinator.init override-then-detection branch. " +
-                          "Catches: force override being ignored, falling through to env detection.")
-    }
-
-    func test_init_forcedLaunchStaticFalse_overridesEnvDetection_evenWhenEnvReportsFirstLaunch() {
-        let forceAnimated: @Sendable () -> Bool? = { false }
-        let coordinator = LaunchCoordinator(env: makeEnv(isFirstLaunchOfBuild: true, forcedLaunchStatic: forceAnimated))
-
-        XCTAssertFalse(coordinator.isFirstLaunchOfBuild,
-                       "Dev override: -ForceLaunchAnimated forces the ANIMATED launch (isFirstLaunchOfBuild == false) and takes " +
-                           "precedence over the automatic UUID detection, even when env.isFirstLaunchOfBuild() reports true. " +
-                           "Spec source: LaunchCoordinator.init override-then-detection branch. " +
-                           "Catches: false override being ignored, env value winning instead.")
-    }
-
-    func test_init_forcedLaunchStaticNil_fallsThroughToEnvDetection() {
-        let noOverride: @Sendable () -> Bool? = { nil }
-        let coordinatorFirst = LaunchCoordinator(env: makeEnv(isFirstLaunchOfBuild: true, forcedLaunchStatic: noOverride))
-        let coordinatorRelaunch = LaunchCoordinator(env: makeEnv(isFirstLaunchOfBuild: false, forcedLaunchStatic: noOverride))
-
-        XCTAssertTrue(coordinatorFirst.isFirstLaunchOfBuild,
-                      "Dev override: with neither force arg present (nil), the coordinator falls through to env.isFirstLaunchOfBuild(). " +
-                          "Spec source: LaunchCoordinator.init nil-coalescing fallthrough. " +
-                          "Catches: nil override not falling through, coordinator always returning false.")
-        XCTAssertFalse(coordinatorRelaunch.isFirstLaunchOfBuild,
-                       "Dev override: nil override falls through to env detection — here a known-binary relaunch. " +
-                           "Spec source: LaunchCoordinator.init nil-coalescing fallthrough. " +
-                           "Catches: nil override not falling through, coordinator always returning true.")
-    }
-
-    func test_init_uiTestMode_forcesFirstLaunchOfBuildFalse_evenWhenForcedLaunchStaticTrue() {
-        let forceStatic: @Sendable () -> Bool? = { true }
-        let coordinator = LaunchCoordinator(env: makeEnv(isRunningUITests: true, forcedLaunchStatic: forceStatic))
-
-        XCTAssertFalse(coordinator.isFirstLaunchOfBuild,
-                       "Dev override: the UI-test branch runs FIRST and forces isFirstLaunchOfBuild == false regardless of any " +
-                           "-ForceLaunchStatic override. UITests own their own animation control. Spec source: " +
-                           "LaunchCoordinator.init UI-test branch precedes the forced-override branch. " +
-                           "Catches: force-static override winning over the UITest guard.")
-    }
-
     func test_markReady_persistsLaunchedExactlyOnce() {
         let counter = OSAllocatedUnfairLock(initialState: 0)
         let persist: @Sendable () -> Void = { counter.withLock { $0 += 1 } }
@@ -237,20 +140,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
                            "persistLaunchedIfNeeded(); the second markReady is short-circuited by the `guard !appReady`. " +
                            "Spec source: LaunchCoordinator.markReady + persistLaunchedIfNeeded `guard !launchPersisted`. " +
                            "Catches: persist called 0 times (never stored) or 2+ times (double-persist).")
-    }
-
-    func test_markReady_holdLaunchTestMode_doesNotPersist() {
-        let counter = OSAllocatedUnfairLock(initialState: 0)
-        let persist: @Sendable () -> Void = { counter.withLock { $0 += 1 } }
-        let coordinator = LaunchCoordinator(env: makeEnv(shouldHoldLaunch: true, persistLaunched: persist))
-
-        coordinator.markReady(.today)
-
-        XCTAssertEqual(counter.withLock { $0 }, 0,
-                       "Owner directive: persistLaunchedIfNeeded() runs AFTER the shouldHoldLaunch guard, so a " +
-                           "suppressed markReady never persists. Spec source: LaunchCoordinator.markReady leading " +
-                           "`if env.shouldHoldLaunch() { return }` precedes persistLaunchedIfNeeded(). " +
-                           "Catches: persist being called before the hold-launch guard check.")
     }
 
     func test_markReady_afterAlreadyReady_doesNotPersistAgain() {
