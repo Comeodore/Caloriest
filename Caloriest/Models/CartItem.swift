@@ -23,7 +23,7 @@ enum CartItem: Identifiable, Hashable {
             switch food.provenance {
             case let .ownLibrary(foodId):
                 "food.lib.\(foodId)"
-            case let .remote(slug, _, _):
+            case let .remote(slug, _):
                 "food.remote.\(slug)"
             case let .custom(localId):
                 "food.custom.\(localId)"

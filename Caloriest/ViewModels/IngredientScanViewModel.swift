@@ -127,11 +127,14 @@ final nonisolated class IngredientScanViewModel {
                 transition(to: .notFound(barcode: barcode))
                 return
             }
-            var ingredient = NewIngredientSearchViewModel.makeIngredient(
+            guard var ingredient = NewIngredientSearchViewModel.makeIngredient(
                 product: product,
                 fallbackName: "Untitled ingredient",
                 fallbackIsLiquid: nil
-            )
+            ) else {
+                transition(to: .notFound(barcode: barcode))
+                return
+            }
             if ingredient.barcode?.trimmedNonEmpty == nil {
                 ingredient.barcode = barcode
             }

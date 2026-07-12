@@ -21,11 +21,6 @@ nonisolated enum FoodSource: String, Codable, CaseIterable {
     case userCreated
     case zakaz
     case silpo
+    case off
     case gemini
-    case system
-
-    init(from decoder: Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        self = FoodSource(rawValue: raw) ?? .system
-    }
 }

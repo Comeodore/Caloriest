@@ -102,24 +102,6 @@ final class IngredientScanViewModelTests: BaseTestCase {
                            "Catches the removed .tk case being resurrected or the proxy source being ignored.")
     }
 
-    func test_handleBarcode_historyMiss_proxyHit_legacyTkSourceString_resolvesToSystem() async {
-        let repo = MockIngredientRepository()
-        let client = MockFoodSearchClient()
-        client.barcodeHandler = { _ in
-            MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-scanned-slug", name: "Legacy Scanned Product",
-                                             kcal: 100, protein: 5, fat: 3, carbs: 10)
-        }
-        let vm = makeScanningVM(repo: repo, client: client)
-
-        vm.handleBarcode("4820000000098")
-        await vm.lookupTask?.value
-
-        XCTAssertEqual(detectedIngredient(vm.stage)?.source, .system,
-                       "CLAUDE.md §6 (updated): FoodSource dropped case .tk — a proxy source string of the " +
-                           "historical value 'tk' must resolve to .system via the '?? .system' fallback, never " +
-                           "throw and never resurrect the removed case.")
-    }
-
     func test_handleBarcode_historyHit_imageURL_passesThroughFromIngredientDoc_perImageWiringSpec() async throws {
         let repo = MockIngredientRepository()
         let existing = Ingredient.makeMock(

@@ -27,6 +27,7 @@ final nonisolated class RecipeDraftViewModel {
         var emoji: String?
         var imageURL: String?
         var barcode: String?
+        var source: FoodSource?
 
         var id: UUID {
             rowId
@@ -305,7 +306,8 @@ final nonisolated class RecipeDraftViewModel {
                 per100g: row.per100g,
                 isLiquid: row.isLiquid,
                 emoji: row.emoji,
-                imageURL: row.imageURL
+                imageURL: row.imageURL,
+                source: row.source
             )
         }
         return Dish(
@@ -404,7 +406,8 @@ extension RecipeDraftViewModel.Row {
             isLiquid: ingredient.isLiquid ?? false,
             emoji: ingredient.emoji,
             imageURL: ingredient.imageURL,
-            barcode: ingredient.barcode
+            barcode: ingredient.barcode,
+            source: ingredient.source
         )
     }
 
@@ -419,7 +422,8 @@ extension RecipeDraftViewModel.Row {
             isLiquid: snapshot.isLiquid ?? false,
             emoji: snapshot.emoji,
             imageURL: snapshot.imageURL,
-            barcode: nil
+            barcode: nil,
+            source: snapshot.source
         )
     }
 }

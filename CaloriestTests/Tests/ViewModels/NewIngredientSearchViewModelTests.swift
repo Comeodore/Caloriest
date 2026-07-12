@@ -32,7 +32,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "recipes.md §5.3: the Gemini lookup also fires only on submit.")
     }
 
-    func test_runSearch_kicksOffTKAndGeminiInParallel_oneCallEach() async {
+    func test_runSearch_kicksOffTKAndGeminiInParallel_oneCallEach() async throws {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [self.espressoHit()] }
         client.aiLookupHandler = { query in MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI \(query)") }
@@ -52,10 +52,10 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "recipes.md §5.3: the same submit kicks off exactly one Gemini lookup in parallel.")
         XCTAssertEqual(vm.dbResults.map(\.slug), ["espresso"],
                        "TK hits land in dbResults for the 'From the database' section.")
-        let expectedSelected = SearchViewModel.makeAISelectedFood(
+        let expectedSelected = try XCTUnwrap(SearchViewModel.makeAISelectedFood(
             query: "espresso",
             product: MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI espresso")
-        )
+        ))
         XCTAssertEqual(vm.aiState, .loaded(expectedSelected),
                        "The Gemini payload is cached on the VM for the 'Searched by Gemini' row.")
     }
@@ -202,32 +202,6 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         )
     }
 
-    func test_selectDB_unknownProxySourceString_mapsIngredientSourceToSystem() async {
-        let client = MockFoodSearchClient()
-        client.productHandler = { slug, name, brand in
-            MockFoodSearchClient.makeProduct(
-                source: "tk",
-                barcode: "4820000000199",
-                slug: slug,
-                name: name ?? "Espresso",
-                brand: brand,
-                kcal: 5,
-                protein: 0.1,
-                fat: 0,
-                carbs: 0.8
-            )
-        }
-        let vm = NewIngredientSearchViewModel()
-
-        let ingredient = await vm.selectDB(hit: espressoHit(), client: client)
-
-        XCTAssertEqual(ingredient?.source, .system,
-                       "CLAUDE.md §6 (updated): FoodSource dropped case .tk — a proxy source string of the " +
-                           "historical value 'tk' no longer resolves to a live case and must map to .system via " +
-                           "FoodSource(rawValue:) ?? .system. Catches the removed .tk case being resurrected, or the " +
-                           "unknown-source fallback silently defaulting to a different live case.")
-    }
-
     func test_selectDB_foundFalseProduct_returnsNil_honestMiss() async {
         let client = MockFoodSearchClient()
         client.productHandler = { slug, _, _ in MockFoodSearchClient.makeNotFoundProduct(slug: slug) }
@@ -350,30 +324,19 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "Catches .tk being set on the Gemini path or .system being returned.")
     }
 
-    func test_makeIngredientFromProduct_zakazSource_resolvesToZakaz() {
+    func test_makeIngredientFromProduct_zakazSource_resolvesToZakaz() throws {
         let product = MockFoodSearchClient.makeProduct(
             source: "zakaz",
             slug: "test-product", name: "Yoghurt",
             kcal: 120, protein: 8, fat: 5, carbs: 12
         )
-        let ingredient = NewIngredientSearchViewModel.makeIngredient(
+        let ingredient = try XCTUnwrap(NewIngredientSearchViewModel.makeIngredient(
             product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
-        )
+        ))
         XCTAssertEqual(ingredient.source, .zakaz,
                        "CLAUDE.md §6 (updated): NewIngredientSearchViewModel.makeIngredient(product:) resolves " +
-                           "FoodSource from product.source via FoodSource(rawValue:) ?? .system — a 'zakaz' proxy " +
+                           "FoodSource from product.source via FoodSource(rawValue:) — a 'zakaz' proxy " +
                            "source must resolve to .zakaz. Catches the source being ignored in favour of a fixed case.")
-    }
-
-    func test_makeIngredientFromProduct_nilSource_resolvesToSystem() {
-        let product = MockFoodSearchClient.makeNotFoundProduct(slug: "test-product")
-        let ingredient = NewIngredientSearchViewModel.makeIngredient(
-            product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
-        )
-        XCTAssertEqual(ingredient.source, .system,
-                       "CLAUDE.md §6: a nil/absent proxy source must resolve to .system via the " +
-                           "'?? .system' fallback in makeIngredient(product:). Catches a nil source crashing or " +
-                           "silently resolving to some other live case.")
     }
 
     func test_assigningTyped_doesNotAutoFireSearch_perKeystrokeGuard_perSpec7_2_1() async throws {

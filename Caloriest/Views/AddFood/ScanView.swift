@@ -303,7 +303,7 @@ struct ScanView: View {
         switch vm.stage {
         case let .detected(food):
             switch food.provenance {
-            case let .remote(_, barcode, _):
+            case let .remote(_, barcode):
                 barcode ?? "Scanned"
             case let .ownLibrary(foodId):
                 foodId

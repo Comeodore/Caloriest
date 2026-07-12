@@ -30,11 +30,11 @@ final class SelectedFoodCodableTests: BaseTestCase {
 
     func test_selectedFood_provenance_remote_barcodeNil_isAllowed_perSchema7_2() {
         let food = SelectedFood.makeMockRemote(slug: "no-barcode-slug", barcode: nil)
-        if case let .remote(slug, barcode, _) = food.provenance {
+        if case let .remote(slug, barcode) = food.provenance {
             XCTAssertEqual(slug, "no-barcode-slug",
                            "CLAUDE.md §7.2: remote provenance slug must match the initialised value")
             XCTAssertNil(barcode,
-                         "CLAUDE.md §7.2: remote(slug:barcode:source:) allows nil barcode — " +
+                         "CLAUDE.md §7.2: remote(slug:barcode:) allows nil barcode — " +
                              "a search hit may have no barcode. " +
                              "Catches a non-nil default being inserted on decode.")
         } else {

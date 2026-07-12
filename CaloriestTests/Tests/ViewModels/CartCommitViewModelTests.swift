@@ -24,6 +24,7 @@ final class CartCommitViewModelTests: BaseTestCase {
             emoji: nil,
             imageURL: nil,
             isLiquid: isLiquid,
+            source: .userCreated,
             provenance: .ownLibrary(foodId: foodId)
         )
         return .food(food)
@@ -366,7 +367,7 @@ final class CartCommitViewModelTests: BaseTestCase {
     }
 
     func test_buildCommitItems_remoteFood_zakazSource_kindIsRemoteFood_sourceThreadsThrough() {
-        let food = SelectedFood.makeMockRemote(slug: "zakaz-bread", barcode: "4820000000001", source: "zakaz")
+        let food = SelectedFood.makeMockRemote(slug: "zakaz-bread", barcode: "4820000000001", source: .zakaz)
         let item = CartItem.food(food)
         let vm = makeVM(items: [item])
 
@@ -377,17 +378,16 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "buildCommitItems: remoteFood slug matches SelectedFood.provenance.slug.")
             XCTAssertEqual(barcode, "4820000000001",
                            "buildCommitItems: remoteFood barcode matches SelectedFood.provenance.barcode.")
-            XCTAssertEqual(source, "zakaz",
-                           "buildCommitItems: the proxy source string ('zakaz') threads through unchanged into " +
-                               "CartCommitItem.Kind.remoteFood(source:) — FoodRepository.commitCart resolves it to " +
-                               "FoodSource.zakaz. Catches the source being dropped (nil) or hardcoded to a constant.")
+            XCTAssertEqual(source, .zakaz,
+                           "buildCommitItems: SelectedFood.source (.zakaz) threads through unchanged into " +
+                               "CartCommitItem.Kind.remoteFood(source:). Catches the source being dropped or hardcoded.")
         } else {
             XCTFail("Expected .remoteFood kind, got \(String(describing: commits[0].kind))")
         }
     }
 
     func test_buildCommitItems_remoteFood_geminiSource_kindIsRemoteFood_sourceThreadsThrough() {
-        let food = SelectedFood.makeMockRemote(slug: "gemini-salad", barcode: nil, source: "gemini",
+        let food = SelectedFood.makeMockRemote(slug: "gemini-salad", barcode: nil, source: .gemini,
                                                name: "Salad")
         let item = CartItem.food(food)
         let vm = makeVM(items: [item])
@@ -395,27 +395,9 @@ final class CartCommitViewModelTests: BaseTestCase {
         let commits = vm.buildCommitItems()
 
         if case let .remoteFood(_, _, source) = commits[0].kind {
-            XCTAssertEqual(source, "gemini",
-                           "buildCommitItems: the proxy source string ('gemini') threads through unchanged into " +
-                               "CartCommitItem.Kind.remoteFood(source:) — FoodRepository.commitCart resolves it to " +
-                               "FoodSource.gemini. Catches the source being dropped (nil) or coerced to a fixed value.")
-        } else {
-            XCTFail("Expected .remoteFood kind, got \(String(describing: commits[0].kind))")
-        }
-    }
-
-    func test_buildCommitItems_remoteFood_nilSource_kindIsRemoteFood_sourceStaysNil() {
-        let food = SelectedFood.makeMockRemote(slug: "unknown-source-item", barcode: nil, source: nil)
-        let item = CartItem.food(food)
-        let vm = makeVM(items: [item])
-
-        let commits = vm.buildCommitItems()
-
-        if case let .remoteFood(_, _, source) = commits[0].kind {
-            XCTAssertNil(source,
-                         "buildCommitItems: a nil proxy source must stay nil through CartCommitItem.Kind — " +
-                             "FoodRepository.commitCart is the layer that applies the '?? .system' fallback, not " +
-                             "this VM. Catches the VM inventing a non-nil default source.")
+            XCTAssertEqual(source, .gemini,
+                           "buildCommitItems: SelectedFood.source (.gemini) threads through unchanged into " +
+                               "CartCommitItem.Kind.remoteFood(source:). Catches the source being dropped or coerced.")
         } else {
             XCTFail("Expected .remoteFood kind, got \(String(describing: commits[0].kind))")
         }

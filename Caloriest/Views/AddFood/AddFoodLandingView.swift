@@ -636,6 +636,7 @@ struct AddFoodLandingView: View {
             emoji: food.emoji,
             imageURL: food.imageURL,
             isLiquid: food.isLiquid ?? false,
+            source: food.source,
             provenance: .ownLibrary(foodId: foodId)
         )
         toggle(.food(selected))

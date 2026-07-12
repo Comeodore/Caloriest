@@ -308,6 +308,7 @@ struct CustomProductView: View {
             emoji: nil,
             imageURL: nil,
             isLiquid: isLiquid,
+            source: .userCreated,
             provenance: .custom(localId: UUID().uuidString)
         )
         Self.logger.info("[AddFood] CustomProductView.add name=\(trimmedName, privacy: .public) kcal=\(kcal, privacy: .public)")

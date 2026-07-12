@@ -129,7 +129,11 @@ final nonisolated class NewIngredientSearchViewModel {
                 Self.logger.info("[Ingredients] search.aiLookup notFound")
                 return
             }
-            aiState = .loaded(SearchViewModel.makeAISelectedFood(query: query, product: product))
+            guard let selected = SearchViewModel.makeAISelectedFood(query: query, product: product) else {
+                aiState = .failed
+                return
+            }
+            aiState = .loaded(selected)
             Self.logger.info("[Ingredients] search.aiLookup success name=\(product.name ?? "—", privacy: .public)")
         } catch is CancellationError {
             Self.logger.info("[Ingredients] search.aiLookup cancelled")
@@ -143,15 +147,9 @@ final nonisolated class NewIngredientSearchViewModel {
     }
 
     static func makeIngredient(selected: SelectedFood) -> Ingredient {
-        let barcode: String?
-        let source: FoodSource
-        switch selected.provenance {
-        case let .remote(_, code, rawSource):
-            barcode = code
-            source = rawSource.flatMap(FoodSource.init(rawValue:)) ?? .system
-        case .ownLibrary, .custom:
-            barcode = nil
-            source = .system
+        let barcode: String? = switch selected.provenance {
+        case let .remote(_, code): code
+        case .ownLibrary, .custom: nil
         }
         return Ingredient(
             id: nil,
@@ -162,7 +160,7 @@ final nonisolated class NewIngredientSearchViewModel {
             isLiquid: selected.isLiquid,
             emoji: selected.emoji,
             imageURL: selected.imageURL,
-            source: source,
+            source: selected.source,
             lastUsedAt: nil,
             createdAt: nil,
             updatedAt: nil
@@ -173,8 +171,12 @@ final nonisolated class NewIngredientSearchViewModel {
         product: FoodProduct,
         fallbackName: String,
         fallbackIsLiquid: Bool?
-    ) -> Ingredient {
-        Ingredient(
+    ) -> Ingredient? {
+        guard let source = product.source.flatMap(FoodSource.init(rawValue:)) else {
+            logger.error("[Ingredients] makeIngredient dropped: unparseable source=\(product.source ?? "nil", privacy: .public)")
+            return nil
+        }
+        return Ingredient(
             id: nil,
             name: product.name ?? fallbackName,
             brand: product.brand,
@@ -188,7 +190,7 @@ final nonisolated class NewIngredientSearchViewModel {
             isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
             emoji: product.emoji,
             imageURL: product.imageURL,
-            source: product.source.flatMap(FoodSource.init(rawValue:)) ?? .system,
+            source: source,
             lastUsedAt: nil,
             createdAt: nil,
             updatedAt: nil

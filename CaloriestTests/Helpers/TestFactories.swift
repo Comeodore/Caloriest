@@ -165,7 +165,8 @@ extension DishIngredient {
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
         emoji: String? = nil,
-        imageURL: String? = nil
+        imageURL: String? = nil,
+        source: FoodSource? = .zakaz
     ) -> DishIngredient {
         DishIngredient(
             ingredientId: ingredientId,
@@ -175,7 +176,8 @@ extension DishIngredient {
             per100g: per100g,
             isLiquid: isLiquid,
             emoji: emoji,
-            imageURL: imageURL
+            imageURL: imageURL,
+            source: source
         )
     }
 }
@@ -233,7 +235,8 @@ extension SelectedFood {
         servingName: String? = nil,
         emoji: String? = nil,
         imageURL: String? = nil,
-        isLiquid: Bool = false
+        isLiquid: Bool = false,
+        source: FoodSource = .userCreated
     ) -> SelectedFood {
         SelectedFood(
             name: name,
@@ -244,6 +247,7 @@ extension SelectedFood {
             emoji: emoji,
             imageURL: imageURL,
             isLiquid: isLiquid,
+            source: source,
             provenance: .ownLibrary(foodId: foodId)
         )
     }
@@ -251,7 +255,7 @@ extension SelectedFood {
     static func makeMockRemote(
         slug: String = "mock-slug",
         barcode: String? = "1234567890123",
-        source: String? = "zakaz",
+        source: FoodSource = .zakaz,
         name: String = "Mock Remote Food",
         brand: String? = "Mock Brand",
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
@@ -270,7 +274,8 @@ extension SelectedFood {
             emoji: emoji,
             imageURL: imageURL,
             isLiquid: isLiquid,
-            provenance: .remote(slug: slug, barcode: barcode, source: source)
+            source: source,
+            provenance: .remote(slug: slug, barcode: barcode)
         )
     }
 }

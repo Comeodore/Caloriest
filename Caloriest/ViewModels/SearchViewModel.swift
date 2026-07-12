@@ -157,7 +157,10 @@ final nonisolated class SearchViewModel {
                 Self.logger.info("[AddFood] SearchView.aiLookup notFound")
                 return
             }
-            let selected = Self.makeAISelectedFood(query: query, product: product)
+            guard let selected = Self.makeAISelectedFood(query: query, product: product) else {
+                aiState = .failed
+                return
+            }
             aiState = .loaded(selected)
             Self.logger.info("[AddFood] SearchView.aiLookup success name=\(product.name ?? "—", privacy: .public)")
         } catch is CancellationError {
@@ -171,7 +174,14 @@ final nonisolated class SearchViewModel {
         }
     }
 
-    nonisolated static func makeSelectedFood(hit: FoodSearchHit, product: FoodProduct) -> SelectedFood {
+    nonisolated static func makeSelectedFood(hit: FoodSearchHit, product: FoodProduct) -> SelectedFood? {
+        guard let source = product.source.flatMap(FoodSource.init(rawValue:)) else {
+            logger
+                .error(
+                    "[AddFood] SearchView.makeSelectedFood dropped: unparseable source=\(product.source ?? "nil", privacy: .public) slug=\(hit.slug, privacy: .public)"
+                )
+            return nil
+        }
         let macros = CachedMacros(
             kcal: product.per100g.kcal ?? 0,
             p: product.per100g.protein ?? 0,
@@ -187,11 +197,17 @@ final nonisolated class SearchViewModel {
             emoji: product.emoji,
             imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? hit.isLiquid ?? false,
-            provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode, source: product.source)
+            source: source,
+            provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode)
         )
     }
 
-    nonisolated static func makeAISelectedFood(query: String, product: FoodProduct) -> SelectedFood {
+    nonisolated static func makeAISelectedFood(query: String, product: FoodProduct) -> SelectedFood? {
+        guard let source = product.source.flatMap(FoodSource.init(rawValue:)) else {
+            logger
+                .error("[AddFood] SearchView.makeAISelectedFood dropped: unparseable source=\(product.source ?? "nil", privacy: .public)")
+            return nil
+        }
         let macros = CachedMacros(
             kcal: product.per100g.kcal ?? 0,
             p: product.per100g.protein ?? 0,
@@ -207,7 +223,8 @@ final nonisolated class SearchViewModel {
             emoji: product.emoji,
             imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? false,
-            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode, source: product.source)
+            source: source,
+            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode)
         )
     }
 }

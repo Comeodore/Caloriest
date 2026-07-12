@@ -143,6 +143,7 @@ final nonisolated class ScanViewModel {
                     emoji: existing.emoji,
                     imageURL: existing.imageURL,
                     isLiquid: existing.isLiquid ?? false,
+                    source: existing.source,
                     provenance: .ownLibrary(foodId: foodId)
                 )
                 await presentDetected(selected)
@@ -163,7 +164,10 @@ final nonisolated class ScanViewModel {
                 transition(to: .notFound(barcode: barcode))
                 return
             }
-            let selected = Self.makeSelectedFood(barcode: barcode, product: product)
+            guard let selected = Self.makeSelectedFood(barcode: barcode, product: product) else {
+                transition(to: .notFound(barcode: barcode))
+                return
+            }
             await presentDetected(selected)
         } catch is CancellationError {
             return
@@ -176,7 +180,14 @@ final nonisolated class ScanViewModel {
         }
     }
 
-    nonisolated static func makeSelectedFood(barcode: String, product: FoodProduct) -> SelectedFood {
+    nonisolated static func makeSelectedFood(barcode: String, product: FoodProduct) -> SelectedFood? {
+        guard let source = product.source.flatMap(FoodSource.init(rawValue:)) else {
+            logger
+                .error(
+                    "[Scan] makeSelectedFood dropped: unparseable source=\(product.source ?? "nil", privacy: .public) barcode=\(barcode, privacy: .public)"
+                )
+            return nil
+        }
         let macros = CachedMacros(
             kcal: product.per100g.kcal ?? 0,
             p: product.per100g.protein ?? 0,
@@ -192,7 +203,8 @@ final nonisolated class ScanViewModel {
             emoji: product.emoji,
             imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? false,
-            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode, source: product.source)
+            source: source,
+            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode)
         )
     }
 

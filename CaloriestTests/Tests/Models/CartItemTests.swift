@@ -13,7 +13,7 @@ final class CartItemTests: BaseTestCase {
     }
 
     func test_id_remoteFoodZakaz_prefixedFoodRemote() {
-        let food = SelectedFood.makeMockRemote(slug: "oat-biscuit", barcode: "4820000000099", source: "zakaz")
+        let food = SelectedFood.makeMockRemote(slug: "oat-biscuit", barcode: "4820000000099", source: .zakaz)
         let item = CartItem.food(food)
         XCTAssertEqual(item.id, "food.remote.oat-biscuit",
                        "CartItem.id for remote provenance: 'food.remote.{slug}'. " +
@@ -21,7 +21,7 @@ final class CartItemTests: BaseTestCase {
     }
 
     func test_id_remoteFoodGemini_prefixedFoodRemote() {
-        let food = SelectedFood.makeMockRemote(slug: "gemini-burger", barcode: nil, source: "gemini")
+        let food = SelectedFood.makeMockRemote(slug: "gemini-burger", barcode: nil, source: .gemini)
         let item = CartItem.food(food)
         XCTAssertEqual(item.id, "food.remote.gemini-burger",
                        "CartItem.id for Gemini remote provenance uses the same 'food.remote.' prefix as any other " +
@@ -38,6 +38,7 @@ final class CartItemTests: BaseTestCase {
             emoji: nil,
             imageURL: nil,
             isLiquid: false,
+            source: .userCreated,
             provenance: .custom(localId: "local-xyz")
         )
         let item = CartItem.food(food)

@@ -64,6 +64,11 @@ struct DishRepository: DishRepositoryProtocol {
                     batch.updateData(Self.historyRefreshPayload(from: ingredient), forDocument: ref)
                     updatedCount += 1
                 } else {
+                    guard let source = ingredient.source else {
+                        Self.logger
+                            .warning("[Dish] saveDish history-doc skipped: missing source name=\(ingredient.name, privacy: .public)")
+                        continue
+                    }
                     let ref = FirestorePaths.ingredients(db, uid).document()
                     let historyDoc = Ingredient(
                         id: ref.documentID,
@@ -74,7 +79,7 @@ struct DishRepository: DishRepositoryProtocol {
                         isLiquid: ingredient.isLiquid,
                         emoji: ingredient.emoji,
                         imageURL: ingredient.imageURL,
-                        source: .system,
+                        source: source,
                         lastUsedAt: nil,
                         createdAt: nil,
                         updatedAt: nil

@@ -91,7 +91,8 @@ nonisolated enum RecipeShareCodec {
             per100g: macros,
             isLiquid: wire.isLiquid,
             emoji: clampedEmoji(wire.emoji),
-            imageURL: nil
+            imageURL: nil,
+            source: wire.source
         )
     }
 
