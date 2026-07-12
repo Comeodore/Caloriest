@@ -1,5 +1,4 @@
 import Foundation
-import OSLog
 
 @Observable
 final nonisolated class LaunchPrefetcher {
@@ -14,8 +13,6 @@ final nonisolated class LaunchPrefetcher {
     }
 
     typealias ReadinessStream = @Sendable (String, CalendarDay) -> AsyncStream<ReadinessSnapshot>
-
-    private static let logger: Logger = .caloriest(.appLifecycle)
 
     private let streams: [Source: ReadinessStream]
 
@@ -38,10 +35,6 @@ final nonisolated class LaunchPrefetcher {
     }
 
     func prefetch(uid: String, day: CalendarDay) async {
-        Self.logger
-            .info(
-                "[App] LaunchPrefetcher.start uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public) sources=\(Source.allCases.count, privacy: .public)"
-            )
         await withTaskGroup(of: Source.self) { group in
             for source in Source.allCases {
                 guard let stream = streams[source] else { continue }
@@ -52,35 +45,18 @@ final nonisolated class LaunchPrefetcher {
             var remaining = Set(Source.allCases)
             for await ready in group {
                 remaining.remove(ready)
-                Self.logger
-                    .info(
-                        "[App] LaunchPrefetcher.sourceReady source=\(ready.rawValue, privacy: .public) remaining=\(remaining.count, privacy: .public)"
-                    )
                 if remaining.isEmpty {
-                    Self.logger.info("[App] LaunchPrefetcher.allReady — essential payload warm for all tabs")
                     group.cancelAll()
                     break
                 }
             }
         }
-        Self.logger.info("[App] LaunchPrefetcher.detach uid=\(uid, privacy: .private) — readiness listeners released")
     }
 
     private static func awaitReadiness(source: Source, stream: AsyncStream<ReadinessSnapshot>) async -> Source {
-        for await snapshot in stream {
-            if snapshot.isReady {
-                logger
-                    .info(
-                        "[App] LaunchPrefetcher.readinessMet source=\(source.rawValue, privacy: .public) origin=\(snapshot.isFromCache ? "cached-with-content" : "server", privacy: .public)"
-                    )
-                return source
-            }
-            logger
-                .debug(
-                    "[App] LaunchPrefetcher.readinessPending source=\(source.rawValue, privacy: .public) (empty cached snapshot — waiting for server)"
-                )
+        for await snapshot in stream where snapshot.isReady {
+            return source
         }
-        logger.info("[App] LaunchPrefetcher.streamEnded source=\(source.rawValue, privacy: .public) — treated ready")
         return source
     }
 }

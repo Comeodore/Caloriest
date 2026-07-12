@@ -55,11 +55,9 @@ final nonisolated class SearchViewModel {
 
     init(imageWarmer: FoodImageWarming = FoodImageWarmer()) {
         self.imageWarmer = imageWarmer
-        Self.logger.info("[AddFood] SearchViewModel.init")
     }
 
     func clear() {
-        Self.logger.info("[AddFood] SearchView.clear")
         searchTask?.cancel()
         searchTask = nil
         aiTask?.cancel()
@@ -73,7 +71,6 @@ final nonisolated class SearchViewModel {
 
     func onTabChange(_ next: SearchTab) {
         guard next != tab else { return }
-        Self.logger.info("[AddFood] SearchView.tabChange: \(self.tab.rawValue, privacy: .public) → \(next.rawValue, privacy: .public)")
         tab = next
     }
 
@@ -89,9 +86,6 @@ final nonisolated class SearchViewModel {
         searchError = nil
         aiState = .loading
 
-        Self.logger.info("[AddFood] SearchView.runSearch start query.length=\(trimmed.count, privacy: .public)")
-        Self.logger.info("[AddFood] SearchView.aiLookup start query.length=\(trimmed.count, privacy: .public)")
-
         searchTask = Task { [weak self] in
             await self?.executeSearch(client: client, query: trimmed)
         }
@@ -101,19 +95,15 @@ final nonisolated class SearchViewModel {
     }
 
     func selectRemote(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> SelectedFood? {
-        Self.logger.info("[AddFood] SearchView.selectRemote slug=\(hit.slug, privacy: .public)")
         do {
             guard let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand) else {
-                Self.logger.info("[AddFood] SearchView.selectRemote miss slug=\(hit.slug, privacy: .public)")
                 return nil
             }
             guard product.found else {
-                Self.logger.info("[AddFood] SearchView.selectRemote not found slug=\(hit.slug, privacy: .public)")
                 return nil
             }
             return Self.makeSelectedFood(hit: hit, product: product)
         } catch is CancellationError {
-            Self.logger.info("[AddFood] SearchView.selectRemote cancelled slug=\(hit.slug, privacy: .public)")
             return nil
         } catch {
             Self.logger
@@ -132,9 +122,7 @@ final nonisolated class SearchViewModel {
             try Task.checkCancellation()
             remoteResults = hits
             searchLoading = false
-            Self.logger.info("[AddFood] SearchView.runSearch success count=\(hits.count, privacy: .public)")
         } catch is CancellationError {
-            Self.logger.info("[AddFood] SearchView.runSearch cancelled")
         } catch let food as FoodSearchError {
             searchError = SearchError(food)
             remoteResults = []
@@ -154,7 +142,6 @@ final nonisolated class SearchViewModel {
             try Task.checkCancellation()
             guard let product else {
                 aiState = .notFound
-                Self.logger.info("[AddFood] SearchView.aiLookup notFound")
                 return
             }
             guard let selected = Self.makeAISelectedFood(query: query, product: product) else {
@@ -162,9 +149,7 @@ final nonisolated class SearchViewModel {
                 return
             }
             aiState = .loaded(selected)
-            Self.logger.info("[AddFood] SearchView.aiLookup success name=\(product.name ?? "—", privacy: .public)")
         } catch is CancellationError {
-            Self.logger.info("[AddFood] SearchView.aiLookup cancelled")
         } catch FoodSearchError.rateLimited {
             aiState = .rateLimited
             Self.logger.warning("[AddFood] SearchView.aiLookup rateLimited")

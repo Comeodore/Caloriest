@@ -19,8 +19,6 @@ struct RecipesTabView: View {
 
 private struct RecipesTabPrewarmBody: View {
 
-    private static let logger: Logger = .caloriest(.appLifecycle)
-
     let dishes: [Dish]
 
     var body: some View {
@@ -65,8 +63,6 @@ private struct RecipesTabPrewarmBody: View {
             .background(OnbBackground().ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
-        .onAppear { Self.logger.info("[App] RecipesTab.prewarm mount — warming render pipeline behind launch ring") }
-        .onDisappear { Self.logger.info("[App] RecipesTab.prewarm unmount — pipeline warmed, dropping layer") }
     }
 }
 
@@ -113,15 +109,6 @@ private struct RecipesTabBody: View {
                 }
         }
         .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
-        .onAppear {
-            Self.logger
-                .info(
-                    "[Recipe] RecipesTab.appear uid=\(uid, privacy: .private) dishes=\(dishes.count, privacy: .public)"
-                )
-        }
-        .onDisappear {
-            Self.logger.info("[Recipe] RecipesTab.disappear")
-        }
     }
 
     private var visibleDishes: [Dish] {
@@ -173,9 +160,7 @@ private struct RecipesTabBody: View {
             isPresented: deleteAlertPresented,
             presenting: dishPendingDelete
         ) { dish in
-            Button("Cancel", role: .cancel) {
-                Self.logger.info("[Recipe] RecipesTab.deleteAlert cancel")
-            }
+            Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 handleConfirmDelete(dish)
             }
@@ -474,40 +459,33 @@ private struct RecipesTabBody: View {
     }
 
     private func push(_ route: RecipeRoute) {
-        Self.logger.info("[Recipe] RecipesTab.push \(String(describing: route), privacy: .public)")
         path.append(route)
     }
 
     private func pop() {
-        Self.logger.info("[Recipe] RecipesTab.pop from \(String(describing: path.last), privacy: .public)")
         guard !path.isEmpty else { return }
         path.removeLast()
     }
 
     private func handleNewRecipe() {
         guard path.isEmpty else { return }
-        Self.logger.info("[Recipe] RecipesTab.newRecipe tap")
         push(.nameStep(RecipeDraftViewModel()))
     }
 
     private func handleOpen(_ dish: Dish) {
         guard path.isEmpty else { return }
-        Self.logger.info("[Recipe] RecipesTab.openRecipe dishId=\(dish.id ?? "—", privacy: .private)")
         push(.nameStep(RecipeDraftViewModel(dish: dish)))
     }
 
     private func handleCloseBuilder() {
-        Self.logger.info("[Recipe] RecipesTab.closeBuilder")
         path.removeAll()
     }
 
     private func handleDeleteRequest(_ dish: Dish) {
-        Self.logger.info("[Recipe] RecipesTab.deleteRequest dishId=\(dish.id ?? "—", privacy: .private)")
         dishPendingDelete = dish
     }
 
     private func handleConfirmDelete(_ dish: Dish) {
-        Self.logger.info("[Recipe] RecipesTab.deleteConfirm dishId=\(dish.id ?? "—", privacy: .private)")
         let window: Duration = .seconds(4)
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             deletionCoordinator.scheduleDeletion(
@@ -520,14 +498,12 @@ private struct RecipesTabBody: View {
     }
 
     private func handleUndoDelete(_ pending: RecipeDeletionCoordinator.Pending) {
-        Self.logger.info("[Recipe] RecipesTab.undoDelete dishId=\(pending.dishId, privacy: .private)")
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             deletionCoordinator.undo(dishId: pending.dishId)
         }
     }
 
     private func handleSelectionAdd(_ ingredients: [Ingredient], draft: RecipeDraftViewModel) {
-        Self.logger.info("[Recipe] RecipesTab.selectionAdd count=\(ingredients.count, privacy: .public)")
         draft.appendIngredients(ingredients)
         sessionFound.removeAll()
         pop()
@@ -540,10 +516,6 @@ private struct RecipesTabBody: View {
 
     private func handleIngredientPick(_ ingredient: Ingredient, draft: RecipeDraftViewModel) {
         let alreadyFound = sessionFound.contains { $0.identity.matches(ingredient.identity) }
-        Self.logger
-            .info(
-                "[Recipe] RecipesTab.ingredientPick name=\(ingredient.name, privacy: .public) alreadyFound=\(alreadyFound, privacy: .public)"
-            )
         if !alreadyFound {
             sessionFound.insert(ingredient, at: 0)
         }
@@ -560,10 +532,6 @@ private struct RecipesTabBody: View {
         guard stored.id?.trimmedNonEmpty != nil else { return }
         guard let index = sessionFound.firstIndex(where: { $0.id == nil && $0.identity.matches(identity) }) else { return }
         sessionFound[index] = stored
-        Self.logger
-            .info(
-                "[Recipe] RecipesTab.ingredientPick adopted stored id ingredientId=\(stored.id ?? "—", privacy: .private)"
-            )
     }
 
     private func upsertIntoHistory(_ ingredient: Ingredient) async -> Ingredient {
@@ -579,7 +547,6 @@ private struct RecipesTabBody: View {
     }
 
     private func unwindToSelection() {
-        Self.logger.info("[Recipe] RecipesTab.unwind to ingredientSelect depth=\(path.count, privacy: .public)")
         path.removeAll(where: isAboveSelectionRoute)
     }
 
@@ -593,7 +560,6 @@ private struct RecipesTabBody: View {
     }
 
     private func handleSave(draft: RecipeDraftViewModel) {
-        Self.logger.info("[Recipe] RecipesTab.save tap")
         Task {
             let didSave = await draft.save(uid: uid, history: ingredientHistory)
             if didSave {
@@ -603,15 +569,12 @@ private struct RecipesTabBody: View {
     }
 
     private func enterSelectionMode() {
-        Self.logger.info("[Sharing] RecipesTab.selectionMode enter")
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
             selectionMode = true
         }
     }
 
     private func exitSelectionMode() {
-        Self.logger
-            .info("[Sharing] RecipesTab.selectionMode exit selected=\(selectedDishIDs.count, privacy: .public)")
         resetSelection()
     }
 
@@ -628,14 +591,11 @@ private struct RecipesTabBody: View {
             selectedDishIDs.remove(id)
         } else {
             guard selectedDishIDs.count < RecipeShareCodec.maxRecipes else {
-                Self.logger
-                    .info("[Sharing] RecipesTab.selectionCap hit at \(RecipeShareCodec.maxRecipes, privacy: .public)")
                 presentCapToast()
                 return
             }
             selectedDishIDs.insert(id)
         }
-        Self.logger.info("[Sharing] RecipesTab.selectionCount=\(selectedDishIDs.count, privacy: .public)")
     }
 
     private func presentCapToast() {
@@ -652,12 +612,10 @@ private struct RecipesTabBody: View {
             return selectedDishIDs.contains(id)
         }
         guard !selected.isEmpty else { return }
-        Self.logger.info("[Sharing] RecipesTab.send tap recipes=\(selected.count, privacy: .public)")
         shareViewModel = RecipeShareViewModel(dishes: selected)
     }
 
     private func handleShareCompleted() {
-        Self.logger.info("[Sharing] RecipesTab.shareCompleted — dismissing sheet and resetting selection concurrently")
         shareViewModel = nil
         resetSelection()
     }

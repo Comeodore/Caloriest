@@ -1,10 +1,5 @@
-import OSLog
 import SwiftUI
 import UIKit
-
-private enum OnbNumericRowLog {
-    static let logger: Logger = .caloriest(.onboarding)
-}
 
 struct OnbNumericRow<Accessory: View>: View {
 
@@ -310,9 +305,6 @@ extension OnbNumericRow {
             if isInvalid { isInvalid = false }
             return
         }
-        OnbNumericRowLog.logger.info(
-            "[Onb] OnbNumericRow.invalid label=\(label, privacy: .public) typed=\(draft, privacy: .public)"
-        )
         invalidPulseCount &+= 1
         pulseTask?.cancel()
         pulseTask = Task { @MainActor in

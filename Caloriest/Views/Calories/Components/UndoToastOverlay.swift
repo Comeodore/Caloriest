@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct UndoToastOverlay: View {
-
-    private static let logger: Logger = .caloriest(.diaryDelete)
 
     private static let plateRadius: CGFloat = 18
     private static let outerHorizontalPadding: CGFloat = 12
@@ -45,8 +42,6 @@ struct UndoToastOverlay: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
-                Self.logger
-                    .info("[Diary] UndoToast.undo tap id=\(pending.entryId, privacy: .private)")
                 withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
                     coordinator.undo(entryId: pending.entryId)
                 }
@@ -67,14 +62,6 @@ struct UndoToastOverlay: View {
         .background(toastBackground)
         .padding(.horizontal, Self.outerHorizontalPadding)
         .shadow(color: Color.black.opacity(0.16), radius: 16, x: 0, y: 12)
-        .onAppear {
-            Self.logger
-                .info("[Diary] UndoToast.appear id=\(pending.entryId, privacy: .private)")
-        }
-        .onDisappear {
-            Self.logger
-                .info("[Diary] UndoToast.dismiss id=\(pending.entryId, privacy: .private)")
-        }
     }
 
     private var trashCircle: some View {

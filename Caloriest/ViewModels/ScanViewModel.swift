@@ -38,12 +38,10 @@ final nonisolated class ScanViewModel {
         self.foodRepository = foodRepository
         self.client = client
         self.imageWarmer = imageWarmer
-        Self.logger.info("[Scan] ScanViewModel.init uid=\(uid, privacy: .private)")
     }
 
     @MainActor
     func start() async {
-        Self.logger.info("[Scan] start")
         guard scannerHardwareAvailable() else {
             transition(to: .unsupported)
             return
@@ -52,7 +50,6 @@ final nonisolated class ScanViewModel {
         case .authorized:
             transition(to: .scanning)
         case .notDetermined:
-            Self.logger.info("[Scan] requesting camera permission")
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             transition(to: granted ? .scanning : .denied)
         case .denied, .restricted:
@@ -64,7 +61,6 @@ final nonisolated class ScanViewModel {
 
     @MainActor
     func tearDown() async {
-        Self.logger.info("[Scan] tearDown")
         lookupTask?.cancel()
         lookupTask = nil
         lastHandled = nil
@@ -74,7 +70,6 @@ final nonisolated class ScanViewModel {
     func handleBarcode(_ barcode: String) {
         guard barcode != lastHandled else { return }
         guard !isLookupActive else { return }
-        Self.logger.info("[Scan] barcode detected: \(barcode, privacy: .public)")
         beginLookup(barcode)
     }
 
@@ -89,14 +84,12 @@ final nonisolated class ScanViewModel {
 
     @MainActor
     func cancelDetected() {
-        Self.logger.info("[Scan] cancelDetected → back to scanning")
         lastHandled = nil
         transition(to: .scanning)
     }
 
     @MainActor
     func resumeScanning() async {
-        Self.logger.info("[Scan] resumeScanning → re-evaluate scanner")
         lastHandled = nil
         await start()
     }
@@ -106,7 +99,6 @@ final nonisolated class ScanViewModel {
         guard case .denied = stage else { return }
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         guard status == .authorized else { return }
-        Self.logger.info("[Scan] permission granted from Settings → resume scanning")
         transition(to: .scanning)
     }
 
@@ -134,7 +126,6 @@ final nonisolated class ScanViewModel {
                     transition(to: .error(message: "Couldn't read the saved food. Try again."))
                     return
                 }
-                Self.logger.info("[Scan] local hit foodId=\(foodId, privacy: .private)")
                 let selected = SelectedFood(
                     name: existing.name,
                     brand: existing.brand,
@@ -220,7 +211,6 @@ final nonisolated class ScanViewModel {
 
     @MainActor
     private func transition(to next: Stage) {
-        Self.logger.info("[Scan] stage → \(String(describing: next), privacy: .public)")
         stage = next
     }
 }

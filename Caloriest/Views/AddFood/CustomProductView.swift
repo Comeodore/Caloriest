@@ -1,9 +1,7 @@
-import OSLog
 import SwiftUI
 
 struct CustomProductView: View {
 
-    private static let logger: Logger = .caloriest(.addFood)
     private static let maxKcal: Double = 9999.9
 
     let prefillName: String?
@@ -66,12 +64,6 @@ struct CustomProductView: View {
         }
         .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
-            Self.logger.info("[AddFood] CustomProductView.appear step=\(step, privacy: .public)")
-        }
-        .onDisappear {
-            Self.logger.info("[AddFood] CustomProductView.disappear")
-        }
     }
 
     private var stepTransition: AnyTransition {
@@ -283,7 +275,6 @@ struct CustomProductView: View {
     private func handlePrimary() {
         guard canAdvance else { return }
         if step == 0 {
-            Self.logger.info("[AddFood] CustomProductView.next")
             dismissKeyboard()
             stepForward = true
             withAnimation(AppMotion.standard(duration: AppMotion.Duration.onbFwd)) {
@@ -311,7 +302,6 @@ struct CustomProductView: View {
             source: .userCreated,
             provenance: .custom(localId: UUID().uuidString)
         )
-        Self.logger.info("[AddFood] CustomProductView.add name=\(trimmedName, privacy: .public) kcal=\(kcal, privacy: .public)")
         onAdd(.food(selected))
         popToRoot()
     }

@@ -15,18 +15,10 @@ enum ProxyAPI {
     }()
 
     static func prewarm() async {
-        logger.info("[Proxy] prewarm /healthz start")
-        let response = await session.request("\(baseURL)/healthz")
+        _ = await session.request("\(baseURL)/healthz")
             .validate(statusCode: 200..<300)
             .serializingData()
             .response
-        switch response.result {
-        case .success:
-            let ms = Int((response.metrics?.taskInterval.duration ?? 0) * 1000)
-            logger.info("[Proxy] prewarm ok \(ms, privacy: .public)ms")
-        case let .failure(error):
-            logger.debug("[Proxy] prewarm failed: \(error.localizedDescription, privacy: .public)")
-        }
     }
 }
 

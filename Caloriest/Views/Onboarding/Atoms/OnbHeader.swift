@@ -1,9 +1,7 @@
-import OSLog
 import SwiftUI
 
 struct OnbHeader: View {
 
-    private static let logger: Logger = .caloriest(.onboarding)
     private static let totalCountedSteps: Int = OnboardingStep.countedStepCount
 
     let step: Int
@@ -56,7 +54,6 @@ struct OnbHeader: View {
     }
 
     private func handleBack() {
-        Self.logger.info("[Onb] Onb.header backChevron tap step=\(step, privacy: .public)")
         onBack()
     }
 }

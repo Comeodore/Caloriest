@@ -1,6 +1,5 @@
 import Foundation
 import Nuke
-import OSLog
 import SwiftUI
 
 enum FoodImageCachePolicy {
@@ -19,8 +18,6 @@ enum FoodImageCachePolicy {
 
 enum FoodImagePipeline {
 
-    nonisolated static let logger: Logger = .caloriest(.networkingImages)
-
     private static let diskCacheSizeLimit = 100 * 1024 * 1024
 
     nonisolated(unsafe) static let shared: ImagePipeline = {
@@ -30,7 +27,6 @@ enum FoodImagePipeline {
         )
         configuration.dataCachePolicy = .storeAll
         configuration.isStoringPreviewsInMemoryCache = true
-        logger.info("[Images] pipeline configured diskLimitMB=\(diskCacheSizeLimit / 1024 / 1024, privacy: .public)")
         return ImagePipeline(configuration: configuration)
     }()
 
@@ -108,7 +104,6 @@ struct FoodImageView<Placeholder: View>: View {
         } catch is CancellationError {
             return
         } catch {
-            FoodImagePipeline.logger.debug("[Images] chip load failed url=\(target.absoluteString, privacy: .public)")
             failedURL = target
         }
     }

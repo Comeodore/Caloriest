@@ -102,11 +102,8 @@ struct RevealStepView: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
         .onAppear(perform: handleAppear)
         .onDisappear(perform: handleDisappear)
-        .onChange(of: reclampInput) { _, _ in handleReclamp(reason: "input") }
-        .onChange(of: draft.paceFraction) { oldValue, newValue in
-            Self.logger.info(
-                "[Onb] Onb.reveal.pace.change before=\(oldValue, privacy: .public) after=\(newValue, privacy: .public) kcal=\(metrics.displayedKcal, privacy: .public) floor=\(draft.floorEngaged, privacy: .public)"
-            )
+        .onChange(of: reclampInput) { _, _ in reclampIfNeeded() }
+        .onChange(of: draft.paceFraction) { _, _ in
             maybeShowFloorToast()
         }
     }
@@ -461,40 +458,21 @@ struct RevealStepView: View {
         guard stops.indices.contains(index) else { return }
         let target = stops[index].fraction
         guard abs(target - draft.paceFraction) > 0.0001 else { return }
-        Self.logger.info(
-            "[Onb] Onb.reveal.pace.tap index=\(index, privacy: .public) fraction=\(target, privacy: .public)"
-        )
         withAnimation(AppMotion.standard(duration: 0.32)) {
             draft.paceFraction = target
         }
     }
 
     private func handleAppear() {
-        let visibleFractions = stops.map(\.fraction)
-        Self.logger.info(
-            "[Onb] Onb.reveal.appear goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(metrics.displayedKcal, privacy: .public) floorEngaged=\(draft.floorEngaged, privacy: .public) stops=\(visibleFractions.description, privacy: .public)"
-        )
         floorToastShownThisVisit = false
         reclampIfNeeded()
         maybeShowFloorToast()
     }
 
     private func handleDisappear() {
-        Self.logger.info("[Onb] Onb.reveal.disappear")
         showsFloorToast = false
         showsRetryToast = false
         showsOfflineToast = false
-    }
-
-    private func handleReclamp(reason: String) {
-        let before = draft.paceFraction
-        reclampIfNeeded()
-        let after = draft.paceFraction
-        if abs(before - after) > 0.0001 {
-            Self.logger.info(
-                "[Onb] Onb.reveal.reclamp reason=\(reason, privacy: .public) before=\(before, privacy: .public) after=\(after, privacy: .public)"
-            )
-        }
     }
 
     private func reclampIfNeeded() {
@@ -513,12 +491,8 @@ struct RevealStepView: View {
         guard !floorToastShownThisVisit else { return }
         floorToastShownThisVisit = true
         showsFloorToast = true
-        Self.logger.info(
-            "[Onb] Onb.reveal.floorToast.show kcal=\(metrics.displayedKcal, privacy: .public) floor=\(metrics.floorKcal, privacy: .public)"
-        )
         scheduleToastDismiss {
             showsFloorToast = false
-            Self.logger.info("[Onb] Onb.reveal.floorToast.dismiss")
         }
     }
 
@@ -533,9 +507,6 @@ struct RevealStepView: View {
         guard !isCommitting else { return }
         startTrackingTaps &+= 1
         isCommitting = true
-        Self.logger.info(
-            "[Onb] Onb.reveal.startTracking tap goal=\(goal?.rawValue ?? "nil", privacy: .public) dailyKcal=\(metrics.displayedKcal, privacy: .public)"
-        )
 
         if let goal, goal != .maintain, (draft.tdee ?? 0) <= 0 {
             Self.logger.fault(

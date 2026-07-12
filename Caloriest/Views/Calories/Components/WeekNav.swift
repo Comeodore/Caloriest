@@ -1,9 +1,7 @@
-import OSLog
 import SwiftUI
 
 struct WeekNav: View {
 
-    private static let logger: Logger = .caloriest(.diary)
     private static let dowLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private static let prevNextSize: CGFloat = 32
     private static let chevronGlyphSize: CGFloat = 15
@@ -54,7 +52,6 @@ struct WeekNav: View {
 
     private var prevButton: some View {
         Button {
-            Self.logger.info("[Diary] WeekNav.prev tap weekStart=\(weekStartKey, privacy: .public)")
             onPrev()
         } label: {
             Image(systemName: "chevron.left")
@@ -71,7 +68,6 @@ struct WeekNav: View {
 
     private var nextButton: some View {
         Button {
-            Self.logger.info("[Diary] WeekNav.next tap weekStart=\(weekStartKey, privacy: .public)")
             onNext()
         } label: {
             Image(systemName: "chevron.right")
@@ -129,8 +125,6 @@ struct WeekNav: View {
         let isSelected = day == selected
         let isToday = day == today
         return Button {
-            Self.logger
-                .info("[Diary] WeekNav.dayChip tap day=\(day.iso, privacy: .public) isToday=\(isToday, privacy: .public)")
             onSelect(day)
         } label: {
             VStack(spacing: 3) {

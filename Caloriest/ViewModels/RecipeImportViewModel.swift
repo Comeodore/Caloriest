@@ -27,15 +27,9 @@ final nonisolated class RecipeImportViewModel {
             state = .failed
             return
         }
-        Self.logger
-            .info(
-                "[Sharing] ImportVM.import start recipes=\(dishes.count, privacy: .public) existing=\(existing.count, privacy: .public) uid=\(uid, privacy: .private)"
-            )
         state = .importing
         do {
             let added = try await repository.importDishes(dishes, existing: existing, uid: uid)
-            Self.logger
-                .notice("[Sharing] ImportVM.import committed added=\(added, privacy: .public) total=\(dishes.count, privacy: .public)")
             state = .done(added: added, total: dishes.count)
         } catch {
             Self.logger.error("[Sharing] ImportVM.import failed reason=\(error.localizedDescription, privacy: .public)")

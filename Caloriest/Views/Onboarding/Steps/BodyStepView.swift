@@ -1,9 +1,7 @@
-import OSLog
 import SwiftUI
 
 struct BodyStepView: View {
 
-    private static let logger: Logger = .caloriest(.onboarding)
     private static let heightMinCm: Double = 120
     private static let heightMaxCm: Double = 220
     private static let weightMinKg: Double = 30
@@ -40,8 +38,6 @@ struct BodyStepView: View {
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
-        .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("[Onb] Onb.body.disappear") }
     }
 
     private var bodyBento: some View {
@@ -97,9 +93,6 @@ struct BodyStepView: View {
             get: { draft.heightCm },
             set: { newValue in
                 draft.heightCm = newValue
-                Self.logger.info(
-                    "[Onb] Onb.body.height cm=\(newValue ?? -1, privacy: .public)"
-                )
             }
         )
     }
@@ -109,25 +102,11 @@ struct BodyStepView: View {
             get: { draft.currentKg },
             set: { newValue in
                 draft.currentKg = newValue
-                Self.logger.info(
-                    "[Onb] Onb.body.weight kg=\(newValue ?? -1, privacy: .public)"
-                )
             }
         )
     }
 
-    private func handleAppear() {
-        Self.logger
-            .info(
-                "[Onb] Onb.body.appear cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
-            )
-    }
-
     private func handleContinue() {
-        Self.logger
-            .info(
-                "[Onb] Onb.body.continue tap cm=\(draft.heightCm ?? -1, privacy: .public) kg=\(draft.currentKg ?? -1, privacy: .public)"
-            )
         heightFocused = false
         weightFocused = false
         onNext()

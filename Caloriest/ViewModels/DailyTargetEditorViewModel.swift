@@ -132,8 +132,6 @@ final nonisolated class DailyTargetEditorViewModel {
     func commitFloor() {
         let floor = floorKcal
         guard targetKcal > 0, targetKcal < floor else { return }
-        Self.logger
-            .info("[Profile] dailyTargetEditor.floorClamp from=\(self.targetKcal, privacy: .public) to=\(floor, privacy: .public)")
         targetKcal = floor
         floorClamped = true
         if mode == .auto {
@@ -155,7 +153,6 @@ final nonisolated class DailyTargetEditorViewModel {
 
     func switchMode(to newMode: Mode) {
         guard newMode != mode else { return }
-        Self.logger.info("[Profile] dailyTargetEditor.modeSwitch to=\(String(describing: newMode), privacy: .public)")
         switch newMode {
         case .auto:
             mode = .auto
@@ -166,9 +163,7 @@ final nonisolated class DailyTargetEditorViewModel {
     }
 
     func applyFromMacros() {
-        let kcal = fromMacrosKcal
-        Self.logger.info("[Profile] dailyTargetEditor.fromMacros applied kcal=\(kcal, privacy: .public)")
-        setTargetKcal(kcal)
+        setTargetKcal(fromMacrosKcal)
         commitFloor()
     }
 
@@ -184,10 +179,6 @@ final nonisolated class DailyTargetEditorViewModel {
         }
         saving = true
         saveFailed = false
-        Self.logger
-            .info(
-                "[Profile] dailyTargetEditor.save start uid=\(uid, privacy: .private) mode=\(String(describing: self.mode), privacy: .public)"
-            )
         let macrosG = MacroTargetsG(protein: protein, fat: fat, carbs: carbs)
         let split = MacroMath.split(fromGramsProtein: protein, fat: fat, carbs: carbs) ?? macroSplit
         do {
@@ -197,7 +188,6 @@ final nonisolated class DailyTargetEditorViewModel {
                 macrosG: macrosG,
                 macroSplit: split
             )
-            Self.logger.notice("[Profile] dailyTargetEditor.save success uid=\(uid, privacy: .private)")
             saving = false
             return true
         } catch {

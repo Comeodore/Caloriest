@@ -1,4 +1,3 @@
-import OSLog
 import SwiftUI
 
 enum AddSheetRoute: Hashable {
@@ -10,8 +9,6 @@ enum AddSheetRoute: Hashable {
 }
 
 struct AddFoodSheet: View {
-
-    private static let logger: Logger = .caloriest(.addFood)
 
     let meal: Meal
     let uid: String
@@ -55,12 +52,6 @@ struct AddFoodSheet: View {
                 Text(message)
             }
         }
-        .onAppear {
-            Self.logger.info("[AddFood] AddFoodSheet.appear meal=\(meal.rawValue, privacy: .public) uid=\(uid, privacy: .private)")
-        }
-        .onDisappear {
-            Self.logger.info("[AddFood] AddFoodSheet.disappear meal=\(meal.rawValue, privacy: .public)")
-        }
     }
 
     @ViewBuilder
@@ -85,11 +76,9 @@ struct AddFoodSheet: View {
             extraRecents.insert(item, at: 0)
         }
         guard !cart.contains(where: { $0.id == item.id }) else {
-            Self.logger.info("[AddFood] AddFoodSheet.subScreenAdd duplicate id=\(item.id, privacy: .public)")
             return
         }
         cart.append(item)
-        Self.logger.info("[AddFood] AddFoodSheet.subScreenAdd id=\(item.id, privacy: .public) count=\(cart.count, privacy: .public)")
     }
 
     private var fixedRecipeErrorBinding: Binding<Bool> {
@@ -100,7 +89,6 @@ struct AddFoodSheet: View {
     }
 
     private func handleCommitFixedRecipe(_ item: CartItem) {
-        Self.logger.info("[AddFood] AddFoodSheet.commitFixedRecipe id=\(item.id, privacy: .public)")
         let vm = CartCommitViewModel(items: [item], meal: meal, day: day)
         fixedRecipeCommitVM = vm
         Task {
@@ -112,7 +100,6 @@ struct AddFoodSheet: View {
     }
 
     private func handleCancel() {
-        Self.logger.info("[AddFood] AddFoodSheet.cancel meal=\(meal.rawValue, privacy: .public)")
         dismiss()
     }
 }

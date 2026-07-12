@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct LaunchView: View {
-
-    private static let logger: Logger = .caloriest(.appLifecycle)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(LaunchCoordinator.self) private var launch
@@ -19,6 +16,5 @@ struct LaunchView: View {
             logContext: "launch",
             onFinished: launch.dismissOverlay
         )
-        .onDisappear { Self.logger.info("[App] LaunchView.disappear") }
     }
 }

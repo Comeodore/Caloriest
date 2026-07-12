@@ -17,13 +17,7 @@ final nonisolated class RecipeDeletionCoordinator {
 
     private(set) var pending: [String: Pending] = [:]
 
-    init() {
-        Self.logger.info("[Recipe] RecipeDeletionCoordinator.init")
-    }
-
     deinit {
-        Self.logger
-            .info("[Recipe] RecipeDeletionCoordinator.deinit cancelling pending=\(self.pending.count, privacy: .public)")
         for (_, p) in self.pending {
             p.task.cancel()
         }
@@ -47,12 +41,8 @@ final nonisolated class RecipeDeletionCoordinator {
         }
 
         if let existing = pending[dishId] {
-            Self.logger.info("[Recipe] scheduleDeletion cancelling earlier pending dishId=\(dishId, privacy: .private)")
             existing.task.cancel()
         }
-
-        Self.logger
-            .info("[Recipe] scheduleDeletion dishId=\(dishId, privacy: .private) name=\(dish.name, privacy: .private)")
 
         let pendingId = UUID()
         let scheduledAt = Date()
@@ -61,13 +51,11 @@ final nonisolated class RecipeDeletionCoordinator {
             do {
                 try await Task.sleep(for: window)
             } catch {
-                Self.logger.info("[Recipe] scheduleDeletion undone dishId=\(dishId, privacy: .private)")
                 self.removePending(dishId: dishId, ifMatches: pendingId)
                 return
             }
 
             if Task.isCancelled {
-                Self.logger.info("[Recipe] scheduleDeletion cancelled after sleep dishId=\(dishId, privacy: .private)")
                 self.removePending(dishId: dishId, ifMatches: pendingId)
                 return
             }
@@ -111,7 +99,6 @@ final nonisolated class RecipeDeletionCoordinator {
     @MainActor
     func undo(dishId: String) {
         guard let p = pending.removeValue(forKey: dishId) else { return }
-        Self.logger.info("[Recipe] undo dishId=\(dishId, privacy: .private)")
         p.task.cancel()
     }
 }

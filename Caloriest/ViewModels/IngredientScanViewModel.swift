@@ -35,12 +35,10 @@ final nonisolated class IngredientScanViewModel {
         self.uid = uid
         self.ingredientRepository = ingredientRepository
         self.client = client
-        Self.logger.info("[Ingredients] IngredientScanViewModel.init uid=\(uid, privacy: .private)")
     }
 
     @MainActor
     func start() async {
-        Self.logger.info("[Ingredients] scan.start")
         guard scannerHardwareAvailable() else {
             transition(to: .unsupported)
             return
@@ -49,7 +47,6 @@ final nonisolated class IngredientScanViewModel {
         case .authorized:
             transition(to: .scanning)
         case .notDetermined:
-            Self.logger.info("[Ingredients] scan requesting camera permission")
             let granted = await AVCaptureDevice.requestAccess(for: .video)
             transition(to: granted ? .scanning : .denied)
         case .denied, .restricted:
@@ -61,7 +58,6 @@ final nonisolated class IngredientScanViewModel {
 
     @MainActor
     func tearDown() async {
-        Self.logger.info("[Ingredients] scan.tearDown")
         lookupTask?.cancel()
         lookupTask = nil
         lastHandled = nil
@@ -71,13 +67,11 @@ final nonisolated class IngredientScanViewModel {
     func handleBarcode(_ barcode: String) {
         guard barcode != lastHandled else { return }
         guard case .scanning = stage else { return }
-        Self.logger.info("[Ingredients] scan barcode detected: \(barcode, privacy: .public)")
         beginLookup(barcode)
     }
 
     @MainActor
     func resumeScanning() async {
-        Self.logger.info("[Ingredients] scan.resumeScanning")
         lastHandled = nil
         await start()
     }
@@ -87,7 +81,6 @@ final nonisolated class IngredientScanViewModel {
         guard case .denied = stage else { return }
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         guard status == .authorized else { return }
-        Self.logger.info("[Ingredients] scan permission granted from Settings → resume scanning")
         transition(to: .scanning)
     }
 
@@ -104,10 +97,6 @@ final nonisolated class IngredientScanViewModel {
     private func runLookup(barcode: String) async {
         do {
             if let existing = try await ingredientRepository.findByBarcode(barcode, uid: uid) {
-                Self.logger
-                    .info(
-                        "[Ingredients] scan history hit barcode=\(barcode, privacy: .public) ingredientId=\(existing.id ?? "—", privacy: .private)"
-                    )
                 deliverPick(existing)
                 return
             }
@@ -119,7 +108,6 @@ final nonisolated class IngredientScanViewModel {
             return
         }
 
-        Self.logger.info("[Ingredients] scan history miss barcode=\(barcode, privacy: .public) → proxy lookup")
         do {
             let product = try await client.barcode(barcode)
             try Task.checkCancellation()
@@ -162,7 +150,6 @@ final nonisolated class IngredientScanViewModel {
 
     @MainActor
     private func transition(to next: Stage) {
-        Self.logger.info("[Ingredients] scan stage → \(String(describing: next), privacy: .public)")
         stage = next
     }
 }

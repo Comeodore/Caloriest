@@ -76,7 +76,7 @@ struct FoodRepository: FoodRepositoryProtocol {
     }
 
     func observeLibraryReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(ownLibraryQuery(uid: uid), label: "Food", uid: uid, logger: Self.logger)
+        QueryReadiness.observe(ownLibraryQuery(uid: uid), label: "Food", logger: Self.logger)
     }
 
     func recentsQuery(uid: String, limit: Int = 200) -> Query {
@@ -86,19 +86,15 @@ struct FoodRepository: FoodRepositoryProtocol {
     }
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
-        Self.logger.info("[Food] findByBarcode start: uid=\(uid, privacy: .private) barcode=\(barcode, privacy: .public)")
         do {
             let snap = try await FirestorePaths.foods(db, uid)
                 .whereField("barcode", isEqualTo: barcode)
                 .limit(to: 1)
                 .getDocuments()
             guard let doc = snap.documents.first else {
-                Self.logger.info("[Food] findByBarcode miss barcode=\(barcode, privacy: .public)")
                 return nil
             }
-            let food = try doc.data(as: Food.self)
-            Self.logger.info("[Food] findByBarcode hit barcode=\(barcode, privacy: .public) foodId=\(doc.documentID, privacy: .private)")
-            return food
+            return try doc.data(as: Food.self)
         } catch {
             Self.logger
                 .error(
@@ -113,10 +109,6 @@ struct FoodRepository: FoodRepositoryProtocol {
         let ref = FirestorePaths.foods(db, uid).document()
         var copy = food
         copy.id = ref.documentID
-        Self.logger
-            .info(
-                "[Food] saveCustomFood start: uid=\(uid, privacy: .private) foodId=\(ref.documentID, privacy: .private) source=\(food.source.rawValue, privacy: .public)"
-            )
         do {
             try ref.setData(from: copy, merge: false)
             Self.logger.notice("[Food] saveCustomFood success: foodId=\(ref.documentID, privacy: .private)")
@@ -146,10 +138,6 @@ struct FoodRepository: FoodRepositoryProtocol {
             diaryId: diaryRef.documentID
         )
 
-        Self.logger
-            .info(
-                "[Food] materializeAndLog.batch.commit start: uid=\(uid, privacy: .private) foodId=\(foodRef.documentID, privacy: .private) entryId=\(diaryRef.documentID, privacy: .private) day=\(diaryEntry.day, privacy: .public) meal=\(diaryEntry.meal.rawValue, privacy: .public) source=\(food.source.rawValue, privacy: .public)"
-            )
         let batch = db.batch()
         do {
             try batch.setData(from: foodCopy, forDocument: foodRef, merge: false)
@@ -178,10 +166,6 @@ struct FoodRepository: FoodRepositoryProtocol {
         let bareFoodId = Self.bareFoodId(from: foodIdPath)
         let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasBrand = !(trimmedBrand?.isEmpty ?? true)
-        Self.logger
-            .info(
-                "[Food] applyIdentityEdit start: uid=\(uid, privacy: .private) foodId=\(bareFoodId, privacy: .private) name=\(name, privacy: .private) hasBrand=\(hasBrand, privacy: .public)"
-            )
         do {
             let foodRef = FirestorePaths.foods(db, uid).document(bareFoodId)
             let foodSnapshot = try await foodRef.getDocument()
@@ -191,11 +175,6 @@ struct FoodRepository: FoodRepositoryProtocol {
                 .whereField("foodId", isEqualTo: foodIdPath)
                 .getDocuments()
             let diaryRefs = diarySnapshot.documents.map(\.reference)
-
-            Self.logger
-                .info(
-                    "[Food] applyIdentityEdit targets foodExists=\(foodExists, privacy: .public) diaryCount=\(diaryRefs.count, privacy: .public)"
-                )
 
             let brandValue: Any = hasBrand ? (trimmedBrand ?? "") : FieldValue.delete()
             let identityPayload: [String: Any] = [
@@ -232,10 +211,7 @@ struct FoodRepository: FoodRepositoryProtocol {
     }
 
     func commitCart(items: [CartCommitItem], uid: String) async throws {
-        Self.logger
-            .info("[Food] commitCart start: uid=\(uid, privacy: .private) items=\(items.count, privacy: .public)")
         guard !items.isEmpty else {
-            Self.logger.info("[Food] commitCart noop (empty)")
             return
         }
 
@@ -262,8 +238,6 @@ struct FoodRepository: FoodRepositoryProtocol {
                     )
                 }
                 try await batch.commit()
-                Self.logger
-                    .info("[Food] commitCart chunk committed range=\(chunkStart, privacy: .public)..<\(chunkEnd, privacy: .public)")
             }
             Self.logger.notice("[Food] commitCart success: items=\(items.count, privacy: .public)")
         } catch {

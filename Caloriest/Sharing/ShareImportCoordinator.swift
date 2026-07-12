@@ -26,7 +26,6 @@ final nonisolated class ShareImportCoordinator {
 
     init(repository: SharedRecipeRepositoryProtocol = RepositoryFactory.sharedRecipeRepository()) {
         self.repository = repository
-        Self.logger.info("[Sharing] ShareImportCoordinator.init")
     }
 
     var hasPendingImport: Bool {
@@ -43,25 +42,20 @@ final nonisolated class ShareImportCoordinator {
     @discardableResult
     func handleIncoming(url: URL) -> Bool {
         guard let token = RecipeShareLinkBuilder.parseImportToken(url) else {
-            Self.logger.info("[Sharing] handleIncoming(url) not an import URL — passing through")
             return false
         }
-        Self.logger.info("[Sharing] handleIncoming(url) import token detected chars=\(token.count, privacy: .public)")
         fetch(token: token)
         return true
     }
 
     func retry() {
         guard let token = pendingToken else {
-            Self.logger.info("[Sharing] retry called with no pending token")
             return
         }
-        Self.logger.info("[Sharing] retry token chars=\(token.count, privacy: .public)")
         fetch(token: token)
     }
 
     func clear() {
-        Self.logger.info("[Sharing] ShareImportCoordinator.clear")
         state = .idle
         pendingToken = nil
     }
@@ -72,7 +66,6 @@ final nonisolated class ShareImportCoordinator {
         Task { @MainActor in
             do {
                 let dishes = try await repository.fetch(token: token)
-                Self.logger.notice("[Sharing] import fetched recipes=\(dishes.count, privacy: .public)")
                 state = .pending(dishes)
             } catch let error as SharedRecipeError {
                 let reason = Self.reason(for: error)

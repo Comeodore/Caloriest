@@ -1,10 +1,7 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 struct IngredientSelectionView: View {
-
-    private static let logger: Logger = .caloriest(.recipe)
 
     let draft: RecipeDraftViewModel
     let history: [Ingredient]
@@ -51,13 +48,6 @@ struct IngredientSelectionView: View {
         .onAppear {
             frozenExclusionRows = draft.rows
             ingestSessionFound(proxy: nil)
-            Self.logger
-                .info(
-                    "[Recipe] IngredientSelection.appear history=\(history.count, privacy: .public) draftRows=\(draft.rows.count, privacy: .public) found=\(sessionFound.count, privacy: .public)"
-                )
-        }
-        .onDisappear {
-            Self.logger.info("[Recipe] IngredientSelection.disappear")
         }
     }
 
@@ -313,25 +303,21 @@ struct IngredientSelectionView: View {
     }
 
     private func handleClearFilter() {
-        Self.logger.info("[Recipe] IngredientSelection.clearFilter tap")
         vm.clearQuery()
     }
 
     private func handleFilterReset() {
         guard !vm.query.isEmpty else { return }
-        Self.logger.info("[Recipe] IngredientSelection.filterReset on pick")
         vm.clearQuery()
     }
 
     private func handleFindNew() {
         let seed = vm.query.trimmed
-        Self.logger.info("[Recipe] IngredientSelection.findNew tap seedLength=\(seed.count, privacy: .public)")
         dismissKeyboard()
         onFindNew(seed)
     }
 
     private func handleScan() {
-        Self.logger.info("[Recipe] IngredientSelection.scan tap")
         dismissKeyboard()
         onScan()
     }
@@ -339,13 +325,11 @@ struct IngredientSelectionView: View {
     private func handleAdd() {
         let selection = vm.selectedIngredients(history: history, draftRows: exclusionRows)
         guard !selection.isEmpty else { return }
-        Self.logger.info("[Recipe] IngredientSelection.add tap count=\(selection.count, privacy: .public)")
         dismissKeyboard()
         onAdd(selection)
     }
 
     private func handleBack() {
-        Self.logger.info("[Recipe] IngredientSelection.back tap")
         dismissKeyboard()
         onBack()
     }

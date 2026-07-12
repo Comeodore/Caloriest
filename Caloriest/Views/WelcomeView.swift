@@ -39,12 +39,8 @@ struct WelcomeView: View {
         .animation(AppMotion.ease, value: phase)
         .accessibilityElement(children: .contain)
         .onAppear {
-            Self.logger.info("[Onb] Welcome.appear")
             brandDotTriggered.toggle()
             launch.markReady(.welcome)
-        }
-        .onDisappear {
-            Self.logger.info("[Onb] Welcome.disappear")
         }
         .alert(
             "Couldn't sign in",
@@ -135,7 +131,6 @@ struct WelcomeView: View {
     }
 
     private func handleContinueTap() {
-        Self.logger.info("[Onb] Welcome.continueWithGoogle tap")
         guard phase != .signingIn else { return }
         phase = .signingIn
         Task {
@@ -143,7 +138,6 @@ struct WelcomeView: View {
                 try await auth.signInWithGoogle()
                 phase = .idle
             } catch AuthError.cancelled {
-                Self.logger.info("[Onb] Welcome.continueWithGoogle cancelled")
                 phase = .idle
             } catch {
                 Self.logger.error("[Onb] Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")

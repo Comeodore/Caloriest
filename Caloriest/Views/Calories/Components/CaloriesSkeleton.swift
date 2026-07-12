@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct CaloriesSkeleton: View {
-
-    private static let logger: Logger = .caloriest(.diary)
 
     private static let mealTitles = ["Breakfast", "Lunch", "Dinner", "Snacks/Other"]
 
@@ -17,9 +14,6 @@ struct CaloriesSkeleton: View {
         }
         .redacted(reason: .placeholder)
         .accessibilityHidden(true)
-        .onAppear {
-            Self.logger.info("[Diary] CaloriesSkeleton.appear")
-        }
     }
 
     private var heroBlock: some View {

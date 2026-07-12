@@ -59,8 +59,6 @@ struct OnboardingFlowView: View {
         }
         .ignoresSafeArea(edges: .top)
         .animation(nil, value: yearWheelOpen)
-        .onAppear { Self.logger.info("[Onb] OnboardingFlow.appear uid=\(uid, privacy: .private)") }
-        .onDisappear { Self.logger.info("[Onb] OnboardingFlow.disappear") }
     }
 
     private func stepScreen(_ step: OnboardingStep) -> some View {
@@ -96,7 +94,6 @@ struct OnboardingFlowView: View {
                 uid: uid,
                 profileRepo: profileRepo
             ) {
-                Self.logger.info("[Onb] Reveal onFinished")
                 onFinished()
             }
         }
@@ -114,11 +111,9 @@ struct OnboardingFlowView: View {
     private func handleBack() {
         if router.currentStep == .about {
             guard !isSigningOut else {
-                Self.logger.info("[Onb] About back chevron tap ignored, signOut in flight")
                 return
             }
             isSigningOut = true
-            Self.logger.info("[Onb] About back chevron → signOut")
             Task {
                 defer { isSigningOut = false }
                 do {
@@ -145,17 +140,14 @@ struct OnboardingFlowView: View {
     private func handleYearWheelOpen() {
         let seed = currentDraftYear() ?? Self.defaultBirthYear()
         yearWheelWorkingYear = seed
-        Self.logger.info("[Onb] Onb.about.yearTap opens initial=\(seed, privacy: .public)")
         yearWheelOpen = true
     }
 
     private func handleYearWheelClose() {
-        Self.logger.info("[Onb] Onb.about.yearWheel.close kept=\(currentDraftYear() ?? -1, privacy: .public)")
         yearWheelOpen = false
     }
 
     private func handleYearWheelDone() {
-        Self.logger.info("[Onb] Onb.about.yearWheel.done picked=\(yearWheelWorkingYear, privacy: .public)")
         let components = DateComponents(year: yearWheelWorkingYear, month: 1, day: 1)
         if let date = AppCalendar.shared.date(from: components) {
             draft.dateOfBirth = date

@@ -18,12 +18,7 @@ final nonisolated class DiaryDeletionCoordinator {
 
     private(set) var pending: [String: Pending] = [:]
 
-    init() {
-        Self.logger.info("[Diary] DiaryDeletionCoordinator.init")
-    }
-
     deinit {
-        Self.logger.info("[Diary] DiaryDeletionCoordinator.deinit cancelling pending=\(self.pending.count, privacy: .public)")
         for (_, p) in self.pending {
             p.task.cancel()
         }
@@ -48,15 +43,8 @@ final nonisolated class DiaryDeletionCoordinator {
         }
 
         if let existing = pending[entryId] {
-            Self.logger
-                .info("[Diary] scheduleDeletion cancelling earlier pending id=\(entryId, privacy: .private)")
             existing.task.cancel()
         }
-
-        Self.logger
-            .info(
-                "[Diary] scheduleDeletion id=\(entryId, privacy: .private) meal=\(entry.meal.rawValue, privacy: .public) foodName=\(foodName, privacy: .private)"
-            )
 
         let pendingId = UUID()
         let scheduledAt = Date()
@@ -65,14 +53,11 @@ final nonisolated class DiaryDeletionCoordinator {
             do {
                 try await Task.sleep(for: window)
             } catch {
-                Self.logger
-                    .info("[Diary] scheduleDeletion undone id=\(entryId, privacy: .private)")
                 self.pending.removeValue(forKey: entryId)
                 return
             }
 
             if Task.isCancelled {
-                Self.logger.info("[Diary] scheduleDeletion cancelled after sleep id=\(entryId, privacy: .private)")
                 self.pending.removeValue(forKey: entryId)
                 return
             }
@@ -112,7 +97,6 @@ final nonisolated class DiaryDeletionCoordinator {
     @MainActor
     func undo(entryId: String) {
         guard let p = pending.removeValue(forKey: entryId) else { return }
-        Self.logger.info("[Diary] undo id=\(entryId, privacy: .private)")
         p.task.cancel()
     }
 }

@@ -37,51 +37,25 @@ final nonisolated class RecipeShareViewModel: Identifiable {
     }
 
     static func warm() {
-        let clock = ContinuousClock()
-        let start = clock.now
         _ = rasterizeQR(from: "warmup")
-        let ms = shareTimingMs(clock.now - start)
-        logger.info("[Sharing] QR warm done \(ms, privacy: .public)ms")
     }
 
     @MainActor
     func publish(uid: String) async {
-        Self.logger.info("[Sharing] ShareVM.publish start recipes=\(self.dishes.count, privacy: .public)")
-        let clock = ContinuousClock()
-        let totalStart = clock.now
         phase = .publishing
-        Self.logger.info("[Sharing] preparing-links shown")
         do {
-            let repoStart = clock.now
             let url = try await repository.publish(dishes: dishes, uid: uid)
-            let repoMs = shareTimingMs(clock.now - repoStart)
             shareURL = url
-            let qrStart = clock.now
             let absoluteString = url.absoluteString
             qrImage = await Task.detached(priority: .userInitiated) {
                 Self.renderQR(from: absoluteString)
             }.value
-            let qrMs = shareTimingMs(clock.now - qrStart)
             phase = .ready
-            let totalMs = shareTimingMs(clock.now - totalStart)
-            Self.logger
-                .info(
-                    "[Sharing] ShareVM.publish timing: repo=\(repoMs, privacy: .public)ms qr=\(qrMs, privacy: .public)ms total=\(totalMs, privacy: .public)ms"
-                )
-            Self.logger
-                .info(
-                    "[Sharing] preparing-links cleared after \(totalMs, privacy: .public)ms phase=ready"
-                )
-            Self.logger.info("[Sharing] ShareVM.publish ready chars=\(url.absoluteString.count, privacy: .public)")
         } catch SharedRecipeError.offline {
-            let totalMs = shareTimingMs(clock.now - totalStart)
             Self.logger.error("[Sharing] ShareVM.publish offline")
-            Self.logger.info("[Sharing] preparing-links cleared after \(totalMs, privacy: .public)ms phase=offline")
             phase = .offline
         } catch {
-            let totalMs = shareTimingMs(clock.now - totalStart)
             Self.logger.error("[Sharing] ShareVM.publish failed error=\(String(describing: error), privacy: .public)")
-            Self.logger.info("[Sharing] preparing-links cleared after \(totalMs, privacy: .public)ms phase=failed")
             phase = .failed
         }
     }

@@ -96,12 +96,9 @@ struct MealRow: View {
 
     private func handleRowTap() {
         if isRevealed {
-            Self.logger.info("[Diary] MealRow.tap closing swipe meal=\(entry.meal.rawValue, privacy: .public)")
             snapBack()
             return
         }
-        Self.logger
-            .info("[Diary] MealRow.tap open editor id=\(entry.id ?? "—", privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)")
         onEdit(entry)
     }
 
@@ -124,7 +121,6 @@ struct MealRow: View {
     }
 
     private func snapBack() {
-        Self.logger.info("[Diary] MealRow.swipeSettle closed")
         withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = false
@@ -132,7 +128,6 @@ struct MealRow: View {
     }
 
     private func snapToRevealed() {
-        Self.logger.info("[Diary] MealRow.swipeSettle open")
         withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = true
@@ -166,14 +161,10 @@ struct MealRow: View {
     }
 
     private func handleDelete() {
-        guard let entryId = entry.id else {
+        guard entry.id != nil else {
             Self.logger.fault("[Diary] MealRow.delete missing entry.id meal=\(entry.meal.rawValue, privacy: .public)")
             return
         }
-        Self.logger
-            .info(
-                "[Diary] MealRow.delete tap id=\(entryId, privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)"
-            )
         let window: Duration = .seconds(4)
         var resetTransaction = Transaction()
         resetTransaction.disablesAnimations = true

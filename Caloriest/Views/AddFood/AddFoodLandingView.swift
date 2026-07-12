@@ -1,9 +1,7 @@
-import OSLog
 import SwiftUI
 
 struct AddFoodLandingView: View {
 
-    private static let logger: Logger = .caloriest(.addFood)
     private static let recentCap = 5
     private static let warmCap = 20
 
@@ -48,14 +46,12 @@ struct AddFoodLandingView: View {
             RecipeBuilderCover(uid: uid, seedName: recipeBuilderSeed)
         }
         .onAppear {
-            Self.logger.info("[AddFood] AddFoodLandingView.appear meal=\(meal.rawValue, privacy: .public)")
             warmProductImages()
         }
         .onChange(of: warmTargets) { _, _ in
             warmProductImages()
         }
         .onDisappear {
-            Self.logger.info("[AddFood] AddFoodLandingView.disappear meal=\(meal.rawValue, privacy: .public)")
             prefetcher.stop()
         }
     }
@@ -659,16 +655,13 @@ struct AddFoodLandingView: View {
         cartInteractionToken += 1
         if let index = cart.firstIndex(where: { $0.id == item.id }) {
             cart.remove(at: index)
-            Self.logger.info("[AddFood] cart.remove id=\(item.id, privacy: .public)")
         } else {
             cart.append(item)
-            Self.logger.info("[AddFood] cart.add id=\(item.id, privacy: .public) count=\(cart.count, privacy: .public)")
         }
     }
 
     private func handleTabChange(_ next: AddCartTab) {
         guard next != tab else { return }
-        Self.logger.info("[AddFood] landing.tabChange \(tab.rawValue, privacy: .public) → \(next.rawValue, privacy: .public)")
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
             tab = next
             query = ""
@@ -682,7 +675,6 @@ struct AddFoodLandingView: View {
     private func warmProductImages() {
         let urls = warmTargets
         guard !urls.isEmpty else { return }
-        Self.logger.info("[AddFood] landing.warmImages count=\(urls.count, privacy: .public)")
         prefetcher.prefetch(urls: urls)
     }
 
@@ -697,17 +689,14 @@ struct AddFoodLandingView: View {
     }
 
     private func handleScanTap() {
-        Self.logger.info("[AddFood] landing.scan tap")
         pushAfterKeyboardDismiss(.scan)
     }
 
     private func handleSearchDbTap() {
-        Self.logger.info("[AddFood] landing.searchDb tap")
         pushAfterKeyboardDismiss(.searchDB(seed: query))
     }
 
     private func handleCustomTap() {
-        Self.logger.info("[AddFood] landing.custom tap")
         let prefill = query.trimmingCharacters(in: .whitespacesAndNewlines)
         pushAfterKeyboardDismiss(.custom(prefillName: prefill.isEmpty ? nil : prefill))
     }
@@ -725,14 +714,12 @@ struct AddFoodLandingView: View {
     }
 
     private func handleCreateRecipe() {
-        Self.logger.info("[AddFood] landing.createRecipe tap")
         searchFocused = false
         recipeBuilderSeed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         recipeBuilderOpen = true
     }
 
     private func handleCommitBarTap() {
-        Self.logger.info("[AddFood] landing.commitBar tap count=\(cart.count, privacy: .public)")
         searchFocused = false
         if cart.count == 1, let only = cart.first {
             if only.isFixedRecipe {

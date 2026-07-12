@@ -1,10 +1,7 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 struct MealSection: View {
-
-    private static let logger: Logger = .caloriest(.diary)
 
     let meal: Meal
     let entries: [DiaryEntry]
@@ -84,9 +81,7 @@ struct MealSection: View {
         .padding(.top, 20)
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
-        .onChange(of: visibleEntries.count) { _, newCount in
-            Self.logger
-                .info("[Diary] MealSection.rowsChanged meal=\(meal.rawValue, privacy: .public) visible=\(newCount, privacy: .public)")
+        .onChange(of: visibleEntries.count) { _, _ in
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
     }
@@ -124,8 +119,6 @@ struct MealSection: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard hasItems else { return }
-            Self.logger
-                .info("[Diary] MealSection.toggle meal=\(meal.rawValue, privacy: .public) willOpen=\(!open, privacy: .public)")
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
                 open.toggle()
             }
@@ -180,16 +173,12 @@ struct MealSection: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 guard hasItems else { return }
-                Self.logger
-                    .info("[Diary] MealSection.itemCount tap → toggle meal=\(meal.rawValue, privacy: .public)")
                 withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
                     open.toggle()
                 }
             }
             Spacer(minLength: 0)
             Button {
-                Self.logger
-                    .info("[Diary] MealSection.add tap meal=\(meal.rawValue, privacy: .public)")
                 onAdd()
             } label: {
                 HStack(spacing: 4) {

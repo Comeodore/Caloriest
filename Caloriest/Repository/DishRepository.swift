@@ -32,7 +32,7 @@ struct DishRepository: DishRepositoryProtocol {
     }
 
     func observeReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(dishesQuery(uid: uid), label: "Dish", uid: uid, logger: Self.logger)
+        QueryReadiness.observe(dishesQuery(uid: uid), label: "Dish", logger: Self.logger)
     }
 
     @discardableResult
@@ -46,10 +46,6 @@ struct DishRepository: DishRepositoryProtocol {
         var dishCopy = dish
         dishCopy.id = dishRef.documentID
 
-        Self.logger
-            .info(
-                "[Dish] saveDish.batch.commit start: uid=\(uid, privacy: .private) dishId=\(dishRef.documentID, privacy: .private) ingredients=\(dish.ingredients.count, privacy: .public) cooked=\(dish.cookedWeightG != nil, privacy: .public)"
-            )
         let fullHistory = await unionWithFullHistory(history, uid: uid)
         let batch = db.batch()
         do {
@@ -105,7 +101,6 @@ struct DishRepository: DishRepositoryProtocol {
     }
 
     func deleteDish(id: String, uid: String) async throws {
-        Self.logger.info("[Dish] deleteDish start: uid=\(uid, privacy: .private) dishId=\(id, privacy: .private)")
         do {
             try await FirestorePaths.dishes(db, uid).document(id).delete()
             Self.logger.notice("[Dish] deleteDish success: dishId=\(id, privacy: .private)")
@@ -119,11 +114,6 @@ struct DishRepository: DishRepositoryProtocol {
     }
 
     func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int {
-        Self.logger
-            .info(
-                "[Dish] importDishes start: uid=\(uid, privacy: .private) incoming=\(dishes.count, privacy: .public) existing=\(existing.count, privacy: .public)"
-            )
-
         var takenNames = Set(existing.map { Self.normalizedName($0.name) })
         var toImport: [Dish] = []
         for dish in dishes {
@@ -132,9 +122,6 @@ struct DishRepository: DishRepositoryProtocol {
             takenNames.insert(key)
             toImport.append(dish)
         }
-
-        let skipped = dishes.count - toImport.count
-        Self.logger.info("[Dish] importDishes deduped: skipped=\(skipped, privacy: .public) writing=\(toImport.count, privacy: .public)")
 
         guard !toImport.isEmpty else {
             Self.logger.notice("[Dish] importDishes success: written=0 (all deduped)")
@@ -155,10 +142,6 @@ struct DishRepository: DishRepositoryProtocol {
                     try batch.setData(from: copy, forDocument: ref, merge: false)
                 }
                 try await batch.commit()
-                Self.logger
-                    .info(
-                        "[Dish] importDishes chunk committed range=\(chunkStart, privacy: .public)..<\(chunkEnd, privacy: .public)"
-                    )
             }
             Self.logger.notice("[Dish] importDishes success: written=\(toImport.count, privacy: .public)")
             return toImport.count
@@ -181,10 +164,6 @@ struct DishRepository: DishRepositoryProtocol {
             seen.insert(doc.documentID)
             union.append(ingredient)
         }
-        Self.logger
-            .info(
-                "[Dish] saveDish fullHistorySweep window=\(history.count, privacy: .public) union=\(union.count, privacy: .public)"
-            )
         return union
     }
 

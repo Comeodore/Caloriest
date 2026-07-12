@@ -49,7 +49,6 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             for item in addedItems {
                 guard case let .barcode(barcode) = item else { continue }
                 guard let payload = barcode.payloadStringValue else { continue }
-                Self.logger.info("[Scan] coordinator.didAdd payload=\(payload, privacy: .public)")
                 Task { @MainActor in
                     self.onBarcode(payload)
                 }
@@ -117,7 +116,6 @@ final class ScannerHostViewController: UIViewController {
 
         do {
             try controller.startScanning()
-            Self.logger.info("[Scan] DataScannerViewController started")
         } catch {
             Self.logger.error("[Scan] startScanning failed: \(error.localizedDescription, privacy: .public)")
             coordinator?.onScannerError(error.localizedDescription)
@@ -131,6 +129,5 @@ final class ScannerHostViewController: UIViewController {
         controller.view.removeFromSuperview()
         controller.removeFromParent()
         scannerController = nil
-        Self.logger.info("[Scan] DataScannerViewController torn down")
     }
 }

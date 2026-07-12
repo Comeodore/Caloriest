@@ -29,7 +29,6 @@ final nonisolated class AuthCoordinator {
     private(set) var isDeletingAccount: Bool = false
 
     init() {
-        Self.logger.info("[Auth] AuthCoordinator.init")
         if let user = Auth.auth().currentUser {
             state = .signedIn(uid: user.uid)
             Self.logger.info("[Auth] AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
@@ -44,7 +43,6 @@ final nonisolated class AuthCoordinator {
     }
 
     func observe() async {
-        Self.logger.info("[Auth] AuthCoordinator.observe attach")
         for await next in Self.authStateStream() where state != next {
             switch next {
             case let .signedIn(uid):
@@ -56,11 +54,9 @@ final nonisolated class AuthCoordinator {
             }
             state = next
         }
-        Self.logger.info("[Auth] AuthCoordinator.observe detach")
     }
 
     func signInWithGoogle() async throws {
-        Self.logger.info("[Auth] signInWithGoogle start")
         guard let rootViewController = await Self.activeRootViewController() else {
             Self.logger.error("[Auth] signInWithGoogle missing presenting scene")
             throw AuthError.missingPresentingScene
@@ -86,7 +82,6 @@ final nonisolated class AuthCoordinator {
 
         do {
             _ = try await Auth.auth().signIn(with: credential)
-            Self.logger.notice("[Auth] signInWithGoogle success")
         } catch {
             Self.logger.error("[Auth] signInWithGoogle Firebase signIn failed: \(error.localizedDescription, privacy: .public)")
             throw AuthError.underlying(error)
@@ -94,7 +89,6 @@ final nonisolated class AuthCoordinator {
     }
 
     func signOut() async throws {
-        Self.logger.info("[Auth] signOut start")
         do {
             try Auth.auth().signOut()
         } catch {
@@ -105,7 +99,6 @@ final nonisolated class AuthCoordinator {
     }
 
     func deleteAccount() async throws {
-        Self.logger.info("[Auth] deleteAccount start")
         isDeletingAccount = true
         defer { isDeletingAccount = false }
 
@@ -117,7 +110,6 @@ final nonisolated class AuthCoordinator {
 
         do {
             try await ProfileRepository().purgeUserData(uid: uid)
-            Self.logger.notice("[Auth] deleteAccount Firestore purge success uid=\(uid, privacy: .private)")
         } catch {
             Self.logger
                 .error("[Auth] deleteAccount Firestore purge failed: \(error.localizedDescription, privacy: .public)")

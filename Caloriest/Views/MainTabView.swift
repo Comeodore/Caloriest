@@ -1,10 +1,7 @@
 import FirebaseFirestore
-import OSLog
 import SwiftUI
 
 struct MainTabView: View {
-
-    private static let logger: Logger = .caloriest(.appLifecycle)
 
     let uid: String
     let user: AppUser?
@@ -54,15 +51,6 @@ struct MainTabView: View {
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: auth.isDeletingAccount)
-        .onAppear {
-            Self.logger.info("[App] MainTab.appear uid=\(uid, privacy: .private)")
-        }
-        .onDisappear {
-            Self.logger.info("[App] MainTab.disappear")
-        }
-        .onChange(of: selected) { _, newValue in
-            Self.logger.info("[App] MainTab.tabChange: \(newValue.rawValue, privacy: .public)")
-        }
     }
 
     @ViewBuilder
@@ -112,12 +100,6 @@ struct MainTabView: View {
         .opacity(0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear {
-            Self.logger.info("[App] MainTab.prewarm layer mounted — pre-rendering Recipes + Profile behind launch ring")
-        }
-        .onDisappear {
-            Self.logger.info("[App] MainTab.prewarm layer dropped — tabs warmed, no further cost")
-        }
     }
 
     private func tabContent(_ screen: some View) -> some View {

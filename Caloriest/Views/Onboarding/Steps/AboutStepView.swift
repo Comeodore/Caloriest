@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct AboutStepView: View {
-
-    private static let logger: Logger = .caloriest(.onboarding)
 
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void
@@ -45,8 +42,6 @@ struct AboutStepView: View {
 
             OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
         }
-        .onAppear(perform: handleAppear)
-        .onDisappear { Self.logger.info("[Onb] Onb.about.disappear") }
     }
 
     private var sexBento: some View {
@@ -58,9 +53,6 @@ struct AboutStepView: View {
                         get: { draft.sex },
                         set: { newValue in
                             draft.sex = newValue
-                            if let newValue {
-                                Self.logger.info("[Onb] Onb.about.sex \(newValue.rawValue, privacy: .public)")
-                            }
                         }
                     )
                 )
@@ -169,22 +161,11 @@ struct AboutStepView: View {
             .padding(.bottom, 8)
     }
 
-    private func handleAppear() {
-        Self.logger
-            .info(
-                "[Onb] Onb.about.appear hasSex=\(draft.sex != nil, privacy: .public) hasDob=\(draft.dateOfBirth != nil, privacy: .public)"
-            )
-    }
-
     private func handleYearTap() {
         onYearTap()
     }
 
     private func handleContinue() {
-        Self.logger
-            .info(
-                "[Onb] Onb.about.continue tap sex=\(draft.sex?.rawValue ?? "nil", privacy: .public) year=\(selectedYear ?? -1, privacy: .public)"
-            )
         onNext()
     }
 }

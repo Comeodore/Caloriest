@@ -1,10 +1,7 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 struct RecipeIngredientsStepView: View {
-
-    private static let logger: Logger = .caloriest(.recipe)
 
     let draft: RecipeDraftViewModel
     let onBack: () -> Void
@@ -61,12 +58,6 @@ struct RecipeIngredientsStepView: View {
         .overlay(alignment: .bottom) {
             rowUndoOverlay
                 .padding(.bottom, 12)
-        }
-        .onAppear {
-            Self.logger.info("[Recipe] IngredientsStep.appear rows=\(draft.rows.count, privacy: .public)")
-        }
-        .onDisappear {
-            Self.logger.info("[Recipe] IngredientsStep.disappear")
         }
     }
 
@@ -312,25 +303,21 @@ struct RecipeIngredientsStepView: View {
     }
 
     private func handleBack() {
-        Self.logger.info("[Recipe] IngredientsStep.back tap")
         dismissKeyboard()
         onBack()
     }
 
     private func handleNext() {
-        Self.logger.info("[Recipe] IngredientsStep.next tap rows=\(draft.rows.count, privacy: .public)")
         dismissKeyboard()
         onNext()
     }
 
     private func handleAddIngredient() {
-        Self.logger.info("[Recipe] IngredientsStep.addIngredient tap")
         dismissKeyboard()
         onAddIngredient()
     }
 
     private func handleDeleteRow(_ row: RecipeDraftViewModel.Row) {
-        Self.logger.info("[Recipe] IngredientsStep.deleteRow name=\(row.name, privacy: .public)")
         if focusedRowId == row.rowId {
             focusedRowId = nil
         }
@@ -340,7 +327,6 @@ struct RecipeIngredientsStepView: View {
     }
 
     private func handleUndoRowDeletion() {
-        Self.logger.info("[Recipe] IngredientsStep.undoRow tap")
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             draft.undoRowDeletion()
         }

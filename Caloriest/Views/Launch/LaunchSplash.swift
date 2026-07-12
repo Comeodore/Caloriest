@@ -75,11 +75,9 @@ struct LaunchSplash: View {
 
     private func handleAppear() {
         guard !motionDisabled else {
-            Self.logger.info("[App] LaunchSplash.appear (\(logContext, privacy: .public)) — static rest pose, no spin")
             if ready { finish() }
             return
         }
-        Self.logger.info("[App] LaunchSplash.appear (\(logContext, privacy: .public)) — start revolution chain")
         if ready { shouldFinish = true }
         spinOneRevolution()
     }
@@ -87,10 +85,8 @@ struct LaunchSplash: View {
     private func handleReadyChange(_ wasReady: Bool, _ isReady: Bool) {
         guard isReady else { return }
         if motionDisabled {
-            Self.logger.info("[App] LaunchSplash ready (\(logContext, privacy: .public)) (static) — finishing immediately")
             finish()
         } else {
-            Self.logger.info("[App] LaunchSplash ready (\(logContext, privacy: .public)) — latched to finish at next revolution boundary")
             shouldFinish = true
         }
     }
@@ -109,7 +105,6 @@ struct LaunchSplash: View {
 
     private func onRevolutionComplete() {
         if shouldFinish || ready {
-            Self.logger.info("[App] LaunchSplash revolution complete (\(logContext, privacy: .public)) + ready — finishing")
             finish()
         } else if revolutions >= Self.maxRevolutions {
             Self.logger.warning("[App] LaunchSplash revolution cap (\(logContext, privacy: .public)) reached — finishing without ready")
@@ -122,7 +117,6 @@ struct LaunchSplash: View {
     private func finish() {
         guard !finished else { return }
         finished = true
-        Self.logger.info("[App] LaunchSplash finish (\(logContext, privacy: .public))")
         onFinished()
     }
 }

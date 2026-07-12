@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct CalendarStrip: View {
-
-    private static let logger: Logger = .caloriest(.diary)
 
     let isOpen: Bool
     let weekDays: [CalendarDay]
@@ -62,11 +59,7 @@ struct CalendarStrip: View {
         .frame(height: collapsedHeight, alignment: .top)
         .frame(maxWidth: .infinity)
         .clipped()
-        .onAppear {
-            Self.logger.info("[Diary] CalendarStrip.appear isOpen=\(isOpen, privacy: .public)")
-        }
         .onChange(of: isOpen) { _, newValue in
-            Self.logger.info("[Diary] CalendarStrip.toggle isOpen=\(newValue, privacy: .public)")
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
                 renderOpen = newValue
             }

@@ -1,4 +1,3 @@
-import OSLog
 import SwiftUI
 import UIKit
 
@@ -31,8 +30,6 @@ struct RowSwipeRecognizer: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-
-        private static let logger: Logger = .caloriest(.diarySwipe)
 
         var onChanged: (CGFloat) -> Void
         var onEnded: (CGFloat, CGFloat) -> Void
@@ -68,7 +65,6 @@ struct RowSwipeRecognizer: UIViewRepresentable {
                 if let scrollView = current as? UIScrollView {
                     scrollView.isScrollEnabled = false
                     lockedScrollView = scrollView
-                    Self.logger.info("[Diary] RowSwipe lockScroll")
                     return
                 }
                 ancestor = current.superview
@@ -79,15 +75,12 @@ struct RowSwipeRecognizer: UIViewRepresentable {
             guard let scrollView = lockedScrollView else { return }
             scrollView.isScrollEnabled = true
             lockedScrollView = nil
-            Self.logger.info("[Diary] RowSwipe unlockScroll")
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
             let velocity = pan.velocity(in: pan.view)
-            let horizontal = abs(velocity.x) > abs(velocity.y)
-            Self.logger.info("[Diary] RowSwipe begin horizontal=\(horizontal, privacy: .public)")
-            return horizontal
+            return abs(velocity.x) > abs(velocity.y)
         }
 
         func gestureRecognizer(

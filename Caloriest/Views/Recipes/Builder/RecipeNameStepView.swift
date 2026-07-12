@@ -1,10 +1,8 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 struct RecipeNameStepView: View {
 
-    private static let logger: Logger = .caloriest(.recipe)
     private static let autoFocusAfterPushMs = 420
 
     @Bindable var draft: RecipeDraftViewModel
@@ -47,21 +45,12 @@ struct RecipeNameStepView: View {
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
         .alert(draft.isEditing ? "Discard changes?" : "Discard new recipe?", isPresented: $showDiscardAlert) {
-            Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {
-                Self.logger.info("[Recipe] NameStep.discardAlert keepEditing")
-            }
+            Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {}
             Button("Discard", role: .destructive) {
-                Self.logger.info("[Recipe] NameStep.discardAlert discard")
                 onClose()
             }
         } message: {
             Text("Your changes won't be saved.")
-        }
-        .onAppear {
-            Self.logger.info("[Recipe] NameStep.appear editing=\(draft.isEditing, privacy: .public)")
-        }
-        .onDisappear {
-            Self.logger.info("[Recipe] NameStep.disappear")
         }
     }
 
@@ -136,7 +125,6 @@ struct RecipeNameStepView: View {
         Binding(
             get: { draft.isLiquid },
             set: { newValue in
-                Self.logger.info("[Recipe] NameStep.liquidToggle value=\(newValue, privacy: .public)")
                 draft.isLiquid = newValue
             }
         )
@@ -157,19 +145,16 @@ struct RecipeNameStepView: View {
     }
 
     private func handleNext() {
-        Self.logger.info("[Recipe] NameStep.next tap nameLength=\(draft.name.count, privacy: .public)")
         dismissKeyboard()
         onNext()
     }
 
     private func handleCancel() {
         if draft.isDirty {
-            Self.logger.info("[Recipe] NameStep.cancel tap dirty=true → discard alert")
             dismissKeyboard()
             showDiscardAlert = true
             return
         }
-        Self.logger.info("[Recipe] NameStep.cancel tap dirty=false → close")
         dismissKeyboard()
         onClose()
     }

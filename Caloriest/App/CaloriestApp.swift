@@ -13,18 +13,14 @@ struct CaloriestApp: App {
     @State private var shareImportCoordinator: ShareImportCoordinator
 
     init() {
-        Self.logger.info("[App] CaloriestApp.init starting")
-
         Self.logger.notice("[App] App Check provider not set — deferred until launch (CLAUDE.md §10)")
 
         Self.configureFrostedTabBarForLegacyOS()
 
         FirebaseApp.configure()
-        Self.logger.info("[App] FirebaseApp.configure() done")
 
         if let clientID = FirebaseApp.app()?.options.clientID {
             GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-            Self.logger.info("[App] GIDSignIn configured")
         } else {
             Self.logger.error("[App] GIDSignIn missing clientID from FirebaseApp options")
         }
@@ -32,7 +28,6 @@ struct CaloriestApp: App {
         _authCoordinator = State(initialValue: AuthCoordinator())
         _launchCoordinator = State(initialValue: LaunchCoordinator())
         _shareImportCoordinator = State(initialValue: ShareImportCoordinator())
-        Self.logger.info("[App] AuthCoordinator + LaunchCoordinator + ShareImportCoordinator wired")
     }
 
     private static func configureFrostedTabBarForLegacyOS() {
@@ -41,16 +36,13 @@ struct CaloriestApp: App {
             frosted.configureWithDefaultBackground()
             UITabBar.appearance().standardAppearance = frosted
             UITabBar.appearance().scrollEdgeAppearance = frosted
-            Self.logger.info("[App] Frosted tab bar appearance configured for pre-iOS 26")
         }
     }
 
     private func handleOpenURL(_ url: URL) {
         if shareImportCoordinator.handleIncoming(url: url) {
-            Self.logger.info("[App] onOpenURL consumed by ShareImport (universal link)")
             return
         }
-        Self.logger.info("[App] onOpenURL handing to GIDSignIn")
         GIDSignIn.sharedInstance.handle(url)
     }
 

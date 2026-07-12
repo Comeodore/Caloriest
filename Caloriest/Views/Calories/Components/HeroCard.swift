@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct HeroCard: View {
-
-    private static let logger: Logger = .caloriest(.diary)
 
     let totals: CachedMacros
     let macroTotals: DailyMacroTotals
@@ -50,11 +47,9 @@ struct HeroCard: View {
         }
         .padding(.horizontal, 16)
         .onAppear {
-            Self.logger.info("[Diary] HeroCard.appear expanded=\(expanded, privacy: .public)")
             renderExpanded = expanded
         }
         .onChange(of: expanded) { _, newValue in
-            Self.logger.info("[Diary] HeroCard.detailsHeightToggle expanded=\(newValue, privacy: .public)")
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight)) {
                 renderExpanded = newValue
             }
@@ -224,8 +219,6 @@ struct HeroCard: View {
     }
 
     private func handleDetailsToggle() {
-        let willExpand = !expanded
-        Self.logger.info("[Diary] HeroCard.detailsTap willExpand=\(willExpand, privacy: .public)")
         expanded.toggle()
     }
 }

@@ -1,11 +1,8 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 @MainActor
 struct NumericTextField: UIViewRepresentable {
-
-    nonisolated static let logger: Logger = .caloriest(.numericField)
 
     @Binding var text: String
     var isFocused: Binding<Bool>?
@@ -142,13 +139,10 @@ struct NumericTextField: UIViewRepresentable {
             let desired = isFocused.wrappedValue
             if desired, !field.isFirstResponder {
                 if justResigned {
-                    NumericTextField.logger.debug("[NumericField] focus.skipBecome justResigned")
                     return
                 }
-                NumericTextField.logger.debug("[NumericField] focus.become")
                 field.becomeFirstResponder()
             } else if !desired, field.isFirstResponder {
-                NumericTextField.logger.debug("[NumericField] focus.resign")
                 field.resignFirstResponder()
             }
         }

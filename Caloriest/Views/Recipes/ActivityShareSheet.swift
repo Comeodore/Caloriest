@@ -12,14 +12,10 @@ enum ActivitySharePresenter {
             return
         }
         let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        controller.completionWithItemsHandler = { activity, completed, _, error in
+        controller.completionWithItemsHandler = { _, completed, _, error in
             if let error {
                 logger.error("[Sharing] ActivitySharePresenter.error msg=\(error.localizedDescription, privacy: .public)")
             }
-            logger
-                .info(
-                    "[Sharing] ActivitySharePresenter.complete completed=\(completed, privacy: .public) activity=\(activity?.rawValue ?? "none", privacy: .public)"
-                )
             onComplete(completed)
         }
         if let popover = controller.popoverPresentationController {
@@ -32,7 +28,6 @@ enum ActivitySharePresenter {
             )
             popover.permittedArrowDirections = []
         }
-        logger.info("[Sharing] ActivitySharePresenter.present")
         presenter.present(controller, animated: true)
     }
 

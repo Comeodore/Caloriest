@@ -1,6 +1,5 @@
 import CoreGraphics
 import Nuke
-import OSLog
 import UIKit
 
 enum PackshotTrim {
@@ -117,8 +116,6 @@ enum PackshotTrim {
 
 struct PackshotTrimProcessor: ImageProcessing {
 
-    nonisolated static let logger: Logger = .caloriest(.networkingImages)
-
     nonisolated var identifier: String {
         "caloriest.trimWhite.v1"
     }
@@ -133,9 +130,6 @@ struct PackshotTrimProcessor: ImageProcessing {
         ) else { return image }
         guard let cropped = cgImage.cropping(to: crop) else { return image }
 
-        Self.logger.debug(
-            "[Images] trim \(cgImage.width, privacy: .public)x\(cgImage.height, privacy: .public) → \(cropped.width, privacy: .public)x\(cropped.height, privacy: .public)"
-        )
         return UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
     }
 }

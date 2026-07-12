@@ -7,11 +7,9 @@ nonisolated enum QueryReadiness {
     static func observe(
         _ query: Query,
         label: String,
-        uid: String,
         logger: Logger
     ) -> AsyncStream<ReadinessSnapshot> {
         AsyncStream { continuation in
-            logger.info("[\(label, privacy: .public)] readiness.attach uid=\(uid, privacy: .private)")
             let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 if let error {
                     logger
@@ -23,14 +21,9 @@ nonisolated enum QueryReadiness {
                 }
                 let isFromCache = snapshot?.metadata.isFromCache ?? true
                 let isEmpty = snapshot?.documents.isEmpty ?? true
-                logger
-                    .debug(
-                        "[\(label, privacy: .public)] readiness.fire cached=\(isFromCache, privacy: .public) empty=\(isEmpty, privacy: .public)"
-                    )
                 continuation.yield(ReadinessSnapshot(isFromCache: isFromCache, isEmpty: isEmpty))
             }
             continuation.onTermination = { _ in
-                logger.info("[\(label, privacy: .public)] readiness.detach uid=\(uid, privacy: .private)")
                 registration.remove()
             }
         }

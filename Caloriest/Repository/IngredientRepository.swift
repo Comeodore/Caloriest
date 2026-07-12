@@ -63,10 +63,6 @@ struct IngredientRepository: IngredientRepositoryProtocol {
                         )
                 }
             }
-            Self.logger
-                .info(
-                    "[Ingredient] upsert touch ingredientId=\(matchId, privacy: .private) name=\(ingredient.name, privacy: .public)"
-                )
             var merged = match
             merged.per100g = ingredient.per100g
             merged.emoji = ingredient.emoji ?? match.emoji
@@ -79,45 +75,26 @@ struct IngredientRepository: IngredientRepositoryProtocol {
         var created = ingredient
         created.id = ref.documentID
         try ref.setData(from: created)
-        Self.logger
-            .info(
-                "[Ingredient] upsert create ingredientId=\(ref.documentID, privacy: .private) name=\(ingredient.name, privacy: .public)"
-            )
         return created
     }
 
     private func findAcrossFullHistory(_ identity: IngredientIdentity, uid: String) async throws -> Ingredient? {
         let snap = try await FirestorePaths.ingredients(db, uid).getDocuments()
-        let hit = snap.documents
+        return snap.documents
             .compactMap { try? $0.data(as: Ingredient.self) }
             .first { $0.identity.matches(identity) }
-        Self.logger
-            .info(
-                "[Ingredient] fullHistorySweep docs=\(snap.documents.count, privacy: .public) hit=\(hit != nil, privacy: .public)"
-            )
-        return hit
     }
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Ingredient? {
-        Self.logger
-            .info(
-                "[Ingredient] findByBarcode start: uid=\(uid, privacy: .private) barcode=\(barcode, privacy: .public)"
-            )
         do {
             let snap = try await FirestorePaths.ingredients(db, uid)
                 .whereField("barcode", isEqualTo: barcode)
                 .limit(to: 1)
                 .getDocuments()
             guard let doc = snap.documents.first else {
-                Self.logger.info("[Ingredient] findByBarcode miss barcode=\(barcode, privacy: .public)")
                 return nil
             }
-            let ingredient = try doc.data(as: Ingredient.self)
-            Self.logger
-                .info(
-                    "[Ingredient] findByBarcode hit barcode=\(barcode, privacy: .public) ingredientId=\(doc.documentID, privacy: .private)"
-                )
-            return ingredient
+            return try doc.data(as: Ingredient.self)
         } catch {
             Self.logger
                 .error(

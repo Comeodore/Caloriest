@@ -31,8 +31,6 @@ final nonisolated class CaloriesDayViewModel {
     @MainActor
     func start(uid: String, day: CalendarDay) async {
         phase = .loading
-        Self.logger
-            .info("[Diary] CaloriesDayViewModel.start uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
 
         let timeout = Task {
             try? await Task.sleep(for: safetyTimeout)
@@ -52,8 +50,6 @@ final nonisolated class CaloriesDayViewModel {
         for await snapshot in observe(uid, day) {
             let isEmptyFromCache = snapshot.isFromCache && snapshot.entries.isEmpty
             if isEmptyFromCache, hasRevealedNonEmpty {
-                Self.logger
-                    .info("[Diary] CaloriesDayViewModel.ignoreEmptyCache day=\(day.iso, privacy: .public)")
                 continue
             }
 
@@ -64,14 +60,9 @@ final nonisolated class CaloriesDayViewModel {
             }
 
             if phase == .loading {
-                Self.logger
-                    .info(
-                        "[Diary] CaloriesDayViewModel.reveal day=\(day.iso, privacy: .public) cached=\(snapshot.isFromCache, privacy: .public) count=\(snapshot.entries.count, privacy: .public)"
-                    )
                 phase = .loaded
                 timeout.cancel()
             }
         }
-        Self.logger.info("[Diary] CaloriesDayViewModel.streamEnded day=\(day.iso, privacy: .public)")
     }
 }

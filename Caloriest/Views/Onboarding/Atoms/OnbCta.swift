@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct OnbCta: View {
-
-    private static let logger: Logger = .caloriest(.onboarding)
 
     let title: String
     let disabled: Bool
@@ -32,7 +29,6 @@ struct OnbCta: View {
     }
 
     private func handleTap() {
-        Self.logger.info("[Onb] Onb.cta tap title=\(title, privacy: .public)")
         onTap()
     }
 }

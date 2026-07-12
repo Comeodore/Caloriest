@@ -1,5 +1,4 @@
 import FirebaseFirestore
-import OSLog
 import SwiftUI
 
 struct RecipeImportSheet: View {
@@ -121,8 +120,6 @@ struct RecipeImportFailureSheet: View {
 
 private struct RecipeImportSheetBody: View {
 
-    private static let logger: Logger = .caloriest(.sharing)
-
     let dishes: [Dish]
     let existing: [Dish]
     let uid: String
@@ -139,9 +136,6 @@ private struct RecipeImportSheetBody: View {
         .background(SheetBackground().ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onAppear {
-            Self.logger.info("[Sharing] ImportSheet.appear recipes=\(dishes.count, privacy: .public)")
-        }
     }
 
     private var header: some View {
@@ -258,7 +252,6 @@ private struct RecipeImportSheetBody: View {
     }
 
     private func handleAdd() {
-        Self.logger.info("[Sharing] ImportSheet.add tap recipes=\(dishes.count, privacy: .public)")
         Task {
             await viewModel.importDishes(dishes, existing: existing, uid: uid)
             if case .done = viewModel.state {

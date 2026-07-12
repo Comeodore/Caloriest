@@ -1,20 +1,13 @@
 import Foundation
-import OSLog
 
 @Observable
 final nonisolated class IngredientSelectionViewModel {
-
-    private static let logger: Logger = .caloriest(.recipe)
 
     var query: String = ""
     private(set) var selectedKeys: Set<String> = []
     private(set) var sessionFound: [Ingredient] = []
     private(set) var lastFoundKey: String?
     private var seenSourceKeys: Set<String> = []
-
-    init() {
-        Self.logger.info("[Recipe] IngredientSelectionViewModel.init")
-    }
 
     var hasSelection: Bool {
         !selectedKeys.isEmpty
@@ -35,10 +28,6 @@ final nonisolated class IngredientSelectionViewModel {
         } else {
             selectedKeys.insert(key)
         }
-        Self.logger
-            .info(
-                "[Recipe] selection.toggle key=\(key, privacy: .private) selected=\(self.selectedKeys.contains(key), privacy: .public) count=\(self.selectedKeys.count, privacy: .public)"
-            )
     }
 
     func isSessionKnown(_ ingredient: Ingredient) -> Bool {
@@ -54,8 +43,6 @@ final nonisolated class IngredientSelectionViewModel {
     func ingestFound(_ ingredient: Ingredient, history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) {
         if draftRows.contains(where: { $0.identity.matches(ingredient.identity) }) {
             lastFoundKey = nil
-            Self.logger
-                .info("[Recipe] selection.ingestFound already in draft name=\(ingredient.name, privacy: .public)")
             return
         }
         let existingMatch = sessionFound.first { $0.identity.matches(ingredient.identity) }
@@ -64,18 +51,12 @@ final nonisolated class IngredientSelectionViewModel {
             let existingKey = selectionKey(for: existing)
             selectedKeys.insert(existingKey)
             lastFoundKey = existingKey
-            Self.logger
-                .info("[Recipe] selection.ingestFound dedupe→existing name=\(ingredient.name, privacy: .public)")
             return
         }
         let key = selectionKey(for: ingredient)
         sessionFound.insert(ingredient, at: 0)
         selectedKeys.insert(key)
         lastFoundKey = key
-        Self.logger
-            .info(
-                "[Recipe] selection.ingestFound new name=\(ingredient.name, privacy: .public) session=\(self.sessionFound.count, privacy: .public)"
-            )
     }
 
     func consumeLastFoundKey() -> String? {

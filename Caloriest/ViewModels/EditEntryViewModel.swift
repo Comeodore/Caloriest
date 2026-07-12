@@ -53,10 +53,6 @@ final nonisolated class EditEntryViewModel {
         isLiquid = entry.isLiquid ?? false
         self.diaryRepository = diaryRepository
         self.foodRepository = foodRepository
-        Self.logger
-            .info(
-                "[Diary] EditEntryViewModel.init id=\(self.entryId, privacy: .private) grams=\(self.grams, privacy: .public)"
-            )
     }
 
     var canSave: Bool {
@@ -81,7 +77,6 @@ final nonisolated class EditEntryViewModel {
         let clamped = Self.clampGrams(value)
         if value > Self.maxGrams {
             showsSoftCapToast = true
-            Self.logger.info("[Diary] EditEntryViewModel.softCap requested=\(value, privacy: .public)")
         }
         grams = clamped
     }
@@ -89,7 +84,6 @@ final nonisolated class EditEntryViewModel {
     func setGramsFromText(_ value: Double) {
         if value > Self.maxGrams {
             showsSoftCapToast = true
-            Self.logger.info("[Diary] EditEntryViewModel.softCap requested=\(value, privacy: .public)")
             grams = Self.maxGrams
         } else {
             grams = max(0, value)
@@ -108,10 +102,6 @@ final nonisolated class EditEntryViewModel {
         let nameChanged = trimmedName != originalName
         let brandChanged = brandValue != (originalBrand?.isEmpty == true ? nil : originalBrand)
         let identityChanged = nameChanged || brandChanged
-        Self.logger
-            .info(
-                "[Diary] EditEntryViewModel.commit start uid=\(uid, privacy: .private) id=\(self.entryId, privacy: .private) grams=\(self.grams, privacy: .public) nameChanged=\(nameChanged, privacy: .public) brandChanged=\(brandChanged, privacy: .public)"
-            )
         do {
             try await diaryRepository.updateEntry(
                 id: entryId,
@@ -122,8 +112,6 @@ final nonisolated class EditEntryViewModel {
                 uid: uid
             )
             if identityChanged, let foodId, !foodId.isEmpty {
-                Self.logger
-                    .info("[Diary] EditEntryViewModel.commit propagating identity edit foodId=\(foodId, privacy: .private)")
                 try await foodRepository.applyIdentityEdit(
                     foodIdPath: foodId,
                     name: trimmedName,
@@ -132,7 +120,6 @@ final nonisolated class EditEntryViewModel {
                 )
             }
             saving = false
-            Self.logger.notice("[Diary] EditEntryViewModel.commit success id=\(self.entryId, privacy: .private)")
             return true
         } catch {
             saving = false

@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct DailyTargetEditorView: View {
-
-    private static let logger: Logger = .caloriest(.profile)
 
     let uid: String
 
@@ -57,12 +54,6 @@ struct DailyTargetEditorView: View {
             }
         }
         .onChange(of: vm.mode) { _, _ in syncMacroTextFromModel() }
-        .onAppear {
-            Self.logger.info("[Profile] dailyTargetEditor.appear uid=\(uid, privacy: .private)")
-        }
-        .onDisappear {
-            Self.logger.info("[Profile] dailyTargetEditor.disappear")
-        }
     }
 
     @ToolbarContentBuilder
@@ -411,7 +402,6 @@ struct DailyTargetEditorView: View {
     }
 
     private func handleCancel() {
-        Self.logger.info("[Profile] dailyTargetEditor.cancel uid=\(uid, privacy: .private)")
         dismissKeyboard()
         dismiss()
     }
@@ -419,7 +409,6 @@ struct DailyTargetEditorView: View {
     private func handleSave() {
         guard !vm.saving else { return }
         dismissKeyboard()
-        Self.logger.info("[Profile] dailyTargetEditor.save tap uid=\(uid, privacy: .private)")
         Task {
             let saved = await vm.save(uid: uid)
             if saved {

@@ -1,10 +1,7 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 struct RecipeReviewStepView: View {
-
-    private static let logger: Logger = .caloriest(.recipe)
 
     let draft: RecipeDraftViewModel
     let onBack: () -> Void
@@ -57,15 +54,6 @@ struct RecipeReviewStepView: View {
                 draft.commitCookedOnBlur()
             }
         }
-        .onAppear {
-            Self.logger
-                .info(
-                    "[Recipe] ReviewStep.appear editing=\(draft.isEditing, privacy: .public) cooked=\(draft.cookedWeightG != nil, privacy: .public)"
-                )
-        }
-        .onDisappear {
-            Self.logger.info("[Recipe] ReviewStep.disappear")
-        }
     }
 
     private static let thermoBadgeSize: CGFloat = 44
@@ -88,7 +76,6 @@ struct RecipeReviewStepView: View {
             .padding(.vertical, 12)
             .contentShape(Rectangle())
             .onTapGesture {
-                Self.logger.info("[Recipe] ReviewStep.cookedCard tap → focus")
                 cookedFocused = true
             }
         }
@@ -240,14 +227,12 @@ struct RecipeReviewStepView: View {
     }
 
     private func handleBack() {
-        Self.logger.info("[Recipe] ReviewStep.back tap")
         dismissKeyboard()
         draft.commitCookedOnBlur()
         onBack()
     }
 
     private func handleSave() {
-        Self.logger.info("[Recipe] ReviewStep.save tap")
         dismissKeyboard()
         draft.commitCookedOnBlur()
         onSave()

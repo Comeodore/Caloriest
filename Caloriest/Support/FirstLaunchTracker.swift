@@ -28,8 +28,9 @@ nonisolated enum FirstLaunchTracker {
         let stored = defaults.string(forKey: storageKey)
         let decision = stored != current
 
-        logger.notice("[App] FirstLaunch diagnose — current build signature: \(current, privacy: .public)")
-        logger.notice("[App] FirstLaunch diagnose — stored build signature: \(stored ?? "<none>", privacy: .public)")
-        logger.notice("[App] FirstLaunch diagnose — isFirstLaunchOfBuild decision: \(decision, privacy: .public)")
+        logger
+            .notice(
+                "[App] FirstLaunch diagnose — current=\(current, privacy: .public) stored=\(stored ?? "<none>", privacy: .public) isFirstLaunchOfBuild=\(decision, privacy: .public)"
+            )
     }
 }

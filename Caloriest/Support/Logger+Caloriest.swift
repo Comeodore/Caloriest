@@ -6,7 +6,6 @@ nonisolated enum LogCategory: String {
     case onboarding = "Onboarding"
     case diary = "Diary"
     case diaryDelete = "Diary.Delete"
-    case diarySwipe = "Diary.Swipe"
     case scan = "Scan"
     case profile = "Profile"
     case addFood = "AddFood"
@@ -19,11 +18,9 @@ nonisolated enum LogCategory: String {
     case repositoryIngredient = "Repository.Ingredient"
     case repositorySharedRecipe = "Repository.SharedRecipe"
     case networkingFood = "Networking.Food"
-    case networkingImages = "Networking.Images"
     case networkingShare = "Networking.Share"
     case networkingProxy = "Networking.Proxy"
     case sharing = "Sharing"
-    case numericField = "UI.NumericField"
 }
 
 nonisolated extension Logger {

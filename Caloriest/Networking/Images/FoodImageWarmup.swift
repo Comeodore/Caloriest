@@ -1,6 +1,5 @@
 import Foundation
 import Nuke
-import OSLog
 
 protocol FoodImageWarming: Sendable {
     func warm(urls: [URL], deadline: TimeInterval) async
@@ -8,13 +7,8 @@ protocol FoodImageWarming: Sendable {
 
 struct FoodImageWarmer: FoodImageWarming {
 
-    private static let logger: Logger = .caloriest(.networkingImages)
-
     func warm(urls: [URL], deadline: TimeInterval) async {
         guard !urls.isEmpty else { return }
-        let count = urls.count
-        let start = Date()
-        Self.logger.info("[Images] warm start count=\(count, privacy: .public) deadlineMs=\(Int(deadline * 1000), privacy: .public)")
 
         let loadAll = Task {
             await withTaskGroup(of: Void.self) { group in
@@ -40,11 +34,6 @@ struct FoodImageWarmer: FoodImageWarming {
         await gate.wait()
         deadlineTask.cancel()
         completionTask.cancel()
-
-        Self.logger
-            .info(
-                "[Images] warm finish count=\(count, privacy: .public) elapsedMs=\(Int(Date().timeIntervalSince(start) * 1000), privacy: .public)"
-            )
     }
 }
 

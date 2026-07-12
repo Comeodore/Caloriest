@@ -1,12 +1,8 @@
-import OSLog
 import SwiftUI
 
 struct DiaryMealsView: View {
 
-    private static let logger: Logger = .caloriest(.diary)
-
     let uid: String
-    let day: CalendarDay
     let entries: [DiaryEntry]
     let dishes: [Dish]
     let onAddToMeal: (Meal) -> Void
@@ -24,13 +20,6 @@ struct DiaryMealsView: View {
                     onEdit: onEditEntry
                 )
             }
-        }
-        .onAppear {
-            Self.logger.info("[Diary] DiaryMealsView.appear day=\(day.iso, privacy: .public)")
-        }
-        .onChange(of: entries.count) { _, newCount in
-            Self.logger
-                .info("[Diary] DiaryMealsView.entries.count day=\(day.iso, privacy: .public) count=\(newCount, privacy: .public)")
         }
     }
 

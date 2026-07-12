@@ -1,5 +1,4 @@
 import FirebaseFirestore
-import OSLog
 import SwiftUI
 
 struct CaloriesView: View {
@@ -15,8 +14,6 @@ struct CaloriesView: View {
     }
 
     static let fallbackDailyKcal: Int = 2000
-
-    private static let logger: Logger = .caloriest(.diary)
 
     @Environment(LaunchCoordinator.self) private var launch
 
@@ -179,28 +176,11 @@ struct CaloriesView: View {
         .onChange(of: dayViewModel.entries) { _, _ in
             reconcileDisplayedDay()
         }
-        .onChange(of: computedGoalKcal) { _, newValue in
-            if let newValue {
-                Self.logger
-                    .info("[Diary] CaloriesView.goalResolved target=\(newValue, privacy: .public) — redaction lifted")
-            } else {
-                Self.logger
-                    .info("[Diary] CaloriesView.goalPending — profile/weight not cached, hero target redacted")
-            }
-        }
         .onAppear {
-            Self.logger
-                .info(
-                    "[Diary] CaloriesView.appear uid=\(uid, privacy: .private) selectedDay=\(selectedDay.iso, privacy: .public) goal=\(goalPending ? "pending" : "resolved", privacy: .public)"
-                )
             if freshlyOnboarded {
-                Self.logger.info("[Diary] CaloriesView.freshlyOnboarded — empty day rendered immediately, no skeleton")
                 launch.markReady(.today)
                 onDiaryReady()
             }
-        }
-        .onDisappear {
-            Self.logger.info("[Diary] CaloriesView.disappear")
         }
     }
 
@@ -233,7 +213,6 @@ struct CaloriesView: View {
             case let .loaded(entries):
                 CaloriesDayPage(
                     uid: uid,
-                    day: displayedDay,
                     entries: entries,
                     dishes: dishes,
                     goalKcal: goalKcal,
@@ -259,10 +238,6 @@ struct CaloriesView: View {
         guard didInitialLoad else { return }
         slideForward = newDay > oldDay
         let cached = entriesByDay[newDay]
-        Self.logger
-            .info(
-                "[Diary] CaloriesView.pageSlide \(oldDay.iso, privacy: .public) → \(newDay.iso, privacy: .public) forward=\(slideForward, privacy: .public) cached=\(cached != nil, privacy: .public)"
-            )
         withAnimation(AppMotion.dayPage) {
             displayedDay = newDay
             displayedContent = cached.map(DayContent.loaded) ?? .loading
@@ -276,7 +251,6 @@ struct CaloriesView: View {
         if !didInitialLoad {
             displayedDay = loadedDay
             displayedContent = .loaded(dayViewModel.entries)
-            Self.logger.info("[Diary] CaloriesView.initialLoad reveal day=\(loadedDay.iso, privacy: .public)")
             onDiaryReady()
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
                 didInitialLoad = true
@@ -284,18 +258,11 @@ struct CaloriesView: View {
             return
         }
         guard displayedDay == loadedDay else { return }
-        if case .loading = displayedContent {
-            Self.logger
-                .info(
-                    "[Diary] CaloriesView.coldDayReveal day=\(loadedDay.iso, privacy: .public) count=\(dayViewModel.entries.count, privacy: .public)"
-                )
-        }
         displayedContent = .loaded(dayViewModel.entries)
     }
 
     private func prefetchCachedDayImages() {
         let urls = FoodImagePrefetcher.imageURLs(from: entriesByDay.values.flatMap(\.self))
-        Self.logger.debug("[Diary] CaloriesView.prefetchImages count=\(urls.count, privacy: .public)")
         prefetcher.prefetch(urls: urls)
     }
 
@@ -352,12 +319,6 @@ struct CaloriesView: View {
 
     private func handleTitleTap() {
         let willOpen = !calendarOpen
-        Self.logger
-            .info("[Diary] CaloriesView.titleRow tap willOpen=\(willOpen, privacy: .public)")
-        if willOpen {
-            Self.logger
-                .info("[Diary] CaloriesView.titleRow snap weekAnchor → selectedDay=\(selectedDay.iso, privacy: .public)")
-        }
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
             if willOpen {
                 weekAnchor = selectedDay
@@ -437,8 +398,6 @@ struct CaloriesView: View {
     }
 
     private func handleDaySelect(_ day: CalendarDay) {
-        Self.logger
-            .info("[Diary] CaloriesView.daySelect day=\(day.iso, privacy: .public)")
         guard day != selectedDay else {
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
                 calendarOpen = false
@@ -450,8 +409,6 @@ struct CaloriesView: View {
     }
 
     private func shiftWeek(by weeks: Int) {
-        Self.logger
-            .info("[Diary] CaloriesView.shiftWeek weeks=\(weeks, privacy: .public)")
         guard let shifted = CaloriesView.shiftedDate(from: weekAnchor, byWeeks: weeks) else {
             return
         }
@@ -467,10 +424,6 @@ struct CaloriesView: View {
 
     private func handleJumpToToday() {
         let target = CalendarDay.today()
-        Self.logger
-            .info(
-                "[Diary] CaloriesView.jumpToToday selectedDay=\(selectedDay.iso, privacy: .public) → \(target.iso, privacy: .public) wasOpen=\(calendarOpen, privacy: .public)"
-            )
         var snapTxn = Transaction()
         snapTxn.disablesAnimations = true
         withTransaction(snapTxn) {
@@ -480,14 +433,10 @@ struct CaloriesView: View {
     }
 
     private func handleAddTap(_ meal: Meal) {
-        Self.logger
-            .info("[Diary] CaloriesView.addTap meal=\(meal.rawValue, privacy: .public) day=\(selectedDay.iso, privacy: .public)")
         addingMeal = meal
     }
 
     private func handleEditTap(_ entry: DiaryEntry) {
-        Self.logger
-            .info("[Diary] CaloriesView.editTap id=\(entry.id ?? "—", privacy: .private) meal=\(entry.meal.rawValue, privacy: .public)")
         editingEntry = entry
     }
 

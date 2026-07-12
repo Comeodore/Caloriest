@@ -75,10 +75,6 @@ struct ProfileRepository: ProfileRepositoryProtocol {
             forDocument: weightRef
         )
 
-        Self.logger
-            .info(
-                "[Profile] commitOnboarding.batch.commit start: uid=\(uid, privacy: .private) day=\(today.iso, privacy: .public)"
-            )
         do {
             try await batch.commit()
             Self.logger.notice("[Profile] commitOnboarding.batch.commit success: uid=\(uid, privacy: .private)")
@@ -104,10 +100,6 @@ struct ProfileRepository: ProfileRepositoryProtocol {
             "macroSplit": ["p": macroSplit.protein, "f": macroSplit.fat, "c": macroSplit.carbs],
             "updatedAt": FieldValue.serverTimestamp()
         ]
-        Self.logger
-            .info(
-                "[Profile] updateDailyTarget start: uid=\(uid, privacy: .private) kcal=\(dailyKcal, privacy: .public) p=\(macrosG.protein, privacy: .public) f=\(macrosG.fat, privacy: .public) c=\(macrosG.carbs, privacy: .public)"
-            )
         do {
             try await profileRef.setData(data, merge: true)
             Self.logger.notice("[Profile] updateDailyTarget success: uid=\(uid, privacy: .private)")
@@ -121,12 +113,11 @@ struct ProfileRepository: ProfileRepositoryProtocol {
     }
 
     func purgeUserData(uid: String) async throws {
-        Self.logger.info("[Profile] purgeUserData start uid=\(uid, privacy: .private)")
         let userRef = FirestorePaths.userDoc(db, uid)
 
         let subcollections = ["private", "weights", "diary", "foods", "dishes", "ingredients"]
         for name in subcollections {
-            try await deleteAllDocs(in: userRef.collection(name), label: name, uid: uid)
+            try await deleteAllDocs(in: userRef.collection(name))
         }
 
         await SharedRecipeRepository().deleteOwned(uid: uid)
@@ -135,7 +126,7 @@ struct ProfileRepository: ProfileRepositoryProtocol {
         Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")
     }
 
-    private func deleteAllDocs(in query: Query, label: String, uid: String) async throws {
+    private func deleteAllDocs(in query: Query) async throws {
         let pageSize = 400
         var totalDeleted = 0
         while true {
@@ -149,27 +140,21 @@ struct ProfileRepository: ProfileRepositoryProtocol {
             totalDeleted += snap.documents.count
             if snap.documents.count < pageSize { break }
         }
-        Self.logger
-            .info(
-                "[Profile] purgeUserData purged subcollection=\(label, privacy: .public) count=\(totalDeleted, privacy: .public) uid=\(uid, privacy: .private)"
-            )
     }
 
     func observeUserReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        observeDocumentReadiness(FirestorePaths.userDoc(db, uid), label: "user", uid: uid)
+        observeDocumentReadiness(FirestorePaths.userDoc(db, uid), label: "user")
     }
 
     func observePrivateProfileReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        observeDocumentReadiness(FirestorePaths.privateProfile(db, uid), label: "privateProfile", uid: uid)
+        observeDocumentReadiness(FirestorePaths.privateProfile(db, uid), label: "privateProfile")
     }
 
     private func observeDocumentReadiness(
         _ ref: DocumentReference,
-        label: String,
-        uid: String
+        label: String
     ) -> AsyncStream<ReadinessSnapshot> {
         AsyncStream { continuation in
-            Self.logger.info("[Profile] readiness.attach source=\(label, privacy: .public) uid=\(uid, privacy: .private)")
             let registration = ref.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 if let error {
                     Self.logger
@@ -181,14 +166,9 @@ struct ProfileRepository: ProfileRepositoryProtocol {
                 }
                 let isFromCache = snapshot?.metadata.isFromCache ?? true
                 let isEmpty = !(snapshot?.exists ?? false)
-                Self.logger
-                    .debug(
-                        "[Profile] readiness.fire source=\(label, privacy: .public) cached=\(isFromCache, privacy: .public) empty=\(isEmpty, privacy: .public)"
-                    )
                 continuation.yield(ReadinessSnapshot(isFromCache: isFromCache, isEmpty: isEmpty))
             }
             continuation.onTermination = { _ in
-                Self.logger.info("[Profile] readiness.detach source=\(label, privacy: .public) uid=\(uid, privacy: .private)")
                 registration.remove()
             }
         }
@@ -197,8 +177,6 @@ struct ProfileRepository: ProfileRepositoryProtocol {
     func observeUser(uid: String) -> AsyncStream<AppUser?> {
         let ref = FirestorePaths.userDoc(db, uid)
         return AsyncStream { continuation in
-
-            Self.logger.info("[Profile] observeUser.attach uid=\(uid, privacy: .private)")
             let registration = ref.addSnapshotListener { snapshot, error in
                 if let error {
                     Self.logger
@@ -209,18 +187,12 @@ struct ProfileRepository: ProfileRepositoryProtocol {
                     return
                 }
                 if let snapshot, snapshot.exists {
-                    Self.logger
-                        .debug(
-                            "[Profile] observeUser.fire exists=true uid=\(uid, privacy: .private) cached=\(snapshot.metadata.isFromCache, privacy: .public)"
-                        )
                     continuation.yield(try? snapshot.data(as: AppUser.self))
                 } else {
-                    Self.logger.debug("[Profile] observeUser.fire exists=false uid=\(uid, privacy: .private)")
                     continuation.yield(nil)
                 }
             }
             continuation.onTermination = { _ in
-                Self.logger.info("[Profile] observeUser.detach uid=\(uid, privacy: .private)")
                 registration.remove()
             }
         }

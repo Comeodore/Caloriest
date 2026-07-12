@@ -39,17 +39,11 @@ final nonisolated class LaunchCoordinator {
         self.env = env
         FirstLaunchTracker.diagnose()
         isFirstLaunchOfBuild = env.isFirstLaunchOfBuild()
-        if isFirstLaunchOfBuild {
-            Self.logger.info("[App] LaunchCoordinator init — new binary, static launch overlay (no spin)")
-        } else {
-            Self.logger.info("[App] LaunchCoordinator init — known binary relaunch, animated overlay")
-        }
     }
 
     @MainActor
     func markReady(_ reason: ReadyReason) {
         guard !appReady else {
-            Self.logger.debug("[App] LaunchCoordinator markReady(\(reason.rawValue, privacy: .public)) ignored — already ready")
             return
         }
 
@@ -63,7 +57,6 @@ final nonisolated class LaunchCoordinator {
     func dismissOverlay() {
         guard !overlayDismissed else { return }
         overlayDismissed = true
-        Self.logger.info("[App] LaunchCoordinator dismissOverlay — ring docked at storyboard pose, overlay hidden")
     }
 
     @MainActor
@@ -71,7 +64,6 @@ final nonisolated class LaunchCoordinator {
         guard !launchPersisted else { return }
         launchPersisted = true
         env.persistLaunched()
-        Self.logger.info("[App] LaunchCoordinator persisted build signature — subsequent relaunches animate")
     }
 
     @MainActor

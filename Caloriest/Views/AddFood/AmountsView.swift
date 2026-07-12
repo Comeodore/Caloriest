@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct AmountsView: View {
-
-    private static let logger: Logger = .caloriest(.addFood)
 
     let items: [CartItem]
     let meal: Meal
@@ -85,12 +82,6 @@ struct AmountsView: View {
             if let message = vm.commitError?.errorDescription {
                 Text(message)
             }
-        }
-        .onAppear {
-            Self.logger.info("[AddFood] AmountsView.appear meal=\(meal.rawValue, privacy: .public) items=\(items.count, privacy: .public)")
-        }
-        .onDisappear {
-            Self.logger.info("[AddFood] AmountsView.disappear")
         }
     }
 
@@ -197,7 +188,6 @@ struct AmountsView: View {
     private func handleConfirm() {
         guard canCommit else { return }
         dismissKeyboard()
-        Self.logger.info("[AddFood] AmountsView.confirm tap items=\(items.count, privacy: .public)")
         Task {
             let committed = await vm.commit(uid: uid)
             if committed {

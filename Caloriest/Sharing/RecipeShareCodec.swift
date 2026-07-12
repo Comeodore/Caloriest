@@ -34,9 +34,7 @@ nonisolated enum RecipeShareCodec {
             throw RecipeShareError.tooManyRecipes
         }
 
-        let dishes = try envelope.d.map(sanitizedDish(from:))
-        logger.info("[Sharing] codec success: recipes=\(dishes.count, privacy: .public)")
-        return dishes
+        return try envelope.d.map(sanitizedDish(from:))
     }
 
     static func sanitizedDish(from wire: RecipeShareDish) throws -> Dish {

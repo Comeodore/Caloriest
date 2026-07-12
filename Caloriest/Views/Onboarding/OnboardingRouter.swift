@@ -1,5 +1,4 @@
 import Foundation
-import OSLog
 
 nonisolated enum OnboardingStep: Hashable, CaseIterable {
     case about
@@ -33,8 +32,6 @@ extension OnboardingStep {
 @Observable
 final nonisolated class OnboardingRouter {
 
-    private static let logger: Logger = .caloriest(.onboarding)
-
     var path: [OnboardingStep] = [.about]
 
     var currentStep: OnboardingStep {
@@ -43,35 +40,24 @@ final nonisolated class OnboardingRouter {
 
     func goNext(from current: OnboardingStep, goal: Goal?) {
         let next = nextStep(from: current, goal: goal)
-        Self.logger
-            .info(
-                "[Onb] router goNext from=\(String(describing: current), privacy: .public) to=\(String(describing: next), privacy: .public)"
-            )
         path.append(next)
     }
 
     func goBack(currentGoal: Goal?) -> Bool {
         guard path.count > 1 else {
-            Self.logger.info("[Onb] router goBack root (About) — caller must sign out")
             return false
         }
         if currentStep == .reveal && currentGoal == .maintain {
-            Self.logger.info("[Onb] router goBack reveal→goal (maintain skipped TargetWeight)")
             while path.last != .goal && !path.isEmpty {
                 path.removeLast()
             }
             return true
         }
-        let removed = path.removeLast()
-        Self.logger
-            .info(
-                "[Onb] router goBack pop=\(String(describing: removed), privacy: .public) now=\(String(describing: self.currentStep), privacy: .public)"
-            )
+        path.removeLast()
         return true
     }
 
     func reset() {
-        Self.logger.info("[Onb] router reset")
         path = [.about]
     }
 

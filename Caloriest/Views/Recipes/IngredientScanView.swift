@@ -31,13 +31,11 @@ struct IngredientScanView: View {
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
         .task {
-            Self.logger.info("[Ingredients] IngredientScanView.appear")
             try? await Task.sleep(for: .milliseconds(320))
             guard !Task.isCancelled else { return }
             await vm.start()
         }
         .onDisappear {
-            Self.logger.info("[Ingredients] IngredientScanView.disappear")
             Task { await vm.tearDown() }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -406,28 +404,23 @@ struct IngredientScanView: View {
     }
 
     private func handleAddToRecipe(ingredient: Ingredient) {
-        Self.logger.info("[Ingredients] IngredientScanView.addToRecipe name=\(ingredient.name, privacy: .public)")
         onPick(ingredient)
     }
 
     private func handleBackTap() {
-        Self.logger.info("[Ingredients] IngredientScanView.back tap")
         onBack()
     }
 
     private func handleSearchInstead() {
-        Self.logger.info("[Ingredients] IngredientScanView.searchInstead tap")
         onBack()
     }
 
     private func handleOpenSettings() {
-        Self.logger.info("[Ingredients] IngredientScanView.openSettings tap")
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
     }
 
     private func handleScanAgain() {
-        Self.logger.info("[Ingredients] IngredientScanView.scanAgain tap")
         Task { await vm.resumeScanning() }
     }
 }

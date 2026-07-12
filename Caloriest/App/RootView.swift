@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct RootView: View {
-
-    private static let logger: Logger = .caloriest(.appLifecycle)
 
     @Environment(AuthCoordinator.self) private var auth
     @Environment(LaunchCoordinator.self) private var launch
@@ -29,16 +26,6 @@ struct RootView: View {
         .task { await launch.runSafetyTimeout() }
         .task { await ProxyPrewarmer.prewarm() }
         .task { await warmQRPipeline() }
-        .onChange(of: auth.state) { _, newState in
-            switch newState {
-            case .loading:
-                Self.logger.info("[App] RootView route: loading")
-            case .signedOut:
-                Self.logger.info("[App] RootView route: signedOut")
-            case let .signedIn(uid):
-                Self.logger.info("[App] RootView route: signedIn uid=\(uid, privacy: .private)")
-            }
-        }
     }
 
     private var routeContent: some View {
@@ -98,19 +85,16 @@ struct RootView: View {
     }
 
     private func handleImportRetry() {
-        Self.logger.info("[App] RootView import retry")
         shareImport.retry()
     }
 
     private func handleImportDismiss() {
         if shareImport.hasPendingImport {
-            Self.logger.info("[App] RootView import sheet dismissed — clearing pending import")
             shareImport.clear()
         }
     }
 
     private func dismissImport() {
-        Self.logger.info("[App] RootView import sheet explicit dismiss")
         shareImport.clear()
     }
 

@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct RecipeShareOptionsSheet: View {
-
-    private static let logger: Logger = .caloriest(.sharing)
 
     private let shareValidityDays = 30
 
@@ -12,7 +9,6 @@ struct RecipeShareOptionsSheet: View {
     let onShared: () -> Void
 
     @State private var qrPresented: Bool = false
-    @State private var appearInstant: ContinuousClock.Instant?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,16 +27,7 @@ struct RecipeShareOptionsSheet: View {
                 .presentationDragIndicator(.visible)
         }
         .task {
-            let gapMs = appearInstant.map { shareTimingMs(ContinuousClock().now - $0) }
-            Self.logger
-                .info(
-                    "[Sharing] OptionsSheet.publish-start gap-from-appear=\(gapMs ?? -1, privacy: .public)ms"
-                )
             await viewModel.publish(uid: uid)
-        }
-        .onAppear {
-            appearInstant = ContinuousClock().now
-            Self.logger.info("[Sharing] OptionsSheet.appear recipes=\(viewModel.recipeCount, privacy: .public)")
         }
     }
 
@@ -173,15 +160,12 @@ struct RecipeShareOptionsSheet: View {
     }
 
     private func handleQRTap() {
-        Self.logger.info("[Sharing] OptionsSheet.qr tap recipes=\(viewModel.recipeCount, privacy: .public)")
         qrPresented = true
     }
 
     private func handleShareLinkTap() {
         guard let shareURL = viewModel.shareURL else { return }
-        Self.logger.info("[Sharing] OptionsSheet.link present recipes=\(viewModel.recipeCount, privacy: .public)")
         ActivitySharePresenter.present(url: shareURL) { completed in
-            Self.logger.info("[Sharing] OptionsSheet.link completed=\(completed, privacy: .public)")
             guard completed else { return }
             onShared()
         }
@@ -189,7 +173,6 @@ struct RecipeShareOptionsSheet: View {
 
     private func handleQRDismiss() {
         let succeeded = viewModel.phase == .ready
-        Self.logger.info("[Sharing] OptionsSheet.qr dismiss publishReady=\(succeeded, privacy: .public)")
         guard succeeded else { return }
         onShared()
     }

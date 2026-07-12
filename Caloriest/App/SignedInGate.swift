@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct SignedInGate: View {
-
-    private static let logger: Logger = .caloriest(.appLifecycle)
 
     let uid: String
 
@@ -82,68 +79,45 @@ struct SignedInGate: View {
 
     private func handleAppear() {
         guard usesGateSplash == nil else { return }
-        let uses = launch.overlayDismissed
-        usesGateSplash = uses
-        Self.logger
-            .info(
-                "[App] SignedInGate.appear usesGateSplash=\(uses, privacy: .public) (overlayDismissed=\(launch.overlayDismissed, privacy: .public)) uid=\(uid, privacy: .private)"
-            )
+        usesGateSplash = launch.overlayDismissed
     }
 
     private func observeProfile() async {
-        Self.logger.info("[App] SignedInGate.task attach observeUser uid=\(uid, privacy: .private)")
         let repo = ProfileRepository()
         for await nextUser in repo.observeUser(uid: uid) {
             guard !auth.isDeletingAccount else {
-                Self.logger.debug("[App] SignedInGate.consume suppressed (deleteAccount in flight) uid=\(uid, privacy: .private)")
                 continue
             }
             user = nextUser
             let next = nextUser?.profileComplete ?? false
-            if nextUser != nil {
-                Self.logger
-                    .info(
-                        "[App] SignedInGate.identity resolved uid=\(uid, privacy: .private)"
-                    )
-            } else {
-                Self.logger.info("[App] SignedInGate.identity pending uid=\(uid, privacy: .private)")
-            }
             if profileComplete != next {
-                Self.logger.info("[App] SignedInGate.consume uid=\(uid, privacy: .private) profileComplete=\(next, privacy: .public)")
                 profileComplete = next
             }
         }
-        Self.logger.info("[App] SignedInGate.task detach observeUser uid=\(uid, privacy: .private)")
     }
 
     private func runPrefetchIfNeeded() async {
         guard shouldPrefetch, !prefetchStarted else { return }
         prefetchStarted = true
-        Self.logger.info("[App] SignedInGate.prefetch start uid=\(uid, privacy: .private)")
         await prefetcher.prefetch(uid: uid, day: .today())
         guard !Task.isCancelled else {
-            Self.logger.info("[App] SignedInGate.prefetch cancelled uid=\(uid, privacy: .private)")
             return
         }
-        Self.logger.info("[App] SignedInGate.prefetch complete — marking ready uid=\(uid, privacy: .private)")
         launch.markReady(.prefetch)
     }
 
     private func handleDiaryReady() {
         guard !diaryLoaded else { return }
-        Self.logger.info("[App] SignedInGate.diaryReady — gate splash may finish uid=\(uid, privacy: .private)")
         diaryLoaded = true
     }
 
     private func handleOnboardingFinished() {
-        Self.logger.info("[App] SignedInGate.onboardingFinished — empty Calories shown immediately uid=\(uid, privacy: .private)")
         freshlyOnboarded = true
         profileComplete = true
     }
 
     private func handleSplashFinished() {
         guard !revealed else { return }
-        Self.logger.info("[App] SignedInGate gate splash finished — revealing content uid=\(uid, privacy: .private)")
         revealed = true
     }
 }

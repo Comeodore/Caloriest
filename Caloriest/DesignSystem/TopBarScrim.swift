@@ -1,9 +1,7 @@
-import OSLog
 import SwiftUI
 
 struct TopBarScrim: View {
 
-    private static let logger: Logger = .caloriest(.appLifecycle)
     private static let heightExtra: CGFloat = 8
     private static let stops: [Gradient.Stop] = [
         .init(color: AppColor.Onb.bg.opacity(0.92), location: 0.0),
@@ -21,8 +19,5 @@ struct TopBarScrim: View {
             .frame(maxWidth: .infinity)
             .allowsHitTesting(false)
             .ignoresSafeArea(edges: .top)
-            .onAppear {
-                Self.logger.debug("[App] TopBarScrim.appear inset=\(topInset, privacy: .public)")
-            }
     }
 }

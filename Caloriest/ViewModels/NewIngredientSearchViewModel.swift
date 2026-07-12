@@ -20,7 +20,6 @@ final nonisolated class NewIngredientSearchViewModel {
 
     init(imageWarmer: FoodImageWarming = FoodImageWarmer()) {
         self.imageWarmer = imageWarmer
-        Self.logger.info("[Ingredients] NewIngredientSearchViewModel.init")
     }
 
     var showsMiss: Bool {
@@ -32,7 +31,6 @@ final nonisolated class NewIngredientSearchViewModel {
     }
 
     func clear() {
-        Self.logger.info("[Ingredients] search.clear")
         searchTask?.cancel()
         searchTask = nil
         aiTask?.cancel()
@@ -58,9 +56,6 @@ final nonisolated class NewIngredientSearchViewModel {
         dbError = nil
         aiState = .loading
 
-        Self.logger.info("[Ingredients] search.run start query.length=\(trimmed.count, privacy: .public)")
-        Self.logger.info("[Ingredients] search.aiLookup start query.length=\(trimmed.count, privacy: .public)")
-
         searchTask = Task { [weak self] in
             await self?.executeSearch(client: client, query: trimmed)
         }
@@ -70,16 +65,13 @@ final nonisolated class NewIngredientSearchViewModel {
     }
 
     func selectDB(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> Ingredient? {
-        Self.logger.info("[Ingredients] search.selectDB slug=\(hit.slug, privacy: .public)")
         do {
             let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand)
             guard let product, product.found else {
-                Self.logger.info("[Ingredients] search.selectDB miss slug=\(hit.slug, privacy: .public)")
                 return nil
             }
             return Self.makeIngredient(product: product, fallbackName: hit.name, fallbackIsLiquid: hit.isLiquid)
         } catch is CancellationError {
-            Self.logger.info("[Ingredients] search.selectDB cancelled slug=\(hit.slug, privacy: .public)")
             return nil
         } catch {
             Self.logger
@@ -92,7 +84,6 @@ final nonisolated class NewIngredientSearchViewModel {
 
     func selectGemini() -> Ingredient? {
         guard case let .loaded(selected) = aiState else { return nil }
-        Self.logger.info("[Ingredients] search.selectGemini name=\(selected.name, privacy: .public)")
         return Self.makeIngredient(selected: selected)
     }
 
@@ -104,9 +95,7 @@ final nonisolated class NewIngredientSearchViewModel {
             try Task.checkCancellation()
             dbResults = hits
             dbLoading = false
-            Self.logger.info("[Ingredients] search.run success count=\(hits.count, privacy: .public)")
         } catch is CancellationError {
-            Self.logger.info("[Ingredients] search.run cancelled")
         } catch let food as FoodSearchError {
             dbError = SearchError(food)
             dbResults = []
@@ -126,7 +115,6 @@ final nonisolated class NewIngredientSearchViewModel {
             try Task.checkCancellation()
             guard let product, product.found else {
                 aiState = .notFound
-                Self.logger.info("[Ingredients] search.aiLookup notFound")
                 return
             }
             guard let selected = SearchViewModel.makeAISelectedFood(query: query, product: product) else {
@@ -134,9 +122,7 @@ final nonisolated class NewIngredientSearchViewModel {
                 return
             }
             aiState = .loaded(selected)
-            Self.logger.info("[Ingredients] search.aiLookup success name=\(product.name ?? "—", privacy: .public)")
         } catch is CancellationError {
-            Self.logger.info("[Ingredients] search.aiLookup cancelled")
         } catch FoodSearchError.rateLimited {
             aiState = .rateLimited
             Self.logger.warning("[Ingredients] search.aiLookup rateLimited")

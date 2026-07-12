@@ -41,18 +41,6 @@ struct ProfileView: View {
     var body: some View {
         scrollContent
             .scrollIndicators(.hidden)
-            .onAppear {
-                Self.logger
-                    .info(
-                        "[Profile] appear uid=\(uid, privacy: .private) identity=\(user == nil ? "pending" : "resolved", privacy: .public)"
-                    )
-            }
-            .onDisappear {
-                Self.logger.info("[Profile] disappear")
-            }
-            .onChange(of: appearance) { _, newValue in
-                Self.logger.info("[Profile] appearance changed: \(newValue, privacy: .public)")
-            }
             .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
             .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
             .modifier(profileAlerts)
@@ -298,7 +286,6 @@ struct ProfileView: View {
     }
 
     private func handleDailyTargetTap() {
-        Self.logger.info("[Profile] dailyTarget tap uid=\(uid, privacy: .private)")
         editingDailyTarget = true
     }
 
@@ -330,18 +317,15 @@ struct ProfileView: View {
 
     private func handleSignOutTap() {
         guard !buttonsDisabled else { return }
-        Self.logger.info("[Profile] signOut tap uid=\(uid, privacy: .private)")
         signOutTapCount &+= 1
         showSignOutConfirm = true
     }
 
     private func confirmSignOut() {
-        Self.logger.info("[Profile] signOut confirmed uid=\(uid, privacy: .private)")
         phase = .signingOut
         Task {
             do {
                 try await auth.signOut()
-                Self.logger.notice("[Profile] signOut success uid=\(uid, privacy: .private)")
             } catch {
                 Self.logger
                     .error(
@@ -354,20 +338,16 @@ struct ProfileView: View {
 
     private func handleDeleteAccountTap() {
         guard !buttonsDisabled else { return }
-        Self.logger.info("[Profile] deleteAccount tap uid=\(uid, privacy: .private)")
         deleteAccountTapCount &+= 1
         showDeleteConfirm = true
     }
 
     private func confirmDeleteAccount() {
-        Self.logger.info("[Profile] deleteAccount confirmed uid=\(uid, privacy: .private)")
         deletePhase = .deleting
         Task {
             do {
                 try await auth.deleteAccount()
-                Self.logger.notice("[Profile] deleteAccount success uid=\(uid, privacy: .private)")
             } catch AuthError.cancelled {
-                Self.logger.info("[Profile] deleteAccount cancelled during re-auth")
                 deletePhase = .idle
             } catch {
                 Self.logger
@@ -430,8 +410,6 @@ private struct SignOutRowPressStyle: ButtonStyle {
 
 private struct ProfileAlertsModifier: ViewModifier {
 
-    private static let logger: Logger = .caloriest(.profile)
-
     @Binding var showSignOutConfirm: Bool
     @Binding var showDeleteConfirm: Bool
     @Binding var phase: SignOutPhase
@@ -447,18 +425,14 @@ private struct ProfileAlertsModifier: ViewModifier {
                 isPresented: $showSignOutConfirm
             ) {
                 Button("Sign out", role: .destructive, action: confirmSignOut)
-                Button("Cancel", role: .cancel) {
-                    Self.logger.info("[Profile] signOut cancelled at confirmation")
-                }
+                Button("Cancel", role: .cancel) {}
             }
             .alert(
                 "Delete account?",
                 isPresented: $showDeleteConfirm
             ) {
                 Button("Delete account", role: .destructive, action: confirmDeleteAccount)
-                Button("Cancel", role: .cancel) {
-                    Self.logger.info("[Profile] deleteAccount cancelled at confirmation")
-                }
+                Button("Cancel", role: .cancel) {}
             } message: {
                 Text("This permanently deletes your account and all your data. This action cannot be undone.")
             }

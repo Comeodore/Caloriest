@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct RecipeRow: View {
-
-    private static let logger: Logger = .caloriest(.recipe)
 
     let dish: Dish
     let onOpen: () -> Void
@@ -88,15 +85,10 @@ struct RecipeRow: View {
     }
 
     private func handleOpen() {
-        Self.logger.info("[Recipe] RecipeRow.tap open dishId=\(dish.id ?? "—", privacy: .private)")
         onOpen()
     }
 
     private func handleToggle() {
-        Self.logger
-            .info(
-                "[Recipe] RecipeRow.toggleSelect dishId=\(dish.id ?? "—", privacy: .private) selected=\((!selected), privacy: .public)"
-            )
         onToggleSelect()
     }
 }

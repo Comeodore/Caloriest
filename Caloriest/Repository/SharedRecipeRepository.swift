@@ -53,20 +53,11 @@ struct SharedRecipeRepository: SharedRecipeRepositoryProtocol {
             throw SharedRecipeError.invalidPayload
         }
 
-        let clock = ContinuousClock()
-        let tokenStart = clock.now
         let bearer = try await idToken()
-        let tokenMs = shareTimingMs(clock.now - tokenStart)
         let envelope = RecipeShareEnvelope(dishes: dishes)
 
-        Self.logger
-            .info("[SharedRecipe] publish start uid=\(uid, privacy: .private) recipes=\(dishes.count, privacy: .public)")
         do {
-            let httpStart = clock.now
             let token = try await client.publish(envelope: envelope, bearer: bearer)
-            let httpMs = shareTimingMs(clock.now - httpStart)
-            Self.logger
-                .info("[SharedRecipe] publish timing: token=\(tokenMs, privacy: .public)ms http=\(httpMs, privacy: .public)ms")
             guard let url = RecipeShareLinkBuilder.universalLink(token: token) else {
                 Self.logger
                     .error("[SharedRecipe] publish failed: could not build universal link token=\(token, privacy: .private)")
@@ -80,7 +71,6 @@ struct SharedRecipeRepository: SharedRecipeRepositoryProtocol {
     }
 
     func fetch(token: String) async throws -> [Dish] {
-        Self.logger.info("[SharedRecipe] fetch start token=\(token, privacy: .private)")
         let envelope: RecipeShareEnvelope
         do {
             envelope = try await client.fetch(token: token)
@@ -103,7 +93,6 @@ struct SharedRecipeRepository: SharedRecipeRepositoryProtocol {
     }
 
     func deleteOwned(uid: String) async {
-        Self.logger.info("[SharedRecipe] deleteOwned start uid=\(uid, privacy: .private)")
         do {
             let bearer = try await idToken()
             try await client.deleteOwned(bearer: bearer)

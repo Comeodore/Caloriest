@@ -44,10 +44,6 @@ final nonisolated class CartCommitViewModel {
         for item in items where !item.isFixedRecipe {
             gramsText[item.id] = MacroFormat.oneDecimal(Self.clampGrams(Double(item.defaultGrams)))
         }
-        Self.logger
-            .info(
-                "[AddFood] CartCommitViewModel.init meal=\(meal.rawValue, privacy: .public) day=\(day.iso, privacy: .public) items=\(items.count, privacy: .public)"
-            )
     }
 
     func grams(for item: CartItem) -> Double? {
@@ -102,7 +98,6 @@ final nonisolated class CartCommitViewModel {
     func setGrams(_ item: CartItem, _ value: Double) {
         if value > Self.softCapGrams {
             showsSoftCapToast = true
-            Self.logger.info("[AddFood] CartCommitViewModel.softCap requested=\(value, privacy: .public)")
         }
         gramsText[item.id] = MacroFormat.oneDecimal(Self.clampGrams(value))
     }
@@ -110,7 +105,6 @@ final nonisolated class CartCommitViewModel {
     func setGramsFromText(_ item: CartItem, _ value: Double) {
         if value > Self.softCapGrams {
             showsSoftCapToast = true
-            Self.logger.info("[AddFood] CartCommitViewModel.softCap requested=\(value, privacy: .public)")
             gramsText[item.id] = MacroFormat.oneDecimal(Self.softCapGrams)
         } else {
             gramsText[item.id] = MacroFormat.oneDecimal(max(0, value))
@@ -120,7 +114,6 @@ final nonisolated class CartCommitViewModel {
     func setGramsText(_ item: CartItem, raw: String) {
         if let value = Double(raw), value > Self.softCapGrams {
             showsSoftCapToast = true
-            Self.logger.info("[AddFood] CartCommitViewModel.softCap requested=\(value, privacy: .public)")
             gramsText[item.id] = MacroFormat.oneDecimal(Self.softCapGrams)
         } else {
             gramsText[item.id] = raw
@@ -162,20 +155,14 @@ final nonisolated class CartCommitViewModel {
     func commit(uid: String) async -> Bool {
         guard !saving else { return false }
         guard canCommit else {
-            Self.logger.info("[AddFood] CartCommitViewModel.commit blocked canCommit=false")
             return false
         }
         saving = true
         commitError = nil
         let commitItems = buildCommitItems()
-        Self.logger
-            .info(
-                "[AddFood] CartCommitViewModel.commit start uid=\(uid, privacy: .private) meal=\(self.meal.rawValue, privacy: .public) items=\(commitItems.count, privacy: .public)"
-            )
         do {
             try await foodRepository.commitCart(items: commitItems, uid: uid)
             saving = false
-            Self.logger.notice("[AddFood] CartCommitViewModel.commit success items=\(commitItems.count, privacy: .public)")
             return true
         } catch {
             saving = false

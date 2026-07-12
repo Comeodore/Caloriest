@@ -1,11 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct RecipeSwipeDeleteRow<Content: View>: View {
-
-    private static var logger: Logger {
-        .caloriest(.recipe)
-    }
 
     let deleteLabel: String
     let onDelete: () -> Void
@@ -78,7 +73,6 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
 
     private func handleRowTap() {
         if isRevealed {
-            Self.logger.info("[Recipe] SwipeRow.tap closing swipe")
             snapBack()
             return
         }
@@ -100,7 +94,6 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
     }
 
     private func snapBack() {
-        Self.logger.info("[Recipe] SwipeRow.settle closed")
         withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = false
@@ -108,7 +101,6 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
     }
 
     private func snapToRevealed() {
-        Self.logger.info("[Recipe] SwipeRow.settle open")
         withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = true
@@ -116,7 +108,6 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
     }
 
     private func handleDelete() {
-        Self.logger.info("[Recipe] SwipeRow.delete tap")
         var resetTransaction = Transaction()
         resetTransaction.disablesAnimations = true
         withTransaction(resetTransaction) {

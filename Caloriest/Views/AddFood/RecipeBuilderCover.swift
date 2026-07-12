@@ -1,5 +1,4 @@
 import FirebaseFirestore
-import OSLog
 import SwiftUI
 
 struct RecipeBuilderCover: View {
@@ -13,8 +12,6 @@ struct RecipeBuilderCover: View {
 }
 
 private struct RecipeBuilderCoverBody: View {
-
-    private static let logger: Logger = .caloriest(.recipe)
 
     let uid: String
     let seedName: String
@@ -50,14 +47,10 @@ private struct RecipeBuilderCoverBody: View {
         }
         .background(OnbBackground().ignoresSafeArea())
         .onAppear {
-            Self.logger.info("[Recipe] RecipeBuilderCover.appear seedLength=\(seedName.count, privacy: .public)")
             guard path.isEmpty else { return }
             let draft = RecipeDraftViewModel()
             draft.name = seedName
             path = [.nameStep(draft)]
-        }
-        .onDisappear {
-            Self.logger.info("[Recipe] RecipeBuilderCover.disappear")
         }
     }
 
@@ -116,7 +109,6 @@ private struct RecipeBuilderCoverBody: View {
     }
 
     private func push(_ route: RecipeRoute) {
-        Self.logger.info("[Recipe] RecipeBuilderCover.push \(String(describing: route), privacy: .public)")
         path.append(route)
     }
 
@@ -126,7 +118,6 @@ private struct RecipeBuilderCoverBody: View {
     }
 
     private func handleClose() {
-        Self.logger.info("[Recipe] RecipeBuilderCover.close")
         dismiss()
     }
 
@@ -142,7 +133,6 @@ private struct RecipeBuilderCoverBody: View {
     }
 
     private func handleIngredientPick(_ ingredient: Ingredient, draft: RecipeDraftViewModel) {
-        Self.logger.info("[Recipe] RecipeBuilderCover.ingredientPick name=\(ingredient.name, privacy: .public)")
         if !sessionFound.contains(where: { $0.identity.matches(ingredient.identity) }) {
             sessionFound.insert(ingredient, at: 0)
         }
@@ -179,7 +169,6 @@ private struct RecipeBuilderCoverBody: View {
     }
 
     private func handleSave(draft: RecipeDraftViewModel) {
-        Self.logger.info("[Recipe] RecipeBuilderCover.save")
         Task {
             let saved = await draft.save(uid: uid, history: ingredientHistory)
             if saved {

@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct EditEntryView: View {
-
-    private static let logger: Logger = .caloriest(.diary)
 
     let entry: DiaryEntry
     let uid: String
@@ -55,12 +52,6 @@ struct EditEntryView: View {
         }
         .background(tapOutsideDismissLayer)
         .accessibilityElement(children: .contain)
-        .onAppear {
-            Self.logger.info("[Diary] EditEntryView.appear id=\(entry.id ?? "—", privacy: .private)")
-        }
-        .onDisappear {
-            Self.logger.info("[Diary] EditEntryView.disappear id=\(entry.id ?? "—", privacy: .private)")
-        }
         .onChange(of: vm.grams) { _, newValue in
             if (Double(gramsText) ?? -1) != newValue {
                 gramsText = newValue == 0 ? "" : MacroFormat.oneDecimal(newValue)
@@ -232,7 +223,6 @@ struct EditEntryView: View {
     }
 
     private func handleCancel() {
-        Self.logger.info("[Diary] EditEntryView.cancel tap id=\(entry.id ?? "—", privacy: .private)")
         dismissKeyboard()
         dismiss()
     }
@@ -240,7 +230,6 @@ struct EditEntryView: View {
     private func handleCommit() {
         guard !vm.saving else { return }
         dismissKeyboard()
-        Self.logger.info("[Diary] EditEntryView.save tap id=\(entry.id ?? "—", privacy: .private)")
         Task {
             let didCommit = await vm.commit(uid: uid)
             if didCommit {

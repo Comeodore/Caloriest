@@ -39,18 +39,16 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     }
 
     func observeTodayReadiness(uid: String, day: CalendarDay) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(entriesQuery(uid: uid, day: day), label: "Diary", uid: uid, logger: Self.logger)
+        QueryReadiness.observe(entriesQuery(uid: uid, day: day), label: "Diary", logger: Self.logger)
     }
 
     func observeRecentsReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(recentsQuery(uid: uid), label: "Diary", uid: uid, logger: Self.logger)
+        QueryReadiness.observe(recentsQuery(uid: uid), label: "Diary", logger: Self.logger)
     }
 
     func observeEntries(uid: String, day: CalendarDay) -> AsyncStream<DiaryEntriesSnapshot> {
         let query = entriesQuery(uid: uid, day: day)
         return AsyncStream { continuation in
-            Self.logger
-                .info("[Diary] observeEntries.attach uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
             let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
                 if let error {
                     Self.logger
@@ -66,15 +64,9 @@ struct DiaryRepository: DiaryRepositoryProtocol {
                 }
                 let isFromCache = snapshot.metadata.isFromCache
                 let decoded = snapshot.documents.compactMap { try? $0.data(as: DiaryEntry.self) }
-                Self.logger
-                    .info(
-                        "[Diary] observeEntries.fire uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public) count=\(decoded.count, privacy: .public) cached=\(isFromCache, privacy: .public)"
-                    )
                 continuation.yield(DiaryEntriesSnapshot(entries: decoded, isFromCache: isFromCache))
             }
             continuation.onTermination = { _ in
-                Self.logger
-                    .info("[Diary] observeEntries.detach uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public)")
                 registration.remove()
             }
         }
@@ -84,10 +76,6 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         let ref = FirestorePaths.diary(db, uid).document()
         var copy = entry
         copy.id = ref.documentID
-        Self.logger
-            .info(
-                "[Diary] addEntry start: uid=\(uid, privacy: .private) id=\(ref.documentID, privacy: .private) day=\(entry.day, privacy: .public) meal=\(entry.meal.rawValue, privacy: .public) grams=\(entry.grams, privacy: .public)"
-            )
         do {
             try ref.setData(from: copy, merge: false)
             Self.logger.notice("[Diary] addEntry success: id=\(ref.documentID, privacy: .private)")
@@ -101,10 +89,6 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     }
 
     func updateGrams(entryId: String, uid: String, grams: Double) async throws {
-        Self.logger
-            .info(
-                "[Diary] updateGrams start: uid=\(uid, privacy: .private) id=\(entryId, privacy: .private) grams=\(grams, privacy: .public)"
-            )
         do {
             try await FirestorePaths.diary(db, uid).document(entryId).updateData([
                 "grams": grams,
@@ -128,10 +112,6 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     ) async throws {
         let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hasBrand = !(trimmedBrand?.isEmpty ?? true)
-        Self.logger
-            .info(
-                "[Diary] updateEntry start: uid=\(uid, privacy: .private) id=\(id, privacy: .private) grams=\(grams, privacy: .public) name=\(name, privacy: .private) hasBrand=\(hasBrand, privacy: .public)"
-            )
         let macrosMap: [String: Any] = [
             "kcal": cachedMacros.kcal,
             "p": cachedMacros.p,
@@ -156,7 +136,6 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     }
 
     func deleteEntry(id: String, uid: String) async throws {
-        Self.logger.info("[Diary] deleteEntry start: uid=\(uid, privacy: .private) id=\(id, privacy: .private)")
         do {
             try await FirestorePaths.diary(db, uid).document(id).delete()
             Self.logger.notice("[Diary] deleteEntry success: id=\(id, privacy: .private)")

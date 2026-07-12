@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct RecipeQRView: View {
-
-    private static let logger: Logger = .caloriest(.sharing)
 
     let viewModel: RecipeShareViewModel
 
@@ -17,9 +14,6 @@ struct RecipeQRView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(OnbBackground().ignoresSafeArea())
-        .onAppear {
-            Self.logger.info("[Sharing] QRView.appear recipes=\(viewModel.recipeCount, privacy: .public)")
-        }
     }
 
     private var qrCard: some View {

@@ -1,10 +1,7 @@
-import OSLog
 import SwiftUI
 import UIKit
 
 struct IngredientSearchView: View {
-
-    private static let logger: Logger = .caloriest(.ingredients)
 
     let uid: String
     let draft: RecipeDraftViewModel
@@ -56,10 +53,6 @@ struct IngredientSearchView: View {
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
         .onAppear {
-            Self.logger
-                .info(
-                    "[Ingredients] IngredientSearch.appear draftRows=\(draft.rows.count, privacy: .public) seedLength=\(seed.count, privacy: .public)"
-                )
             guard !didSeed else { return }
             didSeed = true
             let trimmed = seed.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,15 +60,12 @@ struct IngredientSearchView: View {
             vm.typed = trimmed
             searchFocused = false
             resolveErrorVisible = false
-            Self.logger
-                .info("[Ingredients] IngredientSearch.seededAutoFire length=\(trimmed.count, privacy: .public)")
             vm.runSearch(client: client)
         }
         .onChange(of: vm.dbResults) { _, hits in
             prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
         }
         .onDisappear {
-            Self.logger.info("[Ingredients] IngredientSearch.disappear")
             prefetcher.stop()
         }
     }
@@ -385,8 +375,6 @@ struct IngredientSearchView: View {
             measuredViewportHeight = newValue
             return
         }
-        Self.logger
-            .info("[Ingredients] IngredientSearch.viewportResize height=\(Int(newValue), privacy: .public)")
         withAnimation(AppMotion.ease(duration: 0.25)) {
             measuredViewportHeight = newValue
         }
@@ -404,27 +392,23 @@ struct IngredientSearchView: View {
     private func handleSearchSubmit() {
         let trimmed = vm.typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        Self.logger.info("[Ingredients] IngredientSearch.submit length=\(trimmed.count, privacy: .public)")
         searchFocused = false
         resolveErrorVisible = false
         vm.runSearch(client: client)
     }
 
     private func handleClearTap() {
-        Self.logger.info("[Ingredients] IngredientSearch.clear tap")
         resolveErrorVisible = false
         vm.clear()
     }
 
     private func handleScanTap() {
-        Self.logger.info("[Ingredients] IngredientSearch.scanChip tap")
         dismissKeyboard()
         onScan()
     }
 
     private func handleDBTap(_ hit: FoodSearchHit) {
         guard resolvingSlug == nil else { return }
-        Self.logger.info("[Ingredients] IngredientSearch.dbRow tap slug=\(hit.slug, privacy: .public)")
         resolvingSlug = hit.slug
         resolveErrorVisible = false
         Task {
@@ -440,7 +424,6 @@ struct IngredientSearchView: View {
                 await deliverPick(resolved)
             } else {
                 resolveErrorVisible = true
-                Self.logger.info("[Ingredients] IngredientSearch.dbRow resolve failed slug=\(hit.slug, privacy: .public)")
             }
         }
     }
@@ -448,7 +431,6 @@ struct IngredientSearchView: View {
     private func handleGeminiSelect(_ selected: SelectedFood) {
         guard resolvingSlug == nil else { return }
         let resolved = NewIngredientSearchViewModel.makeIngredient(selected: selected)
-        Self.logger.info("[Ingredients] IngredientSearch.geminiRow tap name=\(resolved.name, privacy: .public)")
         resolveErrorVisible = false
         dismissKeyboard()
         Task { await deliverPick(resolved) }
@@ -456,27 +438,20 @@ struct IngredientSearchView: View {
 
     private func deliverPick(_ resolved: Ingredient) async {
         if draft.row(matching: resolved.identity) != nil {
-            Self.logger.info("[Ingredients] IngredientSearch.pick duplicate name=\(resolved.name, privacy: .public)")
             onPick(resolved)
             return
         }
         let ingredient = await preferHistoryDoc(over: resolved)
-        Self.logger.info("[Ingredients] IngredientSearch.pick name=\(ingredient.name, privacy: .public)")
         onPick(ingredient)
     }
 
     private func preferHistoryDoc(over resolved: Ingredient) async -> Ingredient {
         guard resolved.id == nil, let barcode = resolved.barcode?.trimmedNonEmpty else { return resolved }
         guard let historyHit = try? await ingredientRepository.findByBarcode(barcode, uid: uid) else { return resolved }
-        Self.logger
-            .info(
-                "[Ingredients] IngredientSearch.pick prefers history doc barcode=\(barcode, privacy: .public) ingredientId=\(historyHit.id ?? "—", privacy: .private)"
-            )
         return historyHit
     }
 
     private func handleBack() {
-        Self.logger.info("[Ingredients] IngredientSearch.back tap")
         dismissKeyboard()
         onBack()
     }

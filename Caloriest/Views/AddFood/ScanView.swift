@@ -33,12 +33,10 @@ struct ScanView: View {
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
         .task {
-            Self.logger.info("[Scan] ScanView.appear meal=\(meal.rawValue, privacy: .public)")
             try? await Task.sleep(for: .milliseconds(320))
             await vm.start()
         }
         .onDisappear {
-            Self.logger.info("[Scan] ScanView.disappear")
             Task { await vm.tearDown() }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -409,17 +407,14 @@ struct ScanView: View {
     }
 
     private func handleBackTap() {
-        Self.logger.info("[Scan] back tap")
         dismiss()
     }
 
     private func handleCancelDetected() {
-        Self.logger.info("[Scan] cancel detected tap")
         vm.cancelDetected()
     }
 
     private func handleLogToDiary(food: SelectedFood) {
-        Self.logger.info("[Scan] add to cart tap meal=\(meal.rawValue, privacy: .public)")
         onAdd(.food(food))
         popToRoot()
     }
@@ -433,18 +428,15 @@ struct ScanView: View {
     }
 
     private func handleOpenSettings() {
-        Self.logger.info("[Scan] openSettings tap")
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
     }
 
     private func handleScanAgain() {
-        Self.logger.info("[Scan] scan again tap")
         Task { await vm.resumeScanning() }
     }
 
     private func handleQuickAddFallback() {
-        Self.logger.info("[Scan] custom fallback tap")
         route.removeAll { route in
             if case .scan = route { return true }
             return false

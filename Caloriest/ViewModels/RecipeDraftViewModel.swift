@@ -112,7 +112,6 @@ final nonisolated class RecipeDraftViewModel {
         cookedWeightText = ""
         cookedWeightG = nil
         baseline = Self.signature(name: "", isLiquid: false, cookedWeightG: nil, rows: [])
-        Self.logger.info("[Recipe] RecipeDraftViewModel.init mode=create")
     }
 
     init(dish: Dish, dishRepository: DishRepositoryProtocol = RepositoryFactory.dishRepository()) {
@@ -131,10 +130,6 @@ final nonisolated class RecipeDraftViewModel {
             cookedWeightG: dish.cookedWeightG,
             rows: loadedRows
         )
-        Self.logger
-            .info(
-                "[Recipe] RecipeDraftViewModel.init mode=edit dishId=\(dish.id ?? "—", privacy: .private) rows=\(loadedRows.count, privacy: .public)"
-            )
     }
 
     var isEditing: Bool {
@@ -196,15 +191,12 @@ final nonisolated class RecipeDraftViewModel {
     func appendIngredients(_ ingredients: [Ingredient]) {
         let newRows = ingredients.map(Row.init(history:))
         rows.append(contentsOf: newRows)
-        Self.logger
-            .info("[Recipe] draft.appendIngredients count=\(newRows.count, privacy: .public) total=\(self.rows.count, privacy: .public)")
     }
 
     func linkRow(_ rowId: UUID, toIngredientId ingredientId: String) {
         guard let index = rows.firstIndex(where: { $0.rowId == rowId }) else { return }
         guard rows[index].ingredientId == nil else { return }
         rows[index].ingredientId = "\(FirestorePaths.ingredientsCollection)/\(ingredientId)"
-        Self.logger.info("[Recipe] draft.linkRow ingredientId=\(ingredientId, privacy: .private)")
     }
 
     func setGrams(rowId: UUID, text: String) {
@@ -220,14 +212,11 @@ final nonisolated class RecipeDraftViewModel {
         rowDeletionTask?.cancel()
         let pendingId = UUID()
         pendingRowDeletion = PendingRowDeletion(id: pendingId, row: row, index: index)
-        Self.logger
-            .info("[Recipe] draft.deleteRow name=\(row.name, privacy: .public) remaining=\(self.rows.count, privacy: .public)")
         let window: Duration = .seconds(4)
         rowDeletionTask = Task { @MainActor in
             try? await Task.sleep(for: window)
             if Task.isCancelled { return }
             guard self.pendingRowDeletion?.id == pendingId else { return }
-            Self.logger.info("[Recipe] draft.deleteRow expired name=\(row.name, privacy: .public)")
             self.pendingRowDeletion = nil
         }
     }
@@ -238,7 +227,6 @@ final nonisolated class RecipeDraftViewModel {
         rowDeletionTask = nil
         pendingRowDeletion = nil
         rows.insert(pending.row, at: min(pending.index, rows.count))
-        Self.logger.info("[Recipe] draft.undoRowDeletion name=\(pending.row.name, privacy: .public)")
     }
 
     func row(matching identity: IngredientIdentity) -> Row? {
@@ -248,7 +236,6 @@ final nonisolated class RecipeDraftViewModel {
     func highlightRow(_ rowId: UUID) {
         highlightTask?.cancel()
         highlightedRowId = rowId
-        Self.logger.info("[Recipe] draft.highlightRow rowId=\(rowId.uuidString, privacy: .public)")
         highlightTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1400))
             if Task.isCancelled { return }
@@ -264,14 +251,12 @@ final nonisolated class RecipeDraftViewModel {
         if sanitized.isEmpty {
             if cookedWeightG != nil {
                 cookedWeightG = nil
-                Self.logger.info("[Recipe] draft.cooked cleared → fixed")
             }
             return
         }
         guard let parsed = Double(sanitized) else { return }
         if isPlausibleCooked(parsed), cookedWeightG != parsed {
             cookedWeightG = parsed
-            Self.logger.info("[Recipe] draft.cooked commit value=\(parsed, privacy: .public)")
         }
     }
 
@@ -279,17 +264,12 @@ final nonisolated class RecipeDraftViewModel {
         guard !cookedWeightText.isEmpty else {
             if cookedWeightG != nil {
                 cookedWeightG = nil
-                Self.logger.info("[Recipe] draft.cooked cleared on blur → fixed")
             }
             return
         }
         guard let parsed = Double(cookedWeightText), isPlausibleCooked(parsed) else {
             cookedRevertPulse &+= 1
             let reverted = cookedWeightG.map(Self.weightText(from:)) ?? ""
-            Self.logger
-                .info(
-                    "[Recipe] draft.cooked revert typed=\(self.cookedWeightText, privacy: .public) → \(reverted.isEmpty ? "empty" : reverted, privacy: .public)"
-                )
             cookedWeightText = reverted
             return
         }
@@ -328,20 +308,14 @@ final nonisolated class RecipeDraftViewModel {
     @MainActor
     func save(uid: String, history: [Ingredient]) async -> Bool {
         guard canSave else {
-            Self.logger.info("[Recipe] draft.save blocked canSave=false")
             return false
         }
         saving = true
         saveError = nil
         let dish = buildDish()
-        Self.logger
-            .info(
-                "[Recipe] draft.save start uid=\(uid, privacy: .private) editing=\(self.isEditing, privacy: .public) rows=\(self.rows.count, privacy: .public) cooked=\(self.cookedWeightG != nil, privacy: .public)"
-            )
         do {
-            let dishId = try await dishRepository.saveDishUpsertingIngredients(dish: dish, history: history, uid: uid)
+            _ = try await dishRepository.saveDishUpsertingIngredients(dish: dish, history: history, uid: uid)
             saving = false
-            Self.logger.notice("[Recipe] draft.save success dishId=\(dishId, privacy: .private)")
             return true
         } catch {
             saving = false

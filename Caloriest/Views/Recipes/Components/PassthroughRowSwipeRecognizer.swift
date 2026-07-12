@@ -1,4 +1,3 @@
-import OSLog
 import SwiftUI
 import UIKit
 
@@ -35,8 +34,6 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
 
-        private static let logger: Logger = .caloriest(.recipe)
-
         var onChanged: (CGFloat) -> Void
         var onEnded: (CGFloat, CGFloat) -> Void
         weak var anchorView: PassthroughAnchorView?
@@ -72,7 +69,6 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
                 if let scrollView = current as? UIScrollView {
                     scrollView.isScrollEnabled = false
                     lockedScrollView = scrollView
-                    Self.logger.info("[Recipe] RowSwipe lockScroll")
                     return
                 }
                 ancestor = current.superview
@@ -83,7 +79,6 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
             guard let scrollView = lockedScrollView else { return }
             scrollView.isScrollEnabled = true
             lockedScrollView = nil
-            Self.logger.info("[Recipe] RowSwipe unlockScroll")
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -92,9 +87,7 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
             let locationInAnchor = pan.location(in: anchor)
             guard anchor.bounds.insetBy(dx: -2, dy: -2).contains(locationInAnchor) else { return false }
             let velocity = pan.velocity(in: pan.view)
-            let horizontal = abs(velocity.x) > abs(velocity.y)
-            Self.logger.info("[Recipe] RowSwipe begin horizontal=\(horizontal, privacy: .public)")
-            return horizontal
+            return abs(velocity.x) > abs(velocity.y)
         }
 
         func gestureRecognizer(

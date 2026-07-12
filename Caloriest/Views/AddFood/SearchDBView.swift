@@ -1,9 +1,6 @@
-import OSLog
 import SwiftUI
 
 struct SearchDBView: View {
-
-    private static let logger: Logger = .caloriest(.addFood)
 
     let seed: String
     @Binding var route: [AddSheetRoute]
@@ -53,7 +50,6 @@ struct SearchDBView: View {
             prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
         }
         .onAppear {
-            Self.logger.info("[AddFood] SearchDBView.appear seedLength=\(seed.count, privacy: .public)")
             guard !didSeed else { return }
             didSeed = true
             vm.typed = seed
@@ -62,7 +58,6 @@ struct SearchDBView: View {
             }
         }
         .onDisappear {
-            Self.logger.info("[AddFood] SearchDBView.disappear")
             prefetcher.stop()
         }
     }
@@ -311,14 +306,12 @@ struct SearchDBView: View {
     private func handleSearchSubmit() {
         let trimmed = vm.typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        Self.logger.info("[AddFood] SearchDBView.search submit length=\(vm.typed.count, privacy: .public)")
         searchFocused = false
         noMatchMessageVisible = false
         vm.runSearch(client: client)
     }
 
     private func handleClearTap() {
-        Self.logger.info("[AddFood] SearchDBView.clear tap")
         spinnerVisible = false
         noMatchMessageVisible = false
         vm.clear()
@@ -326,7 +319,6 @@ struct SearchDBView: View {
 
     private func handleRemoteTap(hit: FoodSearchHit) {
         guard resolvingSlug == nil else { return }
-        Self.logger.info("[AddFood] SearchDBView.remote tap slug=\(hit.slug, privacy: .public)")
         resolvingSlug = hit.slug
         noMatchMessageVisible = false
         Task {
@@ -336,13 +328,11 @@ struct SearchDBView: View {
                 addAndPop(selected)
             } else {
                 noMatchMessageVisible = true
-                Self.logger.info("[AddFood] SearchDBView.remote tap surfaced add-manually slug=\(hit.slug, privacy: .public)")
             }
         }
     }
 
     private func handleAITap(_ food: SelectedFood) {
-        Self.logger.info("[AddFood] SearchDBView.ai tap name=\(food.name, privacy: .public)")
         addAndPop(food)
     }
 
@@ -363,7 +353,6 @@ struct SearchDBView: View {
     }
 
     private func handleBack() {
-        Self.logger.info("[AddFood] SearchDBView.back tap")
         searchFocused = false
         popToRoot()
     }
