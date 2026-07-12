@@ -176,7 +176,7 @@ struct IngredientScanView: View {
     private var centerContent: some View {
         switch vm.stage {
         case .scanning, .looking:
-            IngredientScannerCornersOverlay()
+            ScannerCornersOverlay()
                 .offset(y: -40)
         case let .detected(ingredient):
             detectedCard(ingredient: ingredient)
@@ -332,7 +332,7 @@ struct IngredientScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-            IngredientScanPrimaryButton(title: "Open Settings", fullWidth: false, action: handleOpenSettings)
+            ScanPrimaryButton(title: "Open Settings", fullWidth: false, action: handleOpenSettings)
             searchInsteadLink
         }
         .accessibilityElement(children: .contain)
@@ -348,7 +348,7 @@ struct IngredientScanView: View {
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
-            IngredientScanPrimaryButton(title: "Search by Name", fullWidth: false, action: handleSearchInstead)
+            ScanPrimaryButton(title: "Search by Name", fullWidth: false, action: handleSearchInstead)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
@@ -367,8 +367,8 @@ struct IngredientScanView: View {
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
-            IngredientScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
-            IngredientScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
+            ScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
+            ScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
@@ -387,8 +387,8 @@ struct IngredientScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-            IngredientScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
-            IngredientScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
+            ScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
+            ScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
         }
         .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
@@ -429,97 +429,5 @@ struct IngredientScanView: View {
     private func handleScanAgain() {
         Self.logger.info("[Ingredients] IngredientScanView.scanAgain tap")
         Task { await vm.resumeScanning() }
-    }
-}
-
-private struct IngredientScanPrimaryButton: View {
-
-    let title: String
-    let fullWidth: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            label
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(AppColor.accentCta)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private var label: some View {
-        if fullWidth {
-            Text(title)
-                .font(AppFont.rowTitle)
-                .foregroundStyle(AppColor.textOnAccent)
-                .frame(maxWidth: .infinity, minHeight: 50)
-        } else {
-            Text(title)
-                .font(AppFont.rowTitle)
-                .foregroundStyle(AppColor.textOnAccent)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-        }
-    }
-}
-
-private struct IngredientScanSecondaryButton: View {
-
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(AppFont.rowTitle)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(Color.white.opacity(0.12))
-                )
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-private struct IngredientScannerCornersOverlay: View {
-
-    var body: some View {
-        ZStack {
-            corner(alignment: .topLeading, rotation: 0)
-            corner(alignment: .topTrailing, rotation: 90)
-            corner(alignment: .bottomTrailing, rotation: 180)
-            corner(alignment: .bottomLeading, rotation: 270)
-        }
-        .frame(width: 270, height: 160)
-    }
-
-    private func corner(alignment: Alignment, rotation: Double) -> some View {
-        IngredientScannerCornerShape()
-            .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-            .frame(width: 26, height: 26)
-            .rotationEffect(.degrees(rotation))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
-    }
-}
-
-private struct IngredientScannerCornerShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let radius: CGFloat = 8
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
-        path.addArc(
-            tangent1End: CGPoint(x: rect.minX, y: rect.minY),
-            tangent2End: CGPoint(x: rect.minX + radius, y: rect.minY),
-            radius: radius
-        )
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        return path
     }
 }
