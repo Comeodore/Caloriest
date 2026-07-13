@@ -6,20 +6,45 @@ final nonisolated class NewIngredientSearchViewModel {
 
     private static let logger: Logger = .caloriest(.ingredients)
 
-    var typed: String = ""
-    var committedQuery: String = ""
-    var searched: Bool = false
-    var dbLoading: Bool = false
-    var dbResults: [FoodSearchHit] = []
-    var dbError: SearchError?
-    var aiState: AISuggestionState = .idle
-
-    private let imageWarmer: FoodImageWarming
-    private var searchTask: Task<Void, Never>?
-    private var aiTask: Task<Void, Never>?
+    private let engine: FoodSearchEngine
 
     init(imageWarmer: FoodImageWarming = FoodImageWarmer()) {
-        self.imageWarmer = imageWarmer
+        self.engine = FoodSearchEngine(
+            logger: Self.logger,
+            searchScope: "[Ingredients] search.run",
+            aiScope: "[Ingredients] search.aiLookup",
+            aiRequiresFound: true,
+            imageWarmer: imageWarmer
+        )
+    }
+
+    var typed: String {
+        get { engine.typed }
+        set { engine.typed = newValue }
+    }
+
+    var committedQuery: String {
+        engine.committedQuery
+    }
+
+    var searched: Bool {
+        engine.searched
+    }
+
+    var dbLoading: Bool {
+        engine.loading
+    }
+
+    var dbResults: [FoodSearchHit] {
+        engine.results
+    }
+
+    var dbError: SearchError? {
+        engine.searchError
+    }
+
+    var aiState: AISuggestionState {
+        engine.aiState
     }
 
     var showsMiss: Bool {
@@ -31,37 +56,11 @@ final nonisolated class NewIngredientSearchViewModel {
     }
 
     func clear() {
-        searchTask?.cancel()
-        searchTask = nil
-        aiTask?.cancel()
-        aiTask = nil
-        typed = ""
-        searched = false
-        dbLoading = false
-        dbResults = []
-        dbError = nil
-        aiState = .idle
+        engine.clear()
     }
 
     func runSearch(client: FoodSearchClientProtocol) {
-        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        searchTask?.cancel()
-        aiTask?.cancel()
-        committedQuery = trimmed
-        searched = true
-        dbLoading = true
-        dbResults = []
-        dbError = nil
-        aiState = .loading
-
-        searchTask = Task { [weak self] in
-            await self?.executeSearch(client: client, query: trimmed)
-        }
-        aiTask = Task { [weak self] in
-            await self?.executeAILookup(client: client, query: trimmed)
-        }
+        engine.runSearch(client: client)
     }
 
     func selectDB(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> Ingredient? {
@@ -85,51 +84,6 @@ final nonisolated class NewIngredientSearchViewModel {
     func selectGemini() -> Ingredient? {
         guard case let .loaded(selected) = aiState else { return nil }
         return Self.makeIngredient(selected: selected)
-    }
-
-    private func executeSearch(client: FoodSearchClientProtocol, query: String) async {
-        do {
-            let hits = try await client.search(query: query, page: 0)
-            try Task.checkCancellation()
-            await imageWarmer.warm(urls: FoodImagePrefetcher.imageURLs(from: hits, limit: 8), deadline: 0.6)
-            try Task.checkCancellation()
-            dbResults = hits
-            dbLoading = false
-        } catch is CancellationError {
-        } catch let food as FoodSearchError {
-            dbError = SearchError(food)
-            dbResults = []
-            dbLoading = false
-            Self.logger.warning("[Ingredients] search.run FoodSearchError: \(String(describing: food), privacy: .public)")
-        } catch {
-            dbError = .generic
-            dbResults = []
-            dbLoading = false
-            Self.logger.error("[Ingredients] search.run error: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    private func executeAILookup(client: FoodSearchClientProtocol, query: String) async {
-        do {
-            let product = try await client.aiLookup(query: query)
-            try Task.checkCancellation()
-            guard let product, product.found else {
-                aiState = .notFound
-                return
-            }
-            guard let selected = SearchViewModel.makeAISelectedFood(query: query, product: product) else {
-                aiState = .failed
-                return
-            }
-            aiState = .loaded(selected)
-        } catch is CancellationError {
-        } catch FoodSearchError.rateLimited {
-            aiState = .rateLimited
-            Self.logger.warning("[Ingredients] search.aiLookup rateLimited")
-        } catch {
-            aiState = .failed
-            Self.logger.warning("[Ingredients] search.aiLookup failed: \(error.localizedDescription, privacy: .public)")
-        }
     }
 
     static func makeIngredient(selected: SelectedFood) -> Ingredient {

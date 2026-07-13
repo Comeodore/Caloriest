@@ -40,33 +40,51 @@ final nonisolated class SearchViewModel {
 
     private static let logger: Logger = .caloriest(.addFood)
 
-    var typed: String = ""
-    var committedQuery: String = ""
-    var searched: Bool = false
     var tab: SearchTab = .library
-    var remoteResults: [FoodSearchHit] = []
-    var searchLoading: Bool = false
-    var searchError: SearchError?
-    var aiState: AISuggestionState = .idle
 
-    private let imageWarmer: FoodImageWarming
-    private var searchTask: Task<Void, Never>?
-    private var aiTask: Task<Void, Never>?
+    private let engine: FoodSearchEngine
 
     init(imageWarmer: FoodImageWarming = FoodImageWarmer()) {
-        self.imageWarmer = imageWarmer
+        self.engine = FoodSearchEngine(
+            logger: Self.logger,
+            searchScope: "[AddFood] SearchView.runSearch",
+            aiScope: "[AddFood] SearchView.aiLookup",
+            aiRequiresFound: false,
+            imageWarmer: imageWarmer
+        )
+    }
+
+    var typed: String {
+        get { engine.typed }
+        set { engine.typed = newValue }
+    }
+
+    var committedQuery: String {
+        engine.committedQuery
+    }
+
+    var searched: Bool {
+        engine.searched
+    }
+
+    var remoteResults: [FoodSearchHit] {
+        engine.results
+    }
+
+    var searchLoading: Bool {
+        engine.loading
+    }
+
+    var searchError: SearchError? {
+        engine.searchError
+    }
+
+    var aiState: AISuggestionState {
+        engine.aiState
     }
 
     func clear() {
-        searchTask?.cancel()
-        searchTask = nil
-        aiTask?.cancel()
-        aiTask = nil
-        typed = ""
-        searched = false
-        remoteResults = []
-        searchError = nil
-        aiState = .idle
+        engine.clear()
     }
 
     func onTabChange(_ next: SearchTab) {
@@ -75,23 +93,7 @@ final nonisolated class SearchViewModel {
     }
 
     func runSearch(client: FoodSearchClientProtocol) {
-        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        searchTask?.cancel()
-        aiTask?.cancel()
-        committedQuery = trimmed
-        searched = true
-        searchLoading = true
-        searchError = nil
-        aiState = .loading
-
-        searchTask = Task { [weak self] in
-            await self?.executeSearch(client: client, query: trimmed)
-        }
-        aiTask = Task { [weak self] in
-            await self?.executeAILookup(client: client, query: trimmed)
-        }
+        engine.runSearch(client: client)
     }
 
     func selectRemote(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> SelectedFood? {
@@ -111,51 +113,6 @@ final nonisolated class SearchViewModel {
                     "[AddFood] SearchView.selectRemote error slug=\(hit.slug, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                 )
             return nil
-        }
-    }
-
-    private func executeSearch(client: FoodSearchClientProtocol, query: String) async {
-        do {
-            let hits = try await client.search(query: query, page: 0)
-            try Task.checkCancellation()
-            await imageWarmer.warm(urls: FoodImagePrefetcher.imageURLs(from: hits, limit: 8), deadline: 0.6)
-            try Task.checkCancellation()
-            remoteResults = hits
-            searchLoading = false
-        } catch is CancellationError {
-        } catch let food as FoodSearchError {
-            searchError = SearchError(food)
-            remoteResults = []
-            searchLoading = false
-            Self.logger.warning("[AddFood] SearchView.runSearch FoodSearchError: \(String(describing: food), privacy: .public)")
-        } catch {
-            searchError = .generic
-            remoteResults = []
-            searchLoading = false
-            Self.logger.error("[AddFood] SearchView.runSearch error: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    private func executeAILookup(client: FoodSearchClientProtocol, query: String) async {
-        do {
-            let product = try await client.aiLookup(query: query)
-            try Task.checkCancellation()
-            guard let product else {
-                aiState = .notFound
-                return
-            }
-            guard let selected = Self.makeAISelectedFood(query: query, product: product) else {
-                aiState = .failed
-                return
-            }
-            aiState = .loaded(selected)
-        } catch is CancellationError {
-        } catch FoodSearchError.rateLimited {
-            aiState = .rateLimited
-            Self.logger.warning("[AddFood] SearchView.aiLookup rateLimited")
-        } catch {
-            aiState = .failed
-            Self.logger.warning("[AddFood] SearchView.aiLookup failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
