@@ -110,21 +110,13 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         brand: String?,
         uid: String
     ) async throws {
-        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasBrand = !(trimmedBrand?.isEmpty ?? true)
-        let macrosMap: [String: Any] = [
-            "kcal": cachedMacros.kcal,
-            "p": cachedMacros.p,
-            "f": cachedMacros.f,
-            "c": cachedMacros.c
-        ]
         var payload: [String: Any] = [
             "grams": grams,
-            "cachedMacros": macrosMap,
+            "cachedMacros": cachedMacros.firestoreMap,
             "name": name,
             "updatedAt": FieldValue.serverTimestamp()
         ]
-        payload["brand"] = hasBrand ? (trimmedBrand ?? "") : FieldValue.delete()
+        payload["brand"] = FirestoreEncoding.brandFieldValue(brand)
         do {
             try await FirestorePaths.diary(db, uid).document(id).updateData(payload)
             Self.logger.notice("[Diary] updateEntry success: id=\(id, privacy: .private)")

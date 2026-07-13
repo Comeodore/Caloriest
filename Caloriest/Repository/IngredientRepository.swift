@@ -34,12 +34,7 @@ struct IngredientRepository: IngredientRepositoryProtocol {
         }
         if let match, let matchId = match.id {
             var payload: [String: Any] = [
-                "per100g": [
-                    "kcal": ingredient.per100g.kcal,
-                    "p": ingredient.per100g.p,
-                    "f": ingredient.per100g.f,
-                    "c": ingredient.per100g.c
-                ],
+                "per100g": ingredient.per100g.firestoreMap,
                 "lastUsedAt": FieldValue.serverTimestamp(),
                 "updatedAt": FieldValue.serverTimestamp()
             ]
@@ -87,14 +82,9 @@ struct IngredientRepository: IngredientRepositoryProtocol {
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Ingredient? {
         do {
-            let snap = try await FirestorePaths.ingredients(db, uid)
+            return try await FirestorePaths.ingredients(db, uid)
                 .whereField("barcode", isEqualTo: barcode)
-                .limit(to: 1)
-                .getDocuments()
-            guard let doc = snap.documents.first else {
-                return nil
-            }
-            return try doc.data(as: Ingredient.self)
+                .firstDoc(as: Ingredient.self)
         } catch {
             Self.logger
                 .error(

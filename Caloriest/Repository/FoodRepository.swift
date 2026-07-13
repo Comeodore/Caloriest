@@ -79,22 +79,11 @@ struct FoodRepository: FoodRepositoryProtocol {
         QueryReadiness.observe(ownLibraryQuery(uid: uid), label: "Food", logger: Self.logger)
     }
 
-    func recentsQuery(uid: String, limit: Int = 200) -> Query {
-        FirestorePaths.diary(db, uid)
-            .order(by: "updatedAt", descending: true)
-            .limit(to: limit)
-    }
-
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
         do {
-            let snap = try await FirestorePaths.foods(db, uid)
+            return try await FirestorePaths.foods(db, uid)
                 .whereField("barcode", isEqualTo: barcode)
-                .limit(to: 1)
-                .getDocuments()
-            guard let doc = snap.documents.first else {
-                return nil
-            }
-            return try doc.data(as: Food.self)
+                .firstDoc(as: Food.self)
         } catch {
             Self.logger
                 .error(
@@ -164,8 +153,6 @@ struct FoodRepository: FoodRepositoryProtocol {
         uid: String
     ) async throws {
         let bareFoodId = Self.bareFoodId(from: foodIdPath)
-        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasBrand = !(trimmedBrand?.isEmpty ?? true)
         do {
             let foodRef = FirestorePaths.foods(db, uid).document(bareFoodId)
             let foodSnapshot = try await foodRef.getDocument()
@@ -176,7 +163,7 @@ struct FoodRepository: FoodRepositoryProtocol {
                 .getDocuments()
             let diaryRefs = diarySnapshot.documents.map(\.reference)
 
-            let brandValue: Any = hasBrand ? (trimmedBrand ?? "") : FieldValue.delete()
+            let brandValue = FirestoreEncoding.brandFieldValue(brand)
             let identityPayload: [String: Any] = [
                 "name": name,
                 "brand": brandValue,

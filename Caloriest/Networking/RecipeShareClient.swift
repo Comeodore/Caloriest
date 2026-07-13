@@ -1,6 +1,5 @@
 @preconcurrency import Alamofire
 import Foundation
-import OSLog
 
 nonisolated enum RecipeShareNetworkError: Error, Equatable {
     case offline
@@ -22,8 +21,6 @@ struct RecipeShareClient: RecipeShareClientProtocol {
     private nonisolated struct PublishResponse: Decodable {
         let token: String
     }
-
-    nonisolated static let logger: Logger = .caloriest(.networkingShare)
 
     private let base: String
     private let session: Session
