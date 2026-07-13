@@ -162,4 +162,89 @@ final class KcalFormatTests: BaseTestCase {
                 "Catches: unitLong returning the short form"
         )
     }
+
+    func test_decimal_70point0_precision1_defaultTrim_stripsToWholeNumber() {
+        XCTAssertEqual(
+            MacroFormat.decimal(70.0, precision: 1),
+            "70",
+            "Spec: precision-1 rounding of a whole number, default trimTrailingZeros=true, strips the decimal → '70'. " +
+                "Catches: trim inverted (would emit '70.0') or precision ignored entirely."
+        )
+    }
+
+    func test_decimal_70point0_precision1_trimDisabled_keepsOneDecimal() {
+        XCTAssertEqual(
+            MacroFormat.decimal(70.0, precision: 1, trimTrailingZeros: false),
+            "70.0",
+            "Spec: same whole-number input, but trimTrailingZeros=false must NOT strip the decimal → '70.0'. " +
+                "Catches: the trim flag being ignored (defaulting to always-trim regardless of the parameter)."
+        )
+    }
+
+    func test_decimal_70point55_precision1_roundsToOneDecimal_returns70point6() {
+        XCTAssertEqual(
+            MacroFormat.decimal(70.55, precision: 1),
+            "70.6",
+            "Hand-computed: 70.55 × 10 = 705.5, rounds away from zero to 706, ÷10 = 70.6 (not a whole number, so " +
+                "the trim branch is skipped and it formats as '70.6'). Catches: floor-rounding to '70.5', or the " +
+                "trim branch firing incorrectly and stripping to '70'."
+        )
+    }
+
+    func test_decimal_70_precision0_returnsPlainInteger() {
+        XCTAssertEqual(
+            MacroFormat.decimal(70, precision: 0),
+            "70",
+            "Spec: 'precision 0 → integer string'. Catches: precision-0 special case missing, falling through to " +
+                "a '%.0f'-style formatter that could add stray characters."
+        )
+    }
+
+    func test_decimal_70point6_precision0_roundsToNearestInteger_returns71() {
+        XCTAssertEqual(
+            MacroFormat.decimal(70.6, precision: 0),
+            "71",
+            "Hand-computed: 70.6 rounds away from zero to 71 at precision 0. Catches: dropped rounding — a " +
+                "truncating Int(_:) cast instead of Int(_.rounded()) would wrongly yield '70'."
+        )
+    }
+
+    func test_decimal_99point96_precision1_roundsUpIntoNewWholeNumber_thenTrims_returns100() {
+        XCTAssertEqual(
+            MacroFormat.decimal(99.96, precision: 1),
+            "100",
+            "Hand-computed: 99.96 × 10 = 999.6, rounds away from zero to 1000, ÷10 = 100.0 — a whole number, so " +
+                "default trimTrailingZeros strips it to '100'. Catches: rounding applied AFTER the trim check " +
+                "instead of before, which would miss the carry into a whole number and emit '100.0' or '99.9'."
+        )
+    }
+
+    func test_decimal_70point126_precision2_formatsTwoDecimals() {
+        XCTAssertEqual(
+            MacroFormat.decimal(70.126, precision: 2),
+            "70.13",
+            "Hand-computed: 70.126 × 100 = 7012.6, rounds away from zero to 7013, ÷100 = 70.13 (not a whole " +
+                "number, so it formats with 2 decimals). Catches: precision hardcoded to 1 (generalization " +
+                "regression) — a hardcoded precision-1 path would emit '70.1'."
+        )
+    }
+
+    func test_oneDecimal_equalsDecimalPrecision1_for70point55_regressionGuard() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(70.55),
+            MacroFormat.decimal(70.55, precision: 1),
+            "Regression guard for the oneDecimal → decimal(_, precision: 1) generalization: the two must stay in " +
+                "lockstep for a fractional value. Catches: oneDecimal silently diverging from the shared implementation."
+        )
+    }
+
+    func test_oneDecimal_equalsDecimalPrecision1_for100_regressionGuard() {
+        XCTAssertEqual(
+            MacroFormat.oneDecimal(100.0),
+            MacroFormat.decimal(100.0, precision: 1),
+            "Regression guard for the oneDecimal → decimal(_, precision: 1) generalization: the two must stay in " +
+                "lockstep for a whole-number value (default trim). Catches: oneDecimal silently diverging from the " +
+                "shared implementation's default trimTrailingZeros behaviour."
+        )
+    }
 }
