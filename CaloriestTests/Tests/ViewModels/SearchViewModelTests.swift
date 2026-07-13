@@ -519,6 +519,40 @@ final class SearchViewModelTests: BaseTestCase {
                      "makeAISelectedFood: barcode nil (no barcode on AI results)")
     }
 
+    func test_runSearch_aiLookup_foundFalseProduct_setsAIStateLoaded_expectedFromSpec() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(
+                found: false, source: "gemini", slug: "gemini-ghost", name: "Ghost Product",
+                kcal: 150, protein: 5, fat: 5, carbs: 10
+            )
+        }
+        let vm = SearchViewModel()
+        vm.typed = "ghost query"
+
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        guard case let .loaded(food) = vm.aiState else {
+            return XCTFail(
+                "FoodSearchEngine.executeAILookup: SearchViewModel builds its engine with aiRequiresFound: false, " +
+                    "preserving the pre-refactor AddFood-search guard `guard let product` (never consulting " +
+                    "`found`). A found:false product must still map to .loaded via makeAISelectedFood, exactly " +
+                    "like a found:true product — got \(vm.aiState) instead. Catches the " +
+                    "`!aiRequiresFound || product.found` guard being dropped/inverted so the AddFood path wrongly " +
+                    "treats found:false as a miss."
+            )
+        }
+        XCTAssertEqual(food.name, "Ghost Product",
+                       "makeAISelectedFood still maps product.name through when found:false — proves the actual " +
+                           "mock product reached the mapper rather than a stale/default SelectedFood being " +
+                           "substituted.")
+        XCTAssertEqual(food.source, .gemini,
+                       "The found:false product's source still threads to .gemini — confirms the .loaded payload " +
+                           "was built from this product, not a placeholder.")
+    }
+
     func test_makeAISelectedFood_productImageURLNil_selectedFoodImageURLNil_perImageWiringSpec() throws {
         let product = MockFoodSearchClient.makeProduct(
             source: "gemini", slug: "gemini-burger", name: "Burger", imageURL: nil, kcal: 225

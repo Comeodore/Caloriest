@@ -98,6 +98,29 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                           "'Couldn't find that' with NO manual-creation fallback.")
     }
 
+    func test_runSearch_aiLookup_foundFalseProduct_setsAIStateNotFound_expectedFromSpec() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        client.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(found: false, source: "gemini", slug: "gemini-ghost", name: "Ghost Product", kcal: 150)
+        }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "ghost query"
+
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+
+        XCTAssertEqual(vm.aiState, .notFound,
+                       "FoodSearchEngine.executeAILookup: NewIngredientSearchViewModel builds its engine with " +
+                           "aiRequiresFound: true, preserving the pre-refactor ingredient-search guard " +
+                           "`guard let product, product.found`. A found:false product handed back directly by a " +
+                           "mock client (bypassing FoodSearchClient.aiLookup's own found:false→nil mapping) must " +
+                           "still resolve to the not-found terminal state, not .loaded/.failed. Catches the " +
+                           "`!aiRequiresFound || product.found` guard being dropped, or its aiRequiresFound half " +
+                           "flipped/removed, which would let the ingredient path wrongly accept an unfound AI " +
+                           "product.")
+    }
+
     func test_showsMiss_rateLimitedGemini_isNotAMiss_perSpec7_2_5() async {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [] }
