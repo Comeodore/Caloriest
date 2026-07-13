@@ -1,32 +1,18 @@
-import AVFoundation
 import Foundation
 import OSLog
-import VisionKit
 
 @Observable
-final nonisolated class ScanViewModel {
+final nonisolated class ScanViewModel: BarcodeScanLookupRunner {
 
-    enum Stage {
-        case checkingPermission
-        case denied
-        case unsupported
-        case scanning
-        case looking(barcode: String)
-        case detected(SelectedFood)
-        case notFound(barcode: String)
-        case error(message: String)
-    }
+    typealias Stage = BarcodeScanEngine<SelectedFood>.Stage
 
     private static let logger: Logger = .caloriest(.scan)
 
-    var stage: Stage = .checkingPermission
-
+    private let engine: BarcodeScanEngine<SelectedFood>
     private let foodRepository: FoodRepositoryProtocol
     private let client: FoodSearchClientProtocol
     private let imageWarmer: FoodImageWarming
     private let uid: String
-    private var lastHandled: String?
-    private(set) var lookupTask: Task<Void, Never>?
 
     init(
         uid: String,
@@ -38,92 +24,57 @@ final nonisolated class ScanViewModel {
         self.foodRepository = foodRepository
         self.client = client
         self.imageWarmer = imageWarmer
+        self.engine = BarcodeScanEngine(gate: .notWhileLooking)
+        self.engine.delegate = self
+    }
+
+    var stage: Stage {
+        get { engine.stage }
+        set { engine.stage = newValue }
+    }
+
+    var lookupTask: Task<Void, Never>? {
+        engine.lookupTask
     }
 
     @MainActor
     func start() async {
-        guard scannerHardwareAvailable() else {
-            transition(to: .unsupported)
-            return
-        }
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            transition(to: .scanning)
-        case .notDetermined:
-            let granted = await AVCaptureDevice.requestAccess(for: .video)
-            transition(to: granted ? .scanning : .denied)
-        case .denied, .restricted:
-            transition(to: .denied)
-        @unknown default:
-            transition(to: .denied)
-        }
+        await engine.start()
     }
 
     @MainActor
     func tearDown() async {
-        lookupTask?.cancel()
-        lookupTask = nil
-        lastHandled = nil
+        await engine.tearDown()
     }
 
     @MainActor
     func handleBarcode(_ barcode: String) {
-        guard barcode != lastHandled else { return }
-        guard !isLookupActive else { return }
-        beginLookup(barcode)
-    }
-
-    @MainActor
-    private func beginLookup(_ barcode: String) {
-        lastHandled = barcode
-        transition(to: .looking(barcode: barcode))
-        lookupTask = Task { @MainActor [weak self] in
-            await self?.runLookup(barcode: barcode)
-        }
-    }
-
-    @MainActor
-    func cancelDetected() {
-        lastHandled = nil
-        transition(to: .scanning)
+        engine.handleBarcode(barcode)
     }
 
     @MainActor
     func resumeScanning() async {
-        lastHandled = nil
-        await start()
+        await engine.resumeScanning()
     }
 
     @MainActor
     func recheckPermissionFromForeground() async {
-        guard case .denied = stage else { return }
-        let status = AVCaptureDevice.authorizationStatus(for: .video)
-        guard status == .authorized else { return }
-        transition(to: .scanning)
+        await engine.recheckPermissionFromForeground()
     }
 
     @MainActor
-    private var isLookupActive: Bool {
-        switch stage {
-        case .looking:
-            true
-        default:
-            false
-        }
+    func cancelDetected() {
+        engine.resetLastHandled()
+        engine.transition(to: .scanning)
     }
 
     @MainActor
-    private func scannerHardwareAvailable() -> Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
-    }
-
-    @MainActor
-    private func runLookup(barcode: String) async {
+    func runLookup(barcode: String) async {
         do {
             if let existing = try await foodRepository.findByBarcode(barcode, uid: uid) {
                 guard let foodId = existing.id else {
                     Self.logger.fault("[Scan] findByBarcode hit without id barcode=\(barcode, privacy: .public)")
-                    transition(to: .error(message: "Couldn't read the saved food. Try again."))
+                    engine.transition(to: .error(message: "Couldn't read the saved food. Try again."))
                     return
                 }
                 let selected = SelectedFood(
@@ -138,7 +89,7 @@ final nonisolated class ScanViewModel {
             return
         } catch {
             Self.logger.error("[Scan] findByBarcode failed: \(error.localizedDescription, privacy: .public)")
-            transition(to: .error(message: error.localizedDescription))
+            engine.transition(to: .error(message: error.localizedDescription))
             return
         }
 
@@ -146,11 +97,11 @@ final nonisolated class ScanViewModel {
             let product = try await client.barcode(barcode)
             try Task.checkCancellation()
             guard let product, product.found else {
-                transition(to: .notFound(barcode: barcode))
+                engine.transition(to: .notFound(barcode: barcode))
                 return
             }
             guard let selected = Self.makeSelectedFood(barcode: barcode, product: product) else {
-                transition(to: .notFound(barcode: barcode))
+                engine.transition(to: .notFound(barcode: barcode))
                 return
             }
             await presentDetected(selected)
@@ -158,10 +109,10 @@ final nonisolated class ScanViewModel {
             return
         } catch let food as FoodSearchError {
             Self.logger.warning("[Scan] barcode lookup FoodSearchError: \(String(describing: food), privacy: .public)")
-            transition(to: .error(message: food.errorDescription ?? "Couldn't reach the food service"))
+            engine.transition(to: .error(message: food.errorDescription ?? "Couldn't reach the food service"))
         } catch {
             Self.logger.error("[Scan] barcode lookup error: \(error.localizedDescription, privacy: .public)")
-            transition(to: .error(message: error.localizedDescription))
+            engine.transition(to: .error(message: error.localizedDescription))
         }
     }
 
@@ -193,11 +144,6 @@ final nonisolated class ScanViewModel {
             await imageWarmer.warm(urls: [url], deadline: 0.6)
         }
         guard !Task.isCancelled else { return }
-        transition(to: .detected(selected))
-    }
-
-    @MainActor
-    private func transition(to next: Stage) {
-        stage = next
+        engine.transition(to: .detected(selected))
     }
 }
