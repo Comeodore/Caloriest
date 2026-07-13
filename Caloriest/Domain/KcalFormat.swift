@@ -26,11 +26,19 @@ nonisolated enum MacroFormat {
     }
 
     static func oneDecimal(_ value: Double) -> String {
-        let rounded = (value * 10).rounded() / 10
-        if rounded == rounded.rounded() {
+        decimal(value, precision: 1)
+    }
+
+    static func decimal(_ value: Double, precision: Int, trimTrailingZeros: Bool = true) -> String {
+        let factor = pow(10.0, Double(precision))
+        let rounded = (value * factor).rounded() / factor
+        if precision == 0 {
+            return String(Int(rounded.rounded()))
+        }
+        if trimTrailingZeros, rounded == rounded.rounded() {
             return String(Int(rounded))
         }
-        return String(format: "%.1f", rounded)
+        return String(format: "%.\(precision)f", rounded)
     }
 
     static func unitShort(isLiquid: Bool) -> String {

@@ -25,11 +25,13 @@ struct RecipeIngredientsStepView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeEditorHeader(
+            SheetHeader(
                 title: "Ingredients",
                 leading: .back(onTap: handleBack),
                 ctaTitle: "Next",
                 ctaEnabled: draft.canProceedFromIngredients,
+                animatesCtaColor: true,
+                topPadding: 6,
                 onCta: handleNext
             )
             RecipeStepProgress(step: 2)
@@ -126,7 +128,7 @@ struct RecipeIngredientsStepView: View {
 
     private func ingredientRowContent(_ row: RecipeDraftViewModel.Row) -> some View {
         HStack(alignment: .center, spacing: 10) {
-            RecipeEmojiChip(imageURL: row.imageURL, emoji: row.emoji, size: 42, radius: Radius.ingredientRowChip)
+            FoodEmojiChip.recipe(imageURL: row.imageURL, emoji: row.emoji, size: 42, radius: Radius.ingredientRowChip)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.name)
                     .font(.system(size: 15, weight: .medium))

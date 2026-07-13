@@ -127,15 +127,9 @@ final nonisolated class ScanViewModel {
                     return
                 }
                 let selected = SelectedFood(
-                    name: existing.name,
-                    brand: existing.brand,
-                    per100g: existing.per100g,
-                    defaultServingG: existing.defaultServingG,
-                    emoji: existing.emoji,
-                    imageURL: existing.imageURL,
-                    isLiquid: existing.isLiquid ?? false,
-                    source: existing.source,
-                    provenance: .ownLibrary(foodId: foodId)
+                    ownLibrary: existing,
+                    foodId: foodId,
+                    defaultServingG: existing.defaultServingG
                 )
                 await presentDetected(selected)
                 return
@@ -179,23 +173,16 @@ final nonisolated class ScanViewModel {
                 )
             return nil
         }
-        let macros = CachedMacros(
-            kcal: product.per100g.kcal ?? 0,
-            p: product.per100g.protein ?? 0,
-            f: product.per100g.fat ?? 0,
-            c: product.per100g.carbs ?? 0
-        )
         return SelectedFood(
+            remote: product,
+            source: source,
             name: product.name ?? "Untitled product",
             brand: product.brand,
-            per100g: macros,
             defaultServingG: nil,
             servingName: nil,
-            emoji: product.emoji,
-            imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? false,
-            source: source,
-            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode ?? barcode)
+            slug: product.slug ?? "",
+            barcode: product.barcode ?? barcode
         )
     }
 

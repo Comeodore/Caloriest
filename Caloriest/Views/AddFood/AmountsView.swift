@@ -33,12 +33,10 @@ struct AmountsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AddFoodSheetHeader(
+            SheetHeader(
                 title: "Amounts",
-                leading: .back { handleBack() },
-                doneTitle: "",
-                doneEnabled: false
-            ) {}
+                leading: .back { handleBack() }
+            )
             ScrollView {
                 VStack(spacing: 0) {
                     eyebrow("Amount in this meal")
@@ -244,7 +242,7 @@ private struct AmountRow: View {
         case let .food(food):
             FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji)
         case let .recipe(dish, _):
-            RecipeEmojiChip(emoji: dish.emoji)
+            FoodEmojiChip.recipe(emoji: dish.emoji)
         }
     }
 

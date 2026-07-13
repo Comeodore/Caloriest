@@ -23,7 +23,7 @@ struct RecipeRow: View {
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 12) {
-            RecipeEmojiChip(emoji: dish.emoji)
+            FoodEmojiChip.recipe(emoji: dish.emoji)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .center, spacing: 5) {
                     Text(dish.name)

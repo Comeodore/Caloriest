@@ -2,8 +2,6 @@ import SwiftUI
 
 struct CustomProductView: View {
 
-    private static let maxKcal: Double = 9999.9
-
     let prefillName: String?
     @Binding var route: [AddSheetRoute]
     let onAdd: (CartItem) -> Void
@@ -34,12 +32,12 @@ struct CustomProductView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AddFoodSheetHeader(
+            SheetHeader(
                 title: "New product",
                 leading: .back { handleBack() },
-                doneTitle: step == 0 ? "Next" : "Add",
-                doneEnabled: canAdvance,
-                onDone: handlePrimary
+                ctaTitle: step == 0 ? "Next" : "Add",
+                ctaEnabled: canAdvance,
+                onCta: handlePrimary
             )
             ScrollView {
                 VStack(spacing: 0) {
@@ -180,7 +178,7 @@ struct CustomProductView: View {
                         width: kcalFieldWidth,
                         placeholder: "0",
                         accessibilityLabel: "Calories"
-                    ) { kcal = min(Double($0) ?? 0, Self.maxKcal) }
+                    ) { kcal = min(Double($0) ?? 0, NutritionLimits.customKcal) }
                         .frame(width: kcalFieldWidth)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -328,7 +326,6 @@ private struct CustomMacroField: View {
 
     private static let precision = 1
     private static let maxIntDigits = 3
-    private static let maximum: Double = 999.9
 
     let tint: Color
     let label: String
@@ -381,7 +378,7 @@ private struct CustomMacroField: View {
             }
         }
         .onAppear {
-            draft = value > 0 ? format(value) : ""
+            draft = value > 0 ? MacroFormat.decimal(value, precision: Self.precision) : ""
         }
     }
 
@@ -390,7 +387,7 @@ private struct CustomMacroField: View {
             value = 0
             return
         }
-        value = min(parsed, Self.maximum)
+        value = min(parsed, NutritionLimits.customMacroGrams)
     }
 
     private func commit() {
@@ -398,18 +395,11 @@ private struct CustomMacroField: View {
             value = 0
             return
         }
-        let parsed = min(Double(draft) ?? 0, Self.maximum)
+        let parsed = min(Double(draft) ?? 0, NutritionLimits.customMacroGrams)
         let factor = pow(10.0, Double(Self.precision))
         let rounded = (parsed * factor).rounded() / factor
         value = rounded
-        draft = rounded > 0 ? format(rounded) : ""
-    }
-
-    private func format(_ n: Double) -> String {
-        if n == n.rounded() {
-            return String(Int(n))
-        }
-        return String(format: "%.\(Self.precision)f", n)
+        draft = rounded > 0 ? MacroFormat.decimal(rounded, precision: Self.precision) : ""
     }
 
     private var fieldWidth: CGFloat {

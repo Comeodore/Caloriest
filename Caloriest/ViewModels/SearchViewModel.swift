@@ -167,23 +167,16 @@ final nonisolated class SearchViewModel {
                 )
             return nil
         }
-        let macros = CachedMacros(
-            kcal: product.per100g.kcal ?? 0,
-            p: product.per100g.protein ?? 0,
-            f: product.per100g.fat ?? 0,
-            c: product.per100g.carbs ?? 0
-        )
         return SelectedFood(
+            remote: product,
+            source: source,
             name: product.name ?? hit.name,
             brand: product.brand ?? hit.brand,
-            per100g: macros,
             defaultServingG: product.defaultServingG,
             servingName: nil,
-            emoji: product.emoji,
-            imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? hit.isLiquid ?? false,
-            source: source,
-            provenance: .remote(slug: product.slug ?? hit.slug, barcode: product.barcode)
+            slug: product.slug ?? hit.slug,
+            barcode: product.barcode
         )
     }
 
@@ -193,23 +186,16 @@ final nonisolated class SearchViewModel {
                 .error("[AddFood] SearchView.makeAISelectedFood dropped: unparseable source=\(product.source ?? "nil", privacy: .public)")
             return nil
         }
-        let macros = CachedMacros(
-            kcal: product.per100g.kcal ?? 0,
-            p: product.per100g.protein ?? 0,
-            f: product.per100g.fat ?? 0,
-            c: product.per100g.carbs ?? 0
-        )
         return SelectedFood(
+            remote: product,
+            source: source,
             name: product.name ?? query,
             brand: product.brand,
-            per100g: macros,
             defaultServingG: product.defaultServingG,
             servingName: product.servingName,
-            emoji: product.emoji,
-            imageURL: product.imageURL,
             isLiquid: product.isLiquid ?? false,
-            source: source,
-            provenance: .remote(slug: product.slug ?? "", barcode: product.barcode)
+            slug: product.slug ?? "",
+            barcode: product.barcode
         )
     }
 }

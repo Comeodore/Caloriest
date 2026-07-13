@@ -15,8 +15,8 @@ final nonisolated class EditEntryViewModel {
         }
     }
 
-    static let minGrams: Double = 1
-    static let maxGrams: Double = 999
+    static let minGrams = PortionClamp.portion.minGrams
+    static let maxGrams = PortionClamp.portion.cap
 
     private static let logger: Logger = .caloriest(.diary)
 
@@ -46,7 +46,7 @@ final nonisolated class EditEntryViewModel {
         foodId = entry.foodId
         originalName = entry.name ?? ""
         originalBrand = entry.brand
-        grams = Self.clampGrams(entry.grams)
+        grams = PortionClamp.portion.clamp(entry.grams)
         name = entry.name ?? ""
         brand = entry.brand ?? ""
         per100g = Self.recoverPer100g(from: entry)
@@ -60,13 +60,7 @@ final nonisolated class EditEntryViewModel {
     }
 
     var computedMacros: CachedMacros {
-        let factor = grams / 100.0
-        return CachedMacros(
-            kcal: per100g.kcal * factor,
-            p: per100g.p * factor,
-            f: per100g.f * factor,
-            c: per100g.c * factor
-        )
+        per100g.scaled(by: grams / 100.0)
     }
 
     func adjustGrams(by delta: Double) {
@@ -74,15 +68,14 @@ final nonisolated class EditEntryViewModel {
     }
 
     func setGrams(_ value: Double) {
-        let clamped = Self.clampGrams(value)
-        if value > Self.maxGrams {
+        if PortionClamp.portion.willSoftCap(value) {
             showsSoftCapToast = true
         }
-        grams = clamped
+        grams = PortionClamp.portion.clamp(value)
     }
 
     func setGramsFromText(_ value: Double) {
-        if value > Self.maxGrams {
+        if PortionClamp.portion.willSoftCap(value) {
             showsSoftCapToast = true
             grams = Self.maxGrams
         } else {
@@ -134,16 +127,6 @@ final nonisolated class EditEntryViewModel {
 
     private static func recoverPer100g(from entry: DiaryEntry) -> CachedMacros {
         guard entry.grams > 0 else { return entry.cachedMacros }
-        let factor = 100.0 / entry.grams
-        return CachedMacros(
-            kcal: entry.cachedMacros.kcal * factor,
-            p: entry.cachedMacros.p * factor,
-            f: entry.cachedMacros.f * factor,
-            c: entry.cachedMacros.c * factor
-        )
-    }
-
-    private static func clampGrams(_ value: Double) -> Double {
-        min(max(minGrams, value), maxGrams)
+        return entry.cachedMacros.scaled(by: 100.0 / entry.grams)
     }
 }

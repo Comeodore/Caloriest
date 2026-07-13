@@ -24,9 +24,10 @@ struct IngredientSearchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeEditorHeader(
+            SheetHeader(
                 title: "Search online",
-                leading: .back(onTap: handleBack)
+                leading: .back(onTap: handleBack),
+                topPadding: 6
             )
             scanChip
                 .padding(.horizontal, 16)
@@ -412,7 +413,7 @@ struct IngredientSearchView: View {
         resolvingSlug = hit.slug
         resolveErrorVisible = false
         Task {
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.searchDebounce))
             if resolvingSlug == hit.slug { spinnerSlug = hit.slug }
         }
         Task {

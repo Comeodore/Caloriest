@@ -54,6 +54,8 @@ enum AppMotion {
         static let recipeHighlightFade: Double = 0.6
         static let recipeCtaColor: Double = 0.18
         static let foodImageFade: Double = 0.22
+        static let searchDebounce: Double = 0.25
+        static let scannerWarmup: Double = 0.32
         static let authRoute: Double = 0.5
         static let launchSpin: Double = 1.5
         static let launchOverlayFade: Double = 0.22

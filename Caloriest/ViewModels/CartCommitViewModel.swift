@@ -15,8 +15,8 @@ final nonisolated class CartCommitViewModel {
         }
     }
 
-    static let minGrams: Double = 1
-    static let softCapGrams: Double = 999
+    static let minGrams = PortionClamp.portion.minGrams
+    static let softCapGrams = PortionClamp.portion.cap
 
     private static let logger: Logger = .caloriest(.addFood)
 
@@ -42,7 +42,7 @@ final nonisolated class CartCommitViewModel {
         self.day = day
         self.foodRepository = foodRepository
         for item in items where !item.isFixedRecipe {
-            gramsText[item.id] = MacroFormat.oneDecimal(Self.clampGrams(Double(item.defaultGrams)))
+            gramsText[item.id] = MacroFormat.oneDecimal(PortionClamp.portion.clamp(Double(item.defaultGrams)))
         }
     }
 
@@ -58,14 +58,7 @@ final nonisolated class CartCommitViewModel {
         guard let grams = grams(for: item), grams > 0 else {
             return CachedMacros.zero
         }
-        let factor = grams / 100.0
-        let per100 = item.per100g
-        return CachedMacros(
-            kcal: per100.kcal * factor,
-            p: per100.p * factor,
-            f: per100.f * factor,
-            c: per100.c * factor
-        )
+        return item.per100g.scaled(by: grams / 100.0)
     }
 
     func scaledKcal(for item: CartItem) -> Double {
@@ -88,7 +81,7 @@ final nonisolated class CartCommitViewModel {
         guard !item.isFixedRecipe else { return nil }
         let base = Double(item.defaultGrams)
         guard base > 0 else { return nil }
-        return [0.5, 1.0, 2.0].map { Self.clampGrams((base * $0).rounded()) }
+        return [0.5, 1.0, 2.0].map { PortionClamp.portion.clamp((base * $0).rounded()) }
     }
 
     func adjustGrams(_ item: CartItem, by delta: Double) {
@@ -96,14 +89,14 @@ final nonisolated class CartCommitViewModel {
     }
 
     func setGrams(_ item: CartItem, _ value: Double) {
-        if value > Self.softCapGrams {
+        if PortionClamp.portion.willSoftCap(value) {
             showsSoftCapToast = true
         }
-        gramsText[item.id] = MacroFormat.oneDecimal(Self.clampGrams(value))
+        gramsText[item.id] = MacroFormat.oneDecimal(PortionClamp.portion.clamp(value))
     }
 
     func setGramsFromText(_ item: CartItem, _ value: Double) {
-        if value > Self.softCapGrams {
+        if PortionClamp.portion.willSoftCap(value) {
             showsSoftCapToast = true
             gramsText[item.id] = MacroFormat.oneDecimal(Self.softCapGrams)
         } else {
@@ -112,7 +105,7 @@ final nonisolated class CartCommitViewModel {
     }
 
     func setGramsText(_ item: CartItem, raw: String) {
-        if let value = Double(raw), value > Self.softCapGrams {
+        if let value = Double(raw), PortionClamp.portion.willSoftCap(value) {
             showsSoftCapToast = true
             gramsText[item.id] = MacroFormat.oneDecimal(Self.softCapGrams)
         } else {
@@ -190,9 +183,5 @@ final nonisolated class CartCommitViewModel {
         case let .food(food): food.defaultServingG
         case .recipe: nil
         }
-    }
-
-    private static func clampGrams(_ value: Double) -> Double {
-        min(max(minGrams, value), softCapGrams)
     }
 }

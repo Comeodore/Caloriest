@@ -2,10 +2,13 @@ import SwiftUI
 
 struct FoodEmojiChip: View {
 
-    let imageURL: String?
+    var imageURL: String?
     let emoji: String?
     var size: CGFloat = 48
     var radius: CGFloat = 12
+    var tint: Color = AppColor.accentCarbs
+    var glyphScale: CGFloat = 0.6
+    var emptyGlyphBackground: Color = AppColor.bgTint
 
     var body: some View {
         chip.accessibilityHidden(true)
@@ -32,18 +35,18 @@ struct FoodEmojiChip: View {
 
     private var fallbackFill: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(AppColor.bgTint)
+            .fill(trimmedEmoji != nil ? AppColor.bgTint : emptyGlyphBackground)
     }
 
     @ViewBuilder
     private var placeholderGlyph: some View {
         if let glyph = trimmedEmoji {
             Text(glyph)
-                .font(.system(size: (size * 0.6).rounded()))
+                .font(.system(size: (size * glyphScale).rounded()))
         } else {
             Image(systemName: "fork.knife")
                 .font(.system(size: (size * 0.55).rounded(), weight: .medium))
-                .foregroundStyle(AppColor.accentCarbs)
+                .foregroundStyle(tint)
         }
     }
 
@@ -58,5 +61,25 @@ struct FoodEmojiChip: View {
         guard let emoji else { return nil }
         let cleaned = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
+    }
+}
+
+extension FoodEmojiChip {
+
+    static func recipe(
+        imageURL: String? = nil,
+        emoji: String?,
+        size: CGFloat = 48,
+        radius: CGFloat = Radius.recipeEmojiChip
+    ) -> FoodEmojiChip {
+        FoodEmojiChip(
+            imageURL: imageURL,
+            emoji: emoji,
+            size: size,
+            radius: radius,
+            tint: AppColor.accentWarn,
+            glyphScale: 0.55,
+            emptyGlyphBackground: AppColor.accentWarn.opacity(0.16)
+        )
     }
 }

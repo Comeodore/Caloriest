@@ -14,11 +14,13 @@ struct RecipeNameStepView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeEditorHeader(
+            SheetHeader(
                 title: draft.isEditing ? "Edit recipe" : "New recipe",
                 leading: .cancel(onTap: handleCancel),
                 ctaTitle: "Next",
                 ctaEnabled: draft.canProceedFromName,
+                animatesCtaColor: true,
+                topPadding: 6,
                 onCta: handleNext
             )
             RecipeStepProgress(step: 1)

@@ -22,12 +22,12 @@ struct EditEntryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AddFoodSheetHeader(
+            SheetHeader(
                 title: "Edit",
                 leading: .cancel(onTap: handleCancel),
-                doneTitle: "Save",
-                doneEnabled: vm.canSave && !vm.saving,
-                onDone: handleCommit
+                ctaTitle: "Save",
+                ctaEnabled: vm.canSave && !vm.saving,
+                onCta: handleCommit
             )
             ScrollView {
                 VStack(spacing: 0) {

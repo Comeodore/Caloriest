@@ -18,11 +18,13 @@ struct IngredientSelectionView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeEditorHeader(
+            SheetHeader(
                 title: "Add ingredients",
                 leading: .back(onTap: handleBack),
                 ctaTitle: "Add",
                 ctaEnabled: vm.hasSelection,
+                animatesCtaColor: true,
+                topPadding: 6,
                 onCta: handleAdd
             )
             findNewRow
@@ -239,7 +241,7 @@ struct IngredientSelectionView: View {
             handleToggle(ingredient)
         } label: {
             HStack(alignment: .center, spacing: 11) {
-                RecipeEmojiChip(imageURL: ingredient.imageURL, emoji: ingredient.emoji, size: 42, radius: Radius.ingredientRowChip)
+                FoodEmojiChip.recipe(imageURL: ingredient.imageURL, emoji: ingredient.emoji, size: 42, radius: Radius.ingredientRowChip)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ingredient.name)
                         .font(.system(size: 15, weight: .medium))

@@ -20,6 +20,12 @@ nonisolated struct ProxyMacros: Codable, Hashable {
     let carbs: Double?
 }
 
+nonisolated extension ProxyMacros {
+    var cached: CachedMacros {
+        CachedMacros(kcal: kcal ?? 0, p: protein ?? 0, f: fat ?? 0, c: carbs ?? 0)
+    }
+}
+
 nonisolated struct FoodProduct: Codable, Hashable {
     let found: Bool
     let cached: Bool?

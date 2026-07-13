@@ -10,7 +10,7 @@ final nonisolated class DailyTargetEditorViewModel {
     }
 
     private static let logger: Logger = .caloriest(.profile)
-    static let maxKcal: Int = 9999
+    static let maxKcal = NutritionLimits.dailyTargetKcal
 
     private let repository: ProfileRepositoryProtocol
 
@@ -213,6 +213,6 @@ final nonisolated class DailyTargetEditorViewModel {
     }
 
     private func clampGrams(_ value: Double) -> Double {
-        min(max(value, 0), 999.9)
+        min(max(value, 0), NutritionLimits.customMacroGrams)
     }
 }

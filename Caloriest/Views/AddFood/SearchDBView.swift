@@ -17,12 +17,10 @@ struct SearchDBView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AddFoodSheetHeader(
+            SheetHeader(
                 title: "Online search",
-                leading: .back { handleBack() },
-                doneTitle: "",
-                doneEnabled: false
-            ) {}
+                leading: .back { handleBack() }
+            )
             searchPill
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -295,7 +293,7 @@ struct SearchDBView: View {
         if loading {
             noMatchMessageVisible = false
             Task {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .seconds(AppMotion.Duration.searchDebounce))
                 if vm.searchLoading { spinnerVisible = true }
             }
         } else {

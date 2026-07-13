@@ -80,7 +80,7 @@ struct HeroCard: View {
             .background(
                 Capsule()
                     .fill(expanded ? AppColor.bgTintStrong : AppColor.bgTint)
-                    .animation(.easeInOut(duration: 0.2), value: expanded)
+                    .animation(AppMotion.ease, value: expanded)
             )
             .contentShape(Capsule())
         }

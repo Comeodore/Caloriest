@@ -174,9 +174,14 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 6) {
             sectionHeader("APPEARANCE")
             glassCard(padding: 0, radius: Radius.listGroupCard) {
-                AppearanceSegmented(value: $appearance)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                SegmentedControl(
+                    [("system", "Automatic"), ("light", "Light"), ("dark", "Dark")],
+                    selection: $appearance,
+                    labelKerning: -0.08,
+                    showsDividers: true
+                )
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
         }
     }

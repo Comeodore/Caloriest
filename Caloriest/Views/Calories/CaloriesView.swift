@@ -331,7 +331,7 @@ struct CaloriesView: View {
         ZStack {
             Circle()
                 .fill(calendarOpen ? AppColor.bgTintStrong : AppColor.bgTint)
-                .animation(.easeInOut(duration: 0.2), value: calendarOpen)
+                .animation(AppMotion.ease, value: calendarOpen)
             Image(systemName: "chevron.down")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(AppColor.textSecondary)
@@ -380,21 +380,7 @@ struct CaloriesView: View {
         case .tomorrow: return "Tomorrow"
         case nil: break
         }
-        let formatter = DateFormatter()
-        formatter.calendar = AppCalendar.shared
-        formatter.locale = .current
-        formatter.timeZone = .current
-        formatter.dateFormat = "EEE, d MMMM"
-        let cal = AppCalendar.shared
-        let comps = DateComponents(
-            year: displayedDay.year,
-            month: displayedDay.month,
-            day: displayedDay.day
-        )
-        if let date = cal.date(from: comps) {
-            return formatter.string(from: date)
-        }
-        return displayedDay.iso
+        return AppCalendar.formatted(displayedDay, format: "EEE, d MMMM")
     }
 
     private func handleDaySelect(_ day: CalendarDay) {

@@ -30,3 +30,44 @@ extension Ingredient {
         return "identity:\(identity.normalizedNameBrandKey)"
     }
 }
+
+nonisolated extension Ingredient {
+
+    init(from selected: SelectedFood) {
+        let barcode: String? = switch selected.provenance {
+        case let .remote(_, code): code
+        case .ownLibrary, .custom: nil
+        }
+        self.init(
+            id: nil,
+            name: selected.name,
+            brand: selected.brand,
+            barcode: barcode,
+            per100g: selected.per100g,
+            isLiquid: selected.isLiquid,
+            emoji: selected.emoji,
+            imageURL: selected.imageURL,
+            source: selected.source,
+            lastUsedAt: nil,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+
+    init(remote product: FoodProduct, source: FoodSource, fallbackName: String, fallbackIsLiquid: Bool?) {
+        self.init(
+            id: nil,
+            name: product.name ?? fallbackName,
+            brand: product.brand,
+            barcode: product.barcode,
+            per100g: product.per100g.cached,
+            isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
+            emoji: product.emoji,
+            imageURL: product.imageURL,
+            source: source,
+            lastUsedAt: nil,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+}

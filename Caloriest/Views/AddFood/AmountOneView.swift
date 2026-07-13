@@ -36,12 +36,12 @@ struct AmountOneView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AddFoodSheetHeader(
+            SheetHeader(
                 title: item.displayName,
                 leading: .back { handleBack() },
-                doneTitle: "Add",
-                doneEnabled: vm.isValid(item) && !vm.saving,
-                onDone: handleAdd
+                ctaTitle: "Add",
+                ctaEnabled: vm.isValid(item) && !vm.saving,
+                onCta: handleAdd
             )
             ScrollView {
                 VStack(spacing: 0) {

@@ -62,10 +62,6 @@ struct FoodRowDisplay: View {
     }
 
     private var subtitle: String {
-        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let trimmedBrand, !trimmedBrand.isEmpty {
-            return "\(trimmedBrand) · \(servingText)"
-        }
-        return servingText
+        servingText.withBrandPrefix(brand)
     }
 }

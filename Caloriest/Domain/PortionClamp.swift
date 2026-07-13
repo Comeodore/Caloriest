@@ -1,0 +1,17 @@
+import Foundation
+
+nonisolated struct PortionClamp {
+
+    static let portion = PortionClamp(minGrams: 1, cap: NutritionLimits.portionGrams)
+
+    let minGrams: Double
+    let cap: Double
+
+    func clamp(_ value: Double) -> Double {
+        min(max(minGrams, value), cap)
+    }
+
+    func willSoftCap(_ value: Double) -> Bool {
+        value > cap
+    }
+}

@@ -19,3 +19,46 @@ nonisolated struct SelectedFood: Hashable {
     var source: FoodSource
     var provenance: Provenance
 }
+
+nonisolated extension SelectedFood {
+
+    init(
+        remote product: FoodProduct,
+        source: FoodSource,
+        name: String,
+        brand: String?,
+        defaultServingG: Double?,
+        servingName: String?,
+        isLiquid: Bool,
+        slug: String,
+        barcode: String?
+    ) {
+        self.init(
+            name: name,
+            brand: brand,
+            per100g: product.per100g.cached,
+            defaultServingG: defaultServingG,
+            servingName: servingName,
+            emoji: product.emoji,
+            imageURL: product.imageURL,
+            isLiquid: isLiquid,
+            source: source,
+            provenance: .remote(slug: slug, barcode: barcode)
+        )
+    }
+
+    init(ownLibrary food: Food, foodId: String, defaultServingG: Double?) {
+        self.init(
+            name: food.name,
+            brand: food.brand,
+            per100g: food.per100g,
+            defaultServingG: defaultServingG,
+            servingName: nil,
+            emoji: food.emoji,
+            imageURL: food.imageURL,
+            isLiquid: food.isLiquid ?? false,
+            source: food.source,
+            provenance: .ownLibrary(foodId: foodId)
+        )
+    }
+}

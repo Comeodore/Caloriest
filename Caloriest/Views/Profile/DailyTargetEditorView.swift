@@ -215,8 +215,12 @@ struct DailyTargetEditorView: View {
                     .font(AppFont.title3)
                     .foregroundStyle(AppColor.textPrimary)
                 Spacer()
-                DailyTargetSegmented(mode: modeBinding)
-                    .frame(width: 168)
+                SegmentedControl(
+                    [(.auto, "Auto"), (.custom, "Custom")],
+                    selection: modeBinding,
+                    labelKerning: -0.08
+                )
+                .frame(width: 168)
             }
             macroCard
         }

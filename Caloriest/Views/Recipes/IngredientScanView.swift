@@ -31,7 +31,7 @@ struct IngredientScanView: View {
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
         .task {
-            try? await Task.sleep(for: .milliseconds(320))
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.scannerWarmup))
             guard !Task.isCancelled else { return }
             await vm.start()
         }
@@ -229,7 +229,7 @@ struct IngredientScanView: View {
 
     private func detectedHeader(ingredient: Ingredient) -> some View {
         HStack(spacing: 12) {
-            RecipeEmojiChip(emoji: ingredient.emoji, size: 56, radius: 14)
+            FoodEmojiChip.recipe(emoji: ingredient.emoji, size: 56, radius: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel(ingredient: ingredient))")
                     .font(AppFont.eyebrow)

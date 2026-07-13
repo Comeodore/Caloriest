@@ -14,4 +14,9 @@ nonisolated extension String {
     var digitsOnly: String {
         filter(\.isNumber)
     }
+
+    func withBrandPrefix(_ brand: String?) -> String {
+        guard let brand = brand?.trimmedNonEmpty else { return self }
+        return "\(brand) · \(self)"
+    }
 }

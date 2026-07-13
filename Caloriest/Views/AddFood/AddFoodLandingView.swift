@@ -27,12 +27,10 @@ struct AddFoodLandingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AddFoodSheetHeader(
+            SheetHeader(
                 title: "Add to \(meal.displayName)",
-                leading: .cancel(onTap: onCancel),
-                doneTitle: "",
-                doneEnabled: false
-            ) {}
+                leading: .cancel(onTap: onCancel)
+            )
             fixedHeader
             bodyRegion
         }
@@ -58,10 +56,14 @@ struct AddFoodLandingView: View {
 
     private var fixedHeader: some View {
         VStack(spacing: 0) {
-            AddCartSegmented(options: AddCartTab.allCases, selection: tabBinding)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
+            SegmentedControl(
+                AddCartTab.allCases.map { ($0, $0.displayName) },
+                selection: tabBinding,
+                extraThumbShadow: true
+            )
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
 
             searchPill
                 .padding(.horizontal, 16)
@@ -624,16 +626,9 @@ struct AddFoodLandingView: View {
     private func toggleFood(_ food: Food) {
         guard let foodId = food.id else { return }
         let selected = SelectedFood(
-            name: food.name,
-            brand: food.brand,
-            per100g: food.per100g,
-            defaultServingG: lastUsedGrams(foodId: foodId) ?? food.defaultServingG,
-            servingName: nil,
-            emoji: food.emoji,
-            imageURL: food.imageURL,
-            isLiquid: food.isLiquid ?? false,
-            source: food.source,
-            provenance: .ownLibrary(foodId: foodId)
+            ownLibrary: food,
+            foodId: foodId,
+            defaultServingG: lastUsedGrams(foodId: foodId) ?? food.defaultServingG
         )
         toggle(.food(selected))
     }

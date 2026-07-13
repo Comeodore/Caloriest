@@ -15,7 +15,7 @@ nonisolated enum RecipeMath {
 
     static func totals(of portions: [RecipeIngredientPortion]) -> CachedMacros {
         portions.reduce(CachedMacros.zero) { sum, portion in
-            sum + scaled(portion.per100g, by: portion.grams / 100.0)
+            sum + portion.per100g.scaled(by: portion.grams / 100.0)
         }
     }
 
@@ -29,7 +29,7 @@ nonisolated enum RecipeMath {
 
     static func per100g(totals: CachedMacros, effectiveWeight: Double) -> CachedMacros {
         guard effectiveWeight > 0 else { return .zero }
-        return scaled(totals, by: 100.0 / effectiveWeight)
+        return totals.scaled(by: 100.0 / effectiveWeight)
     }
 
     static func isFixed(cookedWeightG: Double?) -> Bool {
@@ -38,14 +38,5 @@ nonisolated enum RecipeMath {
 
     static func cookedWarn(cooked: Double, raw: Double) -> Bool {
         cooked < raw * 0.25 || cooked > raw * 3.0
-    }
-
-    private static func scaled(_ macros: CachedMacros, by factor: Double) -> CachedMacros {
-        CachedMacros(
-            kcal: macros.kcal * factor,
-            p: macros.p * factor,
-            f: macros.f * factor,
-            c: macros.c * factor
-        )
     }
 }

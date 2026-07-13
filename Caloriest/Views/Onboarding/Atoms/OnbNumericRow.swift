@@ -104,7 +104,7 @@ extension OnbNumericRow {
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onTapGesture { focused = true }
         .onAppear {
-            draft = value.map(format) ?? ""
+            draft = value.map { MacroFormat.decimal($0, precision: precision, trimTrailingZeros: false) } ?? ""
         }
         .onDisappear {
             pulseTask?.cancel()
@@ -112,7 +112,7 @@ extension OnbNumericRow {
         }
         .onChange(of: value) { _, newValue in
             if !focused {
-                draft = newValue.map(format) ?? ""
+                draft = newValue.map { MacroFormat.decimal($0, precision: precision, trimTrailingZeros: false) } ?? ""
             }
         }
     }
@@ -301,7 +301,7 @@ extension OnbNumericRow {
             let factor = pow(10.0, Double(precision))
             let rounded = (parsed * factor).rounded() / factor
             value = rounded
-            draft = format(rounded)
+            draft = MacroFormat.decimal(rounded, precision: precision, trimTrailingZeros: false)
             if isInvalid { isInvalid = false }
             return
         }
@@ -317,10 +317,4 @@ extension OnbNumericRow {
         }
     }
 
-    private func format(_ n: Double) -> String {
-        if precision == 0 {
-            return String(Int(n.rounded()))
-        }
-        return String(format: "%.\(precision)f", n)
-    }
 }

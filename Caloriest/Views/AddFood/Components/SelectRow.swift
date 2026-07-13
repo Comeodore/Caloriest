@@ -85,7 +85,7 @@ struct SelectRow: View {
         case let .food(imageURL, emoji):
             FoodEmojiChip(imageURL: imageURL, emoji: emoji)
         case let .recipe(emoji):
-            RecipeEmojiChip(emoji: emoji)
+            FoodEmojiChip.recipe(emoji: emoji)
         }
     }
 
@@ -105,11 +105,7 @@ struct SelectRow: View {
     }
 
     private var subtitle: String {
-        let trimmedBrand = brand?.trimmingCharacters(in: .whitespacesAndNewlines)
-        var head = serving
-        if let trimmedBrand, !trimmedBrand.isEmpty {
-            head = "\(trimmedBrand) · \(serving)"
-        }
+        let head = serving.withBrandPrefix(brand)
         guard let kcal else { return head }
         return "\(head) · \(KcalFormat.plain(kcal)) kcal"
     }

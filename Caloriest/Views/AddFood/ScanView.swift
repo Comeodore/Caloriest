@@ -33,7 +33,7 @@ struct ScanView: View {
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
         .task {
-            try? await Task.sleep(for: .milliseconds(320))
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.scannerWarmup))
             await vm.start()
         }
         .onDisappear {

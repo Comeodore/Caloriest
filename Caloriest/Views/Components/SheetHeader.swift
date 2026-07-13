@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct AddFoodSheetHeader: View {
+struct SheetHeader: View {
 
     enum LeadingControl {
         case cancel(onTap: () -> Void)
@@ -9,30 +9,18 @@ struct AddFoodSheetHeader: View {
 
     let title: String
     let leading: LeadingControl
-    let doneTitle: String
-    let doneEnabled: Bool
-    let onDone: () -> Void
-
-    init(
-        title: String,
-        leading: LeadingControl,
-        doneTitle: String = "Done",
-        doneEnabled: Bool,
-        onDone: @escaping () -> Void
-    ) {
-        self.title = title
-        self.leading = leading
-        self.doneTitle = doneTitle
-        self.doneEnabled = doneEnabled
-        self.onDone = onDone
-    }
+    var ctaTitle: String?
+    var ctaEnabled: Bool = false
+    var animatesCtaColor: Bool = false
+    var topPadding: CGFloat = 14
+    var onCta: () -> Void = {}
 
     var body: some View {
         ZStack {
             HStack(spacing: 0) {
                 leadingButton
                 Spacer()
-                doneButton
+                trailingControl
             }
             Text(title)
                 .font(AppFont.headline)
@@ -44,7 +32,7 @@ struct AddFoodSheetHeader: View {
         }
         .frame(height: 44)
         .padding(.horizontal, 8)
-        .padding(.top, 14)
+        .padding(.top, topPadding)
     }
 
     @ViewBuilder
@@ -80,20 +68,38 @@ struct AddFoodSheetHeader: View {
         }
     }
 
-    private var doneButton: some View {
-        Button {
-            guard doneEnabled else { return }
-            onDone()
-        } label: {
-            Text(doneTitle)
-                .font(AppFont.headline)
-                .foregroundStyle(doneEnabled ? AppColor.textLink : AppColor.textTertiary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
+    @ViewBuilder
+    private var trailingControl: some View {
+        if let ctaTitle {
+            Button {
+                guard ctaEnabled else { return }
+                onCta()
+            } label: {
+                ctaLabel(ctaTitle)
+            }
+            .buttonStyle(.plain)
+            .disabled(!ctaEnabled)
+            .accessibilityLabel(ctaTitle)
+        } else {
+            Color.clear
+                .frame(width: 60, height: 44)
         }
-        .buttonStyle(.plain)
-        .disabled(!doneEnabled)
-        .accessibilityLabel(doneTitle)
+    }
+
+    @ViewBuilder
+    private func ctaLabel(_ title: String) -> some View {
+        let base = Text(title)
+            .font(AppFont.headline)
+            .foregroundStyle(ctaEnabled ? AppColor.textLink : AppColor.textTertiary)
+        Group {
+            if animatesCtaColor {
+                base.animation(AppMotion.ease(duration: AppMotion.Duration.recipeCtaColor), value: ctaEnabled)
+            } else {
+                base
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 }

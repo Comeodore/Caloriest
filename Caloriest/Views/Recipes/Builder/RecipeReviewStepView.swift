@@ -11,11 +11,13 @@ struct RecipeReviewStepView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RecipeEditorHeader(
+            SheetHeader(
                 title: "Review",
                 leading: .back(onTap: handleBack),
                 ctaTitle: "Save",
                 ctaEnabled: draft.canSave && !draft.saving,
+                animatesCtaColor: true,
+                topPadding: 6,
                 onCta: handleSave
             )
             RecipeStepProgress(step: 3)

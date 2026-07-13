@@ -133,24 +133,7 @@ final nonisolated class NewIngredientSearchViewModel {
     }
 
     static func makeIngredient(selected: SelectedFood) -> Ingredient {
-        let barcode: String? = switch selected.provenance {
-        case let .remote(_, code): code
-        case .ownLibrary, .custom: nil
-        }
-        return Ingredient(
-            id: nil,
-            name: selected.name,
-            brand: selected.brand,
-            barcode: barcode,
-            per100g: selected.per100g,
-            isLiquid: selected.isLiquid,
-            emoji: selected.emoji,
-            imageURL: selected.imageURL,
-            source: selected.source,
-            lastUsedAt: nil,
-            createdAt: nil,
-            updatedAt: nil
-        )
+        Ingredient(from: selected)
     }
 
     static func makeIngredient(
@@ -163,23 +146,10 @@ final nonisolated class NewIngredientSearchViewModel {
             return nil
         }
         return Ingredient(
-            id: nil,
-            name: product.name ?? fallbackName,
-            brand: product.brand,
-            barcode: product.barcode,
-            per100g: CachedMacros(
-                kcal: product.per100g.kcal ?? 0,
-                p: product.per100g.protein ?? 0,
-                f: product.per100g.fat ?? 0,
-                c: product.per100g.carbs ?? 0
-            ),
-            isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
-            emoji: product.emoji,
-            imageURL: product.imageURL,
+            remote: product,
             source: source,
-            lastUsedAt: nil,
-            createdAt: nil,
-            updatedAt: nil
+            fallbackName: fallbackName,
+            fallbackIsLiquid: fallbackIsLiquid
         )
     }
 }
