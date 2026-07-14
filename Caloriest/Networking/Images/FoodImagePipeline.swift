@@ -55,6 +55,7 @@ struct FoodImageView<Placeholder: View>: View {
     let url: URL
     let inset: CGFloat
     let radius: CGFloat
+    var loadingFill: Color = AppColor.bgTint
     @ViewBuilder let placeholder: () -> Placeholder
 
     @State private var loadedByURL: [URL: UIImage] = [:]
@@ -120,7 +121,7 @@ struct FoodImageView<Placeholder: View>: View {
 
     private var skeleton: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(AppColor.bgTint)
+            .fill(loadingFill)
             .modifier(Shimmer(masksToContent: false))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }

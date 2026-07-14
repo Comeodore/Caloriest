@@ -146,7 +146,7 @@ struct ScanView: View {
         case let .detected(food):
             detectedCard(food: food)
                 .padding(.horizontal, 16)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .transition(.opacity)
         case let .notFound(barcode):
             notFoundCenter(barcode: barcode)
                 .padding(.horizontal, 16)
@@ -228,6 +228,10 @@ struct ScanView: View {
     private func detectedCard(food: SelectedFood) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             detectedHeader(food: food)
+            if hasMacros(food) {
+                HairlineSeparator(color: Color.white.opacity(0.12))
+                detectedMacros(food: food)
+            }
             detectedActions(food: food)
         }
         .padding(14)
@@ -244,7 +248,13 @@ struct ScanView: View {
 
     private func detectedHeader(food: SelectedFood) -> some View {
         HStack(spacing: 12) {
-            FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji, size: 56, radius: 14)
+            FoodEmojiChip(
+                imageURL: food.imageURL,
+                emoji: food.emoji,
+                size: 56,
+                radius: 14,
+                imageLoadingFill: AppColor.photoChipBackground
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel)")
                     .font(AppFont.eyebrow)
@@ -303,14 +313,44 @@ struct ScanView: View {
             switch food.provenance {
             case let .remote(_, barcode):
                 barcode ?? "Scanned"
-            case let .ownLibrary(foodId):
-                foodId
+            case .ownLibrary:
+                vm.lastScannedBarcode ?? "Scanned"
             case .custom:
                 "Scanned"
             }
         default:
             ""
         }
+    }
+
+    private func hasMacros(_ food: SelectedFood) -> Bool {
+        (food.per100g.p + food.per100g.f + food.per100g.c) > 0
+    }
+
+    private func detectedMacros(food: SelectedFood) -> some View {
+        let factor = (food.defaultServingG ?? 100) / 100.0
+        return HStack(spacing: 0) {
+            macroColumn(tint: AppColor.accentProtein, label: "Protein", value: food.per100g.p * factor)
+            macroColumn(tint: AppColor.accentFat, label: "Fat", value: food.per100g.f * factor)
+            macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: food.per100g.c * factor)
+        }
+    }
+
+    private func macroColumn(tint: Color, label: String, value: Double) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 8, height: 8)
+                Text(label)
+                    .font(AppFont.footnote)
+                    .foregroundStyle(Color.white.opacity(0.7))
+            }
+            Text("\(MacroFormat.grams(value)) g")
+                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func detectedSubline(food: SelectedFood) -> String {
@@ -382,6 +422,7 @@ struct ScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
             ScanPrimaryButton(title: "Add Manually", fullWidth: true, action: handleQuickAddFallback)
+            ScanSecondaryButton(title: "Search Online", action: handleSearchOnlineFallback)
             ScanSecondaryButton(title: "Scan Again", action: handleScanAgain)
         }
         .padding(.horizontal, 24)
@@ -437,10 +478,18 @@ struct ScanView: View {
     }
 
     private func handleQuickAddFallback() {
+        replaceScanRoute(with: .custom(prefillName: nil))
+    }
+
+    private func handleSearchOnlineFallback() {
+        replaceScanRoute(with: .searchDB(seed: ""))
+    }
+
+    private func replaceScanRoute(with destination: AddSheetRoute) {
         route.removeAll { route in
             if case .scan = route { return true }
             return false
         }
-        route.append(.custom(prefillName: nil))
+        route.append(destination)
     }
 }

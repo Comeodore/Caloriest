@@ -179,7 +179,7 @@ struct IngredientScanView: View {
         case let .detected(ingredient):
             detectedCard(ingredient: ingredient)
                 .padding(.horizontal, 16)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .transition(.opacity)
         case .checkingPermission:
             checkingCenter
         case .denied:

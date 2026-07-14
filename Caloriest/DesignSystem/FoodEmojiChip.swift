@@ -9,6 +9,7 @@ struct FoodEmojiChip: View {
     var tint: Color = AppColor.accentCarbs
     var glyphScale: CGFloat = 0.6
     var emptyGlyphBackground: Color = AppColor.bgTint
+    var imageLoadingFill: Color = AppColor.bgTint
 
     var body: some View {
         chip.accessibilityHidden(true)
@@ -17,7 +18,7 @@ struct FoodEmojiChip: View {
     @ViewBuilder
     private var chip: some View {
         if let url = resolvedImageURL {
-            FoodImageView(url: url, inset: (size * 0.04).rounded(), radius: radius) {
+            FoodImageView(url: url, inset: (size * 0.04).rounded(), radius: radius, loadingFill: imageLoadingFill) {
                 fallbackFill.overlay(placeholderGlyph)
             }
             .frame(width: size, height: size)

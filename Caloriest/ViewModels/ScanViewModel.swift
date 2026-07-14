@@ -28,6 +28,8 @@ final nonisolated class ScanViewModel: BarcodeScanLookupRunner {
         self.engine.delegate = self
     }
 
+    private(set) var lastScannedBarcode: String?
+
     var stage: Stage {
         get { engine.stage }
         set { engine.stage = newValue }
@@ -70,6 +72,7 @@ final nonisolated class ScanViewModel: BarcodeScanLookupRunner {
 
     @MainActor
     func runLookup(barcode: String) async {
+        lastScannedBarcode = barcode
         do {
             if let existing = try await foodRepository.findByBarcode(barcode, uid: uid) {
                 guard let foodId = existing.id else {
