@@ -39,6 +39,8 @@ struct AddFoodLandingView: View {
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var cartInteractionToken = 0
     @State private var shownPhases = Phases(products: .resting, recipes: .resting)
+    @State private var displayedProductHits: [Food] = []
+    @State private var displayedRecipeHits: [Dish] = []
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -64,6 +66,18 @@ struct AddFoodLandingView: View {
         }
         .onChange(of: warmTargets) { _, _ in
             warmProductImages()
+        }
+        .onChange(of: productHits) { _, hits in
+            guard !hits.isEmpty else { return }
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.resultsRowFade)) {
+                displayedProductHits = hits
+            }
+        }
+        .onChange(of: recipeHits) { _, hits in
+            guard !hits.isEmpty else { return }
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.resultsRowFade)) {
+                displayedRecipeHits = hits
+            }
         }
         .onChange(of: livePhases) { _, phases in
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.toastIn)) {
@@ -301,7 +315,7 @@ struct AddFoodLandingView: View {
 
     private var productsSearch: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let hits = productHits
+            let hits = displayedProductHits
             if !hits.isEmpty {
                 eyebrow("In your products")
                 listCard {
@@ -368,7 +382,7 @@ struct AddFoodLandingView: View {
 
     private var recipesSearch: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let hits = recipeHits
+            let hits = displayedRecipeHits
             if !hits.isEmpty {
                 eyebrow("Your recipes")
                 listCard {
@@ -412,6 +426,7 @@ struct AddFoodLandingView: View {
                 toggleFood(food)
             }
             .hairlineBelow(index < foods.count - 1)
+            .transition(.opacity)
         }
     }
 
@@ -454,6 +469,7 @@ struct AddFoodLandingView: View {
                 toggleRecipe(dish)
             }
             .hairlineBelow(index < recipes.count - 1)
+            .transition(.opacity)
         }
     }
 
