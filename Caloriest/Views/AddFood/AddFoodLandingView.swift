@@ -2,6 +2,21 @@ import SwiftUI
 
 struct AddFoodLandingView: View {
 
+    private enum RegionPhase: Equatable {
+        case resting
+        case results
+        case empty
+    }
+
+    private struct Phases: Equatable {
+        var products: RegionPhase
+        var recipes: RegionPhase
+
+        func value(for tab: AddCartTab) -> RegionPhase {
+            tab == .products ? products : recipes
+        }
+    }
+
     private static let recentCap = 5
     private static let warmCap = 20
 
@@ -23,6 +38,7 @@ struct AddFoodLandingView: View {
     @State private var recipeBuilderSeed = ""
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var cartInteractionToken = 0
+    @State private var shownPhases = Phases(products: .resting, recipes: .resting)
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -48,6 +64,11 @@ struct AddFoodLandingView: View {
         }
         .onChange(of: warmTargets) { _, _ in
             warmProductImages()
+        }
+        .onChange(of: livePhases) { _, phases in
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.toastIn)) {
+                shownPhases = phases
+            }
         }
         .onDisappear {
             prefetcher.stop()
@@ -95,7 +116,6 @@ struct AddFoodLandingView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase(for: regionTab))
         .animation(nil, value: extraRecentsKey)
         .opacity(active ? 1 : 0)
         .allowsHitTesting(active)
@@ -103,8 +123,7 @@ struct AddFoodLandingView: View {
     }
 
     private func showsEmptyState(for regionTab: AddCartTab) -> Bool {
-        guard searching else { return false }
-        return regionTab == .products ? productHits.isEmpty : recipeHits.isEmpty
+        shownPhases.value(for: regionTab) == .empty
     }
 
     @ViewBuilder
@@ -131,13 +150,12 @@ struct AddFoodLandingView: View {
 
     private func regionContent(for regionTab: AddCartTab) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if regionTab == .products, !searching {
+            if regionTab == .products, shownPhases.products == .resting {
                 actionTilesBlock
                     .transition(.opacity)
             }
             content(for: regionTab)
         }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: contentPhase(for: regionTab))
         .animation(nil, value: extraRecentsKey)
     }
 
@@ -149,13 +167,14 @@ struct AddFoodLandingView: View {
         query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    private func contentPhase(for regionTab: AddCartTab) -> String {
-        guard searching else {
-            return "\(regionTab.rawValue)|resting"
-        }
-        let hitCount = regionTab == .products ? productHits.count : recipeHits.count
-        let empty = hitCount == 0
-        return "\(regionTab.rawValue)|q=\(normalizedQuery)|hits=\(hitCount)|empty=\(empty)"
+    private var livePhases: Phases {
+        Phases(products: phase(for: .products), recipes: phase(for: .recipes))
+    }
+
+    private func phase(for regionTab: AddCartTab) -> RegionPhase {
+        guard searching else { return .resting }
+        let empty = regionTab == .products ? productHits.isEmpty : recipeHits.isEmpty
+        return empty ? .empty : .results
     }
 
     private var extraRecentsKey: String {
@@ -242,11 +261,12 @@ struct AddFoodLandingView: View {
 
     @ViewBuilder
     private func content(for regionTab: AddCartTab) -> some View {
-        switch (regionTab, searching) {
-        case (.products, false): productsResting.transition(.opacity)
-        case (.products, true): productsSearch.transition(.opacity)
-        case (.recipes, false): recipesResting.transition(.opacity)
-        case (.recipes, true): recipesSearch.transition(.opacity)
+        let resting = shownPhases.value(for: regionTab) == .resting
+        switch (regionTab, resting) {
+        case (.products, true): productsResting.transition(.opacity)
+        case (.products, false): productsSearch.transition(.opacity)
+        case (.recipes, true): recipesResting.transition(.opacity)
+        case (.recipes, false): recipesSearch.transition(.opacity)
         }
     }
 
@@ -282,9 +302,11 @@ struct AddFoodLandingView: View {
     private var productsSearch: some View {
         VStack(alignment: .leading, spacing: 0) {
             let hits = productHits
-            eyebrow("In your products")
-            listCard {
-                foodRows(hits)
+            if !hits.isEmpty {
+                eyebrow("In your products")
+                listCard {
+                    foodRows(hits)
+                }
             }
             DbSearchRow(onTap: handleSearchDbTap)
                 .padding(.top, 12)
@@ -346,9 +368,12 @@ struct AddFoodLandingView: View {
 
     private var recipesSearch: some View {
         VStack(alignment: .leading, spacing: 0) {
-            eyebrow("Your recipes")
-            listCard {
-                recipeRows(recipeHits)
+            let hits = recipeHits
+            if !hits.isEmpty {
+                eyebrow("Your recipes")
+                listCard {
+                    recipeRows(hits)
+                }
             }
         }
     }
