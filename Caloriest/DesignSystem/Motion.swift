@@ -14,7 +14,6 @@ enum AppMotion {
         static let onbSheetOut: Double = 0.28
         static let backdropFade: Double = 0.22
         static let toastIn: Double = 0.28
-        static let resultsRowFade: Double = 0.14
         static let swipeSettle: Double = 0.52
         static let deleteBrightness: Double = 0.18
         static let rowCollapse: Double = 0.44
