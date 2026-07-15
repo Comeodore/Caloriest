@@ -9,7 +9,7 @@ struct FoodEmojiChip: View {
     var tint: Color = AppColor.accentCarbs
     var glyphScale: CGFloat = 0.6
     var emptyGlyphBackground: Color = AppColor.bgTint
-    var imageLoadingFill: Color = AppColor.bgTint
+    var imageLoadingFill: Color = AppColor.photoChipBackground
 
     var body: some View {
         chip.accessibilityHidden(true)

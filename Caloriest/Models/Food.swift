@@ -7,6 +7,7 @@ struct Food: Codable, Identifiable, Equatable {
     var name: String
     var brand: String?
     var barcode: String?
+    var slug: String?
     var per100g: CachedMacros
     var defaultServingG: Double?
     var source: FoodSource
@@ -15,6 +16,36 @@ struct Food: Codable, Identifiable, Equatable {
     var imageURL: String?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
+
+    init(
+        id: String?,
+        name: String,
+        brand: String?,
+        barcode: String?,
+        slug: String? = nil,
+        per100g: CachedMacros,
+        defaultServingG: Double?,
+        source: FoodSource,
+        isLiquid: Bool?,
+        emoji: String?,
+        imageURL: String?,
+        createdAt: Timestamp?,
+        updatedAt: Timestamp?
+    ) {
+        self.id = id
+        self.name = name
+        self.brand = brand
+        self.barcode = barcode
+        self.slug = slug
+        self.per100g = per100g
+        self.defaultServingG = defaultServingG
+        self.source = source
+        self.isLiquid = isLiquid
+        self.emoji = emoji
+        self.imageURL = imageURL
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
 }
 
 nonisolated enum FoodSource: String, Codable, CaseIterable {

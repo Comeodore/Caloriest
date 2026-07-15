@@ -252,8 +252,7 @@ struct ScanView: View {
                 imageURL: food.imageURL,
                 emoji: food.emoji,
                 size: 56,
-                radius: 14,
-                imageLoadingFill: AppColor.photoChipBackground
+                radius: 14
             )
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel)")

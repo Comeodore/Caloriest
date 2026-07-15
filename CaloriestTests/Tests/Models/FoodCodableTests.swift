@@ -147,6 +147,71 @@ final class FoodCodableTests: FirestoreTestCase {
         )
     }
 
+    func test_food_slug_roundTrips_perLibraryDedupeSpec() throws {
+        let food = Food.makeMock(slug: "zakaz-bread-400g")
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/food-slug")
+        XCTAssertEqual(
+            decoded.slug,
+            "zakaz-bread-400g",
+            "Task spec (library-food dedupe): Food.slug must survive Firestore round-trip — this is the field " +
+                "FoodRepository.commitCart dedupes remote picks against. Catches: the encoder omitting the new " +
+                "field, or the decoder dropping/truncating its value."
+        )
+    }
+
+    func test_food_init_omittingSlug_defaultsToNil_perMemberwiseInitSpec() {
+        let food = Food(
+            id: nil,
+            name: "No Slug Food",
+            brand: nil,
+            barcode: nil,
+            per100g: CachedMacros(kcal: 100, p: 5, f: 2, c: 15),
+            defaultServingG: 100,
+            source: .userCreated,
+            isLiquid: nil,
+            emoji: nil,
+            imageURL: nil,
+            createdAt: nil,
+            updatedAt: nil
+        )
+        XCTAssertNil(
+            food.slug,
+            "Task spec: 'Food has an explicit memberwise init where slug defaults to nil.' Calling the " +
+                "initializer without a slug argument must yield slug == nil. Catches: the default value being " +
+                "removed, forcing every existing call site to break, or defaulting to an empty string instead of nil."
+        )
+    }
+
+    func test_food_slugNil_roundTrips_asNil_perLibraryDedupeSpec() throws {
+        let food = Food.makeMock(slug: nil, source: .userCreated)
+        let decoded = try firestoreRoundTrip(food, documentPath: "users/uid/foods/food-no-slug")
+        XCTAssertNil(
+            decoded.slug,
+            "Task spec: a userCreated Food (never remote, never carries a slug) must round-trip slug as nil " +
+                "through the real Firestore.Encoder/Decoder pair, not just a hand-rolled dictionary. Catches: " +
+                "the encoder emitting a non-nil sentinel (e.g. empty string) for a nil optional String."
+        )
+    }
+
+    func test_food_slugAbsent_decodesAsNil_perBackCompatSpec() throws {
+        let dictWithoutSlug: [String: Any] = [
+            "name": "Legacy Food Predating Slug",
+            "per100g": ["kcal": 120.0, "p": 6.0, "f": 3.0, "c": 18.0],
+            "source": "zakaz",
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(dictWithoutSlug, as: Food.self,
+                                              documentPath: "users/uid/foods/legacy-no-slug-food")
+        XCTAssertNil(
+            decoded.slug,
+            "Task spec: 'a payload WITHOUT slug decodes with slug == nil (back-compat with all existing docs)'. " +
+                "A Food document written before the slug field existed must not fail to decode, and must not " +
+                "default to an empty string or throw a missing-key error. Catches: slug being declared as a " +
+                "non-optional String, which would make every pre-existing Food document undecodable."
+        )
+    }
+
     func test_food_isLiquidAbsent_decodesAsNil_perSchema6() throws {
         let dictWithoutIsLiquid: [String: Any] = [
             "name": "Legacy Solid Food",

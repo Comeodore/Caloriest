@@ -93,6 +93,20 @@ struct FoodRepository: FoodRepositoryProtocol {
         }
     }
 
+    func findBySlug(_ slug: String, uid: String) async throws -> Food? {
+        do {
+            return try await FirestorePaths.foods(db, uid)
+                .whereField("slug", isEqualTo: slug)
+                .firstDoc(as: Food.self)
+        } catch {
+            Self.logger
+                .error(
+                    "[Food] findBySlug failed slug=\(slug, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw error
+        }
+    }
+
     @discardableResult
     func saveCustomFood(_ food: Food, uid: String) async throws -> String {
         let ref = FirestorePaths.foods(db, uid).document()
@@ -204,10 +218,11 @@ struct FoodRepository: FoodRepositoryProtocol {
 
         var resolvedRemoteFoodIds: [Int: String] = [:]
         for (index, item) in items.enumerated() {
-            if case let .remoteFood(_, barcode, _) = item.kind, let barcode {
-                if let existing = try await findByBarcode(barcode, uid: uid), let existingId = existing.id {
-                    resolvedRemoteFoodIds[index] = existingId
-                }
+            guard case let .remoteFood(slug, barcode, _) = item.kind else { continue }
+            if let barcode, let existing = try await findByBarcode(barcode, uid: uid), let existingId = existing.id {
+                resolvedRemoteFoodIds[index] = existingId
+            } else if let existing = try await findBySlug(slug, uid: uid), let existingId = existing.id {
+                resolvedRemoteFoodIds[index] = existingId
             }
         }
 
@@ -248,18 +263,18 @@ struct FoodRepository: FoodRepositoryProtocol {
         switch item.kind {
         case let .ownLibraryFood(foodId):
             foodIdPath = "foods/\(foodId)"
-        case let .remoteFood(_, barcode, source):
+        case let .remoteFood(slug, barcode, source):
             if let reusedId = resolvedRemoteFoodIds[index] {
                 foodIdPath = "foods/\(reusedId)"
             } else {
                 let foodRef = FirestorePaths.foods(db, uid).document()
-                let food = makeFoodDoc(item: item, id: foodRef.documentID, barcode: barcode, source: source)
+                let food = makeFoodDoc(item: item, id: foodRef.documentID, slug: slug, barcode: barcode, source: source)
                 try batch.setData(from: food, forDocument: foodRef, merge: false)
                 foodIdPath = "foods/\(foodRef.documentID)"
             }
         case .customFood:
             let foodRef = FirestorePaths.foods(db, uid).document()
-            let food = makeFoodDoc(item: item, id: foodRef.documentID, barcode: nil, source: .userCreated)
+            let food = makeFoodDoc(item: item, id: foodRef.documentID, slug: nil, barcode: nil, source: .userCreated)
             try batch.setData(from: food, forDocument: foodRef, merge: false)
             foodIdPath = "foods/\(foodRef.documentID)"
         case let .dish(dishId):
@@ -285,12 +300,19 @@ struct FoodRepository: FoodRepositoryProtocol {
         try batch.setData(from: entry, forDocument: diaryRef, merge: false)
     }
 
-    private func makeFoodDoc(item: CartCommitItem, id: String, barcode: String?, source: FoodSource) -> Food {
+    private func makeFoodDoc(
+        item: CartCommitItem,
+        id: String,
+        slug: String?,
+        barcode: String?,
+        source: FoodSource
+    ) -> Food {
         Food(
             id: id,
             name: item.name,
             brand: item.brand,
             barcode: barcode,
+            slug: slug,
             per100g: item.per100g,
             defaultServingG: item.defaultServingG ?? item.grams,
             source: source,

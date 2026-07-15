@@ -421,6 +421,7 @@ struct IngredientSearchView: View {
             resolvingSlug = nil
             spinnerSlug = nil
             if let resolved {
+                FoodImagePipeline.bridgeCache(from: hit.imageURL, to: resolved.imageURL)
                 dismissKeyboard()
                 await deliverPick(resolved)
             } else {

@@ -323,6 +323,7 @@ struct SearchDBView: View {
             let selected = await vm.selectRemote(hit: hit, client: client)
             resolvingSlug = nil
             if let selected {
+                FoodImagePipeline.bridgeCache(from: hit.imageURL, to: selected.imageURL)
                 addAndPop(selected)
             } else {
                 noMatchMessageVisible = true

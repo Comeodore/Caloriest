@@ -48,6 +48,23 @@ enum FoodImagePipeline {
             options: FoodImageCachePolicy.requestOptions(for: url)
         )
     }
+
+    nonisolated static func bridgeCache(from sourceURLString: String?, to targetURLString: String?) {
+        guard
+            let targetURLString,
+            targetURLString != sourceURLString,
+            let target = URL(string: targetURLString) else { return }
+        let targetRequest = request(for: target)
+        if shared.cache[targetRequest] == nil, let container = cachedContainer(for: sourceURLString) {
+            shared.cache[targetRequest] = container
+        }
+        Task { _ = try? await shared.data(for: targetRequest) }
+    }
+
+    private nonisolated static func cachedContainer(for urlString: String?) -> ImageContainer? {
+        guard let urlString, let url = URL(string: urlString) else { return nil }
+        return shared.cache[request(for: url)]
+    }
 }
 
 struct FoodImageView<Placeholder: View>: View {
@@ -55,7 +72,7 @@ struct FoodImageView<Placeholder: View>: View {
     let url: URL
     let inset: CGFloat
     let radius: CGFloat
-    var loadingFill: Color = AppColor.bgTint
+    var loadingFill: Color = AppColor.photoChipBackground
     @ViewBuilder let placeholder: () -> Placeholder
 
     @State private var loadedByURL: [URL: UIImage] = [:]
