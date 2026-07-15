@@ -36,6 +36,7 @@ struct AddFoodLandingView: View {
     @State private var tab: AddCartTab = .products
     @State private var recipeBuilderOpen = false
     @State private var recipeBuilderSeed = ""
+    @State private var foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository()
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var cartInteractionToken = 0
     @State private var shownPhases = Phases(products: .resting, recipes: .resting)
@@ -422,8 +423,26 @@ struct AddFoodLandingView: View {
             ) {
                 toggleFood(food)
             }
+            .contextMenu {
+                Button(role: .destructive) {
+                    deleteFromLibrary(food)
+                } label: {
+                    Label("Delete from products", systemImage: "trash")
+                }
+            } preview: {
+                FoodPreviewCard(food: food)
+            }
             .hairlineBelow(index < foods.count - 1)
         }
+    }
+
+    private func deleteFromLibrary(_ food: Food) {
+        guard let foodId = food.id else { return }
+        cart.removeAll { $0.id == "food.lib.\(foodId)" }
+        extraRecents.removeAll { $0.id == "food.lib.\(foodId)" }
+        let repository = foodRepository
+        let owner = uid
+        Task { try? await repository.deleteFood(foodId: foodId, uid: owner) }
     }
 
     private func sessionFoodRows(_ items: [CartItem], hasFollowing: Bool) -> some View {

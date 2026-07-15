@@ -59,6 +59,18 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
         }
     }
 
+    var deleteFoodError: Error?
+    private(set) var deleteFoodCallCount = 0
+    private(set) var deleteFoodLastArgs: (foodId: String, uid: String)?
+
+    func deleteFood(foodId: String, uid: String) async throws {
+        deleteFoodCallCount += 1
+        deleteFoodLastArgs = (foodId, uid)
+        if let deleteFoodError {
+            throw deleteFoodError
+        }
+    }
+
     var commitCartError: Error?
     private(set) var commitCartCallCount = 0
     private(set) var commitCartLastItems: [CartCommitItem]?

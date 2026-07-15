@@ -16,6 +16,18 @@ enum FoodImageCachePolicy {
     }
 }
 
+nonisolated enum FoodImageVariant {
+    case chip
+    case hero
+
+    var targetPixels: CGSize {
+        switch self {
+        case .chip: CGSize(width: 192, height: 192)
+        case .hero: CGSize(width: 720, height: 720)
+        }
+    }
+}
+
 enum FoodImagePipeline {
 
     private static let diskCacheSizeLimit = 100 * 1024 * 1024
@@ -30,15 +42,17 @@ enum FoodImagePipeline {
         return ImagePipeline(configuration: configuration)
     }()
 
-    private static let chipTargetPixels = CGSize(width: 192, height: 192)
-
-    nonisolated static func request(for url: URL, priority: ImageRequest.Priority = .normal) -> ImageRequest {
+    nonisolated static func request(
+        for url: URL,
+        variant: FoodImageVariant = .chip,
+        priority: ImageRequest.Priority = .normal
+    ) -> ImageRequest {
         ImageRequest(
             url: url,
             processors: [
                 PackshotTrimProcessor(),
                 ImageProcessors.Resize(
-                    size: chipTargetPixels,
+                    size: variant.targetPixels,
                     unit: .pixels,
                     contentMode: .aspectFit,
                     upscale: false
@@ -72,6 +86,7 @@ struct FoodImageView<Placeholder: View>: View {
     let url: URL
     let inset: CGFloat
     let radius: CGFloat
+    var variant: FoodImageVariant = .chip
     var loadingFill: Color = AppColor.photoChipBackground
     @ViewBuilder let placeholder: () -> Placeholder
 
@@ -96,7 +111,7 @@ struct FoodImageView<Placeholder: View>: View {
     }
 
     private var request: ImageRequest {
-        FoodImagePipeline.request(for: url)
+        FoodImagePipeline.request(for: url, variant: variant)
     }
 
     private var displayImage: UIImage? {

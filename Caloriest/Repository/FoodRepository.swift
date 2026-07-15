@@ -20,6 +20,8 @@ protocol FoodRepositoryProtocol {
         uid: String
     ) async throws
 
+    func deleteFood(foodId: String, uid: String) async throws
+
     func commitCart(items: [CartCommitItem], uid: String) async throws
 }
 
@@ -206,6 +208,19 @@ struct FoodRepository: FoodRepositoryProtocol {
             Self.logger
                 .error(
                     "[Food] applyIdentityEdit failed: foodId=\(bareFoodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw error
+        }
+    }
+
+    func deleteFood(foodId: String, uid: String) async throws {
+        do {
+            try await FirestorePaths.foods(db, uid).document(foodId).delete()
+            Self.logger.notice("[Food] deleteFood success: foodId=\(foodId, privacy: .private)")
+        } catch {
+            Self.logger
+                .error(
+                    "[Food] deleteFood failed: foodId=\(foodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
                 )
             throw error
         }
