@@ -3,9 +3,12 @@ import SwiftUI
 
 struct SearchDBView: View {
 
+    private static let logger: Logger = .caloriest(.addFood)
+
     let seed: String
     @Binding var route: [AddSheetRoute]
     let onAdd: (CartItem) -> Void
+    let onEnrich: (String, CartItem) -> Void
 
     @State private var vm = SearchViewModel()
     @State private var client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
@@ -207,7 +210,8 @@ struct SearchDBView: View {
                 brand: hit.brand,
                 kcalPer100g: hit.kcal100,
                 servingText: "100 \(MacroFormat.unitShort(isLiquid: hit.isLiquid ?? false))",
-                imageURL: hit.imageURL
+                imageURL: hit.imageURL,
+                resolving: resolvingSlug == hit.slug
             ) {
                 handleRemoteTap(hit: hit)
             }
@@ -326,6 +330,13 @@ struct SearchDBView: View {
     }
 
     private func handleRemoteTap(hit: FoodSearchHit) {
+        if let instant = SearchViewModel.makeInstantSelectedFood(hit: hit) {
+            FoodImagePipeline.bridgeCache(from: hit.imageURL, to: instant.imageURL)
+            let originalId = CartItem.food(instant).id
+            addAndPop(instant)
+            Task { await enrich(hit: hit, instant: instant, originalId: originalId) }
+            return
+        }
         guard resolvingSlug == nil else { return }
         resolvingSlug = hit.slug
         noMatchMessageVisible = false
@@ -338,6 +349,28 @@ struct SearchDBView: View {
             } else {
                 noMatchMessageVisible = true
             }
+        }
+    }
+
+    private func enrich(hit: FoodSearchHit, instant: SelectedFood, originalId: String) async {
+        do {
+            guard
+                let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand),
+                product.found,
+                var enriched = SearchViewModel.makeEnrichedSelectedFood(hit: hit, product: product) else { return }
+            if enriched.per100g == .zero, instant.per100g != .zero {
+                enriched.per100g = instant.per100g
+            }
+            onEnrich(originalId, .food(enriched))
+            if enriched.imageURL != instant.imageURL {
+                FoodImagePipeline.bridgeCache(from: instant.imageURL, to: enriched.imageURL)
+            }
+        } catch is CancellationError {
+        } catch {
+            Self.logger
+                .warning(
+                    "[AddFood] SearchView.enrich error slug=\(hit.slug, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                )
         }
     }
 

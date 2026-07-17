@@ -8,7 +8,10 @@ struct FoodRowDisplay: View {
     let servingText: String
     let imageURL: String?
     let emoji: String?
+    let resolving: Bool
     let onTap: () -> Void
+
+    @State private var showSpinner = false
 
     init(
         name: String,
@@ -17,6 +20,7 @@ struct FoodRowDisplay: View {
         servingText: String = "100 g",
         imageURL: String? = nil,
         emoji: String? = nil,
+        resolving: Bool = false,
         onTap: @escaping () -> Void
     ) {
         self.name = name
@@ -25,6 +29,7 @@ struct FoodRowDisplay: View {
         self.servingText = servingText
         self.imageURL = imageURL
         self.emoji = emoji
+        self.resolving = resolving
         self.onTap = onTap
     }
 
@@ -33,6 +38,7 @@ struct FoodRowDisplay: View {
             rowContent
         }
         .buttonStyle(RowHighlightPressStyle())
+        .task(id: resolving) { await updateSpinner() }
     }
 
     private var rowContent: some View {
@@ -52,13 +58,30 @@ struct FoodRowDisplay: View {
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let kcalPer100g {
+            if showSpinner {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(AppColor.textTertiary)
+            } else if let kcalPer100g {
                 KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .contentShape(Rectangle())
+    }
+
+    private func updateSpinner() async {
+        guard resolving else {
+            showSpinner = false
+            return
+        }
+        do {
+            try await Task.sleep(for: .seconds(AppMotion.Duration.searchDebounce))
+            showSpinner = true
+        } catch {
+            showSpinner = false
+        }
     }
 
     private var subtitle: String {

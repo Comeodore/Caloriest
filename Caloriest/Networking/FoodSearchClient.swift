@@ -13,6 +13,7 @@ nonisolated struct FoodSearchHit: Codable, Hashable {
     let carbs100: Double?
     let unit: String?
     let isLiquid: Bool?
+    let source: String?
     let imageURL: String?
 }
 

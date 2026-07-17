@@ -11,6 +11,10 @@ enum FoodImageCachePolicy {
         return host == proxyHost
     }
 
+    nonisolated static func proxyImageURL(slug: String) -> String {
+        "https://\(proxyHost)/v1/image/\(slug)"
+    }
+
     nonisolated static func requestOptions(for url: URL) -> ImageRequest.Options {
         isProxyHosted(url) ? [] : [.disableDiskCacheReads, .disableDiskCacheWrites]
     }

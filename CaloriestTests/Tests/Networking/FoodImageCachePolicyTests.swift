@@ -86,4 +86,27 @@ final class FoodImageCachePolicyTests: BaseTestCase {
             "CLAUDE.md §6: direct retailer CDN URLs are memory-only — both disk-cache read and write must be disabled, exactly"
         )
     }
+
+    func test_proxyImageURL_returnsStableProxyForm_expectedFromSpec() {
+        let url = FoodImageCachePolicy.proxyImageURL(slug: "moloko-1-galichyna")
+        XCTAssertEqual(
+            url,
+            "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
+            "Task spec: FoodImageCachePolicy.proxyImageURL(slug:) == " +
+                "\"https://caloriest-api.comeodore.services/v1/image/{slug}\" — the stable persisted imageURL form " +
+                "(CLAUDE.md §6). Catches: wrong host, missing /v1/image path segment, or a malformed template."
+        )
+    }
+
+    func test_proxyImageURL_slugWithColon_staysVerbatim_notPercentEncoded() {
+        let url = FoodImageCachePolicy.proxyImageURL(slug: "zakaz:04823063125352")
+        XCTAssertEqual(
+            url,
+            "https://caloriest-api.comeodore.services/v1/image/zakaz:04823063125352",
+            "Task spec: 'slug verbatim, colon unencoded' — a slug carrying a colon (e.g. a barcode-derived slug) " +
+                "must appear byte-for-byte in the returned string, matching the cache key the picked-row bridge and " +
+                "Nuke requests already store. Catches: the colon being percent-encoded to %3A via " +
+                "addingPercentEncoding or a URL(string:)/URLComponents round-trip that normalizes it."
+        )
+    }
 }

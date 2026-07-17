@@ -825,4 +825,193 @@ final class SearchViewModelTests: BaseTestCase {
                        "Sanity: warm was entered exactly once for the cancelled task (clear() does not " +
                            "retrigger a second search).")
     }
+
+    func test_makeInstantSelectedFood_nilSource_returnsNil_silently() {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "instant-nil-source", kcal100: 100, protein100: 5, fat100: 3, carbs100: 15, source: nil
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        XCTAssertNil(selected,
+                     "Task spec: makeInstantSelectedFood must return nil (silently) when hit.source == nil — " +
+                         "a hit that carries no source string can't be instantly promoted to a SelectedFood. " +
+                         "Catches a fallback that fabricates a default FoodSource instead of failing the pick.")
+    }
+
+    func test_makeInstantSelectedFood_invalidSourceString_returnsNil() {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "instant-legacy-source", kcal100: 100, protein100: 5, fat100: 3, carbs100: 15, source: "tk"
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        XCTAssertNil(selected,
+                     "Task spec: an unparseable source string (e.g. the historical 'tk', not in " +
+                         "userCreated|zakaz|silpo|off|gemini) must return nil rather than threading the legacy " +
+                         "string through or defaulting to a valid FoodSource case.")
+    }
+
+    func test_makeInstantSelectedFood_nilKcal100_returnsNil() {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "instant-nil-kcal", kcal100: nil, protein100: 5, fat100: 3, carbs100: 15, source: "zakaz"
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        XCTAssertNil(selected,
+                     "CLAUDE.md §0 honest-numbers rule: a hit missing kcal100 must not be instantly promoted — " +
+                         "never fabricate a 0-kcal row. Catches the kcal guard being dropped or defaulted to 0.")
+    }
+
+    func test_makeInstantSelectedFood_nilProtein100_returnsNil() {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "instant-nil-protein", kcal100: 100, protein100: nil, fat100: 3, carbs100: 15, source: "zakaz"
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        XCTAssertNil(selected,
+                     "CLAUDE.md §0 honest-numbers rule: a hit missing protein100 must not be instantly promoted — " +
+                         "never fabricate a macro. Catches the protein guard being dropped or defaulted to 0, " +
+                         "which would silently zero-fill a real macro value.")
+    }
+
+    func test_makeInstantSelectedFood_nilFat100_returnsNil() {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "instant-nil-fat", kcal100: 100, protein100: 5, fat100: nil, carbs100: 15, source: "zakaz"
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        XCTAssertNil(selected,
+                     "CLAUDE.md §0 honest-numbers rule: a hit missing fat100 must not be instantly promoted. " +
+                         "Catches the fat guard being dropped or defaulted to 0.")
+    }
+
+    func test_makeInstantSelectedFood_nilCarbs100_returnsNil() {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "instant-nil-carbs", kcal100: 100, protein100: 5, fat100: 3, carbs100: nil, source: "zakaz"
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        XCTAssertNil(selected,
+                     "CLAUDE.md §0 honest-numbers rule: a hit missing carbs100 must not be instantly promoted. " +
+                         "Catches the carbs guard being dropped or defaulted to 0.")
+    }
+
+    func test_makeInstantSelectedFood_nilIsLiquid_defaultsToFalse() {
+        let hit = FoodSearchHit(
+            id: nil, slug: "instant-nil-isliquid", name: "Nil isLiquid Product", brand: nil,
+            kcal100: 100, protein100: 5, fat100: 3, carbs100: 15, unit: nil,
+            isLiquid: nil, source: "zakaz", imageURL: nil
+        )
+        let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
+        let food = selected
+        XCTAssertEqual(food?.isLiquid, false,
+                       "Task spec: SelectedFood.isLiquid == hit.isLiquid ?? false — a hit with no isLiquid key " +
+                           "must default to false, not crash or default to true. " +
+                           "Catches the ?? being dropped or flipped to ?? true.")
+    }
+
+    func test_makeInstantSelectedFood_happyPath_returnsFullyPopulatedSelectedFood_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "moloko-1-galichyna",
+            name: "Молоко 1% Галичина",
+            brand: "Галичина",
+            kcal100: 38.0,
+            protein100: 3.2,
+            fat100: 1.0,
+            carbs100: 4.7,
+            unit: "г",
+            isLiquid: true,
+            source: "zakaz",
+            imageURL: "https://cdn.zakaz.ua/images/moloko-1-galichyna.jpg"
+        )
+
+        let food = try XCTUnwrap(SearchViewModel.makeInstantSelectedFood(hit: hit),
+                                 "Task spec: a hit with a valid source and all four per-100g macros present must " +
+                                     "produce a non-nil SelectedFood.")
+
+        XCTAssertEqual(food.name, "Молоко 1% Галичина",
+                       "Task spec: SelectedFood.name comes straight from hit.name.")
+        XCTAssertEqual(food.brand, "Галичина",
+                       "Task spec: SelectedFood.brand comes straight from hit.brand.")
+        XCTAssertEqual(food.per100g.kcal, 38.0, accuracy: 0.001,
+                       "Task spec: per100g == CachedMacros(kcal: hit.kcal100, ...).")
+        XCTAssertEqual(food.per100g.p, 3.2, accuracy: 0.001,
+                       "Task spec: per100g.p == hit.protein100. Catches a protein/fat field swap.")
+        XCTAssertEqual(food.per100g.f, 1.0, accuracy: 0.001,
+                       "Task spec: per100g.f == hit.fat100.")
+        XCTAssertEqual(food.per100g.c, 4.7, accuracy: 0.001,
+                       "Task spec: per100g.c == hit.carbs100.")
+        XCTAssertNil(food.defaultServingG,
+                     "Task spec: defaultServingG == nil for an instant pick — no /v1/product round trip happened " +
+                         "to learn a serving size.")
+        XCTAssertNil(food.servingName,
+                     "Task spec: servingName == nil for an instant pick.")
+        XCTAssertNil(food.emoji,
+                     "Task spec: emoji == nil for an instant pick — search hits carry no emoji field at all.")
+        XCTAssertEqual(
+            food.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
+            "Task spec: imageURL is the stable proxy form FoodImageCachePolicy.proxyImageURL(slug: hit.slug) — " +
+                "built from hit.slug, NOT hit.imageURL (which here points at a different retailer CDN URL to " +
+                "isolate this). Catches the mapper passing hit.imageURL straight through instead of computing " +
+                "the proxy-stable form."
+        )
+        XCTAssertTrue(food.isLiquid,
+                      "Task spec: isLiquid == hit.isLiquid ?? false — a true hit.isLiquid must thread through as true.")
+        XCTAssertEqual(food.source, .zakaz,
+                       "Task spec: source == the FoodSource parsed from hit.source (\"zakaz\").")
+        guard case let .remote(slug, barcode) = food.provenance else {
+            return XCTFail("Task spec: provenance must be .remote; got \(food.provenance)")
+        }
+        XCTAssertEqual(slug, "moloko-1-galichyna",
+                       "Task spec: provenance == .remote(slug: hit.slug, barcode: nil).")
+        XCTAssertNil(barcode,
+                     "Task spec: provenance carries barcode: nil — /v1/search items never carry a barcode.")
+    }
+
+    func test_makeEnrichedSelectedFood_provenance_pinsHitSlug_andThreadsProductBarcode_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(slug: "hit-slug-a", name: "Hit Name", source: "zakaz")
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz",
+            barcode: "4820000000099",
+            slug: "product-slug-b",
+            name: "Product Name",
+            kcal: 100, protein: 5, fat: 3, carbs: 10
+        )
+
+        let food = try XCTUnwrap(
+            SearchViewModel.makeEnrichedSelectedFood(hit: hit, product: product),
+            "Task spec: makeEnrichedSelectedFood must return a SelectedFood for a found product with a valid source."
+        )
+
+        guard case let .remote(slug, barcode) = food.provenance else {
+            return XCTFail("Task spec: provenance must be .remote; got \(food.provenance)")
+        }
+        XCTAssertEqual(slug, "hit-slug-a",
+                       "Task spec: makeEnrichedSelectedFood PINS provenance slug to hit.slug even when " +
+                           "product.slug ('product-slug-b') differs — unlike the long-standing makeSelectedFood, " +
+                           "which prefers product.slug ?? hit.slug. Catches the enriched path falling back to " +
+                           "the old product-slug-preferring behaviour.")
+        XCTAssertEqual(barcode, "4820000000099",
+                       "Task spec: barcode comes from product.barcode on the enriched path.")
+    }
+
+    func test_cartItemId_instantAndEnriched_matchForSameHit_evenWhenProductSlugDiffers_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "hit-slug-a", name: "Hit Name", kcal100: 100, protein100: 5, fat100: 3, carbs100: 10, source: "zakaz"
+        )
+        let instant = try XCTUnwrap(SearchViewModel.makeInstantSelectedFood(hit: hit))
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", barcode: nil, slug: "product-slug-b", name: "Enriched Name",
+            kcal: 150, protein: 6, fat: 4, carbs: 12
+        )
+        let enriched = try XCTUnwrap(SearchViewModel.makeEnrichedSelectedFood(hit: hit, product: product))
+
+        let instantItem = CartItem.food(instant)
+        let enrichedItem = CartItem.food(enriched)
+
+        XCTAssertEqual(
+            instantItem.id, enrichedItem.id,
+            "Task spec: 'CartItem.food(instant).id == CartItem.food(enriched).id for the same hit (remote " +
+                "CartItem id == \"food.remote.{provenance slug}\") even when product.slug differs' — the instant " +
+                "pick and its later enrichment must resolve to the SAME cart identity so " +
+                "CartItem.replacing(_:id:with:) finds the row to upgrade in place instead of duplicating it. " +
+                "Catches the enriched path using product.slug for provenance, which would break this invariant."
+        )
+        XCTAssertEqual(instantItem.id, "food.remote.hit-slug-a",
+                       "Sanity: the shared id is keyed on hit.slug, not product.slug.")
+    }
 }

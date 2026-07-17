@@ -218,4 +218,91 @@ final class CartItemTests: BaseTestCase {
         XCTAssertTrue(CartItem.recipe(dish).isLiquid,
                       "CartItem.isLiquid for liquid recipe must be true.")
     }
+
+    func test_replacing_middleElement_replacesAtSameIndex_preservesOrder() {
+        let itemA = CartItem.food(SelectedFood.makeMockOwnLibrary(foodId: "a", name: "Food A"))
+        let itemB = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B"))
+        let itemC = CartItem.food(SelectedFood(
+            name: "Food C",
+            brand: nil,
+            per100g: CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
+            defaultServingG: nil,
+            servingName: nil,
+            emoji: nil,
+            imageURL: nil,
+            isLiquid: false,
+            source: .userCreated,
+            provenance: .custom(localId: "c")
+        ))
+        let items = [itemA, itemB, itemC]
+        let replacement = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B Replaced"))
+
+        let result = CartItem.replacing(items, id: "food.remote.b", with: replacement)
+
+        XCTAssertEqual(result.count, 3,
+                       "CartItem.replacing: replacing a middle element must not change the array length. " +
+                           "Catches an accidental append/removal.")
+        XCTAssertEqual(result[0].id, itemA.id,
+                       "CartItem.replacing: the element before the replaced index stays untouched at index 0.")
+        XCTAssertEqual(result[1].id, "food.remote.b",
+                       "CartItem.replacing: the replaced element keeps the same id, at the SAME index it occupied. " +
+                           "Catches a filter+append implementation that would move it to the end instead.")
+        XCTAssertEqual(result[1].displayName, "Food B Replaced",
+                       "CartItem.replacing: the array actually holds the replacement value at that index, not the " +
+                           "original item with a matching id — catches the guard finding the index but discarding " +
+                           "the replacement argument.")
+        XCTAssertEqual(result[2].id, itemC.id,
+                       "CartItem.replacing: the element after the replaced index stays untouched at index 2.")
+    }
+
+    func test_replacing_idMiss_returnsArrayUnchanged() {
+        let itemA = CartItem.food(SelectedFood.makeMockOwnLibrary(foodId: "a", name: "Food A"))
+        let itemB = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B"))
+        let items = [itemA, itemB]
+        let replacement = CartItem.food(SelectedFood.makeMockRemote(slug: "zzz-not-present", barcode: nil, name: "Ghost"))
+
+        let result = CartItem.replacing(items, id: "food.remote.zzz-not-present", with: replacement)
+
+        XCTAssertEqual(result.map(\.id), items.map(\.id),
+                       "CartItem.replacing: 'returns the array unchanged when no element matches' — an id with no " +
+                           "match in items must leave the array's ids and order exactly as they were. " +
+                           "Catches the replacement being appended instead of discarded.")
+        XCTAssertEqual(result.map(\.displayName), ["Food A", "Food B"],
+                       "CartItem.replacing: on an id miss, every original element's content survives untouched — " +
+                           "catches any element being silently swapped despite the guard failing.")
+    }
+
+    func test_replacing_firstElement_replacesAtIndexZero() {
+        let itemA = CartItem.food(SelectedFood.makeMockOwnLibrary(foodId: "a", name: "Food A"))
+        let itemB = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B"))
+        let items = [itemA, itemB]
+        let replacement = CartItem.food(SelectedFood.makeMockOwnLibrary(foodId: "a", name: "Food A Replaced"))
+
+        let result = CartItem.replacing(items, id: "food.lib.a", with: replacement)
+
+        XCTAssertEqual(result.count, 2,
+                       "CartItem.replacing: replacing the first element must not change the array length.")
+        XCTAssertEqual(result[0].displayName, "Food A Replaced",
+                       "CartItem.replacing: a match at index 0 replaces index 0 — the boundary of the array. " +
+                           "Catches an off-by-one that starts scanning from index 1.")
+        XCTAssertEqual(result[1].id, itemB.id,
+                       "CartItem.replacing: the remaining element after index 0 stays untouched.")
+    }
+
+    func test_replacing_lastElement_replacesAtLastIndex() {
+        let itemA = CartItem.food(SelectedFood.makeMockOwnLibrary(foodId: "a", name: "Food A"))
+        let itemB = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B"))
+        let items = [itemA, itemB]
+        let replacement = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B Replaced"))
+
+        let result = CartItem.replacing(items, id: "food.remote.b", with: replacement)
+
+        XCTAssertEqual(result.count, 2,
+                       "CartItem.replacing: replacing the last element must not change the array length.")
+        XCTAssertEqual(result[0].id, itemA.id,
+                       "CartItem.replacing: the element before the last index stays untouched.")
+        XCTAssertEqual(result[1].displayName, "Food B Replaced",
+                       "CartItem.replacing: a match at the last index replaces the last index — the other boundary " +
+                           "of the array. Catches an off-by-one that stops scanning before the final element.")
+    }
 }

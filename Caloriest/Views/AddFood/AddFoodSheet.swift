@@ -60,7 +60,7 @@ struct AddFoodSheet: View {
         case .scan:
             ScanView(meal: meal, uid: uid, route: $route, onAdd: handleSubScreenAdd)
         case let .searchDB(seed):
-            SearchDBView(seed: seed, route: $route, onAdd: handleSubScreenAdd)
+            SearchDBView(seed: seed, route: $route, onAdd: handleSubScreenAdd, onEnrich: handleEnrich)
         case let .custom(prefillName):
             CustomProductView(prefillName: prefillName, route: $route, onAdd: handleSubScreenAdd)
         case let .amountOne(item):
@@ -79,6 +79,11 @@ struct AddFoodSheet: View {
             return
         }
         cart.append(item)
+    }
+
+    private func handleEnrich(originalId: String, enriched: CartItem) {
+        cart = CartItem.replacing(cart, id: originalId, with: enriched)
+        extraRecents = CartItem.replacing(extraRecents, id: originalId, with: enriched)
     }
 
     private var fixedRecipeErrorBinding: Binding<Bool> {

@@ -9,6 +9,13 @@ enum CartItem: Identifiable, Hashable {
         .recipe(dish, lastUsedGrams: nil)
     }
 
+    nonisolated static func replacing(_ items: [CartItem], id: String, with replacement: CartItem) -> [CartItem] {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return items }
+        var updated = items
+        updated[index] = replacement
+        return updated
+    }
+
     static func == (lhs: CartItem, rhs: CartItem) -> Bool {
         lhs.id == rhs.id
     }

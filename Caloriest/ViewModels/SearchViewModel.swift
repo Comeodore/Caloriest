@@ -116,7 +116,47 @@ final nonisolated class SearchViewModel {
         }
     }
 
+    nonisolated static func makeInstantSelectedFood(hit: FoodSearchHit) -> SelectedFood? {
+        guard let rawSource = hit.source else { return nil }
+        guard let source = FoodSource(rawValue: rawSource) else {
+            logger
+                .error(
+                    "[AddFood] SearchView.makeInstantSelectedFood dropped: unparseable source=\(rawSource, privacy: .public) slug=\(hit.slug, privacy: .public)"
+                )
+            return nil
+        }
+        guard
+            let kcal = hit.kcal100,
+            let protein = hit.protein100,
+            let fat = hit.fat100,
+            let carbs = hit.carbs100 else { return nil }
+        return SelectedFood(
+            name: hit.name,
+            brand: hit.brand,
+            per100g: CachedMacros(kcal: kcal, p: protein, f: fat, c: carbs),
+            defaultServingG: nil,
+            servingName: nil,
+            emoji: nil,
+            imageURL: FoodImageCachePolicy.proxyImageURL(slug: hit.slug),
+            isLiquid: hit.isLiquid ?? false,
+            source: source,
+            provenance: .remote(slug: hit.slug, barcode: nil)
+        )
+    }
+
     nonisolated static func makeSelectedFood(hit: FoodSearchHit, product: FoodProduct) -> SelectedFood? {
+        makeSelectedFood(hit: hit, product: product, slug: product.slug ?? hit.slug)
+    }
+
+    nonisolated static func makeEnrichedSelectedFood(hit: FoodSearchHit, product: FoodProduct) -> SelectedFood? {
+        makeSelectedFood(hit: hit, product: product, slug: hit.slug)
+    }
+
+    private nonisolated static func makeSelectedFood(
+        hit: FoodSearchHit,
+        product: FoodProduct,
+        slug: String
+    ) -> SelectedFood? {
         guard let source = product.source.flatMap(FoodSource.init(rawValue:)) else {
             logger
                 .error(
@@ -132,7 +172,7 @@ final nonisolated class SearchViewModel {
             defaultServingG: product.defaultServingG,
             servingName: nil,
             isLiquid: product.isLiquid ?? hit.isLiquid ?? false,
-            slug: product.slug ?? hit.slug,
+            slug: slug,
             barcode: product.barcode
         )
     }
