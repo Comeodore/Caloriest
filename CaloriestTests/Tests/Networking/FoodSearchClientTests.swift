@@ -18,6 +18,9 @@ final class FoodSearchClientTests: BaseTestCase {
             "name": "Молоко 1% Галичина",
             "brand": "Галичина",
             "kcal100": 38.0,
+            "protein100": 3.2,
+            "fat100": 1.0,
+            "carbs100": 4.7,
             "unit": "г",
             "isLiquid": true,
             "imageURL": "https://cdn.zakaz.ua/images/moloko-1-galichyna.jpg"
@@ -36,6 +39,16 @@ final class FoodSearchClientTests: BaseTestCase {
                        "docs/decisions/food-data-source.md §Contract: brand field must decode when present")
         XCTAssertEqual(hit.kcal100 ?? -1, 38.0, accuracy: 0.001,
                        "docs/decisions/food-data-source.md §Contract: kcal100 (Double?) must decode from JSON number")
+        XCTAssertEqual(hit.protein100 ?? -1, 3.2, accuracy: 0.001,
+                       "Task spec §1: FoodSearchHit gained optional protein100 — a /v1/search item WITH the key must " +
+                           "decode its value. Catches: field dropped, renamed, or mapped from the wrong JSON key " +
+                           "(e.g. reading fat100's value into protein100).")
+        XCTAssertEqual(hit.fat100 ?? -1, 1.0, accuracy: 0.001,
+                       "Task spec §1: FoodSearchHit gained optional fat100 — a /v1/search item WITH the key must " +
+                           "decode its value. Catches: field dropped or swapped with another macro key.")
+        XCTAssertEqual(hit.carbs100 ?? -1, 4.7, accuracy: 0.001,
+                       "Task spec §1: FoodSearchHit gained optional carbs100 — a /v1/search item WITH the key must " +
+                           "decode its value. Catches: field dropped or swapped with another macro key.")
         XCTAssertEqual(hit.unit, "г",
                        "docs/decisions/food-data-source.md §Contract: unit field must decode")
         XCTAssertEqual(hit.isLiquid, true,
@@ -77,6 +90,14 @@ final class FoodSearchClientTests: BaseTestCase {
                      "docs/decisions/food-data-source.md §Contract: brand is optional")
         XCTAssertNil(hit.kcal100,
                      "docs/decisions/food-data-source.md §Contract: kcal100 is optional")
+        XCTAssertNil(hit.protein100,
+                     "Task spec §1: an old-shape /v1/search item WITHOUT protein100/fat100/carbs100 keys must decode " +
+                         "protein100 as nil — backward compatibility with pre-macros payloads. " +
+                         "Catches: a non-optional decode crashing, or a default-zero substitution.")
+        XCTAssertNil(hit.fat100,
+                     "Task spec §1: an old-shape /v1/search item WITHOUT the macro keys must decode fat100 as nil.")
+        XCTAssertNil(hit.carbs100,
+                     "Task spec §1: an old-shape /v1/search item WITHOUT the macro keys must decode carbs100 as nil.")
         XCTAssertNil(hit.unit,
                      "docs/decisions/food-data-source.md §Contract: unit is optional")
         XCTAssertNil(hit.isLiquid,
@@ -84,6 +105,28 @@ final class FoodSearchClientTests: BaseTestCase {
         XCTAssertNil(hit.imageURL,
                      "CLAUDE.md §6 (image wiring): imageURL is String? — an absent key (e.g. a product with no " +
                          "retailer photo) must decode as nil, never an empty string or a crash.")
+    }
+
+    func test_foodSearchHit_decode_partialMacros_onlyProteinPresent_decodesRestNil() throws {
+        let json = jsonData("""
+        {
+            "slug": "partial-macros-product",
+            "name": "Partial Macros Product",
+            "kcal100": 120.0,
+            "protein100": 6.5
+        }
+        """)
+        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
+        XCTAssertEqual(hit.protein100 ?? -1, 6.5, accuracy: 0.001,
+                       "Task spec §1: protein100/fat100/carbs100 are three INDEPENDENT optionals — a payload " +
+                           "carrying only protein100 must still decode that value.")
+        XCTAssertNil(hit.fat100,
+                     "Task spec §1: fat100 absent from the payload must decode as nil even though protein100 is " +
+                         "present. Catches: the three macros being modeled as a single all-or-nothing group " +
+                         "(e.g. one nested Codable struct) instead of three independent Double? fields.")
+        XCTAssertNil(hit.carbs100,
+                     "Task spec §1: carbs100 absent from the payload must decode as nil even though protein100 is " +
+                         "present.")
     }
 
     func test_foodSearchHit_decode_imageURLAbsent_whenNoRetailerPhoto_perImageWiringSpec() throws {
@@ -452,6 +495,74 @@ final class FoodSearchClientTests: BaseTestCase {
                 pageItem?.value, "2",
                 "CLAUDE.md §7.2.5: GET /v1/search?q={query}&page={page} — page param must carry the page number"
             )
+        }
+    }
+
+    func test_search_envelope_mixedOldAndNewShapeItems_decodesMacrosOnlyWhenPresent() async throws {
+        URLProtocolStub.reset()
+        let baseURL = "https://caloriest-api.comeodore.services"
+        let stubSession = URLProtocolStub.makeStubbedSession()
+        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/search"))
+        let envelopeJSON = Data("""
+        {
+            "query": "молоко",
+            "page": 0,
+            "count": 2,
+            "items": [
+                {
+                    "id": "1",
+                    "slug": "moloko-1-galichyna",
+                    "name": "Молоко 1% Галичина",
+                    "brand": "Галичина",
+                    "kcal100": 38.0,
+                    "protein100": 3.2,
+                    "fat100": 1.0,
+                    "carbs100": 4.7,
+                    "unit": "мл",
+                    "isLiquid": true
+                },
+                {
+                    "id": "2",
+                    "slug": "legacy-old-shape-product",
+                    "name": "Legacy Old-Shape Product",
+                    "kcal100": 200.0,
+                    "unit": "г",
+                    "isLiquid": false
+                }
+            ]
+        }
+        """.utf8)
+        URLProtocolStub.setHandler { _ in
+            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), envelopeJSON)
+        }
+        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
+        let hits = try await client.search(query: "молоко", page: 0)
+        XCTAssertEqual(hits.count, 2,
+                       "Task spec §1: search() must forward every /v1/search item regardless of macro-key presence")
+        let newShapeHit = try XCTUnwrap(hits.first { $0.slug == "moloko-1-galichyna" })
+        XCTContext.runActivity(named: "New-shape item decodes all three per-100g macros") { _ in
+            XCTAssertEqual(newShapeHit.protein100 ?? -1, 3.2, accuracy: 0.001,
+                           "Task spec §1: a /v1/search item WITH protein100/fat100/carbs100 keys decodes them " +
+                               "through the full search() → SearchEnvelope → [FoodSearchHit] pipeline.")
+            XCTAssertEqual(newShapeHit.fat100 ?? -1, 1.0, accuracy: 0.001)
+            XCTAssertEqual(newShapeHit.carbs100 ?? -1, 4.7, accuracy: 0.001)
+        }
+        let oldShapeHit = try XCTUnwrap(hits.first { $0.slug == "legacy-old-shape-product" })
+        XCTContext.runActivity(named: "Old-shape item without macro keys decodes nil for all three, unchanged otherwise") { _ in
+            XCTAssertNil(oldShapeHit.protein100,
+                        "Task spec §1: an item WITHOUT the macro keys (old proxy payload shape) must decode nil for " +
+                            "protein100 — backward compatible, not a decode failure that drops the whole envelope.")
+            XCTAssertNil(oldShapeHit.fat100,
+                        "Task spec §1: old-shape item must decode nil for fat100.")
+            XCTAssertNil(oldShapeHit.carbs100,
+                        "Task spec §1: old-shape item must decode nil for carbs100.")
+            XCTAssertEqual(oldShapeHit.name, "Legacy Old-Shape Product",
+                           "Task spec §1: 'everything else unchanged' — name must still decode for an old-shape item " +
+                               "sharing an envelope with a new-shape item.")
+            XCTAssertEqual(oldShapeHit.kcal100 ?? -1, 200.0, accuracy: 0.001,
+                           "Task spec §1: 'everything else unchanged' — kcal100 must still decode for an old-shape item.")
+            XCTAssertEqual(oldShapeHit.isLiquid, false,
+                           "Task spec §1: 'everything else unchanged' — isLiquid must still decode for an old-shape item.")
         }
     }
 

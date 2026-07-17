@@ -62,7 +62,10 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         slug: String = "mock-slug",
         name: String = "Mock Food",
         brand: String? = "Mock Brand",
-        kcal100: Double = 250,
+        kcal100: Double? = 250,
+        protein100: Double? = nil,
+        fat100: Double? = nil,
+        carbs100: Double? = nil,
         unit: String = "г",
         isLiquid: Bool = false,
         imageURL: String? = nil
@@ -73,6 +76,9 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             name: name,
             brand: brand,
             kcal100: kcal100,
+            protein100: protein100,
+            fat100: fat100,
+            carbs100: carbs100,
             unit: unit,
             isLiquid: isLiquid,
             imageURL: imageURL

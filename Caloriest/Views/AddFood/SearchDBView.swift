@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 struct SearchDBView: View {
@@ -217,7 +218,7 @@ struct SearchDBView: View {
                     Label("Add", systemImage: "plus")
                 }
             } preview: {
-                FoodPreviewCard(hit: hit)
+                RemoteHitPreview(hit: hit, client: client)
             }
             .hairlineBelow(index < vm.remoteResults.count - 1)
         }
@@ -368,5 +369,40 @@ struct SearchDBView: View {
     private func popToRoot() {
         guard !route.isEmpty else { return }
         route.removeLast()
+    }
+}
+
+private struct RemoteHitPreview: View {
+
+    private static let logger: Logger = .caloriest(.addFood)
+
+    let hit: FoodSearchHit
+    let client: FoodSearchClientProtocol
+
+    @State private var fetchedMacros: CachedMacros?
+
+    var body: some View {
+        FoodPreviewCard(hit: hit, macrosOverride: fetchedMacros)
+            .task { await resolveMacrosIfNeeded() }
+    }
+
+    private func resolveMacrosIfNeeded() async {
+        guard FoodPreviewCard.hitMacros(hit) == nil, fetchedMacros == nil else { return }
+        do {
+            guard
+                let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand),
+                product.found else { return }
+            let macros = product.per100g.cached
+            guard macros.p + macros.f + macros.c > 0 else { return }
+            withAnimation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade)) {
+                fetchedMacros = macros
+            }
+        } catch is CancellationError {
+        } catch {
+            Self.logger
+                .warning(
+                    "[AddFood] RemoteHitPreview.resolveMacros error slug=\(hit.slug, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                )
+        }
     }
 }

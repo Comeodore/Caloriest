@@ -8,6 +8,9 @@ nonisolated struct FoodSearchHit: Codable, Hashable {
     let name: String
     let brand: String?
     let kcal100: Double?
+    let protein100: Double?
+    let fat100: Double?
+    let carbs100: Double?
     let unit: String?
     let isLiquid: Bool?
     let imageURL: String?

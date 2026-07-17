@@ -33,14 +33,21 @@ struct FoodPreviewCard: View {
         macros = cartItem.per100g
     }
 
-    init(hit: FoodSearchHit) {
+    init(hit: FoodSearchHit, macrosOverride: CachedMacros? = nil) {
         name = hit.name
         brand = hit.brand
         isLiquid = hit.isLiquid ?? false
         emoji = nil
         imageURL = hit.imageURL
         kcal = hit.kcal100
-        macros = nil
+        macros = macrosOverride ?? Self.hitMacros(hit)
+    }
+
+    static func hitMacros(_ hit: FoodSearchHit) -> CachedMacros? {
+        guard let protein = hit.protein100, let fat = hit.fat100, let carbs = hit.carbs100 else {
+            return nil
+        }
+        return CachedMacros(kcal: hit.kcal100 ?? 0, p: protein, f: fat, c: carbs)
     }
 
     var body: some View {
