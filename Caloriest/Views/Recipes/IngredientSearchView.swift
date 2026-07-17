@@ -29,9 +29,6 @@ struct IngredientSearchView: View {
                 leading: .back(onTap: handleBack),
                 topPadding: 6
             )
-            scanChip
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
             searchField
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
@@ -69,34 +66,6 @@ struct IngredientSearchView: View {
         .onDisappear {
             prefetcher.stop()
         }
-    }
-
-    private var scanChip: some View {
-        Button(action: handleScanTap) {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(AppColor.accentSystem.opacity(0.16))
-                    .frame(width: 28, height: 28)
-                    .overlay(
-                        Image(systemName: "barcode.viewfinder")
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(AppColor.accentSystem)
-                    )
-                Text("Scan barcode")
-                    .font(.system(size: 15, weight: .medium))
-                    .kerning(-0.24)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(AppColor.textTertiary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(ScanChipPressStyle())
-        .accessibilityLabel("Scan barcode")
     }
 
     private var searchField: some View {
@@ -155,6 +124,7 @@ struct IngredientSearchView: View {
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(AppColor.accentSystem)
                 }
+                .frame(width: 116)
             }
             .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
             .transition(.opacity)
@@ -466,20 +436,5 @@ struct IngredientSearchView: View {
             from: nil,
             for: nil
         )
-    }
-}
-
-private struct ScanChipPressStyle: ButtonStyle {
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .glassSurfaceBackground(radius: Radius.recipeCta)
-            .pressTransform(
-                isPressed: configuration.isPressed,
-                restingOpacity: 1.0,
-                pressedOpacity: 0.85,
-                pressedScale: 0.99,
-                duration: 0.14
-            )
     }
 }

@@ -27,7 +27,7 @@ struct IngredientSelectionView: View {
                 topPadding: 6,
                 onCta: handleAdd
             )
-            findNewRow
+            entryCard
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
             filterField
@@ -79,23 +79,47 @@ struct IngredientSelectionView: View {
         vm.filtered(history: history, draftRows: exclusionRows)
     }
 
-    private var findNewRow: some View {
-        Button(action: handleFindNew) {
+    private var entryCard: some View {
+        VStack(spacing: 0) {
+            entryRow(
+                icon: "plus.magnifyingglass",
+                title: "Search online",
+                sub: "Online results and Gemini suggestion",
+                action: handleFindNew
+            )
+            .hairlineBelow(true)
+            entryRow(
+                icon: "barcode.viewfinder",
+                title: "Scan barcode",
+                sub: "Straight from the package",
+                action: onScan
+            )
+        }
+        .glassSurfaceBackground(radius: Radius.recipeCta)
+    }
+
+    private func entryRow(
+        icon: String,
+        title: String,
+        sub: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
             HStack(spacing: 11) {
                 RoundedRectangle(cornerRadius: Radius.recipeIconBadge, style: .continuous)
                     .fill(AppColor.accentSystem.opacity(0.16))
                     .frame(width: 32, height: 32)
                     .overlay(
-                        Image(systemName: "plus.magnifyingglass")
+                        Image(systemName: icon)
                             .font(.system(size: 18, weight: .medium))
                             .foregroundStyle(AppColor.accentSystem)
                     )
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Search online")
+                    Text(title)
                         .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
-                    Text("Online results and Gemini suggestion")
+                    Text(sub)
                         .font(.system(size: 11.5, weight: .regular))
                         .kerning(-0.05)
                         .foregroundStyle(AppColor.textTertiary)
@@ -109,8 +133,8 @@ struct IngredientSelectionView: View {
             .padding(.vertical, 11)
             .contentShape(Rectangle())
         }
-        .buttonStyle(FindNewRowPressStyle())
-        .accessibilityLabel("Search online")
+        .buttonStyle(EntryRowPressStyle())
+        .accessibilityLabel(title)
     }
 
     private var filterField: some View {
@@ -347,11 +371,10 @@ struct IngredientSelectionView: View {
     }
 }
 
-private struct FindNewRowPressStyle: ButtonStyle {
+private struct EntryRowPressStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .glassSurfaceBackground(radius: Radius.recipeCta)
             .pressTransform(
                 isPressed: configuration.isPressed,
                 restingOpacity: 1.0,
