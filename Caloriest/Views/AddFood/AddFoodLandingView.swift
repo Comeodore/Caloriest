@@ -443,6 +443,15 @@ struct AddFoodLandingView: View {
         }
     }
 
+    private func removeFromListMenuItem(_ item: CartItem) -> some View {
+        Button {
+            cart.removeAll { $0.id == item.id }
+            extraRecents.removeAll { $0.id == item.id }
+        } label: {
+            Label("Remove from list", systemImage: "minus.circle")
+        }
+    }
+
     private func deleteFromLibrary(foodId: String) {
         cart.removeAll { $0.id == "food.lib.\(foodId)" }
         extraRecents.removeAll { $0.id == "food.lib.\(foodId)" }
@@ -467,7 +476,11 @@ struct AddFoodLandingView: View {
                 toggleSessionItem(item)
             }
             .contextMenu {
-                deleteMenuItem(foodId: libraryFoodId(of: item))
+                if let foodId = libraryFoodId(of: item) {
+                    deleteMenuItem(foodId: foodId)
+                } else {
+                    removeFromListMenuItem(item)
+                }
             } preview: {
                 if let card = FoodPreviewCard(cartItem: item) {
                     card
