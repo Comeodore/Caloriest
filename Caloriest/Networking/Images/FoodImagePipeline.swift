@@ -95,6 +95,19 @@ struct FoodImageView<Placeholder: View>: View {
 
     var body: some View {
         ZStack {
+            base
+            phaseContent
+        }
+        .task(id: url) { await load() }
+    }
+
+    private var base: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(loadingFill)
+    }
+
+    private var phaseContent: some View {
+        ZStack {
             if let image = displayImage {
                 loadedImage(Image(uiImage: image))
                     .transition(.opacity)
@@ -102,12 +115,11 @@ struct FoodImageView<Placeholder: View>: View {
                 placeholder()
                     .transition(.opacity)
             } else {
-                skeleton
+                shimmerOverlay
                     .transition(.opacity)
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade), value: phase)
-        .task(id: url) { await load() }
     }
 
     private var request: ImageRequest {
@@ -115,7 +127,13 @@ struct FoodImageView<Placeholder: View>: View {
     }
 
     private var displayImage: UIImage? {
-        loadedByURL[url] ?? FoodImagePipeline.shared.cache[request]?.image
+        if let loaded = loadedByURL[url] { return loaded }
+        if let cached = FoodImagePipeline.shared.cache[request]?.image { return cached }
+        if variant == .hero {
+            let chipRequest = FoodImagePipeline.request(for: url, variant: .chip)
+            return FoodImagePipeline.shared.cache[chipRequest]?.image
+        }
+        return nil
     }
 
     private var phase: Int {
@@ -151,10 +169,9 @@ struct FoodImageView<Placeholder: View>: View {
         }
     }
 
-    private var skeleton: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(loadingFill)
-            .modifier(Shimmer(masksToContent: false))
+    private var shimmerOverlay: some View {
+        Color.clear
+            .modifier(Shimmer(masksToContent: false, style: .onWhite))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }

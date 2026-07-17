@@ -29,8 +29,14 @@ nonisolated enum ShimmerTiming {
 
 struct Shimmer: ViewModifier {
 
+    enum ShimmerStyle {
+        case gloss
+        case onWhite
+    }
+
     var running: Bool = true
     var masksToContent: Bool = true
+    var style: ShimmerStyle = .gloss
     var overrideProgress: Double?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,6 +51,13 @@ struct Shimmer: ViewModifier {
     }
 
     private var gradient: LinearGradient {
+        switch style {
+        case .gloss: glossGradient
+        case .onWhite: onWhiteGradient
+        }
+    }
+
+    private var glossGradient: LinearGradient {
         if colorScheme == .dark {
             LinearGradient(
                 colors: [
@@ -68,6 +81,22 @@ struct Shimmer: ViewModifier {
         }
     }
 
+    private var onWhiteGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.black.opacity(0),
+                Color.black.opacity(0.06),
+                Color.black.opacity(0)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private var usesPlusLighter: Bool {
+        style == .gloss && colorScheme == .dark
+    }
+
     @ViewBuilder
     private func masked(_ content: Content) -> some View {
         if masksToContent {
@@ -80,7 +109,7 @@ struct Shimmer: ViewModifier {
     private func overlaid(_ content: Content) -> some View {
         content.overlay {
             if running {
-                if colorScheme == .dark {
+                if usesPlusLighter {
                     sweep.allowsHitTesting(false).blendMode(.plusLighter)
                 } else {
                     sweep.allowsHitTesting(false)
