@@ -293,7 +293,7 @@ struct AddFoodLandingView: View {
                     foodRows(recent)
                 }
             }
-            let rest = restProducts
+            let rest = pickedFirst(restProducts, isPicked: isPickedFood)
             if !rest.isEmpty {
                 eyebrow("Recently used")
                 listCard {
@@ -360,7 +360,7 @@ struct AddFoodLandingView: View {
                     recipeRows(recent)
                 }
             }
-            let rest = restRecipes
+            let rest = pickedFirst(restRecipes, isPicked: isPickedRecipe)
             if !rest.isEmpty {
                 eyebrow("Recently used")
                 listCard {
@@ -721,12 +721,20 @@ struct AddFoodLandingView: View {
         toggle(item)
     }
 
+    private func pickedFirst<T>(_ items: [T], isPicked: (T) -> Bool) -> [T] {
+        let picked = items.filter(isPicked)
+        guard !picked.isEmpty else { return items }
+        return picked + items.filter { !isPicked($0) }
+    }
+
     private func toggle(_ item: CartItem) {
         cartInteractionToken += 1
-        if let index = cart.firstIndex(where: { $0.id == item.id }) {
-            cart.remove(at: index)
-        } else {
-            cart.append(item)
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            if let index = cart.firstIndex(where: { $0.id == item.id }) {
+                cart.remove(at: index)
+            } else {
+                cart.append(item)
+            }
         }
     }
 
