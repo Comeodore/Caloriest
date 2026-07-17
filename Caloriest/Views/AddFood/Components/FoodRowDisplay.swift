@@ -32,7 +32,7 @@ struct FoodRowDisplay: View {
         Button(action: onTap) {
             rowContent
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowHighlightPressStyle())
     }
 
     private var rowContent: some View {

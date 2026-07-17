@@ -75,7 +75,7 @@ struct SelectRow: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowHighlightPressStyle())
         .accessibilityAddTraits(picked ? [.isSelected] : [])
     }
 
@@ -108,5 +108,13 @@ struct SelectRow: View {
         let head = serving.withBrandPrefix(brand)
         guard let kcal else { return head }
         return "\(head) · \(KcalFormat.plain(kcal)) kcal"
+    }
+}
+
+struct RowHighlightPressStyle: ButtonStyle {
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(AppColor.bgTint.opacity(configuration.isPressed ? 1 : 0))
     }
 }

@@ -11,7 +11,6 @@ struct FoodPreviewCard: View {
     let macros: CachedMacros?
 
     private static let width: CGFloat = 300
-    private static let chipSize: CGFloat = 120
 
     init(food: Food) {
         name = food.name
@@ -45,40 +44,49 @@ struct FoodPreviewCard: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let url = resolvedImageURL {
+                FoodImageView(url: url, inset: 24, radius: 0, variant: .hero) {
+                    fallbackFill
+                }
+                .frame(width: Self.width, height: Self.width)
+            }
+            infoBlock
+                .padding(16)
+        }
+        .frame(width: Self.width, alignment: .leading)
+        .background(AppColor.bgElevated)
+    }
+
+    private var infoBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
+            if resolvedImageURL == nil {
+                HStack(alignment: .center, spacing: 12) {
+                    FoodEmojiChip(emoji: emoji, size: 64, radius: 14)
+                    textBlock
+                }
+            } else {
+                textBlock
+            }
             if let macros, macros.p + macros.f + macros.c > 0 {
                 HairlineSeparator(color: AppColor.separator)
                 macrosRow(macros)
             }
         }
-        .padding(14)
-        .frame(width: Self.width, alignment: .leading)
-        .background(AppColor.bgElevated)
     }
 
-    private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
-            FoodEmojiChip(
-                imageURL: imageURL,
-                emoji: emoji,
-                size: Self.chipSize,
-                radius: 16,
-                glyphScale: 0.5,
-                imageVariant: .hero
-            )
-            VStack(alignment: .leading, spacing: 4) {
-                Text(name)
-                    .font(AppFont.rowTitle)
-                    .kerning(-0.24)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(subtitle)
-                    .font(AppFont.caption1.monospacedDigit())
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private var textBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name)
+                .font(AppFont.rowTitle)
+                .kerning(-0.24)
+                .foregroundStyle(AppColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(subtitle)
+                .font(AppFont.caption1.monospacedDigit())
+                .foregroundStyle(AppColor.textSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func macrosRow(_ macros: CachedMacros) -> some View {
@@ -106,10 +114,37 @@ struct FoodPreviewCard: View {
         .frame(maxWidth: .infinity)
     }
 
+    private var fallbackFill: some View {
+        ZStack {
+            AppColor.photoChipBackground
+            if let glyph = trimmedEmoji {
+                Text(glyph)
+                    .font(.system(size: 96))
+            } else {
+                Image(systemName: "fork.knife")
+                    .font(.system(size: 64, weight: .medium))
+                    .foregroundStyle(AppColor.accentCarbs)
+            }
+        }
+    }
+
+    private var trimmedEmoji: String? {
+        guard let emoji else { return nil }
+        let cleaned = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
     private var subtitle: String {
         let serving = "100 \(MacroFormat.unitShort(isLiquid: isLiquid))"
         let head = serving.withBrandPrefix(brand)
         guard let kcal else { return head }
         return "\(head) · \(KcalFormat.plain(kcal)) kcal"
+    }
+
+    private var resolvedImageURL: URL? {
+        guard let imageURL else { return nil }
+        let cleaned = imageURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        return URL(string: cleaned)
     }
 }
