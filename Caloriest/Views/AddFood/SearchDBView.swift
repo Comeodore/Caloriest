@@ -210,6 +210,15 @@ struct SearchDBView: View {
             ) {
                 handleRemoteTap(hit: hit)
             }
+            .contextMenu {
+                Button {
+                    handleRemoteTap(hit: hit)
+                } label: {
+                    Label("Add", systemImage: "plus")
+                }
+            } preview: {
+                FoodPreviewCard(hit: hit)
+            }
             .hairlineBelow(index < vm.remoteResults.count - 1)
         }
     }

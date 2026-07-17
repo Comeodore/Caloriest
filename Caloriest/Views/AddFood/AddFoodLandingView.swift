@@ -424,11 +424,7 @@ struct AddFoodLandingView: View {
                 toggleFood(food)
             }
             .contextMenu {
-                Button(role: .destructive) {
-                    deleteFromLibrary(food)
-                } label: {
-                    Label("Delete from products", systemImage: "trash")
-                }
+                deleteMenuItem(foodId: food.id)
             } preview: {
                 FoodPreviewCard(food: food)
             }
@@ -436,13 +432,30 @@ struct AddFoodLandingView: View {
         }
     }
 
-    private func deleteFromLibrary(_ food: Food) {
-        guard let foodId = food.id else { return }
+    @ViewBuilder
+    private func deleteMenuItem(foodId: String?) -> some View {
+        if let foodId {
+            Button(role: .destructive) {
+                deleteFromLibrary(foodId: foodId)
+            } label: {
+                Label("Delete from products", systemImage: "trash")
+            }
+        }
+    }
+
+    private func deleteFromLibrary(foodId: String) {
         cart.removeAll { $0.id == "food.lib.\(foodId)" }
         extraRecents.removeAll { $0.id == "food.lib.\(foodId)" }
         let repository = foodRepository
         let owner = uid
         Task { try? await repository.deleteFood(foodId: foodId, uid: owner) }
+    }
+
+    private func libraryFoodId(of item: CartItem) -> String? {
+        guard case let .food(selected) = item, case let .ownLibrary(foodId) = selected.provenance else {
+            return nil
+        }
+        return foodId
     }
 
     private func sessionFoodRows(_ items: [CartItem], hasFollowing: Bool) -> some View {
@@ -452,6 +465,13 @@ struct AddFoodLandingView: View {
                 picked: isInCart(item)
             ) {
                 toggleSessionItem(item)
+            }
+            .contextMenu {
+                deleteMenuItem(foodId: libraryFoodId(of: item))
+            } preview: {
+                if let card = FoodPreviewCard(cartItem: item) {
+                    card
+                }
             }
             .hairlineBelow(hasFollowing || index < items.count - 1)
             .transition(.opacity)
