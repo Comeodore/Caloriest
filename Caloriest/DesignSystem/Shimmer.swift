@@ -30,13 +30,13 @@ nonisolated enum ShimmerTiming {
 struct Shimmer: ViewModifier {
 
     enum ShimmerStyle {
-        case gloss
+        case tinted
         case onWhite
     }
 
     var running: Bool = true
     var masksToContent: Bool = true
-    var style: ShimmerStyle = .gloss
+    var style: ShimmerStyle = .tinted
     var overrideProgress: Double?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,37 +51,22 @@ struct Shimmer: ViewModifier {
     }
 
     private var gradient: LinearGradient {
-        switch style {
-        case .gloss: glossGradient
-        case .onWhite: onWhiteGradient
-        }
+        usesDarkGloss ? darkGlossGradient : darkeningGradient
     }
 
-    private var glossGradient: LinearGradient {
-        if colorScheme == .dark {
-            LinearGradient(
-                colors: [
-                    AppColor.bgTint.opacity(0),
-                    AppColor.bgTintStrong.opacity(0.85),
-                    AppColor.bgTint.opacity(0)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        } else {
-            LinearGradient(
-                colors: [
-                    Color.white.opacity(0),
-                    Color.white.opacity(0.9),
-                    Color.white.opacity(0)
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
+    private var darkGlossGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                AppColor.bgTint.opacity(0),
+                AppColor.bgTintStrong.opacity(0.85),
+                AppColor.bgTint.opacity(0)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
     }
 
-    private var onWhiteGradient: LinearGradient {
+    private var darkeningGradient: LinearGradient {
         LinearGradient(
             colors: [
                 Color.black.opacity(0),
@@ -93,8 +78,8 @@ struct Shimmer: ViewModifier {
         )
     }
 
-    private var usesPlusLighter: Bool {
-        style == .gloss && colorScheme == .dark
+    private var usesDarkGloss: Bool {
+        style == .tinted && colorScheme == .dark
     }
 
     @ViewBuilder
@@ -109,7 +94,7 @@ struct Shimmer: ViewModifier {
     private func overlaid(_ content: Content) -> some View {
         content.overlay {
             if running {
-                if usesPlusLighter {
+                if usesDarkGloss {
                     sweep.allowsHitTesting(false).blendMode(.plusLighter)
                 } else {
                     sweep.allowsHitTesting(false)
