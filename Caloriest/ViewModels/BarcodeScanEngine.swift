@@ -64,9 +64,10 @@ final nonisolated class BarcodeScanEngine<Detected> {
 
     @MainActor
     func handleBarcode(_ barcode: String) {
-        guard barcode != lastHandled else { return }
+        let code = BarcodeFormat.gtin14(barcode)
+        guard code != lastHandled else { return }
         guard canBeginLookup else { return }
-        beginLookup(barcode)
+        beginLookup(code)
     }
 
     @MainActor
