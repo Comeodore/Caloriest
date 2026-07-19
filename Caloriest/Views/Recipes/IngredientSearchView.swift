@@ -145,7 +145,6 @@ struct IngredientSearchView: View {
             if showsAISection {
                 GeminiSuggestionSection(
                     state: vm.aiState,
-                    headerTitle: "Gemini's best match",
                     showsServing: false,
                     onSelect: handleGeminiSelect,
                     onAsk: handleAskGemini

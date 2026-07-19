@@ -6,7 +6,7 @@ nonisolated enum ShimmerTiming {
     static let bandWidthFraction: CGFloat = 0.6
     static let overshoot: CGFloat = 1.3
 
-    static func progress(at time: TimeInterval) -> Double {
+    static func progress(at time: TimeInterval, period: TimeInterval = period) -> Double {
         guard period > 0 else { return 0 }
         let wrapped = time.truncatingRemainder(dividingBy: period)
         let normalized = wrapped < 0 ? wrapped + period : wrapped
@@ -123,15 +123,6 @@ struct Shimmer: ViewModifier {
                 .frame(width: ShimmerTiming.bandWidth(containerWidth: width))
                 .offset(x: ShimmerTiming.bandOffset(progress: progress, containerWidth: width))
         }
-    }
-}
-
-struct ConditionalShimmer: ViewModifier {
-
-    let active: Bool
-
-    func body(content: Content) -> some View {
-        content.modifier(Shimmer(running: active))
     }
 }
 

@@ -2,208 +2,235 @@ import SwiftUI
 
 struct GeminiSuggestionSection: View {
 
-    private static let reassuranceDelay: Duration = .milliseconds(400)
+    private static let outerRadius: CGFloat = 16
+    private static let innerRadius: CGFloat = 14.6
+    private static let borderWidth: CGFloat = 1.4
+
+    private static let fadeSwap: AnyTransition = .opacity
+        .animation(AppMotion.ease(duration: AppMotion.Duration.geminiHeaderIn))
+    private static let popIn = AnyTransition.opacity
+        .combined(with: .offset(y: 7))
+        .combined(with: .scale(scale: 0.985))
+        .animation(AppMotion.geminiPop)
+    private static let headerIn = AnyTransition.opacity
+        .combined(with: .offset(y: 7))
+        .animation(AppMotion.geminiHeaderIn)
 
     let state: AISuggestionState
-    var headerTitle: String = "Searched by Gemini"
     var showsServing: Bool = true
     let onSelect: (SelectedFood) -> Void
     let onAsk: () -> Void
 
-    @State private var reassuranceVisible = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            ZStack {
-                if case let .loaded(food) = state {
-                    resultCard(food)
-                        .transition(.opacity)
-                } else {
-                    backdropCard
-                        .transition(.opacity)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            if let headerText {
+                header(headerText)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 7)
+                    .transition(reduceMotion ? Self.fadeSwap : Self.headerIn)
             }
-            .animation(AppMotion.ease(duration: 0.32), value: isLoaded)
+            container
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.geminiPhase), value: state)
         .accessibilityElement(children: .contain)
-    }
-
-    private var header: some View {
-        HStack(spacing: 6) {
-            Image("GeminiSpark")
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .frame(width: 15, height: 15)
-            Text(headerTitle)
-                .font(AppFont.eyebrow)
-                .kerning(0.3)
-                .textCase(.uppercase)
-                .foregroundStyle(AppColor.textSecondary)
-        }
-    }
-
-    private var isLoaded: Bool {
-        if case .loaded = state { return true }
-        return false
     }
 
     private var isLoading: Bool {
         state == .loading
     }
 
-    private var isGated: Bool {
-        state == .gated
-    }
-
-    private var overlayText: String? {
+    private var headerText: String? {
         switch state {
         case .loading:
-            reassuranceVisible ? "Gemini is preparing results — about 10 seconds" : nil
+            "Searching with Gemini…"
+        case .loaded, .notFound:
+            "Searched by Gemini"
+        case .idle, .gated, .rateLimited, .failed:
+            nil
+        }
+    }
+
+    private var messageText: String? {
+        switch state {
         case .notFound:
             "Gemini couldn't find this."
         case .failed:
             "Gemini is unavailable right now."
         case .rateLimited:
             "AI suggestions paused — try again later."
-        case .idle, .gated, .loaded:
+        case .idle, .gated, .loading, .loaded:
             nil
         }
     }
 
-    private var backdropBlur: CGFloat {
-        isLoading ? 2 : 7
+    private func header(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            GeminiSparkle(size: 13, pulsing: isLoading)
+            Text(text)
+                .font(AppFont.eyebrow)
+                .kerning(0.3)
+                .textCase(.uppercase)
+                .foregroundStyle(AppColor.textSecondary)
+                .id(text)
+                .transition(Self.fadeSwap)
+        }
     }
 
-    private var backdropCard: some View {
-        skeletonCard
-            .modifier(ConditionalShimmer(active: isLoading))
-            .blur(radius: backdropBlur)
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.listGroupCard, style: .continuous)
-                    .fill(AppColor.bgBase.opacity(isLoading ? 0.18 : 0.35))
-            }
-            .overlay {
-                if let overlayText {
-                    Text(overlayText)
-                        .font(AppFont.footnote)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                        .id(overlayText)
-                        .transition(.opacity)
-                }
-            }
-            .overlay {
-                if isGated {
-                    askButton
-                        .transition(.opacity)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: Radius.listGroupCard, style: .continuous))
-            .animation(AppMotion.ease(duration: 0.3), value: overlayText)
-            .animation(AppMotion.ease(duration: 0.32), value: isLoading)
-            .animation(AppMotion.ease(duration: 0.3), value: isGated)
-            .accessibilityElement(children: .contain)
-            .task(id: isLoading) { await scheduleReassurance() }
+    private var container: some View {
+        ZStack {
+            phaseContent
+        }
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: Self.innerRadius, style: .continuous)
+                .fill(AppColor.bgBase.opacity(0.93))
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Self.innerRadius, style: .continuous))
+        .padding(Self.borderWidth)
+        .background(border)
+        .clipShape(RoundedRectangle(cornerRadius: Self.outerRadius, style: .continuous))
     }
 
-    private var askButton: some View {
+    @ViewBuilder
+    private var phaseContent: some View {
+        switch state {
+        case .idle, .gated:
+            ctaButton
+                .transition(Self.fadeSwap)
+        case .loading:
+            skeletonRow
+                .transition(Self.fadeSwap)
+        case let .loaded(food):
+            resultRow(food)
+                .transition(reduceMotion ? Self.fadeSwap : Self.popIn)
+        case .notFound, .rateLimited, .failed:
+            messageRow
+                .transition(Self.fadeSwap)
+        }
+    }
+
+    private var border: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: Self.outerRadius, style: .continuous)
+                .fill(GeminiGradient.linear)
+            if isLoading, !reduceMotion {
+                TimelineView(.animation) { context in
+                    RoundedRectangle(cornerRadius: Self.outerRadius, style: .continuous)
+                        .fill(GeminiGradient.conic(angle: GeminiGradient.spinAngle(at: context.date)))
+                }
+                .transition(Self.fadeSwap)
+            }
+        }
+    }
+
+    private var ctaButton: some View {
         Button(action: onAsk) {
-            HStack(spacing: 6) {
-                Image("GeminiSpark")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .frame(width: 14, height: 14)
+            HStack(spacing: 7) {
+                GeminiSparkle(size: 15)
                 Text("Search with Gemini")
-                    .font(AppFont.inlineBadge)
-                    .kerning(-0.08)
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .kerning(-0.15)
                     .foregroundStyle(AppColor.textPrimary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(AppColor.bgElevated)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(AppColor.borderGlass, lineWidth: 1)
-            )
-            .contentShape(Capsule(style: .continuous))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GeminiCTAPressStyle())
         .accessibilityLabel("Search with Gemini")
     }
 
-    private var skeletonCard: some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0, alignment: .leading) {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(AppColor.bgTint)
-                    .frame(width: 48, height: 48)
+    private var skeletonRow: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
+            let progress = reduceMotion ? nil : ShimmerTiming.progress(
+                at: context.date.timeIntervalSinceReferenceDate,
+                period: AppMotion.Duration.geminiShimmerPeriod
+            )
+            HStack(alignment: .center, spacing: 10) {
+                skeletonAvatar
                 VStack(alignment: .leading, spacing: 6) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(AppColor.bgTint)
-                        .frame(width: 140, height: 12)
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(AppColor.bgTint)
-                        .frame(width: 90, height: 10)
+                    skeletonBar(width: 150, height: 11, progress: progress)
+                    skeletonBar(width: 85, height: 9, progress: progress)
                 }
                 Spacer(minLength: 0)
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(AppColor.bgTint)
-                    .frame(width: 40, height: 14)
+                skeletonBar(width: 54, height: 9, progress: progress)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
+        .accessibilityHidden(true)
     }
 
-    private func scheduleReassurance() async {
-        guard isLoading else {
-            reassuranceVisible = false
-            return
-        }
-        reassuranceVisible = false
-        try? await Task.sleep(for: Self.reassuranceDelay)
-        guard !Task.isCancelled, isLoading else { return }
-        reassuranceVisible = true
+    private var skeletonAvatar: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(AppColor.bgTint)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(AppColor.geminiGradPurple.opacity(0.08))
+            )
+            .frame(width: 48, height: 48)
     }
 
-    private func resultCard(_ food: SelectedFood) -> some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0, alignment: .leading) {
-            Button {
-                onSelect(food)
-            } label: {
-                HStack(alignment: .center, spacing: 10) {
-                    FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(food.name)
-                            .font(AppFont.rowTitle)
-                            .kerning(-0.24)
-                            .foregroundStyle(AppColor.textPrimary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Text(subtitle(for: food))
-                            .font(AppFont.caption1.monospacedDigit())
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    KcalValueLabel(value: KcalFormat.plain(kcalToShow(for: food)))
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
+    private func skeletonBar(width: CGFloat, height: CGFloat, progress: Double?) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(AppColor.bgTint)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(AppColor.geminiGradPurple.opacity(0.1))
+            if let progress {
+                sweepBand(progress: progress)
             }
-            .buttonStyle(.plain)
         }
-        .accessibilityElement(children: .contain)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .frame(width: width, height: height)
+    }
+
+    private func sweepBand(progress: Double) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            LinearGradient(
+                colors: [
+                    AppColor.geminiGradBlue.opacity(0),
+                    AppColor.geminiGradBlue.opacity(0.22),
+                    AppColor.geminiGradRose.opacity(0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: ShimmerTiming.bandWidth(containerWidth: width))
+            .offset(x: ShimmerTiming.bandOffset(progress: progress, containerWidth: width))
+        }
+    }
+
+    private func resultRow(_ food: SelectedFood) -> some View {
+        FoodRowDisplay(
+            name: food.name,
+            brand: food.brand,
+            kcalPer100g: kcalToShow(for: food),
+            servingText: servingText(for: food),
+            imageURL: food.imageURL,
+            emoji: food.emoji
+        ) {
+            onSelect(food)
+        }
+    }
+
+    @ViewBuilder
+    private var messageRow: some View {
+        if let messageText {
+            Text(messageText)
+                .font(.system(size: 13.5, weight: .regular))
+                .kerning(-0.08)
+                .foregroundStyle(AppColor.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .id(messageText)
+        }
     }
 
     private func kcalToShow(for food: SelectedFood) -> Double {
@@ -213,24 +240,34 @@ struct GeminiSuggestionSection: View {
         return food.per100g.kcal * serving / 100.0
     }
 
-    private func subtitle(for food: SelectedFood) -> String {
+    private func servingText(for food: SelectedFood) -> String {
         let unit = MacroFormat.unitShort(isLiquid: food.isLiquid)
         let weight = if showsServing, let serving = food.defaultServingG, serving > 0 {
             "\(MacroFormat.grams(serving)) \(unit)"
         } else {
             "100 \(unit)"
         }
-        let parts: [String?] = [
-            trimmed(food.brand),
-            showsServing ? trimmed(food.servingName) : nil,
-            weight
-        ]
-        return parts.compactMap(\.self).joined(separator: " · ")
+        guard showsServing, let servingName = trimmed(food.servingName) else { return weight }
+        return "\(servingName) · \(weight)"
     }
 
     private func trimmed(_ value: String?) -> String? {
         guard let value else { return nil }
         let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
+    }
+}
+
+private struct GeminiCTAPressStyle: ButtonStyle {
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .pressTransform(
+                isPressed: configuration.isPressed,
+                restingOpacity: 1.0,
+                pressedOpacity: 1.0,
+                pressedScale: 0.97,
+                duration: AppMotion.Duration.geminiCtaPress
+            )
     }
 }

@@ -28,6 +28,9 @@ enum AppColor {
     static let ringTintCarbs = Color("ringTint.carbs")
     static let ringTintCalories = Color("ringTint.calories")
     static let brandOlive = Color("brand.olive")
+    static let geminiGradBlue = Color("gemini.gradBlue")
+    static let geminiGradPurple = Color("gemini.gradPurple")
+    static let geminiGradRose = Color("gemini.gradRose")
     static let destructive = Color("accent.destructive")
     static let rowSolid = Color("row.solid")
 
