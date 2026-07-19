@@ -28,6 +28,7 @@ nonisolated enum SearchError: Error, Equatable {
 
 nonisolated enum AISuggestionState: Equatable {
     case idle
+    case gated
     case loading
     case loaded(SelectedFood)
     case notFound
@@ -94,6 +95,10 @@ final nonisolated class SearchViewModel {
 
     func runSearch(client: FoodSearchClientProtocol) {
         engine.runSearch(client: client)
+    }
+
+    func runAILookup(client: FoodSearchClientProtocol) {
+        engine.runAILookup(client: client)
     }
 
     func selectRemote(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> SelectedFood? {

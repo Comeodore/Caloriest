@@ -58,13 +58,21 @@ final nonisolated class FoodSearchEngine {
         loading = true
         results = []
         searchError = nil
-        aiState = .loading
+        aiState = .gated
 
         searchTask = Task { [weak self] in
             await self?.executeSearch(client: client, query: trimmed)
         }
+    }
+
+    func runAILookup(client: FoodSearchClientProtocol) {
+        guard aiState == .gated else { return }
+        let query = committedQuery
+        guard !query.isEmpty else { return }
+        aiTask?.cancel()
+        aiState = .loading
         aiTask = Task { [weak self] in
-            await self?.executeAILookup(client: client, query: trimmed)
+            await self?.executeAILookup(client: client, query: query)
         }
     }
 

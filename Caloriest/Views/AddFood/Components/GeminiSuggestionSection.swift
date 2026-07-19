@@ -8,6 +8,7 @@ struct GeminiSuggestionSection: View {
     var headerTitle: String = "Searched by Gemini"
     var showsServing: Bool = true
     let onSelect: (SelectedFood) -> Void
+    let onAsk: () -> Void
 
     @State private var reassuranceVisible = false
 
@@ -53,6 +54,10 @@ struct GeminiSuggestionSection: View {
         state == .loading
     }
 
+    private var isGated: Bool {
+        state == .gated
+    }
+
     private var overlayText: String? {
         switch state {
         case .loading:
@@ -63,7 +68,7 @@ struct GeminiSuggestionSection: View {
             "Gemini is unavailable right now."
         case .rateLimited:
             "AI suggestions paused — try again later."
-        case .idle, .loaded:
+        case .idle, .gated, .loaded:
             nil
         }
     }
@@ -91,11 +96,47 @@ struct GeminiSuggestionSection: View {
                         .transition(.opacity)
                 }
             }
+            .overlay {
+                if isGated {
+                    askButton
+                        .transition(.opacity)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: Radius.listGroupCard, style: .continuous))
             .animation(AppMotion.ease(duration: 0.3), value: overlayText)
             .animation(AppMotion.ease(duration: 0.32), value: isLoading)
+            .animation(AppMotion.ease(duration: 0.3), value: isGated)
             .accessibilityElement(children: .contain)
             .task(id: isLoading) { await scheduleReassurance() }
+    }
+
+    private var askButton: some View {
+        Button(action: onAsk) {
+            HStack(spacing: 6) {
+                Image("GeminiSpark")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: 14, height: 14)
+                Text("Search with Gemini")
+                    .font(AppFont.inlineBadge)
+                    .kerning(-0.08)
+                    .foregroundStyle(AppColor.textPrimary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(AppColor.bgElevated)
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(AppColor.borderGlass, lineWidth: 1)
+            )
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Search with Gemini")
     }
 
     private var skeletonCard: some View {

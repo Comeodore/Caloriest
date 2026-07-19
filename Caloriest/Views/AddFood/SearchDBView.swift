@@ -100,7 +100,7 @@ struct SearchDBView: View {
     private var contentSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             if vm.searched, showsAISection {
-                GeminiSuggestionSection(state: vm.aiState, onSelect: handleAITap)
+                GeminiSuggestionSection(state: vm.aiState, onSelect: handleAITap, onAsk: handleAskGemini)
                     .transition(.opacity)
             }
             results
@@ -117,6 +117,7 @@ struct SearchDBView: View {
         parts.append(vm.searchError == nil ? "" : "error")
         switch vm.aiState {
         case .idle: parts.append("ai=idle")
+        case .gated: parts.append("ai=gated")
         case .loading: parts.append("ai=loading")
         case .loaded: parts.append("ai=loaded")
         case .notFound: parts.append("ai=notFound")
@@ -128,7 +129,7 @@ struct SearchDBView: View {
 
     private var showsAISection: Bool {
         switch vm.aiState {
-        case .loading, .loaded, .rateLimited, .notFound, .failed: true
+        case .gated, .loading, .loaded, .rateLimited, .notFound, .failed: true
         case .idle: false
         }
     }
@@ -372,6 +373,10 @@ struct SearchDBView: View {
                     "[AddFood] SearchView.enrich error slug=\(hit.slug, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
                 )
         }
+    }
+
+    private func handleAskGemini() {
+        vm.runAILookup(client: client)
     }
 
     private func handleAITap(_ food: SelectedFood) {

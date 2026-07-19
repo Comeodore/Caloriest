@@ -44,6 +44,9 @@ final class SearchViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.1: 'guard non-empty trimmed query' — whitespace-only typed must not call client.search")
         XCTAssertFalse(vm.searched,
                        "CLAUDE.md §7.2.1: searched must remain false when runSearch is a no-op due to empty query")
+        XCTAssertEqual(vm.aiState, .idle,
+                       "New AI-gate spec: an empty/whitespace query is still a no-op — aiState must stay .idle, " +
+                           "never flip to .gated. Catches the empty-query guard being placed after the aiState assignment.")
     }
 
     func test_runSearch_setsSearchedTrueAndSearchLoading_beforeClientReturns() {
@@ -414,7 +417,7 @@ final class SearchViewModelTests: BaseTestCase {
                          "fabricated FoodSource.")
     }
 
-    func test_runSearch_aiLookup_unparseableSourceProduct_setsAIStateFailed_expectedFromSpec() async {
+    func test_runAILookup_unparseableSourceProduct_setsAIStateFailed_expectedFromSpec() async {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in
             MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-ai-burger", name: "Legacy Burger", kcal: 225)
@@ -423,6 +426,8 @@ final class SearchViewModelTests: BaseTestCase {
         let vm = SearchViewModel()
         vm.typed = "legacy burger"
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         XCTAssertEqual(vm.aiState, .failed,
@@ -432,8 +437,42 @@ final class SearchViewModelTests: BaseTestCase {
                            "set anyway.")
     }
 
-    func test_runSearch_setsAIStateLoading_beforeAIClientReturns() {
+    func test_runSearch_setsAIStateGated_synchronously_andNeverCallsAILookup() {
         let mock = MockFoodSearchClient()
+        let vm = SearchViewModel()
+        vm.typed = "burger"
+        vm.runSearch(client: mock)
+        XCTAssertEqual(vm.aiState, .gated,
+                       "New AI-gate spec: FoodSearchEngine.runSearch no longer starts the AI lookup — aiState " +
+                           "must flip to .gated synchronously on search tap, never .loading. " +
+                           "Catches the old auto-fire aiState = .loading surviving the refactor.")
+        XCTAssertEqual(mock.aiLookupCallCount, 0,
+                       "New AI-gate spec: client.aiLookup must NEVER be called by runSearch — only an explicit " +
+                           "runAILookup(client:) call may reach the AI client. Catches the gate being bypassed.")
+    }
+
+    func test_runSearch_neverCallsAILookup_evenAfterTKSearchCompletes() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in
+            [MockFoodSearchClient.makeHit(slug: "spinach", name: "Spinach", kcal100: 23)]
+        }
+        let vm = SearchViewModel()
+        vm.typed = "spinach"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+
+        XCTAssertEqual(mock.aiLookupCallCount, 0,
+                       "New AI-gate spec: after a non-empty runSearch, only the TK /v1/search task runs — " +
+                           "client.aiLookup must stay uncalled even once the TK search has fully resolved. " +
+                           "Catches a deferred/completion-triggered AI auto-fire.")
+        XCTAssertEqual(vm.aiState, .gated,
+                       "aiState remains .gated after the TK search completes; it only advances via an explicit " +
+                           "runAILookup(client:) call.")
+    }
+
+    func test_runAILookup_setsAIStateLoading_synchronously_beforeClientReturns() {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
         mock.aiLookupHandler = { _ in
             try await Task.sleep(for: .milliseconds(500))
             return nil
@@ -441,18 +480,24 @@ final class SearchViewModelTests: BaseTestCase {
         let vm = SearchViewModel()
         vm.typed = "burger"
         vm.runSearch(client: mock)
+        XCTAssertEqual(vm.aiState, .gated, "Pre-condition: gated synchronously after runSearch")
+
+        vm.runAILookup(client: mock)
+
         XCTAssertEqual(vm.aiState, .loading,
-                       "SearchViewModel.runSearch: aiState must be .loading synchronously on search tap " +
-                           "(catches missing aiState = .loading at runSearch start)")
+                       "New AI-gate spec: runAILookup sets aiState = .loading synchronously BEFORE calling " +
+                           "client.aiLookup — catches a missing or deferred state assignment.")
     }
 
-    func test_runSearch_aiLookup_nilResult_setsAIStateNotFound() async {
+    func test_runAILookup_nilResult_setsAIStateNotFound() async {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in nil }
         mock.searchHandler = { _, _ in [] }
         let vm = SearchViewModel()
         vm.typed = "xyzzy-nosuchthing"
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
         XCTAssertEqual(vm.aiState, .notFound,
                        "SearchViewModel.executeAILookup: nil product → .notFound " +
@@ -460,7 +505,224 @@ final class SearchViewModelTests: BaseTestCase {
                            "catches wrong case assignment e.g. .failed or .idle)")
     }
 
-    func test_runSearch_aiLookup_validProduct_setsAIStateLoaded_withCorrectMapping() async {
+    func test_runAILookup_fromIdleState_isNoOp() {
+        let mock = MockFoodSearchClient()
+        let vm = SearchViewModel()
+        vm.runAILookup(client: mock)
+        XCTAssertEqual(vm.aiState, .idle,
+                       "New AI-gate spec: runAILookup only acts when aiState == .gated — from .idle it must be a " +
+                           "no-op, leaving aiState untouched. Catches the guard being dropped or inverted.")
+        XCTAssertEqual(mock.aiLookupCallCount, 0,
+                       "A no-op runAILookup must never reach the client.")
+    }
+
+    func test_runAILookup_secondTapWhileLoading_isNoOp_doesNotDoubleCallClient() async {
+        let mock = MockFoodSearchClient()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in
+            await entryGate.open()
+            await releaseGate.wait()
+            return nil
+        }
+        let vm = SearchViewModel()
+        vm.typed = "tofu"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await entryGate.wait()
+        XCTAssertEqual(vm.aiState, .loading, "Pre-condition: the first tap put the lookup in flight")
+
+        vm.runAILookup(client: mock)
+
+        XCTAssertEqual(mock.aiLookupCallCount, 1,
+                       "New AI-gate spec: runAILookup only acts when aiState == .gated — a second tap while " +
+                           ".loading must be a no-op, never firing a second client.aiLookup call.")
+
+        await releaseGate.open()
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+    }
+
+    func test_runAILookup_fromLoadedState_isNoOp() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in
+            MockFoodSearchClient.makeProduct(
+                source: "gemini", slug: "gemini-tofu", name: "Tofu", kcal: 80, protein: 8, fat: 4, carbs: 2
+            )
+        }
+        let vm = SearchViewModel()
+        vm.typed = "tofu"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        guard case .loaded = vm.aiState else {
+            return XCTFail("Pre-condition: aiState must be .loaded")
+        }
+
+        vm.runAILookup(client: mock)
+
+        XCTAssertEqual(mock.aiLookupCallCount, 1,
+                       "New AI-gate spec: runAILookup is a no-op once aiState == .loaded — a repeat tap must not " +
+                           "re-call the client.")
+    }
+
+    func test_runAILookup_fromNotFoundState_isNoOp() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in nil }
+        let vm = SearchViewModel()
+        vm.typed = "xyzzy"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .notFound, "Pre-condition: aiState must be .notFound")
+
+        vm.runAILookup(client: mock)
+
+        XCTAssertEqual(mock.aiLookupCallCount, 1,
+                       "New AI-gate spec: runAILookup is a no-op once aiState == .notFound — a repeat tap must " +
+                           "not re-call the client.")
+    }
+
+    func test_runAILookup_fromRateLimitedState_isNoOp() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in throw FoodSearchError.rateLimited }
+        let vm = SearchViewModel()
+        vm.typed = "pizza"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .rateLimited, "Pre-condition: aiState must be .rateLimited")
+
+        vm.runAILookup(client: mock)
+
+        XCTAssertEqual(mock.aiLookupCallCount, 1,
+                       "New AI-gate spec: runAILookup is a no-op once aiState == .rateLimited — a repeat tap must " +
+                           "not re-call the client.")
+    }
+
+    func test_runAILookup_fromFailedState_isNoOp() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in throw FoodSearchError.proxyUnavailable }
+        let vm = SearchViewModel()
+        vm.typed = "sandwich"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .failed, "Pre-condition: aiState must be .failed")
+
+        vm.runAILookup(client: mock)
+
+        XCTAssertEqual(mock.aiLookupCallCount, 1,
+                       "New AI-gate spec: runAILookup is a no-op once aiState == .failed — a repeat tap must not " +
+                           "re-call the client.")
+    }
+
+    func test_runAILookup_usesCommittedQuery_notCurrentlyTypedTextAfterRetype() async {
+        let mock = MockFoodSearchClient()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in nil }
+        let vm = SearchViewModel()
+        vm.typed = "burger"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        XCTAssertEqual(vm.aiState, .gated, "Pre-condition: gated after the TK search completes")
+
+        vm.typed = "pizza"
+        vm.runAILookup(client: mock)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        XCTAssertEqual(mock.aiLookupLastQuery, "burger",
+                       "New AI-gate spec: runAILookup calls client.aiLookup(query: committedQuery), NOT the " +
+                           "currently typed text — covers the user retyping something else after searching but " +
+                           "before tapping the AI-suggestion button. Catches committedQuery being swapped for typed.")
+    }
+
+    func test_runSearch_whileAILookupInFlight_cancelsAITask_andReGatesForNewQuery() async {
+        let mock = MockFoodSearchClient()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in
+            await entryGate.open()
+            await releaseGate.wait()
+            return MockFoodSearchClient.makeProduct(
+                source: "gemini", slug: "stale-product", name: "Stale", kcal: 50, protein: 1, fat: 1, carbs: 1
+            )
+        }
+        let vm = SearchViewModel()
+        vm.typed = "first query"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await entryGate.wait()
+        XCTAssertEqual(vm.aiState, .loading, "Pre-condition: the first AI lookup is in flight")
+
+        vm.typed = "second query"
+        vm.runSearch(client: mock)
+
+        XCTAssertEqual(vm.aiState, .gated,
+                       "New AI-gate spec: a NEW runSearch while an AI lookup is in flight cancels the AI task and " +
+                           "re-gates — aiState must flip to .gated synchronously for the new query, not remain " +
+                           ".loading on the stale first query.")
+        XCTAssertEqual(vm.committedQuery, "second query")
+
+        await releaseGate.open()
+        try? await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertEqual(vm.aiState, .gated,
+                       "The cancelled first aiLookup task must not resolve into .loaded after being superseded — " +
+                           "Task.checkCancellation() after client.aiLookup(...) returns must throw, leaving " +
+                           "aiState untouched at .gated for the new query. Catches a missing aiTask?.cancel() in " +
+                           "runSearch, or a missing checkCancellation in executeAILookup.")
+        XCTAssertEqual(mock.aiLookupCallCount, 1,
+                       "Only the first explicit runAILookup call reached the client; the superseding runSearch " +
+                           "does not itself trigger a new AI call.")
+    }
+
+    func test_clear_cancelsInFlightAILookupTask_resetsToIdle_andSuppressesStaleResult() async {
+        let mock = MockFoodSearchClient()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        mock.searchHandler = { _, _ in [] }
+        mock.aiLookupHandler = { _ in
+            await entryGate.open()
+            await releaseGate.wait()
+            return MockFoodSearchClient.makeProduct(
+                source: "gemini", slug: "stale", name: "Stale", kcal: 100, protein: 1, fat: 1, carbs: 1
+            )
+        }
+        let vm = SearchViewModel()
+        vm.typed = "kale"
+        vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
+        await entryGate.wait()
+        XCTAssertEqual(vm.aiState, .loading, "Pre-condition: AI lookup in flight before clear")
+
+        vm.clear()
+
+        XCTAssertEqual(vm.aiState, .idle,
+                       "CLAUDE.md spec: clear() cancels tasks and resets aiState = .idle, even mid-flight.")
+
+        await releaseGate.open()
+        try? await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertEqual(vm.aiState, .idle,
+                       "The cancelled AI task resolving after clear() must not resurrect a stale .loaded state — " +
+                           "Task.checkCancellation() must throw, leaving aiState at .idle. " +
+                           "Catches a missing aiTask?.cancel() inside clear().")
+    }
+
+    func test_runAILookup_validProduct_setsAIStateLoaded_withCorrectMapping() async {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in
             MockFoodSearchClient.makeProduct(
@@ -486,6 +748,8 @@ final class SearchViewModelTests: BaseTestCase {
         let vm = SearchViewModel()
         vm.typed = "burger"
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         guard case let .loaded(food) = vm.aiState else {
@@ -519,7 +783,7 @@ final class SearchViewModelTests: BaseTestCase {
                      "makeAISelectedFood: barcode nil (no barcode on AI results)")
     }
 
-    func test_runSearch_aiLookup_foundFalseProduct_setsAIStateLoaded_expectedFromSpec() async {
+    func test_runAILookup_foundFalseProduct_setsAIStateLoaded_expectedFromSpec() async {
         let mock = MockFoodSearchClient()
         mock.searchHandler = { _, _ in [] }
         mock.aiLookupHandler = { _ in
@@ -532,6 +796,8 @@ final class SearchViewModelTests: BaseTestCase {
         vm.typed = "ghost query"
 
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         guard case let .loaded(food) = vm.aiState else {
@@ -584,13 +850,15 @@ final class SearchViewModelTests: BaseTestCase {
         )
     }
 
-    func test_runSearch_aiLookup_rateLimitedError_setsAIStateRateLimited() async {
+    func test_runAILookup_rateLimitedError_setsAIStateRateLimited() async {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in throw FoodSearchError.rateLimited }
         mock.searchHandler = { _, _ in [] }
         let vm = SearchViewModel()
         vm.typed = "pizza"
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
         XCTAssertEqual(vm.aiState, .rateLimited,
                        "SearchViewModel.executeAILookup: FoodSearchError.rateLimited → .rateLimited " +
@@ -598,30 +866,36 @@ final class SearchViewModelTests: BaseTestCase {
                            "catches generic catch-all swallowing .rateLimited before the specific clause)")
     }
 
-    func test_runSearch_aiLookup_proxyUnavailableError_setsAIStateFailed() async {
+    func test_runAILookup_proxyUnavailableError_setsAIStateFailed() async {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in throw FoodSearchError.proxyUnavailable }
         mock.searchHandler = { _, _ in [] }
         let vm = SearchViewModel()
         vm.typed = "sandwich"
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
         XCTAssertEqual(vm.aiState, .failed,
                        "SearchViewModel.executeAILookup: non-rate-limited error → .failed " +
                            "(spec: 'catch { aiState = .failed }'; catches .rateLimited being returned for general errors)")
     }
 
-    func test_runSearch_aiLookup_cancellation_doesNotSetAIStateFailed() async throws {
+    func test_runAILookup_cancellation_leavesStateAsLoading_doesNotSetFailed() async throws {
         let mock = MockFoodSearchClient()
         mock.aiLookupHandler = { _ in throw CancellationError() }
         mock.searchHandler = { _, _ in [] }
         let vm = SearchViewModel()
         vm.typed = "salad"
         vm.runSearch(client: mock)
+        try await Task.sleep(for: .milliseconds(100))
+        vm.runAILookup(client: mock)
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertNotEqual(vm.aiState, .failed,
-                          "SearchViewModel.executeAILookup: CancellationError is caught silently — aiState must not become .failed " +
-                              "(catches the cancellation being forwarded into the generic error handler)")
+        XCTAssertEqual(vm.aiState, .loading,
+                       "New AI-gate spec: 'CancellationError → state left as-is'. runAILookup sets aiState = " +
+                           ".loading synchronously; a CancellationError thrown by the client is caught silently " +
+                           "and must not change that state. Catches the cancellation being forwarded into the " +
+                           "generic error handler (which would flip aiState to .failed).")
     }
 
     func test_makeAISelectedFood_nilProductName_fallsBackToQuery() throws {
@@ -668,6 +942,8 @@ final class SearchViewModelTests: BaseTestCase {
         let vm = SearchViewModel()
         vm.typed = "test"
         vm.runSearch(client: mock)
+        await pollUntil(timeout: 2.0) { !vm.searchLoading }
+        vm.runAILookup(client: mock)
         await pollUntil(timeout: 2.0) { vm.aiState == .notFound }
         XCTAssertEqual(vm.aiState, .notFound, "Pre-condition: aiState is .notFound before clear")
 

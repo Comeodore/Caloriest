@@ -51,7 +51,7 @@ final nonisolated class NewIngredientSearchViewModel {
         guard searched, !dbLoading, dbResults.isEmpty, dbError == nil else { return false }
         switch aiState {
         case .notFound, .failed: return true
-        case .idle, .loading, .loaded, .rateLimited: return false
+        case .idle, .gated, .loading, .loaded, .rateLimited: return false
         }
     }
 
@@ -61,6 +61,10 @@ final nonisolated class NewIngredientSearchViewModel {
 
     func runSearch(client: FoodSearchClientProtocol) {
         engine.runSearch(client: client)
+    }
+
+    func runAILookup(client: FoodSearchClientProtocol) {
+        engine.runAILookup(client: client)
     }
 
     func selectDB(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> Ingredient? {

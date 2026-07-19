@@ -19,6 +19,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                            "must not hit the proxy.")
         XCTAssertFalse(vm.searched,
                        "An empty submit leaves the idle empty-state in place.")
+        XCTAssertEqual(vm.aiState, .idle,
+                       "New AI-gate spec: an empty/whitespace query is still a no-op — aiState must stay .idle, " +
+                           "never flip to .gated.")
     }
 
     func test_typedMutation_neverTriggersSearch_perSpec5_3NeverOnType() async throws {
@@ -32,10 +35,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "recipes.md §5.3: the Gemini lookup also fires only on submit.")
     }
 
-    func test_runSearch_kicksOffTKAndGeminiInParallel_oneCallEach() async throws {
+    func test_runSearch_startsOnlyTKSearch_gatesAI_neverCallsAILookup() async {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [self.espressoHit()] }
-        client.aiLookupHandler = { query in MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI \(query)") }
         let vm = NewIngredientSearchViewModel()
         vm.typed = "espresso"
 
@@ -45,13 +47,41 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                       "Submit flips searched synchronously so the idle state swaps to the sections.")
         XCTAssertEqual(vm.committedQuery, "espresso",
                        "The trimmed query is captured at submit time.")
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        XCTAssertEqual(vm.aiState, .gated,
+                       "New AI-gate spec: after a non-empty runSearch, aiState == .gated — the Gemini lookup no " +
+                           "longer auto-fires alongside the TK search.")
+
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+
         XCTAssertEqual(client.searchCallCount, 1,
-                       "recipes.md §5.3: one submit → exactly one TK search call.")
-        XCTAssertEqual(client.aiLookupCallCount, 1,
-                       "recipes.md §5.3: the same submit kicks off exactly one Gemini lookup in parallel.")
+                       "recipes.md §5.3 (updated): one submit → exactly one TK search call.")
+        XCTAssertEqual(client.aiLookupCallCount, 0,
+                       "New AI-gate spec: client.aiLookup is NEVER called by runSearch — only the TK /v1/search " +
+                           "task runs. Catches the old auto-fire surviving the refactor.")
         XCTAssertEqual(vm.dbResults.map(\.slug), ["espresso"],
                        "TK hits land in dbResults for the 'From the database' section.")
+        XCTAssertEqual(vm.aiState, .gated,
+                       "aiState remains .gated once the TK search completes — it only advances via an explicit " +
+                           "runAILookup(client:) call.")
+    }
+
+    func test_runAILookup_afterGate_callsClientOnce_withCommittedQuery_andMapsToLoaded() async throws {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [self.espressoHit()] }
+        client.aiLookupHandler = { query in MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI \(query)") }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        XCTAssertEqual(vm.aiState, .gated, "Pre-condition: gated after the TK search completes")
+
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        XCTAssertEqual(client.aiLookupCallCount, 1,
+                       "recipes.md §5.3 (updated gate): tapping the AI trigger fires exactly one Gemini lookup.")
+        XCTAssertEqual(client.aiLookupLastQuery, "espresso",
+                       "New AI-gate spec: runAILookup calls client.aiLookup with committedQuery.")
         let expectedSelected = try XCTUnwrap(SearchViewModel.makeAISelectedFood(
             query: "espresso",
             product: MockFoodSearchClient.makeProduct(slug: "gemini-espresso", name: "AI espresso")
@@ -60,11 +90,11 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                        "The Gemini payload is cached on the VM for the 'Searched by Gemini' row.")
     }
 
-    func test_runSearch_tkResultsRender_whileGeminiStillLoading_perSpec7_2_1Independence() async {
+    func test_runAILookup_inFlight_doesNotAffectAlreadyRenderedTKResults() async {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [self.espressoHit()] }
         client.aiLookupHandler = { _ in
-            try await Task.sleep(for: .milliseconds(600))
+            try await Task.sleep(for: .milliseconds(300))
             return MockFoodSearchClient.makeProduct(slug: "gemini-espresso")
         }
         let vm = NewIngredientSearchViewModel()
@@ -74,11 +104,34 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         await pollUntil(timeout: 2.0) { !vm.dbLoading }
 
         XCTAssertEqual(vm.dbResults.count, 1,
-                       "CLAUDE.md §7.2.1 (reused machinery per recipes.md §5.3): 'the TK list renders immediately " +
-                           "and never waits on' the Gemini lookup.")
+                       "CLAUDE.md §7.2.1 (reused machinery per recipes.md §5.3): 'the TK list renders immediately' " +
+                           "— independent of the (not yet triggered) Gemini lookup.")
+
+        vm.runAILookup(client: client)
+
         XCTAssertEqual(vm.aiState, .loading,
-                       "The Gemini section keeps its shimmer while the grounded lookup is still in flight.")
+                       "The Gemini section flips to .loading once explicitly triggered.")
+        XCTAssertEqual(vm.dbResults.count, 1,
+                       "The already-rendered TK list is untouched while the explicitly-triggered Gemini lookup " +
+                           "is in flight.")
+
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+    }
+
+    func test_showsMiss_falseWhileAIStateGated_evenWhenDBResolvedEmpty_perSpec6() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [] }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "nonexistent"
+
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+
+        XCTAssertEqual(vm.aiState, .gated, "Pre-condition: aiState is .gated, not yet triggered")
+        XCTAssertFalse(vm.showsMiss,
+                       "New AI-gate spec point 6: while aiState == .gated the gate button must remain reachable " +
+                           "— showsMiss must stay false even though the DB already resolved empty. Catches " +
+                           ".gated missing from showsMiss's false-returning cases.")
     }
 
     func test_showsMiss_onlyWhenBothSourcesResolvedEmpty_perSpec5_3HonestMiss() async {
@@ -89,7 +142,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         vm.typed = "nonexistent"
 
         vm.runSearch(client: client)
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         XCTAssertEqual(vm.aiState, .notFound,
                        "A nil aiLookup payload is the honest Gemini miss.")
@@ -98,7 +153,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                           "'Couldn't find that' with NO manual-creation fallback.")
     }
 
-    func test_runSearch_aiLookup_foundFalseProduct_setsAIStateNotFound_expectedFromSpec() async {
+    func test_runAILookup_foundFalseProduct_setsAIStateNotFound_expectedFromSpec() async {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [] }
         client.aiLookupHandler = { _ in
@@ -108,7 +163,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         vm.typed = "ghost query"
 
         vm.runSearch(client: client)
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         XCTAssertEqual(vm.aiState, .notFound,
                        "FoodSearchEngine.executeAILookup: NewIngredientSearchViewModel builds its engine with " +
@@ -129,7 +186,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         vm.typed = "nonexistent"
 
         vm.runSearch(client: client)
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         XCTAssertEqual(vm.aiState, .rateLimited,
                        "CLAUDE.md §7.2.5: 429 → rateLimited is its own state, distinct from notFound.")
@@ -141,12 +200,11 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
     func test_showsMiss_dbErrorSuppressesMiss_errorIsNotAnEmptyResult() async {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in throw FoodSearchError.proxyUnavailable }
-        client.aiLookupHandler = { _ in nil }
         let vm = NewIngredientSearchViewModel()
         vm.typed = "espresso"
 
         vm.runSearch(client: client)
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
 
         XCTAssertEqual(vm.dbError, .unreachable,
                        "CLAUDE.md §7.2.5: a proxy 5xx surfaces as the unreachable error caption.")
@@ -280,6 +338,8 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let vm = NewIngredientSearchViewModel()
         vm.typed = "big tasty"
         vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         let ingredient = vm.selectGemini()
@@ -313,6 +373,8 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let vm = NewIngredientSearchViewModel()
         vm.typed = "big tasty"
         vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         let ingredient = vm.selectGemini()
@@ -341,8 +403,10 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let vm = NewIngredientSearchViewModel()
         vm.typed = "espresso"
         vm.runSearch(client: client)
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
         _ = await vm.selectDB(hit: espressoHit(), client: client)
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         XCTAssertEqual(client.barcodeCallCount, 0,
                        "recipes.md §6 namespace isolation: the ingredient SEARCH flow exercises only " +
@@ -362,6 +426,8 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let vm = NewIngredientSearchViewModel()
         vm.typed = "espresso"
         vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
         await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         let ingredient = vm.selectGemini()
@@ -448,7 +514,9 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let vm = NewIngredientSearchViewModel()
         vm.typed = "espresso"
         vm.runSearch(client: client)
-        await pollUntil(timeout: 2.0) { !vm.dbLoading && vm.aiState != .loading }
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
 
         vm.clear()
 
@@ -606,5 +674,36 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         XCTAssertEqual(warmer.callCount, 1,
                        "Sanity: warm was entered exactly once for the cancelled task (clear() does not " +
                            "retrigger a second search).")
+    }
+
+    func test_runAILookup_fromIdleState_isNoOp_forIngredientSearch() {
+        let client = MockFoodSearchClient()
+        let vm = NewIngredientSearchViewModel()
+        vm.runAILookup(client: client)
+        XCTAssertEqual(vm.aiState, .idle,
+                       "New AI-gate spec: runAILookup only acts when aiState == .gated — from .idle (no prior " +
+                           "runSearch) it must be a no-op on the ingredient-search passthrough too.")
+        XCTAssertEqual(client.aiLookupCallCount, 0,
+                       "A no-op runAILookup must never reach the client.")
+    }
+
+    func test_runAILookup_usesCommittedQuery_notCurrentlyTypedText_forIngredientSearch() async {
+        let client = MockFoodSearchClient()
+        client.searchHandler = { _, _ in [self.espressoHit()] }
+        client.aiLookupHandler = { _ in nil }
+        let vm = NewIngredientSearchViewModel()
+        vm.typed = "espresso"
+        vm.runSearch(client: client)
+        await pollUntil(timeout: 2.0) { !vm.dbLoading }
+        XCTAssertEqual(vm.aiState, .gated, "Pre-condition: gated after the TK search completes")
+
+        vm.typed = "cappuccino"
+        vm.runAILookup(client: client)
+        await pollUntil(timeout: 2.0) { vm.aiState != .loading }
+
+        XCTAssertEqual(client.aiLookupLastQuery, "espresso",
+                       "New AI-gate spec: runAILookup calls client.aiLookup(query: committedQuery), NOT the " +
+                           "currently typed text — covers retyping after searching but before tapping the AI " +
+                           "trigger, on the ingredient-search passthrough.")
     }
 }

@@ -147,7 +147,8 @@ struct IngredientSearchView: View {
                     state: vm.aiState,
                     headerTitle: "Gemini's best match",
                     showsServing: false,
-                    onSelect: handleGeminiSelect
+                    onSelect: handleGeminiSelect,
+                    onAsk: handleAskGemini
                 )
                 .transition(.opacity)
                 .accessibilityElement(children: .contain)
@@ -163,7 +164,7 @@ struct IngredientSearchView: View {
 
     private var showsAISection: Bool {
         switch vm.aiState {
-        case .loading, .loaded, .rateLimited, .notFound, .failed: true
+        case .gated, .loading, .loaded, .rateLimited, .notFound, .failed: true
         case .idle: false
         }
     }
@@ -398,6 +399,10 @@ struct IngredientSearchView: View {
                 resolveErrorVisible = true
             }
         }
+    }
+
+    private func handleAskGemini() {
+        vm.runAILookup(client: client)
     }
 
     private func handleGeminiSelect(_ selected: SelectedFood) {
