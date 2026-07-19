@@ -30,6 +30,7 @@ struct GeminiSuggestionSection: View {
             container
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .compositingGroup()
         .animation(AppMotion.ease(duration: AppMotion.Duration.geminiPhase), value: state)
         .accessibilityElement(children: .contain)
     }
