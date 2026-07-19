@@ -57,10 +57,7 @@ enum AppMotion {
         static let searchDebounce: Double = 0.25
         static let geminiPhase: Double = 0.32
         static let geminiHeaderIn: Double = 0.3
-        static let geminiPop: Double = 0.38
         static let geminiBorderSpin: Double = 2.2
-        static let geminiShimmerPeriod: Double = 2.4
-        static let geminiSparkPulse: Double = 1.1
         static let geminiCtaPress: Double = 0.15
         static let scannerWarmup: Double = 0.32
         static let authRoute: Double = 0.5
@@ -85,7 +82,6 @@ enum AppMotion {
     static let dayPage: Animation = .timingCurve(0.45, 0, 0.55, 1, duration: Duration.dayPageSlide)
     static let countTween: Animation = .timingCurve(0.215, 0.61, 0.355, 1, duration: Duration.countTween)
     static let countTweenShort: Animation = .timingCurve(0.215, 0.61, 0.355, 1, duration: Duration.countTweenShort)
-    static let geminiPop: Animation = .timingCurve(0.25, 1.3, 0.45, 1, duration: Duration.geminiPop)
     static let geminiHeaderIn: Animation = .timingCurve(0.25, 1.3, 0.45, 1, duration: Duration.geminiHeaderIn)
 
     static func standard(duration: Double) -> Animation {

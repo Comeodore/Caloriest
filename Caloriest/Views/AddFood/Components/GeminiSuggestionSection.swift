@@ -8,10 +8,6 @@ struct GeminiSuggestionSection: View {
 
     private static let fadeSwap: AnyTransition = .opacity
         .animation(AppMotion.ease(duration: AppMotion.Duration.geminiHeaderIn))
-    private static let popIn = AnyTransition.opacity
-        .combined(with: .offset(y: 7))
-        .combined(with: .scale(scale: 0.985))
-        .animation(AppMotion.geminiPop)
     private static let headerIn = AnyTransition.opacity
         .combined(with: .offset(y: 7))
         .animation(AppMotion.geminiHeaderIn)
@@ -44,11 +40,9 @@ struct GeminiSuggestionSection: View {
 
     private var headerText: String? {
         switch state {
-        case .loading:
-            "Searching with Gemini…"
         case .loaded, .notFound:
             "Searched by Gemini"
-        case .idle, .gated, .rateLimited, .failed:
+        case .idle, .gated, .loading, .rateLimited, .failed:
             nil
         }
     }
@@ -68,14 +62,12 @@ struct GeminiSuggestionSection: View {
 
     private func header(_ text: String) -> some View {
         HStack(spacing: 6) {
-            GeminiSparkle(size: 13, pulsing: isLoading)
+            GeminiSparkle(size: 13)
             Text(text)
                 .font(AppFont.eyebrow)
                 .kerning(0.3)
                 .textCase(.uppercase)
                 .foregroundStyle(AppColor.textSecondary)
-                .id(text)
-                .transition(Self.fadeSwap)
         }
     }
 
@@ -105,7 +97,7 @@ struct GeminiSuggestionSection: View {
                 .transition(Self.fadeSwap)
         case let .loaded(food):
             resultRow(food)
-                .transition(reduceMotion ? Self.fadeSwap : Self.popIn)
+                .transition(Self.fadeSwap)
         case .notFound, .rateLimited, .failed:
             messageRow
                 .transition(Self.fadeSwap)
@@ -146,10 +138,9 @@ struct GeminiSuggestionSection: View {
 
     private var skeletonRow: some View {
         TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
-            let progress = reduceMotion ? nil : ShimmerTiming.progress(
-                at: context.date.timeIntervalSinceReferenceDate,
-                period: AppMotion.Duration.geminiShimmerPeriod
-            )
+            let progress = reduceMotion
+                ? nil
+                : ShimmerTiming.progress(at: context.date.timeIntervalSinceReferenceDate)
             HStack(alignment: .center, spacing: 10) {
                 skeletonAvatar
                 VStack(alignment: .leading, spacing: 6) {

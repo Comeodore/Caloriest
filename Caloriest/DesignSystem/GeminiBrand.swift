@@ -40,38 +40,15 @@ enum GeminiGradient {
 struct GeminiSparkle: View {
 
     var size: CGFloat = 13
-    var pulsing: Bool = false
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if pulsing, !reduceMotion {
-            TimelineView(.animation) { context in
-                mark(dimmed: pulsePhase(at: context.date))
-            }
-        } else {
-            mark(dimmed: 0)
-        }
-    }
-
-    private func mark(dimmed: Double) -> some View {
         GeminiSparkleShape()
             .stroke(
                 GeminiGradient.linear,
                 style: StrokeStyle(lineWidth: size * 2.1 / 24, lineJoin: .round)
             )
             .frame(width: size, height: size)
-            .opacity(1 - 0.45 * dimmed)
-            .scaleEffect(1 - 0.14 * dimmed)
             .accessibilityHidden(true)
-    }
-
-    private func pulsePhase(at date: Date) -> Double {
-        let progress = ShimmerTiming.progress(
-            at: date.timeIntervalSinceReferenceDate,
-            period: AppMotion.Duration.geminiSparkPulse
-        )
-        return (1 - cos(progress * 2 * .pi)) / 2
     }
 }
 
