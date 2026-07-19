@@ -25,6 +25,7 @@ nonisolated extension SelectedFood {
     init(
         remote product: FoodProduct,
         source: FoodSource,
+        per100g: CachedMacros,
         name: String,
         brand: String?,
         defaultServingG: Double?,
@@ -36,7 +37,7 @@ nonisolated extension SelectedFood {
         self.init(
             name: name,
             brand: brand,
-            per100g: product.per100g.cached,
+            per100g: per100g,
             defaultServingG: defaultServingG,
             servingName: servingName,
             emoji: product.emoji,

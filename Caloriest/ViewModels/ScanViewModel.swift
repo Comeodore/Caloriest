@@ -127,9 +127,17 @@ final nonisolated class ScanViewModel: BarcodeScanLookupRunner {
                 )
             return nil
         }
+        guard let per100g = product.per100g.complete else {
+            logger
+                .warning(
+                    "[Scan] makeSelectedFood dropped: incomplete per100g barcode=\(barcode, privacy: .public)"
+                )
+            return nil
+        }
         return SelectedFood(
             remote: product,
             source: source,
+            per100g: per100g,
             name: product.name ?? "Untitled product",
             brand: product.brand,
             defaultServingG: nil,

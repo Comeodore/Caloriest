@@ -248,7 +248,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_hit_returnsSelectedFood_withRemoteProvenance() async throws {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { slug, _, _ in
+        mock.productHandler = { slug in
             MockFoodSearchClient.makeProduct(
                 found: true,
                 cached: true,
@@ -292,7 +292,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_hit_source_zakaz_threadsIntoSelectedFood_expectedFromSpec() async throws {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { slug, _, _ in
+        mock.productHandler = { slug in
             MockFoodSearchClient.makeProduct(source: "zakaz", slug: slug, name: "Milk", kcal: 61)
         }
         let vm = SearchViewModel()
@@ -308,7 +308,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_hit_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { slug, _, _ in
+        mock.productHandler = { slug in
             MockFoodSearchClient.makeProduct(
                 slug: slug,
                 name: "Whole Milk",
@@ -332,7 +332,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_hit_productImageURLNil_selectedFoodImageURLNil_perImageWiringSpec() async throws {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { slug, _, _ in
+        mock.productHandler = { slug in
             MockFoodSearchClient.makeProduct(slug: slug, name: "Gemini-only Salad", imageURL: nil, kcal: 40)
         }
         let vm = SearchViewModel()
@@ -349,7 +349,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_productFoundFalse_returnsNil_perHonestMiss() async {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { slug, _, _ in
+        mock.productHandler = { slug in
             MockFoodSearchClient.makeNotFoundProduct(slug: slug)
         }
         let vm = SearchViewModel()
@@ -363,7 +363,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_productNilFromClient_returnsNil() async {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { _, _, _ in nil }
+        mock.productHandler = { _ in nil }
         let vm = SearchViewModel()
         let hit = MockFoodSearchClient.makeHit(slug: "nil-response-slug", name: "NilFood")
         let selected = await vm.selectRemote(hit: hit, client: mock)
@@ -373,7 +373,7 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_selectRemote_unparseableSourceString_returnsNil_failsPickHonestly_expectedFromSpec() async {
         let mock = MockFoodSearchClient()
-        mock.productHandler = { slug, _, _ in
+        mock.productHandler = { slug in
             MockFoodSearchClient.makeProduct(
                 found: true,
                 cached: true,
@@ -406,6 +406,55 @@ final class SearchViewModelTests: BaseTestCase {
                          "unparseable proxy source rather than fabricating a FoodSource via a catch-all fallback.")
     }
 
+    func test_makeSelectedFood_incompletePer100g_proteinNil_returnsNil_expectedFromSpec() {
+        let base = MockFoodSearchClient.makeProduct(
+            source: "zakaz", slug: "incomplete-protein", name: "Incomplete Protein Product",
+            kcal: 100, protein: 5, fat: 3, carbs: 20
+        )
+        let product = FoodProduct(
+            found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
+            slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
+            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            imageURL: base.imageURL,
+            per100g: ProxyMacros(kcal: base.per100g.kcal, protein: nil, fat: base.per100g.fat, carbs: base.per100g.carbs)
+        )
+        let hit = MockFoodSearchClient.makeHit(slug: "incomplete-protein", name: "Incomplete Protein Product")
+
+        let selected = SearchViewModel.makeSelectedFood(hit: hit, product: product)
+
+        XCTAssertNil(selected,
+                     "CLAUDE.md honest-numbers rule: ProxyMacros.complete requires ALL FOUR per100g fields " +
+                         "non-nil before a product may become a SelectedFood — a product with protein == nil " +
+                         "must be dropped, never promoted with a fabricated 0g protein. " +
+                         "Mutant: a guard that omits the protein check (or defaults it to 0) would let this " +
+                         "through as a fake complete macro set.")
+    }
+
+    func test_makeSelectedFood_completePer100gIncludingZeros_neverZeroSubstituted_expectedFromSpec() throws {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", slug: "zero-macro-product", name: "Zero Macro Product",
+            kcal: 41, protein: 0, fat: 0, carbs: 10.1
+        )
+        let hit = MockFoodSearchClient.makeHit(slug: "zero-macro-product", name: "Zero Macro Product")
+
+        let selected = try XCTUnwrap(
+            SearchViewModel.makeSelectedFood(hit: hit, product: product),
+            "CLAUDE.md honest-numbers rule: legitimate zero macros (protein=0, fat=0) are COMPLETE data, not " +
+                "missing data — ProxyMacros.complete must return non-nil when all four fields are present even " +
+                "when some equal 0. Mutant: a completeness check using `!= 0` instead of `!= nil` would wrongly " +
+                "drop this real product."
+        )
+
+        XCTAssertEqual(selected.per100g.kcal, 41, accuracy: 0.001,
+                       "The exact kcal value must survive untouched.")
+        XCTAssertEqual(selected.per100g.p, 0, accuracy: 0.001,
+                       "The genuine zero protein value must survive untouched, not be swapped for another field's value.")
+        XCTAssertEqual(selected.per100g.f, 0, accuracy: 0.001,
+                       "The genuine zero fat value must survive untouched.")
+        XCTAssertEqual(selected.per100g.c, 10.1, accuracy: 0.001,
+                       "The exact carbs value must survive untouched — catches a decimal-truncation or field-swap mutant.")
+    }
+
     func test_makeAISelectedFood_unparseableSourceString_returnsNil_expectedFromSpec() {
         let product = MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-ai-slug", name: "Legacy AI Product", kcal: 100)
 
@@ -415,6 +464,47 @@ final class SearchViewModelTests: BaseTestCase {
                      "docs/decisions/food-data-source.md rev 2.3: makeAISelectedFood must return nil for an " +
                          "unparseable proxy source — the AI path routes this into aiState = .failed, never a " +
                          "fabricated FoodSource.")
+    }
+
+    func test_makeAISelectedFood_incompletePer100g_kcalNil_returnsNil_expectedFromSpec() {
+        let base = MockFoodSearchClient.makeProduct(
+            source: "gemini", slug: "ai-incomplete-kcal", name: "AI Incomplete Kcal Product",
+            kcal: 120, protein: 4, fat: 2, carbs: 18
+        )
+        let product = FoodProduct(
+            found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
+            slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
+            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            imageURL: base.imageURL,
+            per100g: ProxyMacros(kcal: nil, protein: base.per100g.protein, fat: base.per100g.fat, carbs: base.per100g.carbs)
+        )
+
+        let selected = SearchViewModel.makeAISelectedFood(query: "incomplete", product: product)
+
+        XCTAssertNil(selected,
+                     "CLAUDE.md honest-numbers rule: makeAISelectedFood must drop a Gemini result missing kcal " +
+                         "rather than render a fabricated 0-kcal row. " +
+                         "Mutant: a guard that checks only source/protein/fat/carbs but forgets kcal would let this through.")
+    }
+
+    func test_makeAISelectedFood_completePer100gIncludingZeros_neverZeroSubstituted_expectedFromSpec() throws {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "gemini", slug: "ai-zero-macro-water", name: "Water",
+            kcal: 0, protein: 0, fat: 0, carbs: 0
+        )
+
+        let selected = try XCTUnwrap(
+            SearchViewModel.makeAISelectedFood(query: "water", product: product),
+            "CLAUDE.md honest-numbers rule: an all-zero-but-COMPLETE macro set (e.g. water) is honest data, not " +
+                "missing data — makeAISelectedFood must still return a SelectedFood. " +
+                "Mutant: a completeness check that treats 0 as absent would wrongly reject water."
+        )
+
+        XCTAssertEqual(selected.per100g.kcal, 0, accuracy: 0.001,
+                       "The genuine zero kcal value for water must survive untouched, never dropped as if missing.")
+        XCTAssertEqual(selected.per100g.p, 0, accuracy: 0.001, "The genuine zero protein value must survive untouched.")
+        XCTAssertEqual(selected.per100g.f, 0, accuracy: 0.001, "The genuine zero fat value must survive untouched.")
+        XCTAssertEqual(selected.per100g.c, 0, accuracy: 0.001, "The genuine zero carbs value must survive untouched.")
     }
 
     func test_runAILookup_unparseableSourceProduct_setsAIStateFailed_expectedFromSpec() async {
@@ -734,7 +824,6 @@ final class SearchViewModelTests: BaseTestCase {
                 name: "Burger",
                 brand: "Gemini",
                 isLiquid: false,
-                unit: "g",
                 defaultServingG: 278,
                 servingName: "1 serving",
                 emoji: "🍔",
@@ -921,7 +1010,6 @@ final class SearchViewModelTests: BaseTestCase {
                 name: nil,
                 brand: product.brand,
                 isLiquid: product.isLiquid,
-                unit: product.unit,
                 defaultServingG: product.defaultServingG,
                 servingName: product.servingName,
                 emoji: product.emoji,
@@ -1167,8 +1255,8 @@ final class SearchViewModelTests: BaseTestCase {
 
     func test_makeInstantSelectedFood_nilIsLiquid_defaultsToFalse() {
         let hit = FoodSearchHit(
-            id: nil, slug: "instant-nil-isliquid", name: "Nil isLiquid Product", brand: nil,
-            kcal100: 100, protein100: 5, fat100: 3, carbs100: 15, unit: nil,
+            slug: "instant-nil-isliquid", name: "Nil isLiquid Product", brand: nil,
+            kcal100: 100, protein100: 5, fat100: 3, carbs100: 15,
             isLiquid: nil, source: "zakaz", imageURL: nil
         )
         let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
@@ -1188,7 +1276,6 @@ final class SearchViewModelTests: BaseTestCase {
             protein100: 3.2,
             fat100: 1.0,
             carbs100: 4.7,
-            unit: "г",
             isLiquid: true,
             source: "zakaz",
             imageURL: "https://cdn.zakaz.ua/images/moloko-1-galichyna.jpg"
@@ -1263,6 +1350,29 @@ final class SearchViewModelTests: BaseTestCase {
                            "the old product-slug-preferring behaviour.")
         XCTAssertEqual(barcode, "4820000000099",
                        "Task spec: barcode comes from product.barcode on the enriched path.")
+    }
+
+    func test_makeEnrichedSelectedFood_incompletePer100g_carbsNil_returnsNil_expectedFromSpec() {
+        let hit = MockFoodSearchClient.makeHit(slug: "hit-slug-enrich", name: "Hit Name", source: "zakaz")
+        let base = MockFoodSearchClient.makeProduct(
+            source: "zakaz", slug: "enriched-incomplete-carbs", name: "Incomplete Carbs Product",
+            kcal: 80, protein: 3, fat: 2, carbs: 15
+        )
+        let product = FoodProduct(
+            found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
+            slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
+            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            imageURL: base.imageURL,
+            per100g: ProxyMacros(kcal: base.per100g.kcal, protein: base.per100g.protein, fat: base.per100g.fat, carbs: nil)
+        )
+
+        let selected = SearchViewModel.makeEnrichedSelectedFood(hit: hit, product: product)
+
+        XCTAssertNil(selected,
+                     "CLAUDE.md honest-numbers rule: ProxyMacros.complete requires ALL FOUR per100g fields " +
+                         "non-nil — an enriched product missing carbs must be dropped rather than promoted with a " +
+                         "fabricated 0g carbs. " +
+                         "Mutant: a guard that checks kcal/protein/fat but forgets carbs would let this through.")
     }
 
     func test_cartItemId_instantAndEnriched_matchForSameHit_evenWhenProductSlugDiffers_expectedFromSpec() throws {

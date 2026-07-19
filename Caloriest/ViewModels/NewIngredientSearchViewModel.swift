@@ -69,7 +69,7 @@ final nonisolated class NewIngredientSearchViewModel {
 
     func selectDB(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> Ingredient? {
         do {
-            let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand)
+            let product = try await client.product(slug: hit.slug)
             guard let product, product.found else {
                 return nil
             }
@@ -103,9 +103,14 @@ final nonisolated class NewIngredientSearchViewModel {
             logger.error("[Ingredients] makeIngredient dropped: unparseable source=\(product.source ?? "nil", privacy: .public)")
             return nil
         }
+        guard let per100g = product.per100g.complete else {
+            logger.warning("[Ingredients] makeIngredient dropped: incomplete per100g")
+            return nil
+        }
         return Ingredient(
             remote: product,
             source: source,
+            per100g: per100g,
             fallbackName: fallbackName,
             fallbackIsLiquid: fallbackIsLiquid
         )

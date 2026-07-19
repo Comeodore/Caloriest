@@ -356,7 +356,7 @@ struct SearchDBView: View {
     private func enrich(hit: FoodSearchHit, instant: SelectedFood, originalId: String) async {
         do {
             guard
-                let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand),
+                let product = try await client.product(slug: hit.slug),
                 product.found,
                 var enriched = SearchViewModel.makeEnrichedSelectedFood(hit: hit, product: product) else { return }
             if enriched.per100g == .zero, instant.per100g != .zero {
@@ -428,10 +428,9 @@ private struct RemoteHitPreview: View {
         guard FoodPreviewCard.hitMacros(hit) == nil, fetchedMacros == nil else { return }
         do {
             guard
-                let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand),
-                product.found else { return }
-            let macros = product.per100g.cached
-            guard macros.p + macros.f + macros.c > 0 else { return }
+                let product = try await client.product(slug: hit.slug),
+                product.found,
+                let macros = product.per100g.complete else { return }
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade)) {
                 fetchedMacros = macros
             }

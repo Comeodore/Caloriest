@@ -8,7 +8,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
     private(set) var searchLastQuery: String?
     private(set) var searchLastPage: Int?
 
-    var productHandler: ((String, String?, String?) async throws -> FoodProduct?)?
+    var productHandler: ((String) async throws -> FoodProduct?)?
     private(set) var productCallCount = 0
     private(set) var productLastSlug: String?
 
@@ -30,11 +30,11 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         return []
     }
 
-    func product(slug: String, name: String?, brand: String?) async throws -> FoodProduct? {
+    func product(slug: String) async throws -> FoodProduct? {
         productCallCount += 1
         productLastSlug = slug
         if let handler = productHandler {
-            return try await handler(slug, name, brand)
+            return try await handler(slug)
         }
         return nil
     }
@@ -58,7 +58,6 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
     }
 
     static func makeHit(
-        id: String = "tk-1",
         slug: String = "mock-slug",
         name: String = "Mock Food",
         brand: String? = "Mock Brand",
@@ -66,13 +65,11 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         protein100: Double? = nil,
         fat100: Double? = nil,
         carbs100: Double? = nil,
-        unit: String = "г",
         isLiquid: Bool = false,
         source: String? = nil,
         imageURL: String? = nil
     ) -> FoodSearchHit {
         FoodSearchHit(
-            id: id,
             slug: slug,
             name: name,
             brand: brand,
@@ -80,7 +77,6 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             protein100: protein100,
             fat100: fat100,
             carbs100: carbs100,
-            unit: unit,
             isLiquid: isLiquid,
             source: source,
             imageURL: imageURL
@@ -96,7 +92,6 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         name: String = "Mock Food",
         brand: String? = "Mock Brand",
         isLiquid: Bool? = nil,
-        unit: String? = nil,
         defaultServingG: Double? = nil,
         servingName: String? = nil,
         emoji: String? = nil,
@@ -115,7 +110,6 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             name: name,
             brand: brand,
             isLiquid: isLiquid,
-            unit: unit,
             defaultServingG: defaultServingG,
             servingName: servingName,
             emoji: emoji,
@@ -134,7 +128,6 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             name: nil,
             brand: nil,
             isLiquid: nil,
-            unit: nil,
             defaultServingG: nil,
             servingName: nil,
             emoji: nil,

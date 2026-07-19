@@ -103,7 +103,7 @@ final nonisolated class SearchViewModel {
 
     func selectRemote(hit: FoodSearchHit, client: FoodSearchClientProtocol) async -> SelectedFood? {
         do {
-            guard let product = try await client.product(slug: hit.slug, name: hit.name, brand: hit.brand) else {
+            guard let product = try await client.product(slug: hit.slug) else {
                 return nil
             }
             guard product.found else {
@@ -169,9 +169,17 @@ final nonisolated class SearchViewModel {
                 )
             return nil
         }
+        guard let per100g = product.per100g.complete else {
+            logger
+                .warning(
+                    "[AddFood] SearchView.makeSelectedFood dropped: incomplete per100g slug=\(hit.slug, privacy: .public)"
+                )
+            return nil
+        }
         return SelectedFood(
             remote: product,
             source: source,
+            per100g: per100g,
             name: product.name ?? hit.name,
             brand: product.brand ?? hit.brand,
             defaultServingG: product.defaultServingG,
@@ -188,9 +196,14 @@ final nonisolated class SearchViewModel {
                 .error("[AddFood] SearchView.makeAISelectedFood dropped: unparseable source=\(product.source ?? "nil", privacy: .public)")
             return nil
         }
+        guard let per100g = product.per100g.complete else {
+            logger.warning("[AddFood] SearchView.makeAISelectedFood dropped: incomplete per100g")
+            return nil
+        }
         return SelectedFood(
             remote: product,
             source: source,
+            per100g: per100g,
             name: product.name ?? query,
             brand: product.brand,
             defaultServingG: product.defaultServingG,

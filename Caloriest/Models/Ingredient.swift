@@ -54,13 +54,19 @@ nonisolated extension Ingredient {
         )
     }
 
-    init(remote product: FoodProduct, source: FoodSource, fallbackName: String, fallbackIsLiquid: Bool?) {
+    init(
+        remote product: FoodProduct,
+        source: FoodSource,
+        per100g: CachedMacros,
+        fallbackName: String,
+        fallbackIsLiquid: Bool?
+    ) {
         self.init(
             id: nil,
             name: product.name ?? fallbackName,
             brand: product.brand,
             barcode: product.barcode,
-            per100g: product.per100g.cached,
+            per100g: per100g,
             isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
             emoji: product.emoji,
             imageURL: product.imageURL,

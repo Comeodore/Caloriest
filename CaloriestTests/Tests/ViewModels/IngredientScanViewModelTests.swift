@@ -31,7 +31,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
     func test_handleBarcode_historyHit_transitionsToDetected_proxyNeverCalled_perSpec() async {
         let repo = MockIngredientRepository()
         let existing = Ingredient.makeMock(id: "ing-history-1", name: "Chicken Thigh Raw",
-                                           barcode: "4820000000017")
+                                           barcode: "04820000000017")
         repo.findByBarcodeHandler = { _, _ in existing }
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
@@ -43,8 +43,11 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "IngredientScanViewModel history-first order: the existing history doc is reused with its id intact. " +
                            "Stage is .detected, not .picked (owner: deliverPick transitions to .detected). " +
                            "Catches .scanning or .notFound being set on a history hit.")
-        XCTAssertEqual(repo.findByBarcodeLastBarcode, "4820000000017",
-                       "The history lookup receives the scanned EAN.")
+        XCTAssertEqual(repo.findByBarcodeLastBarcode, "04820000000017",
+                       "Spec (Domain/BarcodeFormat.gtin14): handleBarcode canonicalizes the scanned 13-digit " +
+                           "'4820000000017' to the 14-digit GTIN '04820000000017' BEFORE runLookup calls " +
+                           "ingredientRepository.findByBarcode — the history lookup receives the canonical form, " +
+                           "not the raw scan.")
         XCTAssertEqual(repo.findByBarcodeLastUid, "uid-scan",
                        "The history lookup is scoped to the signed-in uid's ingredients namespace.")
         XCTAssertEqual(client.barcodeCallCount, 0,
@@ -74,14 +77,17 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "IngredientScanViewModel: the history check always runs first.")
         XCTAssertEqual(client.barcodeCallCount, 1,
                        "IngredientScanViewModel: only a history miss reaches proxy /v1/barcode.")
-        XCTAssertEqual(client.barcodeLastEAN, "5900000000011",
-                       "The proxy lookup receives the scanned EAN.")
+        XCTAssertEqual(client.barcodeLastEAN, "05900000000011",
+                       "Spec (Domain/BarcodeFormat.gtin14): the proxy lookup receives the CANONICAL 14-digit GTIN " +
+                           "'05900000000011', since handleBarcode canonicalizes the scanned 13-digit " +
+                           "'5900000000011' before runLookup ever calls client.barcode.")
         let detected = detectedIngredient(vm.stage)
         XCTAssertEqual(detected?.name, "Scanned Yoghurt",
                        "The proxy product becomes the detected ingredient.")
-        XCTAssertEqual(detected?.barcode, "5900000000011",
-                       "CLAUDE.md §7.6 barcode flow: when the proxy payload lacks an echoed barcode, the scanned EAN " +
-                           "is backfilled so the next scan dedupes against history.")
+        XCTAssertEqual(detected?.barcode, "05900000000011",
+                       "CLAUDE.md §7.6 barcode flow: when the proxy payload lacks an echoed barcode, the CANONICAL " +
+                           "scanned EAN is backfilled (Domain/BarcodeFormat.gtin14) so the next scan dedupes " +
+                           "against history using the same wire-format value the server would have returned.")
     }
 
     func test_handleBarcode_historyMiss_proxyHit_ingredientSource_resolvesFromProxySource() async {
@@ -114,11 +120,13 @@ final class IngredientScanViewModelTests: BaseTestCase {
         vm.handleBarcode("4820000000098")
         await vm.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "4820000000098",
+        XCTAssertEqual(notFoundBarcode(vm.stage), "04820000000098",
                        "docs/decisions/food-data-source.md rev 2.3: FoodSource dropped case .tk under strict " +
                            "decoding — a proxy source string of the historical value 'tk' no longer resolves to " +
                            "any live case and must fail the pick into the EXISTING miss path (.notFound), never " +
-                           "resurrect the removed case or fabricate a default.")
+                           "resurrect the removed case or fabricate a default. " +
+                           "Spec (Domain/BarcodeFormat.gtin14): .notFound carries the canonicalized 14-digit GTIN " +
+                           "'04820000000098'.")
         XCTAssertNil(detectedIngredient(vm.stage),
                      "An unparseable source must never produce a .detected Ingredient.")
     }
@@ -126,7 +134,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
     func test_handleBarcode_historyHit_imageURL_passesThroughFromIngredientDoc_perImageWiringSpec() async throws {
         let repo = MockIngredientRepository()
         let existing = Ingredient.makeMock(
-            id: "ing-history-image", name: "Imaged Ingredient", barcode: "4820000000020",
+            id: "ing-history-image", name: "Imaged Ingredient", barcode: "04820000000020",
             imageURL: "https://caloriest-api.comeodore.services/v1/image/imaged-ingredient"
         )
         repo.findByBarcodeHandler = { _, _ in existing }
@@ -154,9 +162,11 @@ final class IngredientScanViewModelTests: BaseTestCase {
         vm.handleBarcode("5901234123457")
         await vm.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "5901234123457",
+        XCTAssertEqual(notFoundBarcode(vm.stage), "05901234123457",
                        "CLAUDE.md §7.2.5: found:false is an honest miss — the stage carries the " +
-                           "barcode for the not-found screen, never a 0-kcal ingredient.")
+                           "barcode for the not-found screen, never a 0-kcal ingredient. " +
+                           "Spec (Domain/BarcodeFormat.gtin14): the scanned 13-digit code is canonicalized to the " +
+                           "14-digit GTIN '05901234123457' before .notFound is built.")
     }
 
     func test_handleBarcode_historyLookupThrows_transitionsToError() async {
@@ -192,7 +202,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_duplicateDetection_isDeduped_singleLookup() async {
         let repo = MockIngredientRepository()
-        let existing = Ingredient.makeMock(id: "ing-history-1", barcode: "4820000000017")
+        let existing = Ingredient.makeMock(id: "ing-history-1", barcode: "04820000000017")
         repo.findByBarcodeHandler = { _, _ in existing }
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
@@ -224,7 +234,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
 
     func test_resumeScanning_clearsLastHandled_allowsSameBarcodeAgain() async {
         let repo = MockIngredientRepository()
-        let existing = Ingredient.makeMock(id: "ing-history-1", barcode: "4820000000017")
+        let existing = Ingredient.makeMock(id: "ing-history-1", barcode: "04820000000017")
         repo.findByBarcodeHandler = { _, _ in existing }
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)

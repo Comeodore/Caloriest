@@ -29,8 +29,6 @@ final class FoodSearchClientTests: BaseTestCase {
         let hit = try XCTContext.runActivity(named: "Decode FoodSearchHit from /v1/search items element") { _ in
             try JSONDecoder().decode(FoodSearchHit.self, from: json)
         }
-        XCTAssertEqual(hit.id, "42",
-                       "docs/decisions/food-data-source.md §Contract: search hit id field must decode")
         XCTAssertEqual(hit.slug, "moloko-1-galichyna",
                        "docs/decisions/food-data-source.md §Contract: slug is the stable product key used by /v1/product")
         XCTAssertEqual(hit.name, "Молоко 1% Галичина",
@@ -49,8 +47,6 @@ final class FoodSearchClientTests: BaseTestCase {
         XCTAssertEqual(hit.carbs100 ?? -1, 4.7, accuracy: 0.001,
                        "Task spec §1: FoodSearchHit gained optional carbs100 — a /v1/search item WITH the key must " +
                            "decode its value. Catches: field dropped or swapped with another macro key.")
-        XCTAssertEqual(hit.unit, "г",
-                       "docs/decisions/food-data-source.md §Contract: unit field must decode")
         XCTAssertEqual(hit.isLiquid, true,
                        "docs/decisions/food-data-source.md §Contract: isLiquid (Bool) must decode")
         XCTAssertEqual(hit.imageURL, "https://cdn.zakaz.ua/images/moloko-1-galichyna.jpg",
@@ -84,8 +80,6 @@ final class FoodSearchClientTests: BaseTestCase {
         }
         """)
         let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
-        XCTAssertNil(hit.id,
-                     "docs/decisions/food-data-source.md §Contract: id is optional — absent key decodes as nil")
         XCTAssertNil(hit.brand,
                      "docs/decisions/food-data-source.md §Contract: brand is optional")
         XCTAssertNil(hit.kcal100,
@@ -98,8 +92,6 @@ final class FoodSearchClientTests: BaseTestCase {
                      "Task spec §1: an old-shape /v1/search item WITHOUT the macro keys must decode fat100 as nil.")
         XCTAssertNil(hit.carbs100,
                      "Task spec §1: an old-shape /v1/search item WITHOUT the macro keys must decode carbs100 as nil.")
-        XCTAssertNil(hit.unit,
-                     "docs/decisions/food-data-source.md §Contract: unit is optional")
         XCTAssertNil(hit.isLiquid,
                      "docs/decisions/food-data-source.md §Contract: isLiquid is optional")
         XCTAssertNil(hit.imageURL,
@@ -498,7 +490,7 @@ final class FoodSearchClientTests: BaseTestCase {
         }
     }
 
-    func test_search_envelope_mixedOldAndNewShapeItems_decodesMacrosOnlyWhenPresent() async throws {
+    private func mixedOldAndNewShapeSearchHits() async throws -> [FoodSearchHit] {
         URLProtocolStub.reset()
         let baseURL = "https://caloriest-api.comeodore.services"
         let stubSession = URLProtocolStub.makeStubbedSession()
@@ -536,7 +528,11 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), envelopeJSON)
         }
         let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
-        let hits = try await client.search(query: "молоко", page: 0)
+        return try await client.search(query: "молоко", page: 0)
+    }
+
+    func test_search_envelope_mixedOldAndNewShapeItems_newShapeItemDecodesAllThreeMacros() async throws {
+        let hits = try await mixedOldAndNewShapeSearchHits()
         XCTAssertEqual(hits.count, 2,
                        "Task spec §1: search() must forward every /v1/search item regardless of macro-key presence")
         let newShapeHit = try XCTUnwrap(hits.first { $0.slug == "moloko-1-galichyna" })
@@ -547,15 +543,19 @@ final class FoodSearchClientTests: BaseTestCase {
             XCTAssertEqual(newShapeHit.fat100 ?? -1, 1.0, accuracy: 0.001)
             XCTAssertEqual(newShapeHit.carbs100 ?? -1, 4.7, accuracy: 0.001)
         }
+    }
+
+    func test_search_envelope_mixedOldAndNewShapeItems_oldShapeItemDecodesNilMacrosButKeepsOtherFields() async throws {
+        let hits = try await mixedOldAndNewShapeSearchHits()
         let oldShapeHit = try XCTUnwrap(hits.first { $0.slug == "legacy-old-shape-product" })
         XCTContext.runActivity(named: "Old-shape item without macro keys decodes nil for all three, unchanged otherwise") { _ in
             XCTAssertNil(oldShapeHit.protein100,
-                        "Task spec §1: an item WITHOUT the macro keys (old proxy payload shape) must decode nil for " +
-                            "protein100 — backward compatible, not a decode failure that drops the whole envelope.")
+                         "Task spec §1: an item WITHOUT the macro keys (old proxy payload shape) must decode nil for " +
+                             "protein100 — backward compatible, not a decode failure that drops the whole envelope.")
             XCTAssertNil(oldShapeHit.fat100,
-                        "Task spec §1: old-shape item must decode nil for fat100.")
+                         "Task spec §1: old-shape item must decode nil for fat100.")
             XCTAssertNil(oldShapeHit.carbs100,
-                        "Task spec §1: old-shape item must decode nil for carbs100.")
+                         "Task spec §1: old-shape item must decode nil for carbs100.")
             XCTAssertEqual(oldShapeHit.name, "Legacy Old-Shape Product",
                            "Task spec §1: 'everything else unchanged' — name must still decode for an old-shape item " +
                                "sharing an envelope with a new-shape item.")
@@ -578,7 +578,7 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
         }
         let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
-        _ = try await client.product(slug: "test-slug", name: nil, brand: nil)
+        _ = try await client.product(slug: "test-slug")
         let captured = URLProtocolStub.captured()
         let capturedURL = try XCTUnwrap(captured.first?.url)
         XCTContext.runActivity(named: "Assert /v1/product path") { _ in
@@ -586,68 +586,6 @@ final class FoodSearchClientTests: BaseTestCase {
                 capturedURL.path,
                 "/v1/product",
                 "CLAUDE.md §7.2.5 contract table: GET {base}/v1/product?slug= — path must be exactly '/v1/product'"
-            )
-        }
-    }
-
-    func test_product_includesNameAndBrandWhenNonNil() async throws {
-        URLProtocolStub.reset()
-        let baseURL = "https://caloriest-api.comeodore.services"
-        let stubSession = URLProtocolStub.makeStubbedSession()
-        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/product"))
-        let hitJSON = Data("""
-        {"found":true,"cached":false,"source":"tk","per100g":{"kcal":200,"protein":8,"fat":3,"carbs":30}}
-        """.utf8)
-        URLProtocolStub.setHandler { _ in
-            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
-        }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
-        _ = try await client.product(slug: "moloko-1", name: "Молоко 1%", brand: "Галичина")
-        let captured = URLProtocolStub.captured()
-        let capturedURL = try XCTUnwrap(captured.first?.url)
-        let components = try XCTUnwrap(URLComponents(url: capturedURL, resolvingAgainstBaseURL: false))
-        let items = components.queryItems ?? []
-        XCTContext.runActivity(named: "Assert slug, name, brand params present") { _ in
-            XCTAssertNotNil(
-                items.first { $0.name == "slug" },
-                "CLAUDE.md §7.2.5: /v1/product must include slug param"
-            )
-            XCTAssertEqual(
-                items.first { $0.name == "name" }?.value, "Молоко 1%",
-                "CLAUDE.md §7.2.5: /v1/product includes name only when non-nil — must carry provided name value"
-            )
-            XCTAssertEqual(
-                items.first { $0.name == "brand" }?.value, "Галичина",
-                "CLAUDE.md §7.2.5: /v1/product includes brand only when non-nil — must carry provided brand value"
-            )
-        }
-    }
-
-    func test_product_omitsNameAndBrandWhenNil() async throws {
-        URLProtocolStub.reset()
-        let baseURL = "https://caloriest-api.comeodore.services"
-        let stubSession = URLProtocolStub.makeStubbedSession()
-        let anyURL = try XCTUnwrap(URL(string: "\(baseURL)/v1/product"))
-        let hitJSON = Data("""
-        {"found":true,"cached":true,"source":"tk","per100g":{"kcal":50,"protein":2,"fat":1,"carbs":5}}
-        """.utf8)
-        URLProtocolStub.setHandler { _ in
-            (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
-        }
-        let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
-        _ = try await client.product(slug: "generic-slug", name: nil, brand: nil)
-        let captured = URLProtocolStub.captured()
-        let capturedURL = try XCTUnwrap(captured.first?.url)
-        let components = try XCTUnwrap(URLComponents(url: capturedURL, resolvingAgainstBaseURL: false))
-        let items = components.queryItems ?? []
-        XCTContext.runActivity(named: "Assert name and brand params absent when nil") { _ in
-            XCTAssertNil(
-                items.first { $0.name == "name" },
-                "CLAUDE.md §7.2.5: name param must be absent from /v1/product request when name is nil"
-            )
-            XCTAssertNil(
-                items.first { $0.name == "brand" },
-                "CLAUDE.md §7.2.5: brand param must be absent from /v1/product request when brand is nil"
             )
         }
     }
@@ -709,7 +647,7 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 404, url: anyURL), missJSON)
         }
         let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
-        let result = try await client.product(slug: "no-such-product", name: nil, brand: nil)
+        let result = try await client.product(slug: "no-such-product")
         XCTAssertNil(
             result,
             "CLAUDE.md §7.2.5: HTTP 404 from /v1/product is an honest miss — " +
@@ -746,12 +684,6 @@ final class FoodSearchClientTests: BaseTestCase {
             "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.isLiquid must decode as true from liquid proxy payload. " +
                 "Catches: ignoring the isLiquid field, or returning false for a true value"
         )
-        XCTAssertEqual(
-            product.unit,
-            "мл",
-            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.unit must decode from the proxy payload. " +
-                "Catches: unit field being lost in decoding"
-        )
     }
 
     func test_foodProduct_decode_solidPayload_isLiquidFalseAndUnitG_perProxyContract() throws {
@@ -780,11 +712,6 @@ final class FoodSearchClientTests: BaseTestCase {
             "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.isLiquid must decode as false from solid proxy payload. " +
                 "Catches: treating any isLiquid present as true"
         )
-        XCTAssertEqual(
-            product.unit,
-            "г",
-            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.unit='г' must decode for a solid product"
-        )
     }
 
     func test_foodProduct_decode_legacyPayloadWithoutIsLiquidOrUnit_bothDecodedAsNil_perProxyContract() throws {
@@ -810,11 +737,6 @@ final class FoodSearchClientTests: BaseTestCase {
                 "Absent ≡ solid/g per spec. " +
                 "Catches: a default-false shim that overrides nil semantics"
         )
-        XCTAssertNil(
-            product.unit,
-            "CLAUDE.md §7.2.5: absent unit key in legacy proxy payload decodes as nil. " +
-                "Catches: a hardcoded 'г' default replacing the optional nil"
-        )
     }
 
     func test_foodSearchHit_decode_isLiquidTrue_unit_ml_perProxyContract() throws {
@@ -836,11 +758,6 @@ final class FoodSearchClientTests: BaseTestCase {
             true,
             "CLAUDE.md §7.2.5 + isLiquid spec: FoodSearchHit.isLiquid must decode as true for a liquid search hit. " +
                 "Catches: isLiquid being treated as nil/false for search results"
-        )
-        XCTAssertEqual(
-            hit.unit,
-            "мл",
-            "CLAUDE.md §7.2.5: FoodSearchHit.unit must decode 'мл' for a liquid product"
         )
     }
 
@@ -922,7 +839,7 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), hitJSON)
         }
         let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { token }
-        _ = try await client.product(slug: "test-slug", name: nil, brand: nil)
+        _ = try await client.product(slug: "test-slug")
         let captured = URLProtocolStub.captured()
         let request = try XCTUnwrap(captured.first)
         XCTContext.runActivity(named: "Assert Authorization: Bearer <token> on /v1/product") { _ in

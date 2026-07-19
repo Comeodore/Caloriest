@@ -5,7 +5,7 @@ import XCTest
 final class NewIngredientSearchViewModelTests: BaseTestCase {
 
     private nonisolated func espressoHit() -> FoodSearchHit {
-        MockFoodSearchClient.makeHit(id: "tk-espresso", slug: "espresso", name: "Espresso",
+        MockFoodSearchClient.makeHit(slug: "espresso", name: "Espresso",
                                      brand: nil, kcal100: 5)
     }
 
@@ -215,13 +215,13 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
 
     func test_selectDB_mapsProductToIngredient_zakazSourceAndMacros_perSpec3() async {
         let client = MockFoodSearchClient()
-        client.productHandler = { slug, name, brand in
+        client.productHandler = { slug in
             MockFoodSearchClient.makeProduct(
                 source: "zakaz",
                 barcode: "4820000000123",
                 slug: slug,
-                name: name ?? "Espresso",
-                brand: brand,
+                name: "Espresso",
+                brand: nil,
                 isLiquid: true,
                 emoji: "☕️",
                 kcal: 5,
@@ -259,12 +259,12 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
 
     func test_selectDB_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
         let client = MockFoodSearchClient()
-        client.productHandler = { slug, name, brand in
+        client.productHandler = { slug in
             MockFoodSearchClient.makeProduct(
                 source: "zakaz",
                 slug: slug,
-                name: name ?? "Espresso",
-                brand: brand,
+                name: "Espresso",
+                brand: nil,
                 imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso",
                 kcal: 5
             )
@@ -285,13 +285,13 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
 
     func test_selectDB_unparseableSourceProduct_returnsNil_honestMiss_expectedFromSpec() async {
         let client = MockFoodSearchClient()
-        client.productHandler = { slug, name, brand in
+        client.productHandler = { slug in
             MockFoodSearchClient.makeProduct(
                 source: "tk",
                 barcode: "4820000000199",
                 slug: slug,
-                name: name ?? "Espresso",
-                brand: brand,
+                name: "Espresso",
+                brand: nil,
                 kcal: 5,
                 protein: 0.1,
                 fat: 0,
@@ -310,7 +310,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
 
     func test_selectDB_foundFalseProduct_returnsNil_honestMiss() async {
         let client = MockFoodSearchClient()
-        client.productHandler = { slug, _, _ in MockFoodSearchClient.makeNotFoundProduct(slug: slug) }
+        client.productHandler = { slug in MockFoodSearchClient.makeNotFoundProduct(slug: slug) }
         let vm = NewIngredientSearchViewModel()
 
         let ingredient = await vm.selectDB(hit: espressoHit(), client: client)
@@ -397,8 +397,8 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         client.searchHandler = { _, _ in [self.espressoHit()] }
         client.aiLookupHandler = { _ in nil }
-        client.productHandler = { slug, name, brand in
-            MockFoodSearchClient.makeProduct(slug: slug, name: name ?? "Espresso", brand: brand, kcal: 5)
+        client.productHandler = { slug in
+            MockFoodSearchClient.makeProduct(slug: slug, name: "Espresso", brand: nil, kcal: 5)
         }
         let vm = NewIngredientSearchViewModel()
         vm.typed = "espresso"
@@ -469,6 +469,52 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                          "'tk', same as a nil/absent source) must resolve to nil via FoodSource(rawValue:), never " +
                          "a fabricated default case — the caller (selectDB) is responsible for turning this into " +
                          "the honest-miss path.")
+    }
+
+    func test_makeIngredientFromProduct_incompletePer100g_proteinNil_returnsNil_expectedFromSpec() {
+        let base = MockFoodSearchClient.makeProduct(
+            source: "zakaz", slug: "test-product-incomplete", name: "Incomplete Yoghurt",
+            kcal: 120, protein: 8, fat: 5, carbs: 12
+        )
+        let product = FoodProduct(
+            found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
+            slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
+            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            imageURL: base.imageURL,
+            per100g: ProxyMacros(kcal: base.per100g.kcal, protein: nil, fat: base.per100g.fat, carbs: base.per100g.carbs)
+        )
+
+        let ingredient = NewIngredientSearchViewModel.makeIngredient(
+            product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
+        )
+
+        XCTAssertNil(ingredient,
+                     "CLAUDE.md honest-numbers rule: ProxyMacros.complete requires ALL FOUR per100g fields " +
+                         "non-nil — a product missing protein must be dropped, never promoted into an Ingredient " +
+                         "with a fabricated 0g protein. " +
+                         "Mutant: a guard that only checks kcal (or ignores protein) would let this through.")
+    }
+
+    func test_makeIngredientFromProduct_completePer100gIncludingZeros_neverZeroSubstituted_expectedFromSpec() throws {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", slug: "zero-macro-ingredient", name: "Zero Macro Ingredient",
+            kcal: 41, protein: 0, fat: 0, carbs: 10.1
+        )
+
+        let ingredient = try XCTUnwrap(
+            NewIngredientSearchViewModel.makeIngredient(
+                product: product, fallbackName: "Fallback", fallbackIsLiquid: nil
+            ),
+            "CLAUDE.md honest-numbers rule: legitimate zero macros (protein=0, fat=0) are COMPLETE data, not " +
+                "missing data — makeIngredient(product:) must still return a non-nil Ingredient."
+        )
+
+        XCTAssertEqual(ingredient.per100g.kcal, 41, accuracy: 0.001, "The exact kcal value must survive untouched.")
+        XCTAssertEqual(ingredient.per100g.p, 0, accuracy: 0.001,
+                       "The genuine zero protein value must survive untouched, never dropped as if missing.")
+        XCTAssertEqual(ingredient.per100g.f, 0, accuracy: 0.001, "The genuine zero fat value must survive untouched.")
+        XCTAssertEqual(ingredient.per100g.c, 10.1, accuracy: 0.001,
+                       "The exact carbs value must survive untouched — catches a field-swap or truncation mutant.")
     }
 
     func test_assigningTyped_doesNotAutoFireSearch_perKeystrokeGuard_perSpec7_2_1() async throws {

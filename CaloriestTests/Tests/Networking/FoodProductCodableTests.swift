@@ -120,7 +120,6 @@ final class FoodProductCodableTests: XCTestCase {
             name: "Test Food",
             brand: "Test Brand",
             isLiquid: false,
-            unit: "g",
             defaultServingG: 150.0,
             servingName: "1 cup",
             emoji: "🥗",

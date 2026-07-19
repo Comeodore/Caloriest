@@ -34,7 +34,7 @@ final class ScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_localLibraryHit_detectsWithOwnLibraryProvenance_perSchema7_2_2() async {
         let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Greek Yogurt", barcode: "8410123456789")
+        var food = Food.makeMock(name: "Greek Yogurt", barcode: "08410123456789")
         food.id = "food-local-1"
         repo.findByBarcodeHandler = { _, _ in food }
         let client = MockFoodSearchClient()
@@ -89,8 +89,12 @@ final class ScanViewModelTests: BaseTestCase {
         if case let .remote(slug, barcode) = selected?.provenance {
             XCTAssertEqual(slug, "mock-product-slug",
                            "CLAUDE.md §7.2.2: .remote provenance carries the slug from the proxy response")
-            XCTAssertEqual(barcode, "0009800895007",
-                           "CLAUDE.md §7.2.2: .remote provenance carries the scanned EAN as barcode")
+            XCTAssertEqual(barcode, "00009800895007",
+                           "Spec (Domain/BarcodeFormat.gtin14, mirrored by BarcodeScanEngine.handleBarcode): the " +
+                               "13-digit scanned EAN '0009800895007' is canonicalized to the 14-digit GTIN form " +
+                               "BEFORE the delegate's runLookup(barcode:) is invoked — .remote provenance must " +
+                               "carry the padded '00009800895007', not the raw scan. " +
+                               "Catches canonicalization being skipped or applied after provenance is built.")
         } else {
             XCTFail(
                 "CLAUDE.md §7.2.2: proxy hit must carry .remote provenance, got \(String(describing: selected?.provenance))"
@@ -117,11 +121,14 @@ final class ScanViewModelTests: BaseTestCase {
         vm.handleBarcode("4820000000098")
         await vm.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "4820000000098",
+        XCTAssertEqual(notFoundBarcode(vm.stage), "04820000000098",
                        "docs/decisions/food-data-source.md rev 2.3: an unparseable proxy source string (e.g. the " +
                            "historical 'tk') must fail the pick into the EXISTING miss path — makeSelectedFood " +
                            "returns nil and handleBarcode transitions to .notFound, never a fabricated FoodSource. " +
-                           "Catches the source falling back to a default case instead of failing the pick.")
+                           "Catches the source falling back to a default case instead of failing the pick. " +
+                           "Spec (Domain/BarcodeFormat.gtin14): .notFound carries the canonicalized 14-digit GTIN " +
+                           "'04820000000098', since handleBarcode canonicalizes the scanned '4820000000098' before " +
+                           "it ever reaches runLookup/notFound.")
         XCTAssertNil(detectedFood(vm.stage),
                      "An unparseable source must never produce a .detected SelectedFood.")
     }
@@ -158,6 +165,48 @@ final class ScanViewModelTests: BaseTestCase {
                        "docs/decisions/food-data-source.md §Contract: per100g.carbs → CachedMacros.c")
     }
 
+    func test_makeSelectedFood_barcode_incompletePer100g_fatNil_returnsNil_expectedFromSpec() {
+        let base = MockFoodSearchClient.makeProduct(
+            source: "zakaz", barcode: "04820000000900", slug: "scan-incomplete-fat", name: "Incomplete Fat Product",
+            kcal: 90, protein: 4, fat: 2, carbs: 12
+        )
+        let product = FoodProduct(
+            found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
+            slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
+            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            imageURL: base.imageURL,
+            per100g: ProxyMacros(kcal: base.per100g.kcal, protein: base.per100g.protein, fat: nil, carbs: base.per100g.carbs)
+        )
+
+        let selected = ScanViewModel.makeSelectedFood(barcode: "04820000000900", product: product)
+
+        XCTAssertNil(selected,
+                     "CLAUDE.md honest-numbers rule: ProxyMacros.complete requires ALL FOUR per100g fields " +
+                         "non-nil — a barcode-scanned product missing fat must be dropped rather than promoted " +
+                         "with a fabricated 0g fat. " +
+                         "Mutant: a guard that checks kcal/protein/carbs but forgets fat would let this through.")
+    }
+
+    func test_makeSelectedFood_barcode_completePer100gIncludingZeros_neverZeroSubstituted_expectedFromSpec() throws {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", barcode: "04820000000901", slug: "scan-zero-macro-product", name: "Zero Macro Scan Product",
+            kcal: 41, protein: 0, fat: 0, carbs: 10.1
+        )
+
+        let selected = try XCTUnwrap(
+            ScanViewModel.makeSelectedFood(barcode: "04820000000901", product: product),
+            "CLAUDE.md honest-numbers rule: a complete-but-zero macro set (protein=0, fat=0) is honest data, not " +
+                "missing data — makeSelectedFood(barcode:product:) must still return a SelectedFood."
+        )
+
+        XCTAssertEqual(selected.per100g.kcal, 41, accuracy: 0.001, "The exact kcal value must survive untouched.")
+        XCTAssertEqual(selected.per100g.p, 0, accuracy: 0.001,
+                       "The genuine zero protein value must survive untouched — never dropped as if missing.")
+        XCTAssertEqual(selected.per100g.f, 0, accuracy: 0.001, "The genuine zero fat value must survive untouched.")
+        XCTAssertEqual(selected.per100g.c, 10.1, accuracy: 0.001,
+                       "The exact carbs value must survive untouched — catches a field-swap or truncation mutant.")
+    }
+
     func test_handleBarcode_proxyReturnsFoundFalse_transitionsToNotFound_perSchema7_2_2() async {
         let repo = MockFoodRepository()
         let client = MockFoodSearchClient()
@@ -169,9 +218,11 @@ final class ScanViewModelTests: BaseTestCase {
         vm.handleBarcode("0000000000000")
         await vm.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "0000000000000",
+        XCTAssertEqual(notFoundBarcode(vm.stage), "00000000000000",
                        "CLAUDE.md §7.2.2: proxy found:false maps to .notFound carrying the scanned barcode. " +
-                           "This is the state that offers 'Add Manually' (food-data-source.md §Consequences: honesty rule).")
+                           "This is the state that offers 'Add Manually' (food-data-source.md §Consequences: honesty rule). " +
+                           "Spec (Domain/BarcodeFormat.gtin14): the 13-digit scan is zero-padded to the 14-digit " +
+                           "canonical GTIN '00000000000000' before .notFound is built.")
     }
 
     func test_handleBarcode_proxyReturnsNil_transitionsToNotFound_perSchema7_2_2() async {
@@ -183,9 +234,11 @@ final class ScanViewModelTests: BaseTestCase {
         vm.handleBarcode("0001112223334")
         await vm.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "0001112223334",
+        XCTAssertEqual(notFoundBarcode(vm.stage), "00001112223334",
                        "CLAUDE.md §7.2.2: HTTP 404 (client returns nil) maps to .notFound. " +
-                           "Spec source: 'guard let product, product.found else { transition(to: .notFound(barcode:)) }'")
+                           "Spec source: 'guard let product, product.found else { transition(to: .notFound(barcode:)) }'. " +
+                           "Spec (Domain/BarcodeFormat.gtin14): the scanned 13-digit code is canonicalized to the " +
+                           "14-digit GTIN '00001112223334' before .notFound is built.")
     }
 
     func test_handleBarcode_sameBarcodeTwice_looksUpOnlyOnce_perSchema7_2_2_dedup() async {
@@ -248,7 +301,7 @@ final class ScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_localLibraryHit_imageURL_passesThroughFromFoodDoc_perImageWiringSpec() async throws {
         let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Library Food With Image", barcode: "8410999999999",
+        var food = Food.makeMock(name: "Library Food With Image", barcode: "08410999999999",
                                  imageURL: "https://caloriest-api.comeodore.services/v1/image/library-food")
         food.id = "food-local-image"
         repo.findByBarcodeHandler = { _, _ in food }
@@ -270,7 +323,7 @@ final class ScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_localHit_withoutId_transitionsToError() async {
         let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Food Without ID", barcode: "9999999999999")
+        var food = Food.makeMock(name: "Food Without ID", barcode: "09999999999999")
         food.id = nil
         repo.findByBarcodeHandler = { _, _ in food }
         let client = MockFoodSearchClient()
@@ -319,7 +372,7 @@ final class ScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_localLibraryHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadlinePoint6() async throws {
         let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Own Library Image Product", barcode: "8410111111111",
+        var food = Food.makeMock(name: "Own Library Image Product", barcode: "08410111111111",
                                  imageURL: "https://caloriest-api.comeodore.services/v1/image/own-library-product")
         food.id = "food-own-library-image"
         repo.findByBarcodeHandler = { _, _ in food }
@@ -390,7 +443,7 @@ final class ScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_localLibraryHit_emptyImageURL_doesNotCallWarmer_stillTransitionsToDetected() async {
         let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Empty Image Own Library Food", barcode: "8410222222222", imageURL: "")
+        var food = Food.makeMock(name: "Empty Image Own Library Food", barcode: "08410222222222", imageURL: "")
         food.id = "food-empty-image"
         repo.findByBarcodeHandler = { _, _ in food }
         let client = MockFoodSearchClient()
@@ -446,7 +499,7 @@ final class ScanViewModelTests: BaseTestCase {
 
     func test_handleBarcode_localLibraryHit_withImage_stageStaysLookingUntilWarmerResolves_thenDetected() async {
         let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Gated Own Library Food", barcode: "8410333333333",
+        var food = Food.makeMock(name: "Gated Own Library Food", barcode: "08410333333333",
                                  imageURL: "https://x.test/gated-own-library.jpg")
         food.id = "food-gated-own-library"
         repo.findByBarcodeHandler = { _, _ in food }

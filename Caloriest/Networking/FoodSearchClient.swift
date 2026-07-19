@@ -3,7 +3,6 @@ import Foundation
 import OSLog
 
 nonisolated struct FoodSearchHit: Codable, Hashable {
-    let id: String?
     let slug: String
     let name: String
     let brand: String?
@@ -11,7 +10,6 @@ nonisolated struct FoodSearchHit: Codable, Hashable {
     let protein100: Double?
     let fat100: Double?
     let carbs100: Double?
-    let unit: String?
     let isLiquid: Bool?
     let source: String?
     let imageURL: String?
@@ -25,8 +23,9 @@ nonisolated struct ProxyMacros: Codable, Hashable {
 }
 
 nonisolated extension ProxyMacros {
-    var cached: CachedMacros {
-        CachedMacros(kcal: kcal ?? 0, p: protein ?? 0, f: fat ?? 0, c: carbs ?? 0)
+    var complete: CachedMacros? {
+        guard let kcal, let protein, let fat, let carbs else { return nil }
+        return CachedMacros(kcal: kcal, p: protein, f: fat, c: carbs)
     }
 }
 
@@ -39,7 +38,6 @@ nonisolated struct FoodProduct: Codable, Hashable {
     let name: String?
     let brand: String?
     let isLiquid: Bool?
-    let unit: String?
     let defaultServingG: Double?
     let servingName: String?
     let emoji: String?
@@ -79,7 +77,7 @@ nonisolated enum FoodSearchError: Error, Equatable, LocalizedError {
 
 protocol FoodSearchClientProtocol: Sendable {
     func search(query: String, page: Int) async throws -> [FoodSearchHit]
-    func product(slug: String, name: String?, brand: String?) async throws -> FoodProduct?
+    func product(slug: String) async throws -> FoodProduct?
     func barcode(_ ean: String) async throws -> FoodProduct?
     func aiLookup(query: String) async throws -> FoodProduct?
 }
@@ -127,11 +125,8 @@ struct FoodSearchClient: FoodSearchClientProtocol {
         }
     }
 
-    func product(slug: String, name: String?, brand: String?) async throws -> FoodProduct? {
-        var params: [String: String] = ["slug": slug]
-        if let name { params["name"] = name }
-        if let brand { params["brand"] = brand }
-        return try await fetchProduct("\(base)/v1/product", params)
+    func product(slug: String) async throws -> FoodProduct? {
+        try await fetchProduct("\(base)/v1/product", ["slug": slug])
     }
 
     func barcode(_ ean: String) async throws -> FoodProduct? {
