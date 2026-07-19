@@ -66,6 +66,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         fat100: Double? = nil,
         carbs100: Double? = nil,
         isLiquid: Bool = false,
+        defaultServingG: Double? = nil,
         source: String? = nil,
         imageURL: String? = nil
     ) -> FoodSearchHit {
@@ -78,6 +79,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             fat100: fat100,
             carbs100: carbs100,
             isLiquid: isLiquid,
+            defaultServingG: defaultServingG,
             source: source,
             imageURL: imageURL
         )

@@ -207,6 +207,37 @@ final class ScanViewModelTests: BaseTestCase {
                        "The exact carbs value must survive untouched — catches a field-swap or truncation mutant.")
     }
 
+    func test_makeSelectedFood_barcode_defaultServingG_threadsFromProduct_expectedFromSpec() throws {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", barcode: "04820000000902", slug: "schweppes-tonic-330-scan", name: "Schweppes Тонік",
+            isLiquid: true, defaultServingG: 330, kcal: 34, protein: 0, fat: 0, carbs: 8.4
+        )
+
+        let selected = try XCTUnwrap(
+            ScanViewModel.makeSelectedFood(barcode: "04820000000902", product: product),
+            "A found product with a valid source and complete per100g must produce a SelectedFood."
+        )
+
+        XCTAssertEqual(selected.defaultServingG ?? -1, 330, accuracy: 0.001,
+                       "Task spec §3: ScanViewModel.makeSelectedFood must thread product.defaultServingG straight " +
+                           "into SelectedFood.defaultServingG (was hardcoded nil) — scanning a 330ml Schweppes can " +
+                           "must prefill the portion picker at 330g instead of the 100g default. " +
+                           "Catches the field being dropped back to a hardcoded nil.")
+    }
+
+    func test_makeSelectedFood_barcode_nilDefaultServingG_staysNil_expectedFromSpec() throws {
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", barcode: "04820000000903", slug: "moloko-950-bottle-scan", name: "Молоко 950мл",
+            isLiquid: true, defaultServingG: nil, kcal: 60, protein: 3, fat: 3.2, carbs: 4.7
+        )
+
+        let selected = try XCTUnwrap(ScanViewModel.makeSelectedFood(barcode: "04820000000903", product: product))
+
+        XCTAssertNil(selected.defaultServingG,
+                     "Task spec §3: a 950ml bottle (multi-serving pack, proxy omits defaultServingG) must thread " +
+                         "through as nil at this layer — never a fabricated 100. Catches a substituted non-nil fallback.")
+    }
+
     func test_handleBarcode_proxyReturnsFoundFalse_transitionsToNotFound_perSchema7_2_2() async {
         let repo = MockFoodRepository()
         let client = MockFoodSearchClient()

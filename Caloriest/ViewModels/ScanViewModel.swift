@@ -140,7 +140,7 @@ final nonisolated class ScanViewModel: BarcodeScanLookupRunner {
             per100g: per100g,
             name: product.name ?? "Untitled product",
             brand: product.brand,
-            defaultServingG: nil,
+            defaultServingG: product.defaultServingG,
             servingName: nil,
             isLiquid: product.isLiquid ?? false,
             slug: product.slug ?? "",

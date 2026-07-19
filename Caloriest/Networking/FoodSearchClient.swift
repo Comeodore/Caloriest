@@ -11,6 +11,7 @@ nonisolated struct FoodSearchHit: Codable, Hashable {
     let fat100: Double?
     let carbs100: Double?
     let isLiquid: Bool?
+    let defaultServingG: Double?
     let source: String?
     let imageURL: String?
 }

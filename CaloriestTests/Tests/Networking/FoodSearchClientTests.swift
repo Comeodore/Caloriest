@@ -55,6 +55,54 @@ final class FoodSearchClientTests: BaseTestCase {
                            "or the value being dropped/truncated.")
     }
 
+    func test_foodSearchHit_decode_defaultServingG_present_decodesValue_singlePortionPackSpec() throws {
+        let json = jsonData("""
+        {
+            "slug": "schweppes-tonic-330",
+            "name": "Schweppes Тонік",
+            "brand": "Schweppes",
+            "kcal100": 34.0,
+            "protein100": 0.0,
+            "fat100": 0.0,
+            "carbs100": 8.4,
+            "isLiquid": true,
+            "defaultServingG": 330.0
+        }
+        """)
+        let hit = try XCTContext.runActivity(named: "Decode FoodSearchHit with defaultServingG present") { _ in
+            try JSONDecoder().decode(FoodSearchHit.self, from: json)
+        }
+        XCTAssertEqual(hit.defaultServingG ?? -1, 330.0, accuracy: 0.001,
+                       "Task spec: a /v1/search item WITH \"defaultServingG\": 330.0 (a 330ml Schweppes can — a " +
+                           "single-portion liquid pack ≤600ml per spec) must decode the value. " +
+                           "Catches: field dropped, renamed, decoded as Int truncating a fractional value, or " +
+                           "mapped from the wrong JSON key.")
+        XCTAssertEqual(hit.name, "Schweppes Тонік",
+                       "Task spec: 'everything else unchanged' — sibling fields must still decode correctly " +
+                           "alongside the new defaultServingG key.")
+        XCTAssertEqual(hit.kcal100 ?? -1, 34.0, accuracy: 0.001,
+                       "Task spec: 'everything else unchanged' — kcal100 must still decode alongside defaultServingG.")
+    }
+
+    func test_foodSearchHit_decode_defaultServingG_absent_decodesNil_oldPayloadShape() throws {
+        let json = jsonData("""
+        {
+            "slug": "moloko-950-bottle",
+            "name": "Молоко 950мл",
+            "kcal100": 60.0,
+            "isLiquid": true
+        }
+        """)
+        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
+        XCTAssertNil(hit.defaultServingG,
+                     "Task spec: an item WITHOUT the defaultServingG key (old /v1/search payload shape predating " +
+                         "this feature, or a multi-serving pack like a 950ml milk bottle the proxy deliberately " +
+                         "omits it for) must decode nil — never a default 0/100 substitution. " +
+                         "Catches a non-optional decode crash or a fabricated fallback value.")
+        XCTAssertEqual(hit.name, "Молоко 950мл",
+                       "Task spec: 'everything else unchanged' — sibling fields still decode when defaultServingG is absent.")
+    }
+
     func test_foodSearchHit_decode_brandNil_whenAbsent_matchesProxyContract() throws {
         let json = jsonData("""
         {

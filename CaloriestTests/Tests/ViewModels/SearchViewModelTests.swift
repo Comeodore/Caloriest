@@ -1257,7 +1257,7 @@ final class SearchViewModelTests: BaseTestCase {
         let hit = FoodSearchHit(
             slug: "instant-nil-isliquid", name: "Nil isLiquid Product", brand: nil,
             kcal100: 100, protein100: 5, fat100: 3, carbs100: 15,
-            isLiquid: nil, source: "zakaz", imageURL: nil
+            isLiquid: nil, defaultServingG: nil, source: "zakaz", imageURL: nil
         )
         let selected = SearchViewModel.makeInstantSelectedFood(hit: hit)
         let food = selected
@@ -1325,6 +1325,41 @@ final class SearchViewModelTests: BaseTestCase {
                      "Task spec: provenance carries barcode: nil — /v1/search items never carry a barcode.")
     }
 
+    func test_makeInstantSelectedFood_defaultServingG_threadsFromHit_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "schweppes-tonic-330", name: "Schweppes Тонік", brand: "Schweppes",
+            kcal100: 34, protein100: 0, fat100: 0, carbs100: 8.4,
+            isLiquid: true, defaultServingG: 330, source: "zakaz"
+        )
+
+        let food = try XCTUnwrap(
+            SearchViewModel.makeInstantSelectedFood(hit: hit),
+            "Task spec: a hit with a valid source and all four per-100g macros present must instantly promote."
+        )
+
+        XCTAssertEqual(food.defaultServingG ?? -1, 330, accuracy: 0.001,
+                       "Task spec §2: makeInstantSelectedFood must thread hit.defaultServingG straight into " +
+                           "SelectedFood.defaultServingG (was hardcoded nil) — a 330ml Schweppes can must prefill " +
+                           "the AddFoodSheet portion picker at 330g instead of the 100g default " +
+                           "(CLAUDE.md AddFoodSheet spec: clamp(defaultServingG ?? 100)). " +
+                           "Catches the field being dropped back to a hardcoded nil.")
+    }
+
+    func test_makeInstantSelectedFood_nilDefaultServingG_staysNil_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "moloko-950-bottle", name: "Молоко 950мл",
+            kcal100: 60, protein100: 3, fat100: 3.2, carbs100: 4.7,
+            isLiquid: true, defaultServingG: nil, source: "zakaz"
+        )
+
+        let food = try XCTUnwrap(SearchViewModel.makeInstantSelectedFood(hit: hit))
+
+        XCTAssertNil(food.defaultServingG,
+                     "Task spec §2: a hit carrying no defaultServingG (e.g. a multi-serving 950ml bottle the proxy " +
+                         "omits it for) must thread through as nil — the portion picker falls back to its own " +
+                         "?? 100 default downstream. Catches a substituted non-nil fallback at this layer.")
+    }
+
     func test_makeEnrichedSelectedFood_provenance_pinsHitSlug_andThreadsProductBarcode_expectedFromSpec() throws {
         let hit = MockFoodSearchClient.makeHit(slug: "hit-slug-a", name: "Hit Name", source: "zakaz")
         let product = MockFoodSearchClient.makeProduct(
@@ -1373,6 +1408,47 @@ final class SearchViewModelTests: BaseTestCase {
                          "non-nil — an enriched product missing carbs must be dropped rather than promoted with a " +
                          "fabricated 0g carbs. " +
                          "Mutant: a guard that checks kcal/protein/fat but forgets carbs would let this through.")
+    }
+
+    func test_makeEnrichedSelectedFood_defaultServingG_fallsBackToHit_whenProductServingNil_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "off-fallback-hit", name: "Coca-Cola 330ml", defaultServingG: 330, source: "zakaz"
+        )
+        let product = MockFoodSearchClient.makeProduct(
+            source: "off", slug: "off-fallback-hit", name: "Coca-Cola", defaultServingG: nil,
+            kcal: 42, protein: 0, fat: 0, carbs: 10.6
+        )
+
+        let food = try XCTUnwrap(
+            SearchViewModel.makeEnrichedSelectedFood(hit: hit, product: product),
+            "Task spec: makeEnrichedSelectedFood must return a SelectedFood for a found product with a valid source."
+        )
+
+        XCTAssertEqual(food.defaultServingG ?? -1, 330, accuracy: 0.001,
+                       "Task spec: the background /v1/product enrichment may fall back zakaz→Open Food Facts; an " +
+                           "OFF payload carries NO serving (defaultServingG null). The enrich in-place replace " +
+                           "must never downgrade a serving the search hit already delivered — " +
+                           "'defaultServingG: product.defaultServingG ?? hit.defaultServingG', mirroring the " +
+                           "adjacent name/brand/isLiquid ?? fallbacks. Catches a regression back to product-only " +
+                           "(bare `product.defaultServingG`), which would silently drop the 330ml serving to nil.")
+    }
+
+    func test_makeSelectedFood_defaultServingG_productWins_whenPresent_expectedFromSpec() throws {
+        let hit = MockFoodSearchClient.makeHit(
+            slug: "serving-conflict", name: "Milk Carton", defaultServingG: 330, source: "zakaz"
+        )
+        let product = MockFoodSearchClient.makeProduct(
+            source: "zakaz", slug: "serving-conflict", name: "Milk Carton", defaultServingG: 250,
+            kcal: 61, protein: 3.2, fat: 3.5, carbs: 4.8
+        )
+
+        let food = try XCTUnwrap(SearchViewModel.makeSelectedFood(hit: hit, product: product))
+
+        XCTAssertEqual(food.defaultServingG ?? -1, 250, accuracy: 0.001,
+                       "Task spec: when the enrichment DOES carry a serving size, the product value must win over " +
+                           "the hit's stale one — 'product.defaultServingG ?? hit.defaultServingG' resolves to the " +
+                           "non-nil product value (250), not the hit's 330. Catches the ?? being reversed to " +
+                           "'hit.defaultServingG ?? product.defaultServingG'.")
     }
 
     func test_cartItemId_instantAndEnriched_matchForSameHit_evenWhenProductSlugDiffers_expectedFromSpec() throws {
