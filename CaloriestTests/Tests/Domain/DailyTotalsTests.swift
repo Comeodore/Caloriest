@@ -16,7 +16,6 @@ final class DailyTotalsTests: BaseTestCase {
             name: nil,
             brand: nil,
             isLiquid: nil,
-            emoji: nil,
             imageURL: nil,
             createdAt: nil,
             updatedAt: nil

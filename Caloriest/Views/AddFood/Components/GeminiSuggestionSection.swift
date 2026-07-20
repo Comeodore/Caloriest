@@ -204,8 +204,7 @@ struct GeminiSuggestionSection: View {
             brand: food.brand,
             kcalPer100g: kcalToShow(for: food),
             servingText: servingText(for: food),
-            imageURL: food.imageURL,
-            emoji: food.emoji
+            imageURL: food.imageURL
         ) {
             onSelect(food)
         }

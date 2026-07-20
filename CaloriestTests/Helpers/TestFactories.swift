@@ -73,7 +73,6 @@ extension DiaryEntry {
         name: String? = nil,
         brand: String? = nil,
         isLiquid: Bool? = nil,
-        emoji: String? = nil,
         imageURL: String? = nil
     ) -> DiaryEntry {
         DiaryEntry(
@@ -87,7 +86,6 @@ extension DiaryEntry {
             name: name,
             brand: brand,
             isLiquid: isLiquid,
-            emoji: emoji,
             imageURL: imageURL,
             createdAt: nil,
             updatedAt: nil
@@ -106,7 +104,6 @@ extension Food {
         defaultServingG: Double? = 100,
         source: FoodSource = .userCreated,
         isLiquid: Bool? = nil,
-        emoji: String? = nil,
         imageURL: String? = nil
     ) -> Food {
         Food(
@@ -119,7 +116,6 @@ extension Food {
             defaultServingG: defaultServingG,
             source: source,
             isLiquid: isLiquid,
-            emoji: emoji,
             imageURL: imageURL,
             createdAt: nil,
             updatedAt: nil
@@ -136,7 +132,6 @@ extension Ingredient {
         barcode: String? = nil,
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
-        emoji: String? = nil,
         imageURL: String? = nil,
         source: FoodSource = .zakaz
     ) -> Ingredient {
@@ -147,7 +142,6 @@ extension Ingredient {
             barcode: barcode,
             per100g: per100g,
             isLiquid: isLiquid,
-            emoji: emoji,
             imageURL: imageURL,
             source: source,
             lastUsedAt: nil,
@@ -166,7 +160,6 @@ extension DishIngredient {
         grams: Double = 100,
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
-        emoji: String? = nil,
         imageURL: String? = nil,
         source: FoodSource? = .zakaz
     ) -> DishIngredient {
@@ -177,7 +170,6 @@ extension DishIngredient {
             grams: grams,
             per100g: per100g,
             isLiquid: isLiquid,
-            emoji: emoji,
             imageURL: imageURL,
             source: source
         )
@@ -189,7 +181,7 @@ extension Dish {
     static func makeMock(
         id: String? = "mock-dish-1",
         name: String = "Mock Dish",
-        emoji: String? = nil,
+        imageURL: String? = nil,
         ingredients: [DishIngredient] = [DishIngredient.makeMock()],
         rawWeightG: Double = 100,
         cookedWeightG: Double? = nil,
@@ -200,7 +192,7 @@ extension Dish {
         Dish(
             id: id,
             name: name,
-            emoji: emoji,
+            imageURL: imageURL,
             ingredients: ingredients,
             rawWeightG: rawWeightG,
             cookedWeightG: cookedWeightG,
@@ -235,7 +227,6 @@ extension SelectedFood {
         per100g: CachedMacros = CachedMacros(kcal: 200, p: 8, f: 4, c: 30),
         defaultServingG: Double? = 100,
         servingName: String? = nil,
-        emoji: String? = nil,
         imageURL: String? = nil,
         isLiquid: Bool = false,
         source: FoodSource = .userCreated
@@ -246,7 +237,6 @@ extension SelectedFood {
             per100g: per100g,
             defaultServingG: defaultServingG,
             servingName: servingName,
-            emoji: emoji,
             imageURL: imageURL,
             isLiquid: isLiquid,
             source: source,
@@ -263,7 +253,6 @@ extension SelectedFood {
         per100g: CachedMacros = CachedMacros(kcal: 350, p: 12, f: 8, c: 50),
         defaultServingG: Double? = 150,
         servingName: String? = nil,
-        emoji: String? = nil,
         imageURL: String? = nil,
         isLiquid: Bool = false
     ) -> SelectedFood {
@@ -273,7 +262,6 @@ extension SelectedFood {
             per100g: per100g,
             defaultServingG: defaultServingG,
             servingName: servingName,
-            emoji: emoji,
             imageURL: imageURL,
             isLiquid: isLiquid,
             source: source,

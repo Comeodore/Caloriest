@@ -22,7 +22,6 @@ final class FoodProductCodableTests: XCTestCase {
             "unit": "g",
             "defaultServingG": 278,
             "servingName": "1 serving",
-            "emoji": "🍔",
             "imageURL": "https://caloriest-api.comeodore.services/v1/image/gemini-mock-burger",
             "per100g": {
                 "kcal": 225,
@@ -44,7 +43,6 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertEqual(product.brand, "Gemini", "brand must decode to 'Gemini' (catches name/brand swap)")
             XCTAssertEqual(product.defaultServingG, 278, "defaultServingG must be 278 (catches dropped field or wrong key)")
             XCTAssertEqual(product.servingName, "1 serving", "servingName must be '1 serving' (catches dropped servingName field)")
-            XCTAssertEqual(product.emoji, "🍔", "emoji must be '🍔' (catches dropped emoji field)")
             XCTAssertEqual(
                 product.imageURL,
                 "https://caloriest-api.comeodore.services/v1/image/gemini-mock-burger",
@@ -76,7 +74,6 @@ final class FoodProductCodableTests: XCTestCase {
             let product = try JSONDecoder().decode(FoodProduct.self, from: data)
 
             XCTAssertTrue(product.found, "found must survive minimal payload")
-            XCTAssertNil(product.emoji, "emoji must be nil when absent (catches non-optional field that crashes decode)")
             XCTAssertNil(product.servingName, "servingName must be nil when absent (catches non-optional field)")
             XCTAssertNil(product.defaultServingG, "defaultServingG must be nil when absent (catches non-optional field)")
             XCTAssertNil(product.source, "source must be nil when absent")
@@ -85,6 +82,40 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertNil(product.imageURL,
                          "CLAUDE.md §6 (image wiring): imageURL must be nil when absent from a legacy/minimal payload " +
                              "(catches a non-optional field that crashes decode, or a default placeholder URL)")
+        }
+    }
+
+    func test_foodProduct_decodesLegacyPayloadWithEmojiKey_ignoresKey_doesNotThrow_perEmojiRemovalSpec() throws {
+        let raw = """
+        {
+            "found": true,
+            "source": "gemini",
+            "name": "Legacy Emoji Burger",
+            "emoji": "🍔",
+            "per100g": {
+                "kcal": 225,
+                "protein": 9.7,
+                "fat": 14.4,
+                "carbs": 13.7
+            }
+        }
+        """
+        let data = try jsonData(raw)
+
+        try XCTContext.runActivity(named: "Decode legacy /v1/ai payload still carrying the removed emoji key") { _ in
+            let product = try JSONDecoder().decode(FoodProduct.self, from: data)
+
+            XCTAssertEqual(
+                product.name, "Legacy Emoji Burger",
+                "Emoji-removal spec: a proxy response still shaped with the old 'emoji' field must decode " +
+                    "without throwing — FoodProduct no longer declares an emoji property so the unrecognized " +
+                    "key is simply ignored. Catches: a decode failure from leftover strict-decoding of the removed key."
+            )
+            XCTAssertNil(
+                product.imageURL,
+                "Emoji-removal spec: the legacy payload carries no 'imageURL' key — imageURL must decode nil, " +
+                    "NOT be populated from the ignored emoji value."
+            )
         }
     }
 
@@ -122,7 +153,6 @@ final class FoodProductCodableTests: XCTestCase {
             isLiquid: false,
             defaultServingG: 150.0,
             servingName: "1 cup",
-            emoji: "🥗",
             imageURL: "https://caloriest-api.comeodore.services/v1/image/gemini-mock-abc",
             per100g: ProxyMacros(kcal: 100, protein: 5, fat: 3, carbs: 15)
         )
@@ -136,7 +166,6 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertEqual(decoded.slug, original.slug)
             XCTAssertEqual(decoded.name, original.name)
             XCTAssertEqual(decoded.brand, original.brand)
-            XCTAssertEqual(decoded.emoji, original.emoji, "emoji must survive round-trip (catches non-Codable or dropped field)")
             XCTAssertEqual(decoded.servingName, original.servingName, "servingName must survive round-trip")
             XCTAssertEqual(decoded.defaultServingG, original.defaultServingG, "defaultServingG must survive round-trip")
             XCTAssertEqual(decoded.imageURL, original.imageURL,

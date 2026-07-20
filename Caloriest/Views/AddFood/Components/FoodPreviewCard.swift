@@ -5,7 +5,6 @@ struct FoodPreviewCard: View {
     let name: String
     let brand: String?
     let isLiquid: Bool
-    let emoji: String?
     let imageURL: String?
     let kcal: Double?
     let macros: CachedMacros?
@@ -16,7 +15,6 @@ struct FoodPreviewCard: View {
         name = food.name
         brand = food.brand
         isLiquid = food.isLiquid ?? false
-        emoji = food.emoji
         imageURL = food.imageURL
         kcal = food.per100g.kcal
         macros = food.per100g
@@ -27,7 +25,6 @@ struct FoodPreviewCard: View {
         name = cartItem.displayName
         brand = cartItem.brand
         isLiquid = cartItem.isLiquid
-        emoji = cartItem.emoji
         imageURL = cartItem.imageURL
         kcal = cartItem.per100g.kcal
         macros = cartItem.per100g
@@ -37,7 +34,6 @@ struct FoodPreviewCard: View {
         name = hit.name
         brand = hit.brand
         isLiquid = hit.isLiquid ?? false
-        emoji = nil
         imageURL = hit.imageURL
         kcal = hit.kcal100
         macros = macrosOverride ?? Self.hitMacros(hit)
@@ -52,12 +48,8 @@ struct FoodPreviewCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let url = resolvedImageURL {
-                FoodImageView(url: url, inset: 24, radius: 0, variant: .hero) {
-                    fallbackFill
-                }
+            heroArea
                 .frame(width: Self.width, height: Self.width)
-            }
             infoBlock
                 .padding(16)
         }
@@ -65,16 +57,20 @@ struct FoodPreviewCard: View {
         .background(AppColor.bgElevated)
     }
 
+    @ViewBuilder
+    private var heroArea: some View {
+        if let url = resolvedImageURL {
+            FoodImageView(url: url, inset: 24, radius: 0, variant: .hero) {
+                fallbackFill
+            }
+        } else {
+            fallbackFill
+        }
+    }
+
     private var infoBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if resolvedImageURL == nil {
-                HStack(alignment: .center, spacing: 12) {
-                    FoodEmojiChip(emoji: emoji, size: 64, radius: 14)
-                    textBlock
-                }
-            } else {
-                textBlock
-            }
+            textBlock
             if let macros, macros.p + macros.f + macros.c > 0 {
                 HairlineSeparator(color: AppColor.separator)
                 macrosRow(macros)
@@ -124,21 +120,10 @@ struct FoodPreviewCard: View {
     private var fallbackFill: some View {
         ZStack {
             AppColor.photoChipBackground
-            if let glyph = trimmedEmoji {
-                Text(glyph)
-                    .font(.system(size: 96))
-            } else {
-                Image(systemName: "fork.knife")
-                    .font(.system(size: 64, weight: .medium))
-                    .foregroundStyle(AppColor.accentCarbs)
-            }
+            Image(systemName: "fork.knife")
+                .font(.system(size: 64, weight: .medium))
+                .foregroundStyle(AppColor.accentCarbs)
         }
-    }
-
-    private var trimmedEmoji: String? {
-        guard let emoji else { return nil }
-        let cleaned = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? nil : cleaned
     }
 
     private var subtitle: String {

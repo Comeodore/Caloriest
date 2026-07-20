@@ -240,9 +240,9 @@ private struct AmountRow: View {
     private var thumb: some View {
         switch item {
         case let .food(food):
-            FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji)
+            FoodImageChip(imageURL: food.imageURL)
         case let .recipe(dish, _):
-            FoodEmojiChip.recipe(emoji: dish.emoji)
+            FoodImageChip.recipe(imageURL: dish.imageURL)
         }
     }
 

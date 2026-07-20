@@ -3,8 +3,8 @@ import SwiftUI
 struct SelectRow: View {
 
     enum Thumb {
-        case food(imageURL: String?, emoji: String?)
-        case recipe(emoji: String?)
+        case food(imageURL: String?)
+        case recipe(imageURL: String?)
     }
 
     let thumb: Thumb
@@ -36,9 +36,9 @@ struct SelectRow: View {
     init(cartItem: CartItem, picked: Bool, onToggle: @escaping () -> Void) {
         let thumb: Thumb = switch cartItem {
         case let .food(food):
-            .food(imageURL: food.imageURL, emoji: food.emoji)
+            .food(imageURL: food.imageURL)
         case let .recipe(dish, _):
-            .recipe(emoji: dish.emoji)
+            .recipe(imageURL: dish.imageURL)
         }
         self.init(
             thumb: thumb,
@@ -82,10 +82,10 @@ struct SelectRow: View {
     @ViewBuilder
     private var thumbView: some View {
         switch thumb {
-        case let .food(imageURL, emoji):
-            FoodEmojiChip(imageURL: imageURL, emoji: emoji)
-        case let .recipe(emoji):
-            FoodEmojiChip.recipe(emoji: emoji)
+        case let .food(imageURL):
+            FoodImageChip(imageURL: imageURL)
+        case let .recipe(imageURL):
+            FoodImageChip.recipe(imageURL: imageURL)
         }
     }
 

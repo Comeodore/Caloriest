@@ -223,7 +223,6 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                 name: "Espresso",
                 brand: nil,
                 isLiquid: true,
-                emoji: "☕️",
                 kcal: 5,
                 protein: 0.1,
                 fat: 0,
@@ -278,7 +277,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
             ingredient.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/espresso",
             "Task spec (image wiring): NewIngredientSearchViewModel.makeIngredient(product:) must pass " +
-                "product.imageURL straight through to Ingredient.imageURL, mirroring emoji. " +
+                "product.imageURL straight through to Ingredient.imageURL. " +
                 "Catches: the field being dropped when resolving a DB-search pick."
         )
     }
@@ -328,7 +327,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
                 source: "gemini",
                 slug: "gemini-burger",
                 name: "Big Tasty Single",
-                emoji: "🍔",
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/gemini-burger",
                 kcal: 225,
                 protein: 9.7,
                 fat: 14.4,
@@ -347,8 +346,10 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         XCTAssertEqual(ingredient?.name, "Big Tasty Single",
                        "CLAUDE.md §7.2.1 (reused per recipes.md §5.3): the Gemini card 'builds directly from the " +
                            "/v1/ai payload'.")
-        XCTAssertEqual(ingredient?.emoji, "🍔",
-                       "recipes.md §3: the Gemini-supplied emoji lands on the ingredient.")
+        XCTAssertEqual(ingredient?.imageURL, "https://caloriest-api.comeodore.services/v1/image/gemini-burger",
+                       "Task spec (image wiring): a Gemini payload that DOES carry an imageURL must land on the " +
+                           "resolved ingredient via Ingredient(from:) — the emoji-removal migration replaced the " +
+                           "denormalised emoji field with imageURL end-to-end, including the AI path.")
         XCTAssertEqual(ingredient?.per100g.kcal ?? -1, 225, accuracy: 0.001,
                        "The cached /v1/ai macros map into per100g.")
         XCTAssertEqual(client.aiLookupCallCount, 1,
@@ -479,7 +480,7 @@ final class NewIngredientSearchViewModelTests: BaseTestCase {
         let product = FoodProduct(
             found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
             slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
-            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            defaultServingG: base.defaultServingG, servingName: base.servingName,
             imageURL: base.imageURL,
             per100g: ProxyMacros(kcal: base.per100g.kcal, protein: nil, fat: base.per100g.fat, carbs: base.per100g.carbs)
         )

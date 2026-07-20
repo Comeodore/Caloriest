@@ -35,7 +35,6 @@ final class CartItemTests: BaseTestCase {
             per100g: CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
             defaultServingG: nil,
             servingName: nil,
-            emoji: nil,
             imageURL: nil,
             isLiquid: false,
             source: .userCreated,
@@ -172,8 +171,8 @@ final class CartItemTests: BaseTestCase {
         XCTAssertEqual(
             item.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/x",
-            "Task spec: CartItem.imageURL for a .food pick is a direct passthrough of SelectedFood.imageURL, " +
-                "mirroring the emoji computed property. Catches: the computed property returning nil unconditionally."
+            "Task spec: CartItem.imageURL for a .food pick is a direct passthrough of SelectedFood.imageURL. " +
+                "Catches: the computed property returning nil unconditionally."
         )
     }
 
@@ -186,14 +185,28 @@ final class CartItemTests: BaseTestCase {
         )
     }
 
-    func test_imageURL_recipe_alwaysNil_perImageWiringSpec() {
-        let dish = Dish.makeMock(id: "dish-image-test", name: "Borscht")
+    func test_imageURL_recipe_passesThroughFromDish_perImageWiringSpec() {
+        let dish = Dish.makeMock(
+            id: "dish-image-test",
+            name: "Borscht",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/borscht"
+        )
+        let item = CartItem.recipe(dish)
+        XCTAssertEqual(
+            item.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/borscht",
+            "Task spec: CartItem.imageURL for a .recipe pick is a direct passthrough of Dish.imageURL " +
+                "(Dish gained var imageURL: String? in the emoji-removal migration). " +
+                "Catches: the computed property returning nil unconditionally instead of dish.imageURL."
+        )
+    }
+
+    func test_imageURL_recipe_nilWhenDishImageURLNil_perImageWiringSpec() {
+        let dish = Dish.makeMock(id: "dish-no-image", name: "Borscht", imageURL: nil)
         let item = CartItem.recipe(dish)
         XCTAssertNil(
             item.imageURL,
-            "Task spec: 'recipe pick → nil' — CartItem.imageURL for a .recipe case must always be nil " +
-                "regardless of any dish-level data, since Dish carries no imageURL field at all. " +
-                "Catches: the computed property accidentally deriving an image from an ingredient snapshot."
+            "Task spec: a recipe with no imageURL must surface CartItem.imageURL as nil, not a fabricated value."
         )
     }
 
@@ -228,7 +241,6 @@ final class CartItemTests: BaseTestCase {
             per100g: CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
             defaultServingG: nil,
             servingName: nil,
-            emoji: nil,
             imageURL: nil,
             isLiquid: false,
             source: .userCreated,

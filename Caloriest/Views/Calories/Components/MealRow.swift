@@ -38,7 +38,7 @@ struct MealRow: View {
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 10) {
-            FoodEmojiChip(imageURL: entry.imageURL, emoji: entry.emoji)
+            FoodImageChip(imageURL: entry.imageURL)
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.name ?? "Untitled food")
                     .font(AppFont.rowTitle)

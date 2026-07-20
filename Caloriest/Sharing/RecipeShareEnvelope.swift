@@ -22,7 +22,7 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case name = "n"
-        case emoji = "e"
+        case imageURL = "i"
         case ingredients = "ing"
         case rawWeightG = "raw"
         case cookedWeightG = "ck"
@@ -32,7 +32,7 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
     }
 
     var name: String
-    var emoji: String?
+    var imageURL: String?
     var ingredients: [RecipeShareIngredient]
     var rawWeightG: Double
     var cookedWeightG: Double?
@@ -42,7 +42,7 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
 
     init(
         name: String,
-        emoji: String?,
+        imageURL: String?,
         ingredients: [RecipeShareIngredient],
         rawWeightG: Double,
         cookedWeightG: Double?,
@@ -51,7 +51,7 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
         isLiquid: Bool?
     ) {
         self.name = name
-        self.emoji = emoji
+        self.imageURL = imageURL
         self.ingredients = ingredients
         self.rawWeightG = rawWeightG
         self.cookedWeightG = cookedWeightG
@@ -62,7 +62,7 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
 
     init(from dish: Dish) {
         self.name = dish.name
-        self.emoji = dish.emoji
+        self.imageURL = dish.imageURL
         self.ingredients = dish.ingredients.map(RecipeShareIngredient.init(from:))
         self.rawWeightG = dish.rawWeightG
         self.cookedWeightG = dish.cookedWeightG
@@ -80,7 +80,7 @@ nonisolated struct RecipeShareIngredient: Codable, Equatable {
         case grams = "g"
         case per100g = "p"
         case isLiquid = "l"
-        case emoji = "e"
+        case imageURL = "i"
         case source = "s"
     }
 
@@ -89,7 +89,7 @@ nonisolated struct RecipeShareIngredient: Codable, Equatable {
     var grams: Double
     var per100g: RecipeShareMacros
     var isLiquid: Bool?
-    var emoji: String?
+    var imageURL: String?
     var source: FoodSource?
 
     init(
@@ -98,7 +98,7 @@ nonisolated struct RecipeShareIngredient: Codable, Equatable {
         grams: Double,
         per100g: RecipeShareMacros,
         isLiquid: Bool?,
-        emoji: String?,
+        imageURL: String?,
         source: FoodSource? = nil
     ) {
         self.name = name
@@ -106,7 +106,7 @@ nonisolated struct RecipeShareIngredient: Codable, Equatable {
         self.grams = grams
         self.per100g = per100g
         self.isLiquid = isLiquid
-        self.emoji = emoji
+        self.imageURL = imageURL
         self.source = source
     }
 
@@ -116,7 +116,7 @@ nonisolated struct RecipeShareIngredient: Codable, Equatable {
         self.grams = ingredient.grams
         self.per100g = RecipeShareMacros(ingredient.per100g)
         self.isLiquid = ingredient.isLiquid
-        self.emoji = ingredient.emoji
+        self.imageURL = ingredient.imageURL
         self.source = ingredient.source
     }
 }

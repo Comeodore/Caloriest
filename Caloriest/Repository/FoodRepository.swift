@@ -43,7 +43,6 @@ nonisolated struct CartCommitItem {
     var name: String
     var brand: String?
     var isLiquid: Bool
-    var emoji: String?
     var imageURL: String?
     var defaultServingG: Double?
 }
@@ -307,7 +306,6 @@ struct FoodRepository: FoodRepositoryProtocol {
             name: item.name,
             brand: item.brand,
             isLiquid: item.isLiquid,
-            emoji: item.emoji,
             imageURL: item.imageURL,
             createdAt: nil,
             updatedAt: nil
@@ -332,7 +330,6 @@ struct FoodRepository: FoodRepositoryProtocol {
             defaultServingG: item.defaultServingG ?? item.grams,
             source: source,
             isLiquid: item.isLiquid,
-            emoji: item.emoji,
             imageURL: item.imageURL,
             createdAt: nil,
             updatedAt: nil

@@ -12,7 +12,8 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         [
             Ingredient.makeMock(
                 id: "ing-espresso", name: "Espresso",
-                per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8), emoji: "☕️"
+                per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8),
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso"
             ),
             Ingredient.makeMock(
                 id: "ing-cream", name: "Cream 20%", brand: "MockDairy",
@@ -133,7 +134,7 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             vm.rows[0].imageURL,
             "https://caloriest-api.comeodore.services/v1/image/espresso",
             "Task spec (image wiring): RecipeDraftViewModel.Row(history:) must carry imageURL from the picked " +
-                "Ingredient, mirroring emoji. Catches: the field being dropped when building a draft row."
+                "Ingredient. Catches: the field being dropped when building a draft row."
         )
     }
 
@@ -151,8 +152,8 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             dish.ingredients[0].imageURL,
             "https://caloriest-api.comeodore.services/v1/image/espresso",
             "Task spec (image wiring): RecipeDraftViewModel.buildDish must carry row.imageURL into the frozen " +
-                "DishIngredient snapshot, mirroring emoji end-to-end (CLAUDE.md §6 'frozen at save'). " +
-                "Catches: buildDish dropping imageURL while still carrying emoji."
+                "DishIngredient snapshot end-to-end (CLAUDE.md §6 'frozen at save'). " +
+                "Catches: buildDish dropping imageURL for the ingredient snapshot."
         )
     }
 
@@ -165,7 +166,7 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             vm.rows[0].source,
             .silpo,
             "docs/decisions/food-data-source.md rev 2.3: RecipeDraftViewModel.Row(history:) must carry source " +
-                "from the picked Ingredient, mirroring emoji/imageURL. Catches: the field being dropped when " +
+                "from the picked Ingredient, mirroring imageURL. Catches: the field being dropped when " +
                 "building a draft row from history."
         )
     }
@@ -183,8 +184,8 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             dish.ingredients[0].source,
             .off,
             "docs/decisions/food-data-source.md rev 2.3: RecipeDraftViewModel.buildDish must carry row.source into " +
-                "the frozen DishIngredient snapshot, mirroring emoji/imageURL end-to-end. " +
-                "Catches: buildDish dropping source while still carrying emoji."
+                "the frozen DishIngredient snapshot, mirroring imageURL end-to-end. " +
+                "Catches: buildDish dropping source while still carrying imageURL."
         )
     }
 
@@ -201,8 +202,8 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             vm.rows[0].source,
             .gemini,
             "docs/decisions/food-data-source.md rev 2.3: RecipeDraftViewModel.Row(snapshot:) must carry source " +
-                "from the loaded DishIngredient snapshot when editing an existing recipe, mirroring emoji. " +
-                "Catches: the edit-mode loader dropping source while emoji survives."
+                "from the loaded DishIngredient snapshot when editing an existing recipe, mirroring imageURL. " +
+                "Catches: the edit-mode loader dropping source while imageURL survives."
         )
     }
 
@@ -239,8 +240,8 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             vm.rows[0].imageURL,
             "https://caloriest-api.comeodore.services/v1/image/espresso",
             "Task spec (image wiring): RecipeDraftViewModel.Row(snapshot:) must carry imageURL from the loaded " +
-                "DishIngredient snapshot when editing an existing recipe, mirroring emoji. " +
-                "Catches: the edit-mode loader dropping imageURL while emoji survives."
+                "DishIngredient snapshot when editing an existing recipe. " +
+                "Catches: the edit-mode loader dropping imageURL."
         )
     }
 
@@ -584,8 +585,15 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                        "recipes.md §4 Раф fixture: totals.kcal = 2 + 207 + 60 = 269, hand-computed from the spec.")
         XCTAssertEqual(dish?.per100g.kcal ?? -1, 173.5483871, accuracy: 0.001,
                        "recipes.md §4 Раф fixture: per100g.kcal = 269 × 100 / 155.")
-        XCTAssertEqual(dish?.emoji, "☕️",
-                       "RecipeDraftViewModel.buildDish: a create-mode dish inherits the FIRST row's emoji as its chip.")
+        XCTAssertNil(
+            dish?.imageURL,
+            "Task spec: Dish gained imageURL replacing the removed emoji field, but the recipe builder has no " +
+                "photo-capture step (CLAUDE.md recipes scope: Name → Ingredients → Review) — " +
+                "RecipeDraftViewModel.buildDish sources dish-level imageURL only from editingDish?.imageURL, " +
+                "never inherited from any ingredient row's imageURL. A freshly created dish (editingDish == nil) " +
+                "must have imageURL == nil. Catches: buildDish reviving the old emoji-inheritance-from-first-row " +
+                "behavior for imageURL instead of leaving create-mode dishes imageless."
+        )
         XCTAssertEqual(dish?.ingredients.map(\.name), ["Espresso", "Cream 20%", "Vanilla Sugar"],
                        "recipes.md §3: embedded snapshots preserve the draft row order.")
         XCTAssertEqual(dish?.ingredients.map(\.grams) ?? [], [40, 100, 15],
@@ -617,7 +625,7 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         let original = Dish.makeMock(
             id: "dish-existing",
             name: "Раф",
-            emoji: "☕️",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/raf-coffee",
             ingredients: [DishIngredient.makeMock(name: "Espresso", grams: 40,
                                                   per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8))],
             rawWeightG: 40,
@@ -634,7 +642,12 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                            "original and duplicate the recipe in the list.")
         XCTAssertEqual(repo.saveDishLastDish?.totals.kcal ?? -1, 2.5, accuracy: 0.001,
                        "recipes.md §5.2: 'Save recomputes totals/per100g' — 50 g @ 5 kcal/100 g = 2.5 kcal.")
-        XCTAssertEqual(repo.saveDishLastDish?.emoji, "☕️",
-                       "Edit mode keeps the dish's existing emoji seed.")
+        XCTAssertEqual(
+            repo.saveDishLastDish?.imageURL,
+            "https://caloriest-api.comeodore.services/v1/image/raf-coffee",
+            "Task spec: edit mode keeps the dish's existing imageURL seed — RecipeDraftViewModel.buildDish sources " +
+                "'imageURL: editingDish?.imageURL', the direct replacement for the old emoji-preservation behavior. " +
+                "Catches: imageURL being dropped/reset to nil on every edit save."
+        )
     }
 }

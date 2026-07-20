@@ -12,7 +12,7 @@ final class IngredientCodableTests: FirestoreTestCase {
             barcode: "4820000000017",
             per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0),
             isLiquid: false,
-            emoji: "🍗",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/chicken-thigh-raw",
             source: .zakaz
         )
         let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/ingredients/ing-1")
@@ -28,8 +28,8 @@ final class IngredientCodableTests: FirestoreTestCase {
                        "recipes.md §3: per100g.p must survive round-trip")
         XCTAssertEqual(decoded.isLiquid, false,
                        "recipes.md §3: isLiquid must survive round-trip")
-        XCTAssertEqual(decoded.emoji, "🍗",
-                       "recipes.md §3: emoji (Gemini-supplied when applicable) must survive round-trip")
+        XCTAssertEqual(decoded.imageURL, "https://caloriest-api.comeodore.services/v1/image/chicken-thigh-raw",
+                       "Task spec (image wiring): Ingredient.imageURL must survive round-trip.")
         XCTAssertEqual(decoded.source, .zakaz,
                        "CLAUDE.md §6: FoodSource is 'userCreated|zakaz|silpo|off|gemini' — " +
                            "the proxy-threaded source must round-trip exactly, never coerced to a different case.")
@@ -62,7 +62,6 @@ final class IngredientCodableTests: FirestoreTestCase {
             "name": "Burger",
             "per100g": ["kcal": 225.0, "p": 9.7, "f": 14.4, "c": 13.7],
             "source": "gemini",
-            "emoji": "🍔",
             "lastUsedAt": NSNull(),
             "createdAt": NSNull(),
             "updatedAt": NSNull()
@@ -82,8 +81,8 @@ final class IngredientCodableTests: FirestoreTestCase {
         XCTAssertEqual(
             decoded.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/chicken-thigh",
-            "Task spec (image wiring): Ingredient.imageURL must survive Firestore round-trip, mirroring emoji " +
-                "end-to-end. Catches: the field being dropped by the encoder."
+            "Task spec (image wiring): Ingredient.imageURL must survive Firestore round-trip. " +
+                "Catches: the field being dropped by the encoder."
         )
     }
 

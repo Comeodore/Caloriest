@@ -8,7 +8,7 @@ final class DishCodableTests: FirestoreTestCase {
     func test_dish_roundTrip_preservesAllFields_perRecipesSpec3() throws {
         let original = Dish.makeMock(
             name: "Sheet-Pan Garlic Chicken",
-            emoji: "🍗",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/sheet-pan-chicken",
             ingredients: [
                 DishIngredient.makeMock(
                     ingredientId: "ingredients/ing-chicken",
@@ -21,7 +21,7 @@ final class DishCodableTests: FirestoreTestCase {
                     name: "Olive Oil",
                     grams: 30,
                     per100g: CachedMacros(kcal: 884, p: 0, f: 100, c: 0),
-                    emoji: "🫒"
+                    imageURL: "https://caloriest-api.comeodore.services/v1/image/olive-oil"
                 )
             ],
             rawWeightG: 1400,
@@ -33,8 +33,8 @@ final class DishCodableTests: FirestoreTestCase {
         let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/dishes/dish-1")
         XCTAssertEqual(decoded.name, "Sheet-Pan Garlic Chicken",
                        "recipes.md §3: name must survive round-trip")
-        XCTAssertEqual(decoded.emoji, "🍗",
-                       "recipes.md §3: emoji must survive round-trip")
+        XCTAssertEqual(decoded.imageURL, "https://caloriest-api.comeodore.services/v1/image/sheet-pan-chicken",
+                       "Task spec (image wiring): Dish.imageURL must survive round-trip.")
         XCTAssertEqual(decoded.rawWeightG, 1400, accuracy: 0.001,
                        "recipes.md §3: rawWeightG (derived, stored for display) must survive round-trip")
         let cookedWeightG = try XCTUnwrap(decoded.cookedWeightG,
@@ -119,12 +119,48 @@ final class DishCodableTests: FirestoreTestCase {
                      "recipes.md §3: brand is optional on a snapshot — absent decodes nil")
         XCTAssertNil(snapshot.isLiquid,
                      "recipes.md §3: snapshot isLiquid is optional — absent decodes nil (≡ solid, g)")
-        XCTAssertNil(snapshot.emoji,
-                     "recipes.md §3: snapshot emoji is optional — absent decodes nil (chef-pot fallback)")
-        XCTAssertNil(decoded.emoji,
-                     "recipes.md §3: dish emoji is optional — absent decodes nil")
+        XCTAssertNil(decoded.imageURL,
+                     "Task spec (image wiring): dish imageURL is optional — absent decodes nil (fork.knife fallback)")
         XCTAssertNil(decoded.isLiquid,
                      "recipes.md §3: dish isLiquid is optional — absent decodes nil (≡ solid, g)")
+    }
+
+    func test_dish_decode_legacyDocWithEmojiKey_ignoresKey_imageURLIsNil_perEmojiRemovalSpec() throws {
+        let legacyDict: [String: Any] = [
+            "name": "Раф",
+            "emoji": "☕",
+            "ingredients": [
+                [
+                    "name": "Espresso",
+                    "grams": 40.0,
+                    "per100g": ["kcal": 5.0, "p": 0.1, "f": 0.0, "c": 0.8],
+                    "emoji": "☕"
+                ]
+            ],
+            "rawWeightG": 40.0,
+            "totals": ["kcal": 2.0, "p": 0.04, "f": 0.0, "c": 0.32],
+            "per100g": ["kcal": 5.0, "p": 0.1, "f": 0.0, "c": 0.8],
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(legacyDict, as: Dish.self, documentPath: "users/uid/dishes/dish-legacy-emoji")
+        XCTAssertEqual(
+            decoded.name, "Раф",
+            "Emoji-removal spec: a legacy dish doc still carrying an 'emoji' key (dish-level and nested inside " +
+                "an ingredient snapshot) must decode without throwing — Dish/DishIngredient no longer declare an " +
+                "emoji property so the unrecognized key is simply ignored."
+        )
+        XCTAssertNil(
+            decoded.imageURL,
+            "Emoji-removal spec: the legacy doc carries no 'imageURL' key (only the old 'emoji' one) — " +
+                "imageURL must decode nil, NOT be populated from the ignored emoji value."
+        )
+        let snapshot = try XCTUnwrap(decoded.ingredients.first)
+        XCTAssertNil(
+            snapshot.imageURL,
+            "Emoji-removal spec: the nested ingredient snapshot's legacy 'emoji' key is ignored the same way — " +
+                "snapshot.imageURL decodes nil, not the discarded emoji string."
+        )
     }
 
     func test_dishIngredient_imageURL_roundTrips_perImageWiringSpec() throws {
@@ -143,7 +179,7 @@ final class DishCodableTests: FirestoreTestCase {
         XCTAssertEqual(
             ingredient.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/espresso",
-            "Task spec (image wiring): DishIngredient.imageURL mirrors emoji end-to-end and must survive the " +
+            "Task spec (image wiring): DishIngredient.imageURL must survive the " +
                 "embedded-snapshot round-trip inside a Dish document. " +
                 "Catches: the field being dropped when nested inside the ingredients array."
         )

@@ -325,7 +325,7 @@ final class SearchViewModelTests: BaseTestCase {
             food.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
             "Task spec (image wiring): SearchViewModel.makeSelectedFood must pass product.imageURL straight " +
-                "into SelectedFood.imageURL — a direct passthrough, like emoji. " +
+                "into SelectedFood.imageURL — a direct passthrough. " +
                 "Catches: imageURL dropped, or the hit's (missing) imageURL used instead of the resolved product's."
         )
     }
@@ -414,7 +414,7 @@ final class SearchViewModelTests: BaseTestCase {
         let product = FoodProduct(
             found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
             slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
-            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            defaultServingG: base.defaultServingG, servingName: base.servingName,
             imageURL: base.imageURL,
             per100g: ProxyMacros(kcal: base.per100g.kcal, protein: nil, fat: base.per100g.fat, carbs: base.per100g.carbs)
         )
@@ -474,7 +474,7 @@ final class SearchViewModelTests: BaseTestCase {
         let product = FoodProduct(
             found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
             slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
-            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            defaultServingG: base.defaultServingG, servingName: base.servingName,
             imageURL: base.imageURL,
             per100g: ProxyMacros(kcal: nil, protein: base.per100g.protein, fat: base.per100g.fat, carbs: base.per100g.carbs)
         )
@@ -826,7 +826,7 @@ final class SearchViewModelTests: BaseTestCase {
                 isLiquid: false,
                 defaultServingG: 278,
                 servingName: "1 serving",
-                emoji: "🍔",
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/gemini-burger",
                 kcal: 225,
                 protein: 9.7,
                 fat: 14.4,
@@ -848,8 +848,10 @@ final class SearchViewModelTests: BaseTestCase {
                        "makeAISelectedFood: name from product.name (catches product.name ?? query falling through to query)")
         XCTAssertEqual(food.brand, "Gemini",
                        "makeAISelectedFood: brand from product.brand (catches dropped brand)")
-        XCTAssertEqual(food.emoji, "🍔",
-                       "makeAISelectedFood: emoji from product.emoji — denormalization spec §6 (catches dropped emoji field)")
+        XCTAssertEqual(
+            food.imageURL, "https://caloriest-api.comeodore.services/v1/image/gemini-burger",
+            "makeAISelectedFood: imageURL from product.imageURL — denormalization spec §6 (catches dropped imageURL field)"
+        )
         XCTAssertEqual(food.servingName, "1 serving",
                        "makeAISelectedFood: servingName from product.servingName (catches dropped servingName)")
         XCTAssertEqual(food.defaultServingG, 278,
@@ -934,7 +936,7 @@ final class SearchViewModelTests: BaseTestCase {
             selected.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/gemini-with-image",
             "Task spec (image wiring): makeAISelectedFood passes product.imageURL straight into " +
-                "SelectedFood.imageURL exactly like emoji — a direct passthrough. " +
+                "SelectedFood.imageURL — a direct passthrough. " +
                 "Catches: the field being dropped by the AI-path mapper."
         )
     }
@@ -995,7 +997,6 @@ final class SearchViewModelTests: BaseTestCase {
                 slug: "gemini-generic",
                 name: "ValidName",
                 brand: nil,
-                emoji: nil,
                 kcal: 100,
                 protein: 2,
                 fat: 2,
@@ -1012,7 +1013,6 @@ final class SearchViewModelTests: BaseTestCase {
                 isLiquid: product.isLiquid,
                 defaultServingG: product.defaultServingG,
                 servingName: product.servingName,
-                emoji: product.emoji,
                 imageURL: product.imageURL,
                 per100g: product.per100g
             )
@@ -1302,8 +1302,6 @@ final class SearchViewModelTests: BaseTestCase {
                          "to learn a serving size.")
         XCTAssertNil(food.servingName,
                      "Task spec: servingName == nil for an instant pick.")
-        XCTAssertNil(food.emoji,
-                     "Task spec: emoji == nil for an instant pick — search hits carry no emoji field at all.")
         XCTAssertEqual(
             food.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
@@ -1396,7 +1394,7 @@ final class SearchViewModelTests: BaseTestCase {
         let product = FoodProduct(
             found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
             slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
-            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
+            defaultServingG: base.defaultServingG, servingName: base.servingName,
             imageURL: base.imageURL,
             per100g: ProxyMacros(kcal: base.per100g.kcal, protein: base.per100g.protein, fat: base.per100g.fat, carbs: nil)
         )

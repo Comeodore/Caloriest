@@ -13,7 +13,6 @@ nonisolated struct SelectedFood: Hashable {
     var per100g: CachedMacros
     var defaultServingG: Double?
     var servingName: String?
-    var emoji: String?
     var imageURL: String?
     var isLiquid: Bool
     var source: FoodSource
@@ -40,7 +39,6 @@ nonisolated extension SelectedFood {
             per100g: per100g,
             defaultServingG: defaultServingG,
             servingName: servingName,
-            emoji: product.emoji,
             imageURL: product.imageURL,
             isLiquid: isLiquid,
             source: source,
@@ -55,7 +53,6 @@ nonisolated extension SelectedFood {
             per100g: food.per100g,
             defaultServingG: defaultServingG,
             servingName: nil,
-            emoji: food.emoji,
             imageURL: food.imageURL,
             isLiquid: food.isLiquid ?? false,
             source: food.source,

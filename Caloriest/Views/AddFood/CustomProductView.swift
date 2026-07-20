@@ -294,7 +294,6 @@ struct CustomProductView: View {
             per100g: per100,
             defaultServingG: 100,
             servingName: nil,
-            emoji: nil,
             imageURL: nil,
             isLiquid: isLiquid,
             source: .userCreated,
