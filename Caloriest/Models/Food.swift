@@ -12,6 +12,7 @@ struct Food: Codable, Identifiable, Equatable {
     var defaultServingG: Double?
     var source: FoodSource
     var isLiquid: Bool?
+    var emoji: String?
     var imageURL: String?
     @ServerTimestamp var createdAt: Timestamp?
     @ServerTimestamp var updatedAt: Timestamp?
@@ -26,6 +27,7 @@ struct Food: Codable, Identifiable, Equatable {
         defaultServingG: Double?,
         source: FoodSource,
         isLiquid: Bool?,
+        emoji: String?,
         imageURL: String?,
         createdAt: Timestamp?,
         updatedAt: Timestamp?
@@ -39,6 +41,7 @@ struct Food: Codable, Identifiable, Equatable {
         self.defaultServingG = defaultServingG
         self.source = source
         self.isLiquid = isLiquid
+        self.emoji = emoji
         self.imageURL = imageURL
         self.createdAt = createdAt
         self.updatedAt = updatedAt

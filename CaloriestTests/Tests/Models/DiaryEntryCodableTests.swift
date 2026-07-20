@@ -169,7 +169,7 @@ final class DiaryEntryCodableTests: FirestoreTestCase {
             decoded.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/rye-bread",
             "Task spec (image wiring): DiaryEntry.imageURL is denormalised at write time (frozen, like " +
-                "cachedMacros/name/brand per CLAUDE.md §6) and must survive round-trip. " +
+                "cachedMacros/emoji per CLAUDE.md §6) and must survive round-trip. " +
                 "Catches: the field being dropped by the encoder."
         )
     }
@@ -189,26 +189,6 @@ final class DiaryEntryCodableTests: FirestoreTestCase {
             decoded.imageURL,
             "Task spec: pre-existing diary docs written before the image feature landed have no imageURL key — " +
                 "must decode to nil, never crash. Catches: a non-optional field breaking legacy-doc decode."
-        )
-    }
-
-    func test_diaryEntry_decode_legacyDocWithEmojiKey_ignoresKey_doesNotThrow_perEmojiRemovalSpec() throws {
-        let legacyDict: [String: Any] = [
-            "day": "2026-05-27",
-            "meal": "breakfast",
-            "grams": 100.0,
-            "cachedMacros": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 10.0],
-            "emoji": "🍞",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(legacyDict, as: DiaryEntry.self,
-                                              documentPath: "users/uid/diary/legacy-emoji")
-        XCTAssertEqual(
-            decoded.day, "2026-05-27",
-            "Emoji-removal spec: a legacy diary doc still carrying an 'emoji' key must decode without throwing — " +
-                "DiaryEntry no longer declares an emoji property so the unrecognized key is simply ignored. " +
-                "Catches: a decode failure caused by leftover strict-decoding logic for the removed key."
         )
     }
 

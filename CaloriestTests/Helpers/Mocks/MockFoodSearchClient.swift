@@ -96,6 +96,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
         isLiquid: Bool? = nil,
         defaultServingG: Double? = nil,
         servingName: String? = nil,
+        emoji: String? = nil,
         imageURL: String? = nil,
         kcal: Double = 250,
         protein: Double = 10,
@@ -113,6 +114,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             isLiquid: isLiquid,
             defaultServingG: defaultServingG,
             servingName: servingName,
+            emoji: emoji,
             imageURL: imageURL,
             per100g: ProxyMacros(kcal: kcal, protein: protein, fat: fat, carbs: carbs)
         )
@@ -130,6 +132,7 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
             isLiquid: nil,
             defaultServingG: nil,
             servingName: nil,
+            emoji: nil,
             imageURL: nil,
             per100g: ProxyMacros(kcal: nil, protein: nil, fat: nil, carbs: nil)
         )

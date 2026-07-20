@@ -41,6 +41,7 @@ nonisolated struct FoodProduct: Codable, Hashable {
     let isLiquid: Bool?
     let defaultServingG: Double?
     let servingName: String?
+    let emoji: String?
     let imageURL: String?
     let per100g: ProxyMacros
 }

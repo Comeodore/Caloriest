@@ -173,7 +173,7 @@ final class ScanViewModelTests: BaseTestCase {
         let product = FoodProduct(
             found: base.found, cached: base.cached, source: base.source, barcode: base.barcode,
             slug: base.slug, name: base.name, brand: base.brand, isLiquid: base.isLiquid,
-            defaultServingG: base.defaultServingG, servingName: base.servingName,
+            defaultServingG: base.defaultServingG, servingName: base.servingName, emoji: base.emoji,
             imageURL: base.imageURL,
             per100g: ProxyMacros(kcal: base.per100g.kcal, protein: base.per100g.protein, fat: nil, carbs: base.per100g.carbs)
         )
@@ -325,7 +325,7 @@ final class ScanViewModelTests: BaseTestCase {
             selected.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/imaged-product",
             "Task spec (image wiring): ScanViewModel.makeSelectedFood must pass product.imageURL straight " +
-                "through into SelectedFood.imageURL. " +
+                "through into SelectedFood.imageURL, mirroring emoji. " +
                 "Catches: the field being dropped on the barcode-scan path."
         )
     }
@@ -347,7 +347,7 @@ final class ScanViewModelTests: BaseTestCase {
             selected.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/library-food",
             "Task spec (image wiring): a reused own-library Food doc's imageURL must pass through into the " +
-                "detected SelectedFood. Catches: the local-hit branch dropping imageURL " +
+                "detected SelectedFood exactly like emoji. Catches: the local-hit branch dropping imageURL " +
                 "while the remote-hit branch keeps it."
         )
     }

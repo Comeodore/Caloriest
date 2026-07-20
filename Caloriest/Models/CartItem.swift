@@ -54,10 +54,17 @@ enum CartItem: Identifiable, Hashable {
         }
     }
 
+    var emoji: String? {
+        switch self {
+        case let .food(food): food.emoji
+        case let .recipe(dish, _): dish.emoji
+        }
+    }
+
     var imageURL: String? {
         switch self {
         case let .food(food): food.imageURL
-        case let .recipe(dish, _): dish.imageURL
+        case .recipe: nil
         }
     }
 

@@ -9,6 +9,7 @@ struct Ingredient: Codable, Identifiable, Equatable {
     var barcode: String?
     var per100g: CachedMacros
     var isLiquid: Bool?
+    var emoji: String?
     var imageURL: String?
     var source: FoodSource
     @ServerTimestamp var lastUsedAt: Timestamp?
@@ -44,6 +45,7 @@ nonisolated extension Ingredient {
             barcode: barcode,
             per100g: selected.per100g,
             isLiquid: selected.isLiquid,
+            emoji: selected.emoji,
             imageURL: selected.imageURL,
             source: selected.source,
             lastUsedAt: nil,
@@ -66,6 +68,7 @@ nonisolated extension Ingredient {
             barcode: product.barcode,
             per100g: per100g,
             isLiquid: product.isLiquid ?? fallbackIsLiquid ?? false,
+            emoji: product.emoji,
             imageURL: product.imageURL,
             source: source,
             lastUsedAt: nil,

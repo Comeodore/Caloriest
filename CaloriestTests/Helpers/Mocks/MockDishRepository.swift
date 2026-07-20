@@ -56,6 +56,7 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
                     barcode: nil,
                     per100g: ingredient.per100g,
                     isLiquid: ingredient.isLiquid,
+                    emoji: ingredient.emoji,
                     imageURL: ingredient.imageURL,
                     source: source,
                     lastUsedAt: nil,

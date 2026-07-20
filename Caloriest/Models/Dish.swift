@@ -5,7 +5,7 @@ struct Dish: Codable, Identifiable, Equatable {
 
     @DocumentID var id: String?
     var name: String
-    var imageURL: String?
+    var emoji: String?
     var ingredients: [DishIngredient]
     var rawWeightG: Double
     var cookedWeightG: Double?
@@ -24,6 +24,7 @@ nonisolated struct DishIngredient: Codable, Hashable {
     var grams: Double
     var per100g: CachedMacros
     var isLiquid: Bool?
+    var emoji: String?
     var imageURL: String?
     var source: FoodSource?
 }

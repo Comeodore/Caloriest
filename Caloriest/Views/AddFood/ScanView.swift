@@ -248,8 +248,9 @@ struct ScanView: View {
 
     private func detectedHeader(food: SelectedFood) -> some View {
         HStack(spacing: 12) {
-            FoodImageChip(
+            FoodEmojiChip(
                 imageURL: food.imageURL,
+                emoji: food.emoji,
                 size: 56,
                 radius: 14
             )

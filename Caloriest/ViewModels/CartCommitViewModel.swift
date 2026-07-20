@@ -137,6 +137,7 @@ final nonisolated class CartCommitViewModel {
                 name: item.displayName,
                 brand: item.brand,
                 isLiquid: item.isLiquid,
+                emoji: item.emoji,
                 imageURL: item.imageURL,
                 defaultServingG: defaultServingG(for: item)
             )

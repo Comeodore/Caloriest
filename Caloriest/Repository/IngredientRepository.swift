@@ -38,6 +38,9 @@ struct IngredientRepository: IngredientRepositoryProtocol {
                 "lastUsedAt": FieldValue.serverTimestamp(),
                 "updatedAt": FieldValue.serverTimestamp()
             ]
+            if let emoji = ingredient.emoji {
+                payload["emoji"] = emoji
+            }
             if let imageURL = ingredient.imageURL?.trimmedNonEmpty {
                 payload["imageURL"] = imageURL
             }
@@ -57,6 +60,7 @@ struct IngredientRepository: IngredientRepositoryProtocol {
             }
             var merged = match
             merged.per100g = ingredient.per100g
+            merged.emoji = ingredient.emoji ?? match.emoji
             merged.imageURL = ingredient.imageURL ?? match.imageURL
             merged.isLiquid = ingredient.isLiquid ?? match.isLiquid
             merged.barcode = match.barcode ?? ingredient.barcode

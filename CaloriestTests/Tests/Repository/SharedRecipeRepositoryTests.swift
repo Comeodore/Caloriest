@@ -51,6 +51,7 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
             grams: grams,
             per100g: per100g,
             isLiquid: nil,
+            emoji: nil,
             imageURL: nil
         )
         let portion = RecipeIngredientPortion(grams: grams, per100g: per100g)
@@ -61,7 +62,7 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
         return Dish(
             id: nil,
             name: name,
-            imageURL: nil,
+            emoji: nil,
             ingredients: [ingredient],
             rawWeightG: rawWeight,
             cookedWeightG: nil,
@@ -226,11 +227,11 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
             grams: 200,
             per100g: RecipeShareMacros(CachedMacros(kcal: 265, p: 9.0, f: 3.2, c: 49.0)),
             isLiquid: nil,
-            imageURL: nil
+            emoji: nil
         )
         let wireDish = RecipeShareDish(
             name: "Honest Bread",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [bogusIngredient],
             rawWeightG: 200,
             cookedWeightG: nil,

@@ -1,11 +1,13 @@
 import SwiftUI
 
-struct FoodImageChip: View {
+struct FoodEmojiChip: View {
 
     var imageURL: String?
+    let emoji: String?
     var size: CGFloat = 48
     var radius: CGFloat = 12
     var tint: Color = AppColor.accentCarbs
+    var glyphScale: CGFloat = 0.6
     var emptyGlyphBackground: Color = AppColor.bgTint
     var imageLoadingFill: Color = AppColor.photoChipBackground
     var imageVariant: FoodImageVariant = .chip
@@ -41,13 +43,19 @@ struct FoodImageChip: View {
 
     private var fallbackFill: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(emptyGlyphBackground)
+            .fill(trimmedEmoji != nil ? AppColor.bgTint : emptyGlyphBackground)
     }
 
+    @ViewBuilder
     private var placeholderGlyph: some View {
-        Image(systemName: "fork.knife")
-            .font(.system(size: (size * 0.55).rounded(), weight: .medium))
-            .foregroundStyle(tint)
+        if let glyph = trimmedEmoji {
+            Text(glyph)
+                .font(.system(size: (size * glyphScale).rounded()))
+        } else {
+            Image(systemName: "fork.knife")
+                .font(.system(size: (size * 0.55).rounded(), weight: .medium))
+                .foregroundStyle(tint)
+        }
     }
 
     private var resolvedImageURL: URL? {
@@ -56,20 +64,29 @@ struct FoodImageChip: View {
         guard !cleaned.isEmpty else { return nil }
         return URL(string: cleaned)
     }
+
+    private var trimmedEmoji: String? {
+        guard let emoji else { return nil }
+        let cleaned = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
+    }
 }
 
-extension FoodImageChip {
+extension FoodEmojiChip {
 
     static func recipe(
         imageURL: String? = nil,
+        emoji: String?,
         size: CGFloat = 48,
-        radius: CGFloat = Radius.recipeImageChip
-    ) -> FoodImageChip {
-        FoodImageChip(
+        radius: CGFloat = Radius.recipeEmojiChip
+    ) -> FoodEmojiChip {
+        FoodEmojiChip(
             imageURL: imageURL,
+            emoji: emoji,
             size: size,
             radius: radius,
             tint: AppColor.accentWarn,
+            glyphScale: 0.55,
             emptyGlyphBackground: AppColor.accentWarn.opacity(0.16)
         )
     }

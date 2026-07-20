@@ -24,6 +24,7 @@ final nonisolated class RecipeDraftViewModel {
         var gramsText: String
         var per100g: CachedMacros
         var isLiquid: Bool
+        var emoji: String?
         var imageURL: String?
         var barcode: String?
         var source: FoodSource?
@@ -95,6 +96,7 @@ final nonisolated class RecipeDraftViewModel {
     private(set) var cookedRevertPulse: Int = 0
 
     private let editingDish: Dish?
+    private let emojiSeed: String?
     private let baseline: Signature
     private let dishRepository: DishRepositoryProtocol
     private var highlightTask: Task<Void, Never>?
@@ -103,6 +105,7 @@ final nonisolated class RecipeDraftViewModel {
     init(dishRepository: DishRepositoryProtocol = RepositoryFactory.dishRepository()) {
         self.dishRepository = dishRepository
         editingDish = nil
+        emojiSeed = nil
         name = ""
         isLiquid = false
         rows = []
@@ -114,6 +117,7 @@ final nonisolated class RecipeDraftViewModel {
     init(dish: Dish, dishRepository: DishRepositoryProtocol = RepositoryFactory.dishRepository()) {
         self.dishRepository = dishRepository
         editingDish = dish
+        emojiSeed = dish.emoji
         name = dish.name
         isLiquid = dish.isLiquid ?? false
         let loadedRows = dish.ingredients.map(Row.init(snapshot:))
@@ -281,6 +285,7 @@ final nonisolated class RecipeDraftViewModel {
                 grams: row.gramsValue ?? 0,
                 per100g: row.per100g,
                 isLiquid: row.isLiquid,
+                emoji: row.emoji,
                 imageURL: row.imageURL,
                 source: row.source
             )
@@ -288,7 +293,7 @@ final nonisolated class RecipeDraftViewModel {
         return Dish(
             id: editingDish?.id,
             name: name.trimmed,
-            imageURL: editingDish?.imageURL,
+            emoji: emojiSeed ?? rows.first?.emoji,
             ingredients: snapshots,
             rawWeightG: rawWeight,
             cookedWeightG: cookedWeightG,
@@ -373,6 +378,7 @@ extension RecipeDraftViewModel.Row {
             gramsText: "",
             per100g: ingredient.per100g,
             isLiquid: ingredient.isLiquid ?? false,
+            emoji: ingredient.emoji,
             imageURL: ingredient.imageURL,
             barcode: ingredient.barcode,
             source: ingredient.source
@@ -388,6 +394,7 @@ extension RecipeDraftViewModel.Row {
             gramsText: RecipeDraftViewModel.weightText(from: snapshot.grams),
             per100g: snapshot.per100g,
             isLiquid: snapshot.isLiquid ?? false,
+            emoji: snapshot.emoji,
             imageURL: snapshot.imageURL,
             barcode: nil,
             source: snapshot.source

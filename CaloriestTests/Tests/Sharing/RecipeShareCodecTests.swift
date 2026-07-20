@@ -6,7 +6,7 @@ final class RecipeShareCodecTests: BaseTestCase {
 
     private func makeDish(
         name: String = "Test Dish",
-        imageURL: String? = nil,
+        emoji: String? = nil,
         ingredients: [DishIngredient] = [DishIngredient.makeMock()],
         rawWeightG: Double = 100,
         cookedWeightG: Double? = nil,
@@ -17,7 +17,7 @@ final class RecipeShareCodecTests: BaseTestCase {
         Dish(
             id: nil,
             name: name,
-            imageURL: imageURL,
+            emoji: emoji,
             ingredients: ingredients,
             rawWeightG: rawWeightG,
             cookedWeightG: cookedWeightG,
@@ -35,6 +35,7 @@ final class RecipeShareCodecTests: BaseTestCase {
         grams: Double = 100,
         per100g: CachedMacros = CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
         isLiquid: Bool? = nil,
+        emoji: String? = nil,
         imageURL: String? = nil,
         source: FoodSource? = nil
     ) -> DishIngredient {
@@ -45,6 +46,7 @@ final class RecipeShareCodecTests: BaseTestCase {
             grams: grams,
             per100g: per100g,
             isLiquid: isLiquid,
+            emoji: emoji,
             imageURL: imageURL,
             source: source
         )
@@ -77,7 +79,7 @@ final class RecipeShareCodecTests: BaseTestCase {
         let per100g = RecipeMath.per100g(totals: totals, effectiveWeight: effective)
         return makeDish(
             name: "Raf Coffee",
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/raf-coffee",
+            emoji: "☕",
             ingredients: ingredients,
             rawWeightG: rawWeight,
             cookedWeightG: nil,
@@ -87,45 +89,45 @@ final class RecipeShareCodecTests: BaseTestCase {
         )
     }
 
-    func test_sanitizedIngredient_imageURL_threadsThrough_expectedFromSpec() throws {
+    func test_sanitizedIngredient_imageURL_alwaysNil_perImageSharingSpec() throws {
         let wireIngredient = RecipeShareIngredient(
             name: "Espresso",
             brand: nil,
             grams: 40,
             per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
             isLiquid: nil,
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso"
+            emoji: "☕"
         )
 
         let sanitized = try RecipeShareCodec.sanitizedIngredient(from: wireIngredient)
 
-        XCTAssertEqual(
+        XCTAssertNil(
             sanitized.imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/espresso",
-            "Task spec: emoji was replaced by imageURL end-to-end — RecipeShareCodec.sanitizedIngredient must " +
-                "thread wire.imageURL through (via clampedImageURL) onto the produced DishIngredient. " +
-                "Mutant: sanitizedIngredient hardcoding imageURL: nil, silently stripping every shared image."
+            "CLAUDE.md §7.8 image-sharing spec: 'sanitizedIngredient forces imageURL = nil in share payloads — " +
+                "images are never shared.' RecipeShareCodec.sanitizedIngredient must hardcode imageURL: nil on the " +
+                "produced DishIngredient regardless of any other field. " +
+                "Mutant: a future field addition threading a URL through would leak retailer/private image links " +
+                "into a share payload sent to another user."
         )
     }
 
-    func test_codec_dishesFromEnvelope_ingredientImageURL_survivesFullRoundTrip_expectedFromSpec() throws {
+    func test_codec_dishesFromEnvelope_ingredientImageURL_neverSurvivesRoundTrip_perImageSharingSpec() throws {
         let ingredient = makeIngredient(
             name: "Espresso",
             grams: 40,
-            per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8),
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso"
+            per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)
         )
         let dish = makeDish(name: "Raf Coffee", ingredients: [ingredient], rawWeightG: 40)
         let envelope = RecipeShareEnvelope(dishes: [dish])
         let decoded = try RecipeShareCodec.dishes(from: envelope)
 
         let decodedIngredient = try XCTUnwrap(decoded.first?.ingredients.first)
-        XCTAssertEqual(
+        XCTAssertNil(
             decodedIngredient.imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/espresso",
-            "Task spec: RecipeShareIngredient carries imageURL under wire key 'i' end-to-end through the full " +
-                "Dish → RecipeShareEnvelope(dishes:) → RecipeShareCodec.dishes(from:) pipeline. " +
-                "Mutant: RecipeShareIngredient(from:) or sanitizedIngredient dropping imageURL along the way."
+            "CLAUDE.md §7.8 image-sharing spec: images are never shared — even though the source DishIngredient " +
+                "(via a Dish embedded snapshot) could in principle carry an imageURL, the wire envelope " +
+                "(RecipeShareIngredient) has no imageURL field at all, so a decoded share import can never " +
+                "produce one. Mutant: a wire field added without updating sanitizedIngredient would leak it."
         )
     }
 
@@ -136,7 +138,7 @@ final class RecipeShareCodecTests: BaseTestCase {
             grams: 40,
             per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
             isLiquid: nil,
-            imageURL: nil,
+            emoji: "☕",
             source: .zakaz
         )
 
@@ -158,7 +160,7 @@ final class RecipeShareCodecTests: BaseTestCase {
             grams: 40,
             per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
             isLiquid: nil,
-            imageURL: nil
+            emoji: nil
         )
 
         let sanitized = try RecipeShareCodec.sanitizedIngredient(from: wireIngredient)
@@ -191,7 +193,7 @@ final class RecipeShareCodecTests: BaseTestCase {
             grams: 250,
             per100g: RecipeShareMacros(CachedMacros(kcal: 225, p: 9.7, f: 14.4, c: 13.7)),
             isLiquid: nil,
-            imageURL: nil,
+            emoji: "🍔",
             source: .gemini
         )
 
@@ -207,100 +209,6 @@ final class RecipeShareCodecTests: BaseTestCase {
         )
     }
 
-    func test_recipeShareIngredient_encode_imageURL_usesShortWireKey_i_expectedFromSpec() throws {
-        let wireIngredient = RecipeShareIngredient(
-            name: "Espresso",
-            brand: nil,
-            grams: 40,
-            per100g: RecipeShareMacros(CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8)),
-            isLiquid: nil,
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/espresso"
-        )
-
-        let data = try JSONEncoder().encode(wireIngredient)
-        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-
-        XCTAssertEqual(
-            json["i"] as? String,
-            "https://caloriest-api.comeodore.services/v1/image/espresso",
-            "Task spec (emoji removal): RecipeShareIngredient.imageURL (the direct replacement for the old " +
-                "emoji field) encodes under the short wire key 'i'. " +
-                "Mutant: CodingKeys reverting to 'imageURL' or reusing the old 'e' key."
-        )
-    }
-
-    func test_recipeShareDish_encode_imageURL_usesShortWireKey_i_expectedFromSpec() throws {
-        let wireDish = RecipeShareDish(
-            name: "Raf Coffee",
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/raf-coffee",
-            ingredients: [],
-            rawWeightG: 40,
-            cookedWeightG: nil,
-            totals: RecipeShareMacros(CachedMacros.zero),
-            per100g: RecipeShareMacros(CachedMacros.zero),
-            isLiquid: nil
-        )
-
-        let data = try JSONEncoder().encode(wireDish)
-        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-
-        XCTAssertEqual(
-            json["i"] as? String,
-            "https://caloriest-api.comeodore.services/v1/image/raf-coffee",
-            "Task spec (emoji removal): RecipeShareDish.imageURL (the direct replacement for the old dish-level " +
-                "emoji field) encodes under the short wire key 'i'. " +
-                "Mutant: CodingKeys reverting to 'imageURL' or reusing the old 'e' key."
-        )
-    }
-
-    func test_recipeShareIngredient_decode_legacyPayloadWithEKey_imageURLDecodesNil_expectedFromSpec() throws {
-        let legacyJSON = """
-        {"n": "Legacy Espresso", "e": "☕", "g": 40, "p": {"k": 5, "p": 0.1, "f": 0, "c": 0.8}}
-        """
-
-        let decoded = try JSONDecoder().decode(RecipeShareIngredient.self, from: Data(legacyJSON.utf8))
-
-        XCTAssertEqual(
-            decoded.name, "Legacy Espresso",
-            "Emoji-removal spec: a legacy share payload still carrying the old 'e' (emoji) wire key must decode " +
-                "without throwing — RecipeShareIngredient's CodingKeys no longer map anything to 'e', so it's " +
-                "simply an unrecognized key."
-        )
-        XCTAssertNil(
-            decoded.imageURL,
-            "Emoji-removal spec: a legacy payload with wire key 'e' (not 'i') must yield imageURL == nil — " +
-                "the old key is ignored, never repurposed as the new image field."
-        )
-    }
-
-    func test_recipeShareDish_decode_legacyPayloadWithEKey_imageURLDecodesNil_expectedFromSpec() throws {
-        let legacyJSON = """
-        {
-            "n": "Legacy Raf",
-            "e": "☕",
-            "ing": [
-                {"n": "Espresso", "g": 40, "p": {"k": 5, "p": 0.1, "f": 0, "c": 0.8}}
-            ],
-            "raw": 40,
-            "t": {"k": 200, "p": 2.8, "f": 20, "c": 3.7},
-            "p": {"k": 500, "p": 7, "f": 50, "c": 9.25}
-        }
-        """
-
-        let decoded = try JSONDecoder().decode(RecipeShareDish.self, from: Data(legacyJSON.utf8))
-
-        XCTAssertEqual(
-            decoded.name, "Legacy Raf",
-            "Emoji-removal spec: a legacy dish-level share payload still carrying the old 'e' (emoji) wire key " +
-                "must decode without throwing."
-        )
-        XCTAssertNil(
-            decoded.imageURL,
-            "Emoji-removal spec: a legacy dish payload with wire key 'e' (not 'i') must yield imageURL == nil — " +
-                "the old key is ignored, never repurposed as the new image field."
-        )
-    }
-
     func test_recipeShareIngredient_encodeDecode_roundTrip_preservesSource_expectedFromSpec() throws {
         let original = RecipeShareIngredient(
             name: "OFF Product",
@@ -308,7 +216,7 @@ final class RecipeShareCodecTests: BaseTestCase {
             grams: 100,
             per100g: RecipeShareMacros(CachedMacros(kcal: 150, p: 6, f: 3, c: 20)),
             isLiquid: nil,
-            imageURL: nil,
+            emoji: nil,
             source: .off
         )
 
@@ -349,8 +257,9 @@ final class RecipeShareCodecTests: BaseTestCase {
         XCTAssertEqual(
             decodedIngredient.source,
             .silpo,
-            "docs/decisions/food-data-source.md rev 2.3: source survives the full Dish→RecipeShareEnvelope(dishes:)→" +
-                "RecipeShareCodec.dishes round trip, same as imageURL. Catches source being silently stripped."
+            "docs/decisions/food-data-source.md rev 2.3: unlike imageURL (which is deliberately stripped for " +
+                "sharing), source DOES survive the full Dish→RecipeShareEnvelope(dishes:)→RecipeShareCodec.dishes " +
+                "round trip. Catches source being silently stripped alongside imageURL."
         )
     }
 
@@ -370,99 +279,7 @@ final class RecipeShareCodecTests: BaseTestCase {
         )
     }
 
-    func test_codec_maxImageURLLengthConstant_matches512_expectedFromSpec() {
-        XCTAssertEqual(
-            RecipeShareCodec.maxImageURLLength, 512,
-            "Task spec: RecipeShareCodec now exposes maxImageURLLength = 512 (the direct replacement for the " +
-                "removed maxEmojiLength). Mutant: constant drifts from the spec-quoted 512."
-        )
-    }
-
-    func test_codec_clampedImageURL_withinLimit_returnsUnchanged_expectedFromSpec() {
-        let url = "https://caloriest-api.comeodore.services/v1/image/short-slug"
-        XCTAssertEqual(
-            RecipeShareCodec.clampedImageURL(url), url,
-            "RecipeShareCodec.clampedImageURL: a URL within the 512-char limit passes through unchanged. " +
-                "Mutant: an off-by-one clamp mangling well-formed short URLs."
-        )
-    }
-
-    func test_codec_clampedImageURL_exactly512Chars_returnsUnchanged_expectedFromSpec() {
-        let url512 = String(repeating: "a", count: 512)
-        let result = RecipeShareCodec.clampedImageURL(url512)
-        XCTAssertEqual(
-            result, url512,
-            "RecipeShareCodec.clamped(_:to:): 'value.count <= limit ? value : prefix(limit)' — exactly 512 chars " +
-                "sits AT the boundary (<=), so it must pass through unchanged, not be truncated to 511. " +
-                "Mutant: a strict '<' comparison would truncate this boundary value."
-        )
-    }
-
-    func test_codec_clampedImageURL_513Chars_truncatesTo512_expectedFromSpec() {
-        let url513 = String(repeating: "a", count: 513)
-        let expected = String(repeating: "a", count: 512)
-        let result = RecipeShareCodec.clampedImageURL(url513)
-        XCTAssertEqual(
-            result, expected,
-            "RecipeShareCodec.clampedImageURL: 513 chars (one over maxImageURLLength=512) must TRUNCATE to the " +
-                "first 512 characters, per clamped(_:to:) = 'String(value.prefix(limit))' — NOT nil-out the whole " +
-                "value, unlike a validation-style clamp. Mutant: nil-ing out any over-limit URL instead of truncating; " +
-                "or an off-by-one keeping 513 chars."
-        )
-        XCTAssertEqual(result?.count, 512, "Truncated imageURL must be exactly 512 characters, not 513 or 511.")
-    }
-
-    func test_codec_clampedImageURL_nilInput_returnsNil_expectedFromSpec() {
-        XCTAssertNil(
-            RecipeShareCodec.clampedImageURL(nil),
-            "RecipeShareCodec.clampedImageURL: 'guard let value else return nil' — a nil imageURL must stay nil, " +
-                "never default to an empty string."
-        )
-    }
-
-    func test_codec_clampedImageURL_whitespaceOnly_returnsNil_expectedFromSpec() {
-        XCTAssertNil(
-            RecipeShareCodec.clampedImageURL("   "),
-            "RecipeShareCodec.clampedImageURL mirrors clampedBrand's trim-then-empty-check: a whitespace-only " +
-                "string trims to empty and must return nil, not an empty-string imageURL rendering a broken image."
-        )
-    }
-
-    func test_codec_dishesFromEnvelope_dishImageURLOverLimit_truncatedNotNil_expectedFromSpec() throws {
-        let overLimitURL = "https://caloriest-api.comeodore.services/v1/image/" + String(repeating: "x", count: 600)
-        let wireDish = RecipeShareDish(
-            name: "Over Limit Dish",
-            imageURL: overLimitURL,
-            ingredients: [RecipeShareIngredient(
-                name: "ingredient",
-                brand: nil,
-                grams: 100.0,
-                per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
-                isLiquid: nil,
-                imageURL: nil
-            )],
-            rawWeightG: 100.0,
-            cookedWeightG: nil,
-            totals: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
-            per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
-            isLiquid: nil
-        )
-        let envelope = RecipeShareEnvelope(v: 1, d: [wireDish])
-
-        let decoded = try RecipeShareCodec.dishes(from: envelope)
-        let dish = try XCTUnwrap(decoded.first)
-        let imageURL = try XCTUnwrap(
-            dish.imageURL,
-            "An over-limit imageURL must survive sanitizedDish as a TRUNCATED string, not be discarded to nil."
-        )
-        XCTAssertEqual(
-            imageURL, String(overLimitURL.prefix(512)),
-            "Task spec: sanitizedDish's clampedImageURL truncates an over-512-char imageURL to its first 512 " +
-                "characters rather than rejecting the whole dish or nil-ing the field out."
-        )
-    }
-
-    func test_codec_dishesFromEnvelope_envelopeFromDishes_roundTrip_preservesNameImageURLIngredients_expectedFromSpec() throws {
+    func test_codec_dishesFromEnvelope_envelopeFromDishes_roundTrip_preservesNameEmojiIngredients_expectedFromSpec() throws {
         let original = rafDish()
         let envelope = RecipeShareEnvelope(dishes: [original])
         let decoded = try RecipeShareCodec.dishes(from: envelope)
@@ -471,9 +288,8 @@ final class RecipeShareCodecTests: BaseTestCase {
         XCTAssertEqual(dish.name, "Raf Coffee",
                        "ADR: name must survive RecipeShareEnvelope(dishes:)→dishes(from:) round-trip. " +
                            "Mutant: name field uses wrong CodingKey 'm' instead of 'n'.")
-        XCTAssertEqual(dish.imageURL, "https://caloriest-api.comeodore.services/v1/image/raf-coffee",
-                       "Task spec: Dish.imageURL (the emoji replacement) must survive round-trip. " +
-                           "Mutant: imageURL field dropped on encode.")
+        XCTAssertEqual(dish.emoji, "☕",
+                       "ADR: emoji must survive round-trip. Mutant: emoji field dropped on encode.")
         XCTAssertEqual(dish.ingredients.count, 3,
                        "ADR: ingredient count must be preserved. Mutant: ingredients array truncated.")
         XCTAssertEqual(dish.isLiquid, true,
@@ -605,14 +421,14 @@ final class RecipeShareCodecTests: BaseTestCase {
         let badMacros = RecipeShareMacros(CachedMacros(kcal: -50, p: 5, f: 2, c: 10))
         let wireDish = RecipeShareDish(
             name: "dish",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [RecipeShareIngredient(
                 name: wireIngredient.name,
                 brand: nil,
                 grams: wireIngredient.grams,
                 per100g: badMacros,
                 isLiquid: nil,
-                imageURL: nil
+                emoji: nil
             )],
             rawWeightG: 100,
             cookedWeightG: nil,
@@ -632,14 +448,14 @@ final class RecipeShareCodecTests: BaseTestCase {
     func test_codec_dishesFromEnvelope_zeroGrams_throwsInvalidValue_expectedFromSpec() throws {
         let wireDish = RecipeShareDish(
             name: "dish",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [RecipeShareIngredient(
                 name: "zero-gram ingredient",
                 brand: nil,
                 grams: 0.0,
                 per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
                 isLiquid: nil,
-                imageURL: nil
+                emoji: nil
             )],
             rawWeightG: 0.0,
             cookedWeightG: nil,
@@ -659,14 +475,14 @@ final class RecipeShareCodecTests: BaseTestCase {
     func test_codec_dishesFromEnvelope_negativeGrams_throwsInvalidValue_expectedFromSpec() throws {
         let wireDish = RecipeShareDish(
             name: "dish",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [RecipeShareIngredient(
                 name: "negative ingredient",
                 brand: nil,
                 grams: -50.0,
                 per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
                 isLiquid: nil,
-                imageURL: nil
+                emoji: nil
             )],
             rawWeightG: -50.0,
             cookedWeightG: nil,
@@ -686,14 +502,14 @@ final class RecipeShareCodecTests: BaseTestCase {
     func test_codec_dishesFromEnvelope_emptyDishName_throwsInvalidValue_expectedFromSpec() throws {
         let wireDish = RecipeShareDish(
             name: "   ",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [RecipeShareIngredient(
                 name: "ingredient",
                 brand: nil,
                 grams: 100.0,
                 per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
                 isLiquid: nil,
-                imageURL: nil
+                emoji: nil
             )],
             rawWeightG: 100.0,
             cookedWeightG: nil,
@@ -714,14 +530,14 @@ final class RecipeShareCodecTests: BaseTestCase {
     func test_codec_dishesFromEnvelope_cookedWeightPresentAboveRange_throwsInvalidValue_expectedFromSpec() throws {
         let wireDish = RecipeShareDish(
             name: "dish",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [RecipeShareIngredient(
                 name: "ingredient",
                 brand: nil,
                 grams: 100.0,
                 per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
                 isLiquid: nil,
-                imageURL: nil
+                emoji: nil
             )],
             rawWeightG: 100.0,
             cookedWeightG: 20_001.0,
@@ -741,14 +557,14 @@ final class RecipeShareCodecTests: BaseTestCase {
     func test_codec_dishesFromEnvelope_cookedWeightAtUpperBound20000_succeeds_expectedFromSpec() throws {
         let wireDish = RecipeShareDish(
             name: "dish",
-            imageURL: nil,
+            emoji: nil,
             ingredients: [RecipeShareIngredient(
                 name: "ingredient",
                 brand: nil,
                 grams: 100.0,
                 per100g: RecipeShareMacros(CachedMacros(kcal: 100, p: 5, f: 2, c: 10)),
                 isLiquid: nil,
-                imageURL: nil
+                emoji: nil
             )],
             rawWeightG: 100.0,
             cookedWeightG: 20_000.0,
@@ -898,6 +714,7 @@ final class RecipeShareCodecTests: BaseTestCase {
         )
         let dish = makeDish(
             name: cyrillicName,
+            emoji: "🎂",
             ingredients: [ingredient],
             rawWeightG: rawWeight,
             totals: totals,

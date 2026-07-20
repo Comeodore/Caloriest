@@ -169,6 +169,7 @@ final class FoodCodableTests: FirestoreTestCase {
             defaultServingG: 100,
             source: .userCreated,
             isLiquid: nil,
+            emoji: nil,
             imageURL: nil,
             createdAt: nil,
             updatedAt: nil
@@ -226,30 +227,6 @@ final class FoodCodableTests: FirestoreTestCase {
             "CLAUDE.md §6 + isLiquid spec: 'absent ≡ solid/g'. " +
                 "A Food document without the isLiquid key must decode to nil, not false or true. " +
                 "Catches: a default-value shim that forces false for missing key"
-        )
-    }
-
-    func test_food_decode_legacyDocWithEmojiKey_ignoresKey_doesNotThrow_perEmojiRemovalSpec() throws {
-        let legacyDict: [String: Any] = [
-            "name": "Legacy Emoji Food",
-            "per100g": ["kcal": 150.0, "p": 6.0, "f": 3.0, "c": 20.0],
-            "source": "zakaz",
-            "emoji": "🍚",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(legacyDict, as: Food.self,
-                                              documentPath: "users/uid/foods/legacy-emoji-food")
-        XCTAssertEqual(
-            decoded.name, "Legacy Emoji Food",
-            "Emoji-removal spec: a legacy Food doc still carrying an 'emoji' key must decode without throwing — " +
-                "Food no longer declares an emoji property so the unrecognized key is simply ignored. " +
-                "Catches: a decode failure caused by leftover strict-decoding logic for the removed key."
-        )
-        XCTAssertNil(
-            decoded.imageURL,
-            "Emoji-removal spec: the legacy doc carries no 'imageURL' key — imageURL must decode nil, " +
-                "NOT be populated from the ignored emoji value."
         )
     }
 }

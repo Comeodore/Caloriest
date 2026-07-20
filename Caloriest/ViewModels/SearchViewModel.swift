@@ -141,6 +141,7 @@ final nonisolated class SearchViewModel {
             per100g: CachedMacros(kcal: kcal, p: protein, f: fat, c: carbs),
             defaultServingG: hit.defaultServingG,
             servingName: nil,
+            emoji: nil,
             imageURL: FoodImageCachePolicy.proxyImageURL(slug: hit.slug),
             isLiquid: hit.isLiquid ?? false,
             source: source,

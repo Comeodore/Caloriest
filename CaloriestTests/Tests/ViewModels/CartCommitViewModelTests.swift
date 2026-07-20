@@ -21,6 +21,7 @@ final class CartCommitViewModelTests: BaseTestCase {
             per100g: CachedMacros(kcal: kcal, p: p, f: f, c: c),
             defaultServingG: defaultServingG,
             servingName: nil,
+            emoji: nil,
             imageURL: nil,
             isLiquid: isLiquid,
             source: .userCreated,
@@ -421,29 +422,8 @@ final class CartCommitViewModelTests: BaseTestCase {
         )
     }
 
-    func test_buildCommitItems_recipe_imageURL_threadsThroughFromDish_perImageWiringSpec() {
-        let dish = Dish.makeMock(
-            id: "dish-commit-image",
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/dish-commit-image",
-            rawWeightG: 200,
-            cookedWeightG: nil
-        )
-        let item = CartItem.recipe(dish)
-        let vm = makeVM(items: [item])
-
-        let commits = vm.buildCommitItems()
-
-        XCTAssertEqual(
-            commits[0].imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/dish-commit-image",
-            "Task spec: Dish gained imageURL — CartCommitViewModel.buildCommitItems must thread item.imageURL " +
-                "(CartItem.imageURL → dish.imageURL) into CartCommitItem.imageURL for a recipe commit, exactly " +
-                "like a food commit. Catches: the field being hardcoded to nil for the .recipe branch."
-        )
-    }
-
-    func test_buildCommitItems_recipe_imageURL_isNilWhenDishHasNone_perImageWiringSpec() {
-        let dish = Dish.makeMock(id: "dish-commit-no-image", imageURL: nil, rawWeightG: 200, cookedWeightG: nil)
+    func test_buildCommitItems_recipe_imageURL_isNil_perImageWiringSpec() {
+        let dish = Dish.makeMock(id: "dish-commit-image", rawWeightG: 200, cookedWeightG: nil)
         let item = CartItem.recipe(dish)
         let vm = makeVM(items: [item])
 
@@ -451,7 +431,8 @@ final class CartCommitViewModelTests: BaseTestCase {
 
         XCTAssertNil(
             commits[0].imageURL,
-            "Task spec: a recipe with no imageURL must carry a nil CartCommitItem.imageURL, never a fabricated value."
+            "Task spec: 'recipe pick → nil' — a recipe commit item must carry no imageURL, since Dish has no " +
+                "image field. Catches: a stray non-nil value leaking through for recipe commits."
         )
     }
 
