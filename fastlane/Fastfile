@@ -202,21 +202,22 @@ end
 
 def resolve_build_number(options, key)
   return options[:build].to_s if options[:build]
+  UI.user_error!("No API key — pass the build number explicitly: fastlane beta build:29") if key.nil?
 
-  if key
-    begin
-      latest = latest_testflight_build_number(
-        api_key: key,
-        app_identifier: APP_IDENTIFIER,
-        initial_build_number: 0
-      )
-      return (latest.to_i + 1).to_s
-    rescue StandardError => error
-      UI.important("Couldn't read the latest TestFlight build (#{error.message}) — falling back to a timestamp.")
-    end
+  begin
+    latest = latest_testflight_build_number(
+      api_key: key,
+      app_identifier: APP_IDENTIFIER,
+      initial_build_number: 0
+    )
+  rescue StandardError => error
+    # A timestamp fallback would exceed 2^31 and poison every later build number.
+    UI.user_error!(
+      "Couldn't read the latest TestFlight build (#{error.message}). " \
+      "App Store Connect 500s are transient — retry, or pass the number yourself: fastlane beta build:29"
+    )
   end
-
-  Time.now.strftime("%Y%m%d%H%M")
+  (latest.to_i + 1).to_s
 end
 
 def archive_app(build_number:, version: nil, existing_archive: nil)
