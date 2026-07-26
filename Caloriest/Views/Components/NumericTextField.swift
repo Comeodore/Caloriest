@@ -17,11 +17,10 @@ struct NumericTextField: UIViewRepresentable {
     var placeholderColor: UIColor = .init(AppColor.textTertiary)
     var kerning: CGFloat = 0
     var contentInsets: UIEdgeInsets = .zero
-    var accessibilityLabel: String?
     let onChange: (String) -> Void
     var onCommit: (() -> Void)?
 
-    func makeUIView(context: Context) -> UITextField {
+    func makeUIView(context: Context) -> CaretEndTextField {
         let field = CaretEndTextField()
         field.delegate = context.coordinator
         field.contentInsets = contentInsets
@@ -55,10 +54,10 @@ struct NumericTextField: UIViewRepresentable {
         return field
     }
 
-    func updateUIView(_ uiView: UITextField, context: Context) {
+    func updateUIView(_ uiView: CaretEndTextField, context: Context) {
         context.coordinator.parent = self
-        if let field = uiView as? CaretEndTextField, field.contentInsets != contentInsets {
-            field.contentInsets = contentInsets
+        if uiView.contentInsets != contentInsets {
+            uiView.contentInsets = contentInsets
         }
         if uiView.text != text {
             uiView.text = text
@@ -69,7 +68,7 @@ struct NumericTextField: UIViewRepresentable {
         context.coordinator.scheduleReconcileIfNeeded()
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView _: UITextField, context _: Context) -> CGSize? {
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView _: CaretEndTextField, context _: Context) -> CGSize? {
         if let width {
             return CGSize(width: width, height: stableHeight)
         }
@@ -84,7 +83,7 @@ struct NumericTextField: UIViewRepresentable {
         Coordinator(parent: self)
     }
 
-    private func applyTypography(to field: UITextField) {
+    private func applyTypography(to field: CaretEndTextField) {
         field.defaultTextAttributes = [
             .font: font,
             .kern: kerning,
@@ -94,7 +93,7 @@ struct NumericTextField: UIViewRepresentable {
         if !placeholder.isEmpty {
             let paragraphStyle = NSMutableParagraphStyle()
             paragraphStyle.alignment = alignment
-            field.attributedPlaceholder = NSAttributedString(
+            field.idlePlaceholder = NSAttributedString(
                 string: placeholder,
                 attributes: [
                     .font: font,
@@ -211,6 +210,10 @@ final class CaretEndTextField: UITextField {
     var contentInsets: UIEdgeInsets = .zero
     var onWindowAttach: (() -> Void)?
 
+    var idlePlaceholder: NSAttributedString? {
+        didSet { syncPlaceholder() }
+    }
+
     private var acquiringFocus = false
 
     override func textRect(forBounds bounds: CGRect) -> CGRect {
@@ -230,11 +233,24 @@ final class CaretEndTextField: UITextField {
         let became = super.becomeFirstResponder()
         if became, !wasFirstResponder {
             acquiringFocus = true
+            syncPlaceholder()
             Task { @MainActor in
                 self.acquiringFocus = false
             }
         }
         return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned {
+            syncPlaceholder()
+        }
+        return resigned
+    }
+
+    private func syncPlaceholder() {
+        attributedPlaceholder = isFirstResponder ? nil : idlePlaceholder
     }
 
     override func closestPosition(to point: CGPoint) -> UITextPosition? {
