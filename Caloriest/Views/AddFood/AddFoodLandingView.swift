@@ -115,15 +115,16 @@ struct AddFoodLandingView: View {
 
     private func tabRegion(for regionTab: AddCartTab) -> some View {
         let active = tab == regionTab
+        let phase = shownPhases.value(for: regionTab)
         return ZStack(alignment: .top) {
-            switch shownPhases.value(for: regionTab) {
-            case .resting:
-                scroll { restingContent(for: regionTab) }
-                    .transition(.opacity)
-            case .results:
+            scroll { restingContent(for: regionTab) }
+                .opacity(phase == .resting ? 1 : 0)
+                .allowsHitTesting(phase == .resting)
+            if phase == .results {
                 scroll { searchContent(for: regionTab) }
                     .transition(.opacity)
-            case .empty:
+            }
+            if phase == .empty {
                 emptyRegion(for: regionTab)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.horizontal, 16)
@@ -257,16 +258,13 @@ struct AddFoodLandingView: View {
                 .autocorrectionDisabled()
             if !query.isEmpty {
                 Button {
-                    withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
-                        query = ""
-                    }
+                    query = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 17))
                         .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear search text")
             }
         }
         .padding(.horizontal, 11)

@@ -6,15 +6,15 @@ struct DbSearchRow: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 11) {
+            HStack(spacing: 10) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(AppColor.accentCarbs)
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(.white)
                 }
-                .frame(width: 32, height: 32)
+                .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Search online")
                         .font(.system(size: 14.5, weight: .semibold, design: .default))
@@ -31,8 +31,8 @@ struct DbSearchRow: View {
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(AppColor.textTertiary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .contentShape(RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous))
         }
         .buttonStyle(.plain)

@@ -111,8 +111,10 @@ struct SelectRow: View {
 
 struct RowHighlightPressStyle: ButtonStyle {
 
+    var held: Bool = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(AppColor.bgTint.opacity(configuration.isPressed ? 1 : 0))
+            .background(AppColor.bgTint.opacity(configuration.isPressed || held ? 1 : 0))
     }
 }

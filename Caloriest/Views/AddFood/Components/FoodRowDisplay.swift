@@ -37,7 +37,7 @@ struct FoodRowDisplay: View {
         Button(action: onTap) {
             rowContent
         }
-        .buttonStyle(RowHighlightPressStyle())
+        .buttonStyle(RowHighlightPressStyle(held: resolving))
         .task(id: resolving) { await updateSpinner() }
     }
 
