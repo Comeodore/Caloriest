@@ -54,6 +54,38 @@ struct ScanSecondaryButton: View {
     }
 }
 
+struct ScanMacrosRow: View {
+
+    let protein: Double
+    let fat: Double
+    let carbs: Double
+
+    var body: some View {
+        HStack(spacing: 0) {
+            column(tint: AppColor.accentProtein, label: "Protein", value: protein)
+            column(tint: AppColor.accentFat, label: "Fat", value: fat)
+            column(tint: AppColor.accentCarbs, label: "Carbs", value: carbs)
+        }
+    }
+
+    private func column(tint: Color, label: String, value: Double) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 8, height: 8)
+                Text(label)
+                    .font(AppFont.footnote)
+                    .foregroundStyle(Color.white.opacity(0.7))
+            }
+            Text("\(MacroFormat.grams(value)) g")
+                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 struct ScannerCornersOverlay: View {
 
     var body: some View {

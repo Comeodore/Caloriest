@@ -7,14 +7,21 @@ struct IngredientScanView: View {
 
     let uid: String
     let onBack: () -> Void
+    let onSearchOnline: () -> Void
     let onPick: (Ingredient) -> Void
 
     @State private var vm: IngredientScanViewModel
     @Environment(\.scenePhase) private var scenePhase
 
-    init(uid: String, onBack: @escaping () -> Void, onPick: @escaping (Ingredient) -> Void) {
+    init(
+        uid: String,
+        onBack: @escaping () -> Void,
+        onSearchOnline: @escaping () -> Void,
+        onPick: @escaping (Ingredient) -> Void
+    ) {
         self.uid = uid
         self.onBack = onBack
+        self.onSearchOnline = onSearchOnline
         self.onPick = onPick
         self._vm = State(initialValue: IngredientScanViewModel(uid: uid))
     }
@@ -211,6 +218,14 @@ struct IngredientScanView: View {
     private func detectedCard(ingredient: Ingredient) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             detectedHeader(ingredient: ingredient)
+            if hasMacros(ingredient) {
+                HairlineSeparator(color: Color.white.opacity(0.12))
+                ScanMacrosRow(
+                    protein: ingredient.per100g.p,
+                    fat: ingredient.per100g.f,
+                    carbs: ingredient.per100g.c
+                )
+            }
             detectedActions(ingredient: ingredient)
         }
         .padding(14)
@@ -223,12 +238,16 @@ struct IngredientScanView: View {
                 .fill(.ultraThinMaterial)
         )
         .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-        .accessibilityElement(children: .contain)
     }
 
     private func detectedHeader(ingredient: Ingredient) -> some View {
         HStack(spacing: 12) {
-            FoodEmojiChip.recipe(emoji: ingredient.emoji, size: 56, radius: 14)
+            FoodEmojiChip.recipe(
+                imageURL: ingredient.imageURL,
+                emoji: ingredient.emoji,
+                size: 56,
+                radius: 14
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text("Detected · \(detectedBarcodeLabel(ingredient: ingredient))")
                     .font(AppFont.eyebrow)
@@ -279,6 +298,10 @@ struct IngredientScanView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func hasMacros(_ ingredient: Ingredient) -> Bool {
+        (ingredient.per100g.p + ingredient.per100g.f + ingredient.per100g.c) > 0
     }
 
     private func detectedBarcodeLabel(ingredient: Ingredient) -> String {
@@ -340,14 +363,13 @@ struct IngredientScanView: View {
                 .font(AppFont.scanStageTitle)
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
-            Text("Search the ingredient database by name instead.")
+            Text("Search the food database by name instead.")
                 .font(AppFont.secondaryNote)
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
-            ScanPrimaryButton(title: "Search by Name", fullWidth: false, action: handleSearchInstead)
+            ScanPrimaryButton(title: "Search online", fullWidth: false, action: handleSearchInstead)
         }
         .padding(.horizontal, 24)
-        .accessibilityElement(children: .contain)
     }
 
     private func notFoundCenter(barcode: String) -> some View {
@@ -364,10 +386,9 @@ struct IngredientScanView: View {
                 .foregroundStyle(Color.white.opacity(0.7))
                 .multilineTextAlignment(.center)
             ScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
-            ScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
+            ScanSecondaryButton(title: "Search online", action: handleSearchInstead)
         }
         .padding(.horizontal, 24)
-        .accessibilityElement(children: .contain)
     }
 
     private func errorCenter(message: String) -> some View {
@@ -384,17 +405,16 @@ struct IngredientScanView: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
             ScanPrimaryButton(title: "Scan Again", fullWidth: true, action: handleScanAgain)
-            ScanSecondaryButton(title: "Search by Name", action: handleSearchInstead)
+            ScanSecondaryButton(title: "Search online", action: handleSearchInstead)
         }
         .padding(.horizontal, 24)
-        .accessibilityElement(children: .contain)
     }
 
     private var searchInsteadLink: some View {
         Button {
             handleSearchInstead()
         } label: {
-            Text("Search by name instead")
+            Text("Search online instead")
                 .font(AppFont.chipLabel)
                 .foregroundStyle(Color.white.opacity(0.75))
         }
@@ -410,7 +430,7 @@ struct IngredientScanView: View {
     }
 
     private func handleSearchInstead() {
-        onBack()
+        onSearchOnline()
     }
 
     private func handleOpenSettings() {

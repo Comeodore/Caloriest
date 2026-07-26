@@ -101,11 +101,17 @@ private struct RecipeBuilderCoverBody: View {
         case let .scan(draft):
             IngredientScanView(
                 uid: uid,
-                onBack: pop
-            ) {
-                handleIngredientPick($0, draft: draft)
-            }
+                onBack: pop,
+                onSearchOnline: { handleScanSearchOnline(draft: draft) },
+                onPick: { handleIngredientPick($0, draft: draft) }
+            )
         }
+    }
+
+    private func handleScanSearchOnline(draft: RecipeDraftViewModel) {
+        path.removeAll(where: \.isScan)
+        guard !path.contains(where: \.isIngredientSearch) else { return }
+        push(.ingredientSearch(draft, seed: ""))
     }
 
     private func push(_ route: RecipeRoute) {

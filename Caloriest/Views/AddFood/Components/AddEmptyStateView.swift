@@ -50,10 +50,16 @@ struct AddEmptyStateView<Actions: View>: View {
                     .frame(maxWidth: 270)
                     .padding(.top, 7)
             }
-            actionRow
-                .padding(.top, 26)
+            if hasActions {
+                actionRow
+                    .padding(.top, 26)
+            }
         }
         .padding(.horizontal, 4)
+    }
+
+    private var hasActions: Bool {
+        Actions.self != EmptyView.self
     }
 
     private var titleText: some View {
@@ -81,6 +87,12 @@ struct AddEmptyStateView<Actions: View>: View {
         Text(Self.crossMark)
             .font(.system(size: 52))
             .frame(height: 64)
-            .accessibilityHidden(true)
+    }
+}
+
+extension AddEmptyStateView where Actions == EmptyView {
+
+    init(title: String, message: String? = nil, topAnchored: Bool = false) {
+        self.init(title: title, message: message, topAnchored: topAnchored) { EmptyView() }
     }
 }

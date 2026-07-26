@@ -5,6 +5,19 @@ protocol FoodImageWarming: Sendable {
     func warm(urls: [URL], deadline: TimeInterval) async
 }
 
+extension FoodImageWarming {
+
+    func warm(imageURL: String?, deadline: TimeInterval = FoodImageWarmup.detectedCardDeadline) async {
+        let cleaned = imageURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !cleaned.isEmpty, let url = URL(string: cleaned) else { return }
+        await warm(urls: [url], deadline: deadline)
+    }
+}
+
+enum FoodImageWarmup {
+    static let detectedCardDeadline: TimeInterval = 0.6
+}
+
 struct FoodImageWarmer: FoodImageWarming {
 
     func warm(urls: [URL], deadline: TimeInterval) async {

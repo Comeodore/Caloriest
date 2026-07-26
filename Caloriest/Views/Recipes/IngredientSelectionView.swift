@@ -91,7 +91,7 @@ struct IngredientSelectionView: View {
                 icon: "barcode.viewfinder",
                 title: "Scan barcode",
                 sub: "Straight from the package",
-                action: onScan
+                action: handleScan
             )
         }
         .glassSurfaceBackground(radius: Radius.recipeCta)
@@ -222,37 +222,15 @@ struct IngredientSelectionView: View {
                 ? "Search online for your first ingredient — it lands in your history for next time."
                 : "Search online for a new one to keep building.",
             topAnchored: true
-        ) {
-            findActionChip
-            scanActionChip
-        }
+        )
     }
 
     private var noMatchStateView: some View {
         AddEmptyStateView(
-            title: "No matches for “\(vm.query.trimmed)”",
+            title: "No matching ingredients",
             message: "Try different words, or search online.",
             topAnchored: true
-        ) {
-            findActionChip
-            scanActionChip
-        }
-    }
-
-    private var findActionChip: some View {
-        ActionChip(label: "Search online", tint: AppColor.accentSystem, onTap: handleFindNew) {
-            Image(systemName: "plus.magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.accentSystem)
-        }
-    }
-
-    private var scanActionChip: some View {
-        ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScan) {
-            Image(systemName: "barcode.viewfinder")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.accentSystem)
-        }
+        )
     }
 
     private func selectionRow(_ ingredient: Ingredient, index: Int) -> some View {

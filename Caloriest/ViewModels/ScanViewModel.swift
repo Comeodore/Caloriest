@@ -150,10 +150,7 @@ final nonisolated class ScanViewModel: BarcodeScanLookupRunner {
 
     @MainActor
     private func presentDetected(_ selected: SelectedFood) async {
-        let raw = selected.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !raw.isEmpty, let url = URL(string: raw) {
-            await imageWarmer.warm(urls: [url], deadline: 0.6)
-        }
+        await imageWarmer.warm(imageURL: selected.imageURL)
         guard !Task.isCancelled else { return }
         engine.transition(to: .detected(selected))
     }

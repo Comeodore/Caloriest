@@ -328,28 +328,11 @@ struct ScanView: View {
 
     private func detectedMacros(food: SelectedFood) -> some View {
         let factor = (food.defaultServingG ?? 100) / 100.0
-        return HStack(spacing: 0) {
-            macroColumn(tint: AppColor.accentProtein, label: "Protein", value: food.per100g.p * factor)
-            macroColumn(tint: AppColor.accentFat, label: "Fat", value: food.per100g.f * factor)
-            macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: food.per100g.c * factor)
-        }
-    }
-
-    private func macroColumn(tint: Color, label: String, value: Double) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 8, height: 8)
-                Text(label)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(Color.white.opacity(0.7))
-            }
-            Text("\(MacroFormat.grams(value)) g")
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white)
-        }
-        .frame(maxWidth: .infinity)
+        return ScanMacrosRow(
+            protein: food.per100g.p * factor,
+            fat: food.per100g.f * factor,
+            carbs: food.per100g.c * factor
+        )
     }
 
     private func detectedSubline(food: SelectedFood) -> String {

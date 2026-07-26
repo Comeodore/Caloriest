@@ -11,16 +11,19 @@ final nonisolated class IngredientScanViewModel: BarcodeScanLookupRunner {
     private let engine: BarcodeScanEngine<Ingredient>
     private let ingredientRepository: IngredientRepositoryProtocol
     private let client: FoodSearchClientProtocol
+    private let imageWarmer: FoodImageWarming
     private let uid: String
 
     init(
         uid: String,
         ingredientRepository: IngredientRepositoryProtocol = RepositoryFactory.ingredientRepository(),
-        client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
+        client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient(),
+        imageWarmer: FoodImageWarming = FoodImageWarmer()
     ) {
         self.uid = uid
         self.ingredientRepository = ingredientRepository
         self.client = client
+        self.imageWarmer = imageWarmer
         self.engine = BarcodeScanEngine(gate: .onlyWhileScanning)
         self.engine.delegate = self
     }
@@ -63,7 +66,7 @@ final nonisolated class IngredientScanViewModel: BarcodeScanLookupRunner {
     func runLookup(barcode: String) async {
         do {
             if let existing = try await ingredientRepository.findByBarcode(barcode, uid: uid) {
-                deliverPick(existing)
+                await deliverPick(existing)
                 return
             }
         } catch is CancellationError {
@@ -92,7 +95,7 @@ final nonisolated class IngredientScanViewModel: BarcodeScanLookupRunner {
             if ingredient.barcode?.trimmedNonEmpty == nil {
                 ingredient.barcode = barcode
             }
-            deliverPick(ingredient)
+            await deliverPick(ingredient)
         } catch is CancellationError {
             return
         } catch let food as FoodSearchError {
@@ -105,7 +108,9 @@ final nonisolated class IngredientScanViewModel: BarcodeScanLookupRunner {
     }
 
     @MainActor
-    private func deliverPick(_ ingredient: Ingredient) {
+    private func deliverPick(_ ingredient: Ingredient) async {
+        await imageWarmer.warm(imageURL: ingredient.imageURL)
+        guard !Task.isCancelled else { return }
         engine.transition(to: .detected(ingredient))
     }
 }
