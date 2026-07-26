@@ -37,6 +37,10 @@ CaloriestTests/__Snapshots__/
 fastlane/test_output/
 fastlane/report.xml
 fastlane/Preview.html
+fastlane/.env
+fastlane/.env.*
+!fastlane/.env.*.example
+*.p8
 .bundle/
 vendor/bundle/
 

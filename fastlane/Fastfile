@@ -2,6 +2,11 @@ require "json"
 require "open3"
 require "fileutils"
 
+%w[LANG LC_ALL].each do |var|
+  ENV[var] = "en_US.UTF-8" unless ENV[var].to_s.match?(/UTF-8/i)
+end
+Encoding.default_external = Encoding::UTF_8
+
 default_platform(:ios)
 
 REPO_ROOT = File.expand_path("..", __dir__)
@@ -10,6 +15,12 @@ SCHEME = "Caloriest"
 UNIT_TEST_TARGET = "CaloriestTests"
 DERIVED_DATA = File.join(REPO_ROOT, "build")
 RESULTS_DIR = File.join(REPO_ROOT, "fastlane", "test_output")
+
+APP_IDENTIFIER = "comeodore.Caloriest"
+TEAM_ID = "VBV72WF24P"
+ARCHIVE_DIR = File.join(REPO_ROOT, "build", "appstore")
+ARCHIVE_DERIVED_DATA = File.join(REPO_ROOT, "build", "appstore-dd")
+SOURCE_PACKAGES = File.join(REPO_ROOT, "build", "SourcePackages")
 
 MIN_IOS_MAJOR = 18
 
@@ -46,6 +57,228 @@ platform :ios do
     build_for_testing
     UI.success("build-for-testing succeeded — the test target compiles")
   end
+
+  desc "Archive a signed Release build and ship it to external TestFlight groups. Options: skip_tests, build, version, changelog, groups, internal, archive (re-export an existing .xcarchive)."
+  lane :beta do |options|
+    unit_tests unless truthy(options[:skip_tests])
+
+    key = asc_api_key
+    external = !truthy(options[:internal])
+    groups = external ? external_groups(options) : nil
+    changelog = options[:changelog] || default_changelog
+    UI.important("External testers will read this changelog: #{changelog}") if external
+
+    build = resolve_build_number(options, key)
+    ipa = archive_app(build_number: build, version: options[:version], existing_archive: options[:archive])
+
+    upload_to_testflight(
+      api_key: key,
+      ipa: ipa,
+      app_identifier: APP_IDENTIFIER,
+      changelog: changelog,
+      distribute_external: external,
+      groups: groups,
+      notify_external_testers: external,
+      skip_waiting_for_build_processing: !external,
+      wait_processing_interval: 30
+    )
+
+    if external
+      UI.success("Build #{build} uploaded and released to #{groups.join(', ')} — #{ipa}")
+      UI.message("A version's first external build also needs Beta App Review; testers get it once Apple approves.")
+    else
+      UI.success("Build #{build} uploaded for internal testers — #{ipa}")
+      UI.message("Not distributed externally. `fastlane distribute build:#{build}` sends it to the external groups.")
+    end
+  end
+
+  desc "Release an ALREADY uploaded build to the external groups (no rebuild). Options: build (required), changelog, groups."
+  lane :distribute do |options|
+    UI.user_error!("Pass the build number: fastlane distribute build:123") if options[:build].to_s.empty?
+
+    groups = external_groups(options)
+    upload_to_testflight(
+      api_key: asc_api_key,
+      app_identifier: APP_IDENTIFIER,
+      app_platform: "ios",
+      build_number: options[:build].to_s,
+      changelog: options[:changelog] || default_changelog,
+      distribute_only: true,
+      distribute_external: true,
+      groups: groups,
+      notify_external_testers: true
+    )
+    UI.success("Build #{options[:build]} released to #{groups.join(', ')}")
+  end
+
+  desc "Read-only credential check — resolves the API key, prints the next build number and the external groups. No build, no upload."
+  lane :asc_check do |options|
+    key = asc_api_key
+    UI.user_error!("No API key configured — fill fastlane/.env.appstore") if key.nil?
+
+    latest = latest_testflight_build_number(
+      api_key: key,
+      app_identifier: APP_IDENTIFIER,
+      initial_build_number: 0
+    )
+    UI.success("API key works — latest TestFlight build #{latest}, next upload gets #{latest.to_i + 1}")
+    UI.success("External groups: #{external_groups(options).join(', ')}")
+    report_distribution_certificates(key)
+  end
+
+  desc "Archive a signed App Store build without uploading (signing smoke test). Options: build, version."
+  lane :archive do |options|
+    key = asc_api_key
+    build = resolve_build_number(options, key)
+    ipa = archive_app(build_number: build, version: options[:version])
+    UI.success("Archived build #{build} — #{ipa}")
+  end
+end
+
+def report_distribution_certificates(key)
+  Spaceship::ConnectAPI.auth(
+    key_id: key[:key_id],
+    issuer_id: key[:issuer_id],
+    key: key[:key]
+  )
+  certs = Spaceship::ConnectAPI::Certificate.all
+  summary = certs.group_by { |cert| cert.certificate_type.to_s }.map { |type, list| "#{type}×#{list.count}" }
+  UI.message("Certificates on the account: #{summary.empty? ? 'none visible to this key' : summary.join(', ')}")
+
+  distribution = certs.select { |cert| cert.certificate_type.to_s.include?("DISTRIBUTION") }
+  if distribution.empty?
+    UI.important("No distribution certificate the API can see — Xcode's cloud-managed signing doesn't appear here, so this is not by itself a problem.")
+    return
+  end
+
+  distribution.each do |cert|
+    UI.message("Distribution certificate: #{cert.display_name} (#{cert.certificate_type}) expires #{cert.expiration_date}")
+  end
+rescue StandardError => error
+  UI.important("Couldn't read certificates (#{error.message}) — the API key role may not cover them; not fatal.")
+end
+
+def external_groups(options)
+  raw = options[:groups] || ENV["TESTFLIGHT_GROUPS"]
+  groups = raw.to_s.split(",").map(&:strip).reject(&:empty?)
+  if groups.empty?
+    UI.user_error!(
+      "No external TestFlight group. Set TESTFLIGHT_GROUPS in fastlane/.env.appstore " \
+      "(the group's exact App Store Connect name, comma-separated for several), " \
+      "or pass groups:\"My Testers\". Internal-only upload: internal:true."
+    )
+  end
+  groups
+end
+
+def truthy(value)
+  ["true", "1", "yes"].include?(value.to_s.downcase)
+end
+
+def asc_api_key
+  key_id = ENV["ASC_KEY_ID"].to_s
+  issuer_id = ENV["ASC_ISSUER_ID"].to_s
+  if key_id.empty? && issuer_id.empty?
+    UI.important("No ASC_KEY_ID / ASC_ISSUER_ID — falling back to interactive Apple ID sign-in (2FA prompts).")
+    return nil
+  end
+  if key_id.empty? || issuer_id.empty?
+    missing = key_id.empty? ? "ASC_KEY_ID" : "ASC_ISSUER_ID"
+    UI.user_error!("#{missing} is missing from fastlane/.env.appstore — half-configured API key, refusing to fall back to Apple ID sign-in.")
+  end
+
+  path = ENV["ASC_KEY_PATH"].to_s
+  path = File.expand_path("~/.appstoreconnect/private_keys/AuthKey_#{key_id}.p8") if path.empty?
+  UI.user_error!("App Store Connect key not found at #{path}") unless File.exist?(path)
+
+  app_store_connect_api_key(
+    key_id: key_id,
+    issuer_id: issuer_id,
+    key_filepath: path,
+    duration: 1200,
+    in_house: false
+  )
+end
+
+def resolve_build_number(options, key)
+  return options[:build].to_s if options[:build]
+
+  if key
+    begin
+      latest = latest_testflight_build_number(
+        api_key: key,
+        app_identifier: APP_IDENTIFIER,
+        initial_build_number: 0
+      )
+      return (latest.to_i + 1).to_s
+    rescue StandardError => error
+      UI.important("Couldn't read the latest TestFlight build (#{error.message}) — falling back to a timestamp.")
+    end
+  end
+
+  Time.now.strftime("%Y%m%d%H%M")
+end
+
+def archive_app(build_number:, version: nil, existing_archive: nil)
+  FileUtils.mkdir_p(ARCHIVE_DIR)
+  if existing_archive
+    UI.important("Re-exporting #{existing_archive} — no rebuild, the archive's own build number wins.")
+  else
+    UI.message("Archiving #{APP_IDENTIFIER} build #{build_number} from #{git_state}")
+  end
+
+  settings = ["CURRENT_PROJECT_VERSION=#{build_number}"]
+  settings << "MARKETING_VERSION=#{version}" if version
+
+  build_app(
+    project: PROJECT,
+    scheme: SCHEME,
+    skip_build_archive: !existing_archive.nil?,
+    archive_path: existing_archive,
+    configuration: "Release",
+    export_method: "app-store",
+    output_directory: ARCHIVE_DIR,
+    output_name: "Caloriest-#{build_number}.ipa",
+    derived_data_path: ARCHIVE_DERIVED_DATA,
+    cloned_source_packages_path: SOURCE_PACKAGES,
+    disable_package_automatic_updates: true,
+    buildlog_path: RESULTS_DIR,
+    clean: true,
+    include_symbols: true,
+    xcargs: (provisioning_xcargs + settings).join(" "),
+    export_options: {
+      teamID: TEAM_ID,
+      signingStyle: "automatic",
+      uploadSymbols: true
+    }
+  )
+end
+
+def provisioning_xcargs
+  args = ["-allowProvisioningUpdates"]
+  key_id = ENV["ASC_KEY_ID"].to_s
+  issuer_id = ENV["ASC_ISSUER_ID"].to_s
+  return args if key_id.empty? || issuer_id.empty?
+
+  path = ENV["ASC_KEY_PATH"].to_s
+  path = File.expand_path("~/.appstoreconnect/private_keys/AuthKey_#{key_id}.p8") if path.empty?
+  args + [
+    "-authenticationKeyPath", path,
+    "-authenticationKeyID", key_id,
+    "-authenticationKeyIssuerID", issuer_id
+  ]
+end
+
+def default_changelog
+  subject, = Open3.capture2("git", "-C", REPO_ROOT, "log", "-1", "--pretty=%s")
+  subject.strip
+end
+
+def git_state
+  sha, = Open3.capture2("git", "-C", REPO_ROOT, "rev-parse", "--short", "HEAD")
+  status, = Open3.capture2("git", "-C", REPO_ROOT, "status", "--porcelain")
+  dirty = status.strip.empty? ? "clean" : "DIRTY — uncommitted changes are in this build"
+  "#{sha.strip} (#{dirty})"
 end
 
 def available_sims
