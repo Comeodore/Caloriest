@@ -86,7 +86,6 @@ struct SearchDBView: View {
                         .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear search text")
             }
         }
         .padding(.horizontal, 11)

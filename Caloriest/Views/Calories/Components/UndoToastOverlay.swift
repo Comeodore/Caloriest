@@ -18,7 +18,6 @@ struct UndoToastOverlay: View {
                         .combined(with: .scale(scale: 0.97))
                         .combined(with: .opacity)
                 )
-                .accessibilityElement(children: .contain)
             }
         }
         .frame(maxWidth: .infinity)

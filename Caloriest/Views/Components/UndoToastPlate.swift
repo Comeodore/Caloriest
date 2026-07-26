@@ -31,7 +31,6 @@ struct UndoToastPlate: View {
                     .padding(.vertical, 8)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Undo delete")
         }
         .padding(.leading, 12)
         .padding(.trailing, 8)

@@ -63,7 +63,6 @@ struct WeekNav: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Previous week")
     }
 
     private var nextButton: some View {
@@ -79,7 +78,6 @@ struct WeekNav: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Next week")
     }
 
     private var stripBody: some View {

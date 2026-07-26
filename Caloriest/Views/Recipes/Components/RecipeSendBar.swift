@@ -29,6 +29,5 @@ struct RecipeSendBar: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Send \(count) \(count == 1 ? "recipe" : "recipes")")
     }
 }

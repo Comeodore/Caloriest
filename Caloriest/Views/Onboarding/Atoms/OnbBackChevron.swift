@@ -28,7 +28,6 @@ struct OnbBackChevron: View {
         .disabled(disabled)
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
-        .accessibilityLabel(Text("Back"))
     }
 }
 

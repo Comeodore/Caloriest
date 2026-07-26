@@ -211,7 +211,6 @@ private struct RecipesTabBody: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Share recipes")
     }
 
     private var newRecipeControl: some View {
@@ -223,7 +222,6 @@ private struct RecipesTabBody: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("New recipe")
     }
 
     private var cancelControl: some View {
@@ -234,7 +232,6 @@ private struct RecipesTabBody: View {
                 .padding(.trailing, 11)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Done sharing")
     }
 
     private func headerCircle(@ViewBuilder _ glyph: () -> some View) -> some View {
@@ -264,7 +261,6 @@ private struct RecipesTabBody: View {
                             selected: isSelected(dish)
                         )
                         .hairlineBelow(index < visibleDishes.count - 1)
-                        .accessibilityElement(children: .contain)
                     }
                 }
                 .animation(
@@ -274,7 +270,6 @@ private struct RecipesTabBody: View {
                 .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
                 .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectedDishIDs)
             }
-            .accessibilityElement(children: .contain)
         }
         .padding(.horizontal, 16)
     }
@@ -305,7 +300,6 @@ private struct RecipesTabBody: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 32)
-        .accessibilityElement(children: .contain)
     }
 
     private var emptyStateCTA: some View {
@@ -323,7 +317,6 @@ private struct RecipesTabBody: View {
             .padding(.horizontal, 20)
         }
         .buttonStyle(EmptyStateCTAPressStyle())
-        .accessibilityLabel("New recipe")
     }
 
     private var undoToastOverlay: some View {
@@ -340,7 +333,6 @@ private struct RecipesTabBody: View {
                         .combined(with: .scale(scale: 0.97))
                         .combined(with: .opacity)
                 )
-                .accessibilityElement(children: .contain)
             }
         }
         .frame(maxWidth: .infinity)

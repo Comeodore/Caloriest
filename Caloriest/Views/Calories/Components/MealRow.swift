@@ -82,7 +82,6 @@ struct MealRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(DeletePressBrightnessStyle())
-        .accessibilityLabel("Delete \(entry.name ?? "item")")
     }
 
     private var visibleOffset: CGFloat {

@@ -176,8 +176,7 @@ struct CustomProductView: View {
                         textColor: UIColor(AppColor.textPrimary),
                         tintColor: UIColor(AppColor.accentSystem),
                         width: kcalFieldWidth,
-                        placeholder: "0",
-                        accessibilityLabel: "Calories"
+                        placeholder: "0"
                     ) { kcal = min(Double($0) ?? 0, NutritionLimits.customKcal) }
                         .frame(width: kcalFieldWidth)
                         .padding(.horizontal, 8)
@@ -355,7 +354,6 @@ private struct CustomMacroField: View {
                 tintColor: UIColor(AppColor.accentSystem),
                 width: fieldWidth,
                 placeholder: "0",
-                accessibilityLabel: label,
                 onChange: { evaluateLive($0) },
                 onCommit: commit
             )

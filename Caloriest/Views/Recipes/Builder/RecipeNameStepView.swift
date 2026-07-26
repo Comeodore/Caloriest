@@ -45,7 +45,6 @@ struct RecipeNameStepView: View {
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
         .alert(draft.isEditing ? "Discard changes?" : "Discard new recipe?", isPresented: $showDiscardAlert) {
             Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {}
             Button("Discard", role: .destructive) {
@@ -67,7 +66,6 @@ struct RecipeNameStepView: View {
                     placeholder: "e.g. Flat white",
                     isFocused: $nameFocused,
                     maxLength: RecipeDraftViewModel.nameMaxLength,
-                    accessibilityLabel: "Recipe name",
                     focusOnAppear: true,
                     autoFocusDelayMs: Self.autoFocusAfterPushMs,
                     onReturn: handleReturn

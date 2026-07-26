@@ -29,7 +29,6 @@ struct IngredientScanView: View {
         }
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
         .task {
             try? await Task.sleep(for: .seconds(AppMotion.Duration.scannerWarmup))
             guard !Task.isCancelled else { return }
@@ -333,7 +332,6 @@ struct IngredientScanView: View {
             ScanPrimaryButton(title: "Open Settings", fullWidth: false, action: handleOpenSettings)
             searchInsteadLink
         }
-        .accessibilityElement(children: .contain)
     }
 
     private var unsupportedCenter: some View {

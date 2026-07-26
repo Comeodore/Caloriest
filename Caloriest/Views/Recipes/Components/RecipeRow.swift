@@ -11,14 +11,12 @@ struct RecipeRow: View {
 
     var body: some View {
         RecipeSwipeDeleteRow(
-            deleteLabel: "Delete \(dish.name)",
             onDelete: onDelete,
             onTap: selectionMode ? handleToggle : handleOpen,
             swipeEnabled: !selectionMode
         ) {
             rowContent
         }
-        .accessibilityAddTraits(selectionMode && selected ? [.isSelected] : [])
     }
 
     private var rowContent: some View {

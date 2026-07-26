@@ -134,7 +134,6 @@ struct AddFoodLandingView: View {
         .animation(nil, value: extraRecentsKey)
         .opacity(active ? 1 : 0)
         .allowsHitTesting(active)
-        .accessibilityHidden(!active)
     }
 
     @ViewBuilder

@@ -17,7 +17,6 @@ struct RecipeStepProgress: View {
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .padding(.bottom, 4)
-        .accessibilityHidden(true)
         .task {
             withAnimation(
                 AppMotion.overshoot(duration: AppMotion.Duration.recipeProgressFill)

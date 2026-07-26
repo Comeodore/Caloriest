@@ -154,7 +154,6 @@ struct DailyTargetEditorView: View {
                         alignment: .left,
                         placeholder: "0",
                         kerning: -1.4,
-                        accessibilityLabel: "Daily calorie target",
                         onChange: { vm.setTargetKcal(Int($0) ?? 0) },
                         onCommit: { vm.commitFloor() }
                     )

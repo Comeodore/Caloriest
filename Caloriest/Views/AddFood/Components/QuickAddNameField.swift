@@ -11,7 +11,6 @@ struct QuickAddNameField: UIViewRepresentable {
     let placeholder: String
     var isFocused: Binding<Bool>?
     var maxLength: Int = QuickAddNameField.defaultMaxLength
-    var accessibilityLabel: String = "Name"
     var focusOnAppear: Bool = false
     var autoFocusDelayMs: Int = QuickAddNameField.defaultAutoFocusDelayMs
     var onReturn: (() -> Void)?
@@ -46,7 +45,6 @@ struct QuickAddNameField: UIViewRepresentable {
             action: #selector(Coordinator.editingChanged(_:)),
             for: .editingChanged
         )
-        field.accessibilityLabel = accessibilityLabel
         context.coordinator.field = field
         field.onWindowAttach = { [weak coordinator = context.coordinator] in
             coordinator?.scheduleReconcile()

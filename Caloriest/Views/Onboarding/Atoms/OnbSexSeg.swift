@@ -57,7 +57,6 @@ struct OnbSexSeg: View {
         .frame(height: Self.segmentHeight + Self.innerPadding * 2)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
-        .accessibilityElement(children: .contain)
     }
 
     private func segmentWidths(trackWidth: CGFloat) -> [CGFloat] {

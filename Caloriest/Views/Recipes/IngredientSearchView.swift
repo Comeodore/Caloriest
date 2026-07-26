@@ -49,7 +49,6 @@ struct IngredientSearchView: View {
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
         .onAppear {
             guard !didSeed else { return }
             didSeed = true
@@ -80,7 +79,6 @@ struct IngredientSearchView: View {
                 .submitLabel(.search)
                 .focused($searchFocused)
                 .onSubmit { handleSearchSubmit() }
-                .accessibilityLabel("Search ingredients")
             if !vm.typed.isEmpty {
                 Button {
                     handleClearTap()
@@ -90,7 +88,6 @@ struct IngredientSearchView: View {
                         .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear search text")
             }
         }
         .padding(.horizontal, 11)
@@ -150,7 +147,6 @@ struct IngredientSearchView: View {
                     onAsk: handleAskGemini
                 )
                 .transition(.opacity)
-                .accessibilityElement(children: .contain)
             }
             databaseContent
         }
@@ -184,7 +180,6 @@ struct IngredientSearchView: View {
                         }
                     }
                 }
-                .accessibilityElement(children: .contain)
             }
             .transition(.opacity)
         } else if !vm.dbLoading {
@@ -218,7 +213,6 @@ struct IngredientSearchView: View {
                     .background(AppColor.bgElevated.opacity(0.01))
             }
         }
-        .accessibilityElement(children: .contain)
     }
 
     private var databaseResultsHeader: some View {
@@ -306,7 +300,6 @@ struct IngredientSearchView: View {
             RoundedRectangle(cornerRadius: Radius.recipeListCard, style: .continuous)
                 .fill(AppColor.bgTint)
         )
-        .accessibilityElement(children: .combine)
     }
 
     private func emptyState(
@@ -337,7 +330,6 @@ struct IngredientSearchView: View {
         .padding(.horizontal, 32)
         .padding(.top, 40)
         .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
-        .accessibilityElement(children: .contain)
     }
 
     private func handleViewportHeightChange(_ newValue: CGFloat) {

@@ -51,7 +51,6 @@ struct EditEntryView: View {
             }
         }
         .background(tapOutsideDismissLayer)
-        .accessibilityElement(children: .contain)
         .onChange(of: vm.grams) { _, newValue in
             if (Double(gramsText) ?? -1) != newValue {
                 gramsText = newValue == 0 ? "" : MacroFormat.oneDecimal(newValue)
@@ -97,8 +96,7 @@ struct EditEntryView: View {
                         tintColor: UIColor(AppColor.accentSystem),
                         alignment: .center,
                         placeholder: "100",
-                        kerning: -1.2,
-                        accessibilityLabel: "Grams"
+                        kerning: -1.2
                     ) { vm.setGramsFromText(Double($0) ?? 0) }
                         .frame(maxWidth: .infinity)
                     stepperButton(decrement: false) {
@@ -143,7 +141,6 @@ struct EditEntryView: View {
                 }
             }
         }
-        .accessibilityElement(children: .contain)
     }
 
     private func macroColumn(tint: Color, label: String, value: Double) -> some View {
@@ -210,7 +207,6 @@ struct EditEntryView: View {
             .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(decrement ? "Decrease grams by 10" : "Increase grams by 10")
     }
 
     private func dismissKeyboard() {

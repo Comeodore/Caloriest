@@ -265,8 +265,7 @@ private struct AmountRow: View {
                 placeholder: "0",
                 cornerRadius: 9,
                 horizontalPadding: 10,
-                verticalPadding: 6,
-                accessibilityLabel: "Amount for \(item.displayName)"
+                verticalPadding: 6
             )
         }
     }

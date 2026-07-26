@@ -80,9 +80,7 @@ struct MealSection: View {
         }
         .padding(.top, 20)
         .padding(.horizontal, 16)
-        .accessibilityElement(children: .contain)
         .onChange(of: visibleEntries.count) { _, _ in
-            UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
     }
 
@@ -110,7 +108,6 @@ struct MealSection: View {
             HStack(alignment: .center, spacing: 0) {
                 macroInlineRow
                     .opacity(showMacros ? 1 : 0)
-                    .accessibilityHidden(!showMacros)
                     .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: showMacros)
                 kcalTotal
             }
@@ -135,10 +132,8 @@ struct MealSection: View {
                 .frame(width: 1, height: 13)
                 .padding(.leading, 2)
                 .padding(.trailing, 8)
-                .accessibilityHidden(true)
         }
         .fixedSize()
-        .accessibilityElement(children: .combine)
     }
 
     private var kcalTotal: some View {
@@ -221,8 +216,6 @@ struct MealSection: View {
             ForEach(displayRows) { row in
                 MealRow(entry: row.entry, uid: uid, dishes: dishes, onEdit: onEdit)
                     .hairlineBelow(!row.collapsed && !row.isLastVisible)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityHidden(row.collapsed)
                     .collapsibleHeight(
                         collapsed: row.collapsed,
                         measuredNaturalHeight: rowHeights[row.id] ?? 0
@@ -252,7 +245,5 @@ private struct MealMacroInline: View {
                 .kerning(-0.1)
                 .foregroundStyle(AppColor.textSecondary)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name) \(Int(grams.rounded())) g")
     }
 }

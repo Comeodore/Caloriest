@@ -13,11 +13,6 @@ struct FoodEmojiChip: View {
     var imageVariant: FoodImageVariant = .chip
 
     var body: some View {
-        chip.accessibilityHidden(true)
-    }
-
-    @ViewBuilder
-    private var chip: some View {
         if let url = resolvedImageURL {
             FoodImageView(
                 url: url,

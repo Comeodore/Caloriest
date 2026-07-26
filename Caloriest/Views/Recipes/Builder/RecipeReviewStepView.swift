@@ -49,7 +49,6 @@ struct RecipeReviewStepView: View {
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
         .sensoryFeedback(.warning, trigger: draft.cookedRevertPulse)
         .onChange(of: cookedFocused) { _, isFocused in
             if !isFocused {
@@ -270,7 +269,6 @@ struct RecipePreviewCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(washBackground)
         .glassSurfaceBackground(radius: Radius.recipePreviewCard)
-        .accessibilityElement(children: .contain)
     }
 
     private var washBackground: some View {
@@ -420,8 +418,7 @@ private struct CookedWeightField: View {
                 width: fieldWidth,
                 alignment: .center,
                 placeholder: "—",
-                kerning: -0.6,
-                accessibilityLabel: "Cooked weight"
+                kerning: -0.6
             ) { draft.setCookedText($0) }
                 .frame(width: fieldWidth)
                 .animation(

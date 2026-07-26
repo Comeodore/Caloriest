@@ -138,7 +138,6 @@ struct CaloriesView: View {
                     onPrev: { shiftWeek(by: -1) },
                     onNext: { shiftWeek(by: 1) }
                 )
-                .accessibilityElement(children: .contain)
                 dayContent
             }
             .padding(.bottom, 4)
@@ -288,7 +287,6 @@ struct CaloriesView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(titleAccessibilityLabel)
     }
 
     private var titleDateText: some View {
@@ -311,10 +309,6 @@ struct CaloriesView: View {
             insertion: .offset(x: slideForward ? 30 : -30).combined(with: .opacity),
             removal: .offset(x: slideForward ? -30 : 30).combined(with: .opacity)
         )
-    }
-
-    private var titleAccessibilityLabel: String {
-        calendarOpen ? "Close calendar" : "Open calendar"
     }
 
     private func handleTitleTap() {
@@ -370,7 +364,6 @@ struct CaloriesView: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Jump to today")
     }
 
     private var titleText: String {

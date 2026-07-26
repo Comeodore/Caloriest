@@ -48,7 +48,6 @@ struct GeminiSparkle: View {
                 style: StrokeStyle(lineWidth: size * 2.1 / 24, lineJoin: .round)
             )
             .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 

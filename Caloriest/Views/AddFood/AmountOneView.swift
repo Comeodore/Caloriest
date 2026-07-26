@@ -104,8 +104,7 @@ struct AmountOneView: View {
                         tintColor: UIColor(AppColor.accentSystem),
                         alignment: .center,
                         placeholder: "100",
-                        kerning: -1.2,
-                        accessibilityLabel: "Amount"
+                        kerning: -1.2
                     ) { vm.setGramsFromText(item, Double($0) ?? 0) }
                         .frame(maxWidth: .infinity)
                     stepperButton(decrement: false) {
@@ -256,7 +255,6 @@ struct AmountOneView: View {
             .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(decrement ? "Decrease grams by 10" : "Increase grams by 10")
     }
 
     private func eyebrow(_ text: String) -> some View {

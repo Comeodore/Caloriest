@@ -13,7 +13,6 @@ struct CaloriesSkeleton: View {
             }
         }
         .redacted(reason: .placeholder)
-        .accessibilityHidden(true)
     }
 
     private var heroBlock: some View {

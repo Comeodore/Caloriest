@@ -32,7 +32,6 @@ struct GeminiSuggestionSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .compositingGroup()
         .animation(AppMotion.ease(duration: AppMotion.Duration.geminiPhase), value: state)
-        .accessibilityElement(children: .contain)
     }
 
     private var isLoading: Bool {
@@ -134,7 +133,6 @@ struct GeminiSuggestionSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(GeminiCTAPressStyle())
-        .accessibilityLabel("Search with Gemini")
     }
 
     private var skeletonRow: some View {
@@ -154,7 +152,6 @@ struct GeminiSuggestionSection: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
-        .accessibilityHidden(true)
     }
 
     private var skeletonAvatar: some View {

@@ -25,7 +25,6 @@ struct KeyboardDismissButton: View {
                 }
                 .buttonStyle(.plain)
                 .transition(.scale(scale: 0.6).combined(with: .opacity))
-                .accessibilityLabel("Dismiss keyboard")
             }
         }
         .padding(.trailing, 16)

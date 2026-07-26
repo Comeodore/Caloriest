@@ -48,7 +48,6 @@ struct NumericTextField: UIViewRepresentable {
             action: #selector(Coordinator.editingChanged(_:)),
             for: .editingChanged
         )
-        field.accessibilityLabel = accessibilityLabel
         context.coordinator.field = field
         field.onWindowAttach = { [weak coordinator = context.coordinator] in
             coordinator?.scheduleReconcile()

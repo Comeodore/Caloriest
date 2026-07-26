@@ -47,12 +47,10 @@ struct LaunchSplash: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: Self.wordmarkWidth, height: Self.wordmarkHeight)
                     .padding(.bottom, Self.wordmarkBottomInset)
-                    .accessibilityLabel("Caloriest")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
-        .accessibilityElement(children: .contain)
         .onAppear(perform: handleAppear)
         .onChange(of: ready, handleReadyChange)
     }

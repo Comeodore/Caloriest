@@ -56,7 +56,6 @@ struct RecipeIngredientsStepView: View {
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
         .overlay(alignment: .bottom) {
             rowUndoOverlay
                 .padding(.bottom, 12)
@@ -84,7 +83,6 @@ struct RecipeIngredientsStepView: View {
                         .transition(rowTransition)
                 }
                 emptyCaption
-                    .accessibilityHidden(!draft.rows.isEmpty)
                     .collapsibleHeight(
                         collapsed: !draft.rows.isEmpty,
                         measuredNaturalHeight: emptyCaptionHeight
@@ -109,15 +107,12 @@ struct RecipeIngredientsStepView: View {
 
     private func ingredientRow(_ display: DisplayRow) -> some View {
         RecipeSwipeDeleteRow(
-            deleteLabel: "Delete \(display.row.name)",
             onDelete: { handleDeleteRow(display.row) },
             content: {
                 ingredientRowContent(display.row)
             }
         )
         .hairlineBelow(!display.collapsed)
-        .accessibilityElement(children: .contain)
-        .accessibilityHidden(display.collapsed)
         .collapsibleHeight(
             collapsed: display.collapsed,
             measuredNaturalHeight: rowHeights[display.id] ?? 0
@@ -235,7 +230,6 @@ struct RecipeIngredientsStepView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .accessibilityLabel("Add ingredient")
     }
 
     private var runningTotal: some View {
@@ -265,7 +259,6 @@ struct RecipeIngredientsStepView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.horizontal, 4)
         .padding(.top, 8)
-        .accessibilityElement(children: .combine)
     }
 
     private var rowUndoOverlay: some View {
@@ -281,7 +274,6 @@ struct RecipeIngredientsStepView: View {
                         .combined(with: .scale(scale: 0.97))
                         .combined(with: .opacity)
                 )
-                .accessibilityElement(children: .contain)
             }
         }
         .frame(maxWidth: .infinity)
@@ -364,8 +356,7 @@ private struct RecipeGramsChipField: View {
             cornerRadius: Radius.recipeGramsChip,
             horizontalPadding: 8,
             verticalPadding: 3,
-            unitColor: unitColor,
-            accessibilityLabel: "\(row.name) amount"
+            unitColor: unitColor
         )
     }
 

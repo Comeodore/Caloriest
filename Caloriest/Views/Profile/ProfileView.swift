@@ -61,7 +61,6 @@ struct ProfileView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
                     .padding(.bottom, 16)
-                    .accessibilityElement(children: .contain)
 
                 dailyTargetGroup
                     .padding(.horizontal, 16)
@@ -70,7 +69,6 @@ struct ProfileView: View {
                 appearanceGroup
                     .padding(.horizontal, 16)
                     .padding(.bottom, 16)
-                    .accessibilityElement(children: .contain)
 
                 signOutGroup
                     .padding(.horizontal, 16)
@@ -82,7 +80,6 @@ struct ProfileView: View {
             }
             .padding(.bottom, 46)
         }
-        .accessibilityElement(children: .contain)
     }
 
     private var profileAlerts: ProfileAlertsModifier {

@@ -48,7 +48,6 @@ struct SheetHeader: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Cancel")
         case let .back(onTap):
             Button(action: onTap) {
                 HStack(spacing: 4) {
@@ -64,7 +63,6 @@ struct SheetHeader: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Back")
         }
     }
 
@@ -79,7 +77,6 @@ struct SheetHeader: View {
             }
             .buttonStyle(.plain)
             .disabled(!ctaEnabled)
-            .accessibilityLabel(ctaTitle)
         } else {
             Color.clear
                 .frame(width: 60, height: 44)

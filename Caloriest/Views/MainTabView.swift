@@ -99,7 +99,6 @@ struct MainTabView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(0)
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func tabContent(_ screen: some View) -> some View {
@@ -136,8 +135,6 @@ struct MainTabView: View {
             }
         }
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Deleting account"))
     }
 }
 

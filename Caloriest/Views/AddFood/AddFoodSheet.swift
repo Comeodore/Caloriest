@@ -44,7 +44,6 @@ struct AddFoodSheet: View {
                 view(for: destination)
             }
         }
-        .accessibilityElement(children: .contain)
         .alert("Couldn't add to the diary", isPresented: fixedRecipeErrorBinding) {
             Button("OK", role: .cancel) {}
         } message: {

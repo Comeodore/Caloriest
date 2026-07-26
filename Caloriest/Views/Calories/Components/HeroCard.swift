@@ -85,7 +85,6 @@ struct HeroCard: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(expanded ? "Hide details" : "Show details")
     }
 
     private var ringAndMetricRow: some View {
@@ -157,7 +156,6 @@ struct HeroCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .measuredHeight($macroSectionMeasuredHeight)
                 .hidden()
-                .accessibilityHidden(true)
             macroSection
                 .fixedSize(horizontal: false, vertical: true)
                 .opacity(expanded ? 1 : 0)
@@ -172,7 +170,6 @@ struct HeroCard: View {
                         .delay(AppMotion.Duration.heroDetailsTranslateDelay),
                     value: expanded
                 )
-                .accessibilityHidden(!expanded)
         }
         .frame(height: macroSectionHeight, alignment: .top)
         .frame(maxWidth: .infinity, alignment: .top)

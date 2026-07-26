@@ -38,7 +38,6 @@ struct CalendarStrip: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .measuredHeight($measuredHeight)
                 .hidden()
-                .accessibilityHidden(true)
             inner
                 .fixedSize(horizontal: false, vertical: true)
                 .compositingGroup()
@@ -54,7 +53,6 @@ struct CalendarStrip: View {
                         .delay(AppMotion.Duration.weekNavContentTranslateDelay),
                     value: isOpen
                 )
-                .accessibilityHidden(!isOpen)
         }
         .frame(height: collapsedHeight, alignment: .top)
         .frame(maxWidth: .infinity)

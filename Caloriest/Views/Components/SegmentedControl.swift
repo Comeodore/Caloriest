@@ -65,7 +65,6 @@ struct SegmentedControl<Value: Equatable>: View {
                         }
                         .buttonStyle(.plain)
                         .frame(width: segmentWidth)
-                        .accessibilityLabel(segment.label)
                     }
                 }
                 .padding(.horizontal, SegmentedMetrics.innerPadding)

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct RecipeSwipeDeleteRow<Content: View>: View {
 
-    let deleteLabel: String
     let onDelete: () -> Void
     var onTap: (() -> Void)?
     var swipeEnabled: Bool = true
@@ -59,7 +58,6 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(DeletePressBrightnessStyle())
-        .accessibilityLabel(deleteLabel)
     }
 
     private var visibleOffset: CGFloat {

@@ -76,7 +76,6 @@ struct SelectRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(RowHighlightPressStyle())
-        .accessibilityAddTraits(picked ? [.isSelected] : [])
     }
 
     @ViewBuilder
@@ -101,7 +100,6 @@ struct SelectRow: View {
                     .foregroundStyle(AppColor.textTertiary)
             }
         }
-        .accessibilityHidden(true)
     }
 
     private var subtitle: String {

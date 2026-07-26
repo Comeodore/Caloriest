@@ -277,11 +277,10 @@ struct RevealStepView: View {
                     .offset(x: dotInset)
 
                 HStack(spacing: 0) {
-                    ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, stop in
+                    ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, _ in
                         Circle()
                             .fill(idx <= safeIndex ? AppColor.Onb.accent : AppColor.Onb.tintStrong)
                             .frame(width: Self.dotBaseSize, height: Self.dotBaseSize)
-                            .accessibilityLabel(Text("\(Int((stop.fraction * 100).rounded())) percent, \(stop.label)"))
 
                         if idx < stops.count - 1 {
                             Spacer(minLength: 0)

@@ -37,7 +37,6 @@ struct WelcomeView: View {
             }
         }
         .animation(AppMotion.ease, value: phase)
-        .accessibilityElement(children: .contain)
         .onAppear {
             brandDotTriggered.toggle()
             launch.markReady(.welcome)

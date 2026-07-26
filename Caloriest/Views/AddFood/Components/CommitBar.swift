@@ -34,6 +34,5 @@ struct CommitBar: View {
             .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Add \(count) \(count == 1 ? "item" : "items")")
     }
 }

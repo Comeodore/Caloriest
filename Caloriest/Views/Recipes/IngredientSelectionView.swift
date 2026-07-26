@@ -46,7 +46,6 @@ struct IngredientSelectionView: View {
             handleFilterReset()
         }
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityElement(children: .contain)
         .onAppear {
             frozenExclusionRows = draft.rows
             ingestSessionFound(proxy: nil)
@@ -134,7 +133,6 @@ struct IngredientSelectionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(EntryRowPressStyle())
-        .accessibilityLabel(title)
     }
 
     private var filterField: some View {
@@ -148,7 +146,6 @@ struct IngredientSelectionView: View {
                 .foregroundStyle(AppColor.textPrimary)
                 .focused($filterFocused)
                 .submitLabel(.done)
-                .accessibilityLabel("Filter your ingredients")
             if !vm.query.isEmpty {
                 Button {
                     handleClearFilter()
@@ -158,7 +155,6 @@ struct IngredientSelectionView: View {
                         .foregroundStyle(AppColor.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear filter")
             }
         }
         .padding(.horizontal, 11)
@@ -296,7 +292,6 @@ struct IngredientSelectionView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(ingredient.name)\(selected ? ", selected" : "")")
     }
 
     private func selectionIndicator(selected: Bool) -> some View {
