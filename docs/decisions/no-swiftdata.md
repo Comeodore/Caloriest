@@ -1,7 +1,7 @@
 # ADR — Why no SwiftData
 
 **Status:** Accepted, May 2026
-**Supersedes:** the long-form rationale that used to live in CLAUDE.md §3.
+**Supersedes:** the long-form rationale that used to live in CLAUDE.md.
 
 ## Decision
 
@@ -36,7 +36,7 @@ Caloriest does NOT use SwiftData. Firestore SDK's offline cache is the single so
 |---|---|
 | Transient view state, view-model state | `@State`, `@Observable` |
 | Per-device preferences (units, meal windows) | `UserDefaults` |
-| 4-second undo coordinator | `@MainActor @Observable` Task dict — see `.claude/skills/caloriest-undo-delete` |
+| 4-second undo coordinator | `@Observable nonisolated` Task dict — `Coordinators/DiaryDeletionCoordinator.swift` |
 
 ## When to revisit
 
