@@ -92,6 +92,28 @@ platform :ios do
     end
   end
 
+  desc "Upload an ALREADY built .ipa and release it (no rebuild) — for retrying after a transient App Store Connect failure. Options: ipa (required), changelog, groups, internal."
+  lane :upload do |options|
+    ipa = options[:ipa].to_s
+    UI.user_error!("Pass the ipa: fastlane upload ipa:build/appstore/Caloriest-29.ipa") if ipa.empty?
+    UI.user_error!("No such ipa: #{ipa}") unless File.exist?(ipa)
+
+    external = !truthy(options[:internal])
+    groups = external ? external_groups(options) : nil
+    upload_to_testflight(
+      api_key: asc_api_key,
+      ipa: ipa,
+      app_identifier: APP_IDENTIFIER,
+      changelog: options[:changelog] || default_changelog,
+      distribute_external: external,
+      groups: groups,
+      notify_external_testers: external,
+      skip_waiting_for_build_processing: !external,
+      wait_processing_interval: 30
+    )
+    UI.success("Uploaded #{ipa}#{external ? " and released to #{groups.join(', ')}" : ''}")
+  end
+
   desc "Release an ALREADY uploaded build to the external groups (no rebuild). Options: build (required), changelog, groups."
   lane :distribute do |options|
     UI.user_error!("Pass the build number: fastlane distribute build:123") if options[:build].to_s.empty?

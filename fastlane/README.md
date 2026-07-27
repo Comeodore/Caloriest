@@ -39,6 +39,14 @@ Compile-check the test target (build-for-testing, no run). The ONLY sanctioned t
 
 Archive a signed Release build and ship it to external TestFlight groups. Options: skip_tests, build, version, changelog, groups, internal, archive (re-export an existing .xcarchive).
 
+### ios upload
+
+```sh
+[bundle exec] fastlane ios upload
+```
+
+Upload an ALREADY built .ipa and release it (no rebuild) — for retrying after a transient App Store Connect failure. Options: ipa (required), changelog, groups, internal.
+
 ### ios distribute
 
 ```sh
