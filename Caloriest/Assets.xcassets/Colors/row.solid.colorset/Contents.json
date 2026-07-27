@@ -34,8 +34,5 @@
   "info": {
     "author": "xcode",
     "version": 1
-  },
-  "properties": {
-    "description": "source: --row-solid (docs/design_handoff_caloriest_category_animation/source/palette-wellness.css:49 light / 82 dark)"
   }
 }

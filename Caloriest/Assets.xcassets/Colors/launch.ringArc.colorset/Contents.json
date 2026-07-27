@@ -34,8 +34,5 @@
   "info": {
     "author": "xcode",
     "version": 1
-  },
-  "properties": {
-    "description": "source: launch ringArc (design_handoff_launch_screen/README.md:91 / 104) — #b08a5a amber light / #d9b88a amber-light dark"
   }
 }

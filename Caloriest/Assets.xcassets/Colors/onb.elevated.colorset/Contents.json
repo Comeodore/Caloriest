@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: --onb-elevated (OnboardingScreen.jsx:33 / 53) — opaque bake of the prototype translucent onboarding card sampled over --onb scenery; was rgba(255,255,255,0.78)/(46,46,49,0.66) + .ultraThinMaterial, now solid #FAFAFB light / #2E2E31 dark"
+    "description": "Opaque bake of the translucent onboarding card, sampled over the onboarding scenery: was rgba(255,255,255,0.78) / rgba(46,46,49,0.66) + .ultraThinMaterial, now solid #FAFAFB light / #2E2E31 dark."
   }
 }

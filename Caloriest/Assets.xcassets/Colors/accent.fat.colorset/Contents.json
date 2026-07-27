@@ -34,8 +34,5 @@
   "info": {
     "author": "xcode",
     "version": 1
-  },
-  "properties": {
-    "description": "source: --accent-fat (palette-wellness.css:84 / 94 \u2014 final wellness override)"
   }
 }

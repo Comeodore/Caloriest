@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: --bg-elevated (docs/design_handoff_caloriest_category_animation/source/palette-wellness.css:11 light / 56 dark) — opaque bake of the prototype translucent Liquid Glass surface. Light #FCFCFD = composite of rgba(255,255,255,0.72) over --bg-base #F5F4F7 (0.72*255 + 0.28*[245,244,247] = [252.2,251.9,252.8]). Dark #2E2E31 unchanged."
+    "description": "Opaque bake of the translucent Liquid Glass surface. Light #FCFCFD = rgba(255,255,255,0.72) composited over bg.base #F5F4F7; dark #2E2E31 unchanged."
   }
 }

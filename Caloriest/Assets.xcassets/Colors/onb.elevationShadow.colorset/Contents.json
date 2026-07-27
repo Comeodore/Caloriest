@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: rgba(0,0,0,0.04) (OnboardingScreen.jsx:228 / 281 — back chevron outer drop shadow; same value light & dark in the prototype)"
+    "description": "Back-chevron outer drop shadow; the same value in light and dark."
   }
 }

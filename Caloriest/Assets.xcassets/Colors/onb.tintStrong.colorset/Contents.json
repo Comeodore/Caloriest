@@ -34,8 +34,5 @@
   "info": {
     "author": "xcode",
     "version": 1
-  },
-  "properties": {
-    "description": "source: --onb-tint-strong (OnboardingScreen.jsx:35 / 55)"
   }
 }

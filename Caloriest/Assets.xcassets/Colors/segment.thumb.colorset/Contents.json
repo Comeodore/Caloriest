@@ -36,6 +36,6 @@
     "version" : 1
   },
   "properties" : {
-    "description" : "Segmented-control selected thumb. Light #FCFCFD = bg.elevated light (unchanged). Dark #525255 sits clearly above the dark track (bg.tint over onb.bg composites to ~#2E2E32), so the selected chip does not sink into the background the way an opaque bg.elevated (#2E2E31) bake did."
+    "description" : "Segmented-control selected thumb. Light #FCFCFD = bg.elevated light. Dark #525255 sits clearly above the dark track (bg.tint over onb.bg composites to ~#2E2E32), so the selected chip does not sink into the background the way an opaque bg.elevated bake did."
   }
 }

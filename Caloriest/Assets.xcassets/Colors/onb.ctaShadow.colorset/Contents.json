@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: rgba(107,122,146,0.18) (OnboardingScreen.jsx:406 — CTA drop shadow; same value light & dark in the prototype)"
+    "description": "CTA drop shadow; the same value in light and dark."
   }
 }

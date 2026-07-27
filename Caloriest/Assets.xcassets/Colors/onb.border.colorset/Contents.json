@@ -34,8 +34,5 @@
   "info": {
     "author": "xcode",
     "version": 1
-  },
-  "properties": {
-    "description": "source: --onb-border (OnboardingScreen.jsx:44 / 64)"
   }
 }

@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: launch base background (design_handoff_launch_screen/README.md:87 / 102); owner decision uses the app token #f5f4f7 light / #181819 dark (matches onb.bg / bg.base) instead of README dark #141416 for a seamless handoff into Welcome/MainTab. Named alias for the static LaunchScreen.storyboard background which cannot reference onb.bg by accessor."
+    "description": "Named alias for the static LaunchScreen.storyboard background, which cannot reference onb.bg through an accessor. Deliberately the app token (matches onb.bg / bg.base) so the splash hands off seamlessly into Welcome/MainTab."
   }
 }

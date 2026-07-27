@@ -36,6 +36,6 @@
     "version": 1
   },
   "properties": {
-    "description": "source: brand olive (OnboardingScreen.jsx:441) — literal hex #8f917c, identical in light and dark (no theme variant in CSS). Welcome brand dot."
+    "description": "Welcome brand dot; identical in light and dark (no theme variant)."
   }
 }

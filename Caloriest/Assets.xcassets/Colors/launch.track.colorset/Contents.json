@@ -34,8 +34,5 @@
   "info": {
     "author": "xcode",
     "version": 1
-  },
-  "properties": {
-    "description": "source: launch track (design_handoff_launch_screen/README.md:92 / 105) — rgba(31,31,31,0.10) light / rgba(255,255,255,0.10) dark"
   }
 }
