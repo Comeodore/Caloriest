@@ -23,10 +23,14 @@ function setupAdc() {
     console.error('ERROR: no refresh_token in firebase-tools config; run `firebase login`.');
     process.exit(1);
   }
+  // The OAuth client below is Google's own PUBLIC "installed app" client for
+  // the gcloud/firebase-tools CLIs — the same pair ships in every install and
+  // Google's docs treat it as non-secret. The actual credential is the
+  // refresh token read from the local firebase-tools config above.
   const adc = {
     type: 'authorized_user',
-    client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com',
-    client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi',
+    client_id: '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com', // gitleaks:allow
+    client_secret: 'j9iVZfS8kkCEFUPaAeJV0sAi', // gitleaks:allow
     refresh_token: refreshToken,
   };
   tempAdcPath = path.join(os.tmpdir(), `adc-inspect-${process.pid}.json`);
