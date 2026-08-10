@@ -14,14 +14,10 @@ class FirestoreTestCase: BaseTestCase {
     override class func setUp() {
         super.setUp()
         guard FirebaseApp.app(name: testAppName) == nil else { return }
-        let opts = FirebaseOptions(
-            googleAppID: "1:692692254188:ios:499d6bec7a4230fbd714c9",
-            gcmSenderID: "692692254188"
-        )
-        opts.apiKey = "AIzaSyAaecXG6sJbfPvrRnCnwRms2Yz_X7bnMp0"
-        opts.projectID = "caloriest-febf1"
-        opts.storageBucket = "caloriest-febf1.firebasestorage.app"
-        opts.bundleID = "comeodore.Caloriest"
+        guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+              let opts = FirebaseOptions(contentsOfFile: path) else {
+            fatalError("GoogleService-Info.plist not found in test host bundle")
+        }
         FirebaseApp.configure(name: testAppName, options: opts)
         guard let app = FirebaseApp.app(name: testAppName) else { return }
         _testApp = app
