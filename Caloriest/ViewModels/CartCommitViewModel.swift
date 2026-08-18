@@ -54,10 +54,9 @@ final nonisolated class CartCommitViewModel {
             gramsText[item.id] = MacroFormat.oneDecimal(PortionClamp.portion.clamp(Double(item.defaultGrams)))
         }
         for item in items {
-            guard let portion = item.portionGrams else { continue }
-            let clamped = PortionClamp.portion.clamp(portion)
-            portionText[item.id] = MacroFormat.oneDecimal(clamped)
-            committedPortionGrams[item.id] = clamped
+            guard let seeded = Self.seededPortion(for: item) else { continue }
+            portionText[item.id] = MacroFormat.oneDecimal(seeded)
+            committedPortionGrams[item.id] = seeded
         }
     }
 
@@ -152,10 +151,26 @@ final nonisolated class CartCommitViewModel {
             committedPortionGrams[item.id] = nil
             return false
         }
+        if value < Self.minGrams {
+            revertPortion(item)
+            return true
+        }
         let clamped = PortionClamp.portion.clamp(value)
         portionText[item.id] = MacroFormat.oneDecimal(clamped)
         committedPortionGrams[item.id] = clamped
         return clamped != value
+    }
+
+    private func revertPortion(_ item: CartItem) {
+        let previous = committedPortionGrams[item.id]
+        portionText[item.id] = previous.map { MacroFormat.oneDecimal($0) } ?? ""
+        if PortionClamp.sameGrams(previous, Self.seededPortion(for: item)) {
+            portionEditedIds.remove(item.id)
+        }
+    }
+
+    private static func seededPortion(for item: CartItem) -> Double? {
+        item.portionGrams.map { PortionClamp.portion.clamp($0) }
     }
 
     func portionChanged(for item: CartItem) -> Bool {

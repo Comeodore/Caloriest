@@ -120,6 +120,10 @@ final nonisolated class EditEntryViewModel {
             committedPortion = nil
             return false
         }
+        if value < Self.minGrams {
+            revertPortion()
+            return true
+        }
         let clamped = PortionClamp.portion.clamp(value)
         portionText = MacroFormat.oneDecimal(clamped)
         committedPortion = clamped
@@ -194,6 +198,17 @@ final nonisolated class EditEntryViewModel {
                 )
             return false
         }
+    }
+
+    private func revertPortion() {
+        portionText = committedPortion.map { MacroFormat.oneDecimal($0) } ?? ""
+        if PortionClamp.sameGrams(committedPortion, seededPortion) {
+            portionEdited = false
+        }
+    }
+
+    private var seededPortion: Double? {
+        originalPortion.map { PortionClamp.portion.clamp($0) }
     }
 
     @MainActor

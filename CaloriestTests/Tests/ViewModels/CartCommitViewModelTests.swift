@@ -752,19 +752,26 @@ final class CartCommitViewModelTests: BaseTestCase {
                        "commitPortionText(\"100\") commits exactly 100.")
     }
 
-    func test_commitPortionText_0_clampsTo1_returnsTrue() {
+    func test_commitPortionText_below1_revertsToPreviousCommitted_returnsTrue() {
         let item = makeFoodItem(defaultServingG: 50)
         let vm = makeVM(items: [item])
         vm.setPortionText(item, raw: "0")
 
-        let wasClamped = vm.commitPortionText(item)
+        let wasRejected = vm.commitPortionText(item)
 
-        XCTAssertTrue(wasClamped,
-                      "Portion feature spec: commitPortionText(\"0\") → PortionClamp.portion.clamp(0) = 1 (raised to " +
-                          "minGrams), which differs from the raw 0 → returns true. " +
-                          "Catches: a floor of 0 being applied instead of 1, which would report unclamped (false).")
-        XCTAssertEqual(vm.committedPortion(for: item), 1,
-                       "commitPortionText(\"0\") commits the floor value 1, matching PortionClamp.portion.minGrams.")
+        XCTAssertTrue(wasRejected,
+                      "Post-review contract (owner round 3): invalid portion input REVERTS instead of clamping to " +
+                          "1. commitPortionText(\"0\") still returns true (the 'rejected or snapped' pulse signal), " +
+                          "but the MEANING changed — it is a revert to the previous committed value, not a " +
+                          "clamp-to-minGrams. Catches: reverting to the old clamp-to-1 behavior for below-min input.")
+        XCTAssertEqual(vm.committedPortion(for: item), 50,
+                       "Post-review spec: 'reverts field text and live value to the PREVIOUS COMMITTED portion, " +
+                           "committed value untouched.' committedPortionGrams stays at the pre-edit 50 (the " +
+                           "init-seeded value) — it must never become 1. " +
+                           "Catches: committedPortionGrams being overwritten to the old clamp floor (1).")
+        XCTAssertEqual(vm.portionText[item.id], "50",
+                       "The displayed text reverts to the previous committed value (50), not to the clamped floor " +
+                           "(\"1\"). Catches: portionText being left at the rejected raw input or snapped to \"1\".")
     }
 
     func test_commitPortionText_emptyText_removesCommittedPortion_returnsFalse() {
@@ -1223,5 +1230,126 @@ final class CartCommitViewModelTests: BaseTestCase {
                 "change it. Catches: setPortionText prematurely nil-ing out committedPortionGrams before the user " +
                 "confirms via commitPortionText."
         )
+    }
+
+    func test_revertPortion_atSeededValue_unmarksEdited_noWriteOnCommit() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-revert-seed", defaultServingG: 330)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "0")
+
+        _ = vm.commitPortionText(item)
+
+        XCTAssertEqual(vm.portionText[item.id], "330",
+                       "Post-review bullet 1: 'portion 330, type \"0\" → text 330 back.' The reverted display must " +
+                           "be the seeded serving (330), read from committedPortionGrams, not the old clamp floor.")
+        XCTAssertFalse(vm.portionChanged(for: item),
+                       "Post-review bullet 2: the revert un-marks portionEdited because the reverted value (330) " +
+                           "equals the SEEDED value (330) — sameGrams(reverted, seed). " +
+                           "Catches: the un-mark condition being skipped, which would report portionChanged=true " +
+                           "for a field that is visually back to its original state.")
+
+        _ = await vm.commit(uid: "uid-revert-seed")
+        await vm.portionPersistTask?.value
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "An un-marked, unchanged portion must never trigger a metadata write. " +
+                           "Catches: the un-mark logic being cosmetic only (fixing display/portionChanged) while " +
+                           "persistPortionEdits still fires off the stale portionEditedIds membership.")
+    }
+
+    func test_revertPortion_fromEmptySeed_unmarksEdited_noDeleteWriteOnCommit() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-revert-empty", defaultServingG: nil)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "0")
+
+        _ = vm.commitPortionText(item)
+
+        XCTAssertEqual(vm.portionText[item.id], "",
+                       "Post-review bullet 2: 'empty portion, type \"0\" → text back to empty.' With no seeded " +
+                           "serving, committedPortionGrams was never set, so revert falls back to the empty string.")
+        XCTAssertNil(vm.committedPortion(for: item),
+                     "committedPortionGrams must stay absent/nil — the rejected \"0\" must never manufacture a " +
+                         "committed value out of an empty field.")
+        XCTAssertFalse(vm.portionChanged(for: item),
+                       "sameGrams(nil, nil) is true (no seed, nothing committed) — the revert un-marks the edit, " +
+                           "the same as any other reverted-to-seed case.")
+
+        _ = await vm.commit(uid: "uid-revert-empty")
+        await vm.portionPersistTask?.value
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "Post-review bullet 2: 'NO delete write (aborted entry into empty field).' Catches: the " +
+                           "un-marked state still being treated as portionChanged=true, which would fire an " +
+                           "unwanted grams:nil delete write for a field the user never actually committed.")
+    }
+
+    func test_revertPortion_fromSeedAboveCap_unmarksEdited_neverTruncatesStoredServing() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-revert-1500", defaultServingG: 1500)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        XCTAssertEqual(vm.committedPortion(for: item), 999,
+                       "Sanity precondition: init seeds the CLAMPED 999, even though the true stored serving is " +
+                           "1500 — this is the exact situation the MAJOR-3 gate exists to protect.")
+
+        vm.setPortionText(item, raw: "0")
+        _ = vm.commitPortionText(item)
+
+        XCTAssertEqual(vm.portionText[item.id], "999",
+                       "Post-review bullet 2: 'stored 1500 (seed clamps to 999), type \"0\" → reverts to 999.' The " +
+                           "revert target is the seeded/committed 999, never the raw 1500 or the old clamp floor 1.")
+        XCTAssertFalse(vm.portionChanged(for: item),
+                       "sameGrams(999, seededPortion=clamp(1500)=999) is true — the revert un-marks the edit.")
+
+        _ = await vm.commit(uid: "uid-revert-1500")
+        await vm.portionPersistTask?.value
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "Post-review bullet 2: 'NO write (the 1500 doc survives — this guards the old MAJOR-3 " +
+                           "hole).' A rejected '0' round-trip through an above-cap seeded field must never truncate " +
+                           "the user's original 1500 g serving down to 999 in Firestore. " +
+                           "Catches: the un-mark logic not covering the above-cap seed case, silently reintroducing " +
+                           "the MAJOR-3 hole this whole gate exists to close.")
+    }
+
+    func test_revertPortion_afterValidEditCommitted_thenRejected_staysMarkedAndPersistsEditedValue() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-revert-edit", defaultServingG: 330)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "250")
+        _ = vm.commitPortionText(item)
+        XCTAssertEqual(vm.committedPortion(for: item), 250,
+                       "Sanity precondition: the valid edit 330→250 committed successfully.")
+
+        vm.setPortionText(item, raw: "0")
+        let wasRejected = vm.commitPortionText(item)
+
+        XCTAssertTrue(wasRejected, "The below-min \"0\" is rejected (reverted), same pulse signal as any revert.")
+        XCTAssertEqual(vm.portionText[item.id], "250",
+                       "Post-review bullet 2: 'valid edit 330→250 committed, then rejected \"0\" → reverts to 250.' " +
+                           "The revert target is the LAST COMMITTED value (250), not the original seed (330). " +
+                           "Catches: revertPortion reverting to the seed instead of the most recent committed value.")
+        XCTAssertTrue(vm.portionEdited(item),
+                      "Post-review bullet 2: 'edit STAYS marked (250 ≠ seed 330).' Because the reverted/committed " +
+                          "value (250) differs from the seeded value (330), the un-mark condition " +
+                          "(sameGrams(reverted, seed)) is false, so portionEditedIds must still contain this item. " +
+                          "Catches: the revert always un-marking regardless of whether it actually returned to the " +
+                          "seed.")
+
+        let result = await vm.commit(uid: "uid-revert-edit")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(result, "Commit succeeds via commitCart.")
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 1,
+                       "Post-review bullet 2: '250 persists on commit.' Because the edit stayed marked, the write " +
+                           "must still fire.")
+        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 250, accuracy: 0.001,
+                       "The committed 250 (survived the rejected \"0\") is what persists — not 330 (the seed) and " +
+                           "not 0/1 (the rejected input).")
     }
 }

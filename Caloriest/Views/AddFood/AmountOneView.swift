@@ -156,7 +156,7 @@ struct AmountOneView: View {
                     Text(chip.label)
                         .font(AppFont.chipLabel)
                         .foregroundStyle(AppColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .frame(maxWidth: .infinity, minHeight: 40)
                         .background(
                             Capsule(style: .continuous)
                                 .fill(AppColor.bgTint)

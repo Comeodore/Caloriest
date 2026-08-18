@@ -391,7 +391,7 @@ final class EditEntryViewModelTests: BaseTestCase {
                        "commitPortionText(\"100\") commits exactly 100.")
     }
 
-    func test_commitPortionText_0_clampsTo1_returnsTrue() {
+    func test_commitPortionText_below1_revertsToPreviousCommitted_returnsTrue() {
         let vm = EditEntryViewModel(
             entry: makeEntry(grams: 100),
             diaryRepository: MockDiaryRepository(),
@@ -399,13 +399,21 @@ final class EditEntryViewModelTests: BaseTestCase {
         )
         vm.setPortionText("0")
 
-        let wasClamped = vm.commitPortionText()
+        let wasRejected = vm.commitPortionText()
 
-        XCTAssertTrue(wasClamped,
-                      "commitPortionText(\"0\") clamps up to the floor (minGrams=1), which differs from the raw 0 " +
-                          "→ returns true. Catches: a floor of 0 instead of 1.")
-        XCTAssertEqual(vm.committedPortion, 1,
-                       "commitPortionText(\"0\") commits the floor value 1.")
+        XCTAssertTrue(wasRejected,
+                      "Post-review contract (owner round 3): invalid portion input REVERTS instead of clamping to " +
+                          "1. commitPortionText(\"0\") still returns true (the 'rejected or snapped' pulse), but the " +
+                          "meaning changed to a revert to the previous committed value. " +
+                          "Catches: reverting to the old clamp-to-1 behavior for below-min input.")
+        XCTAssertNil(vm.committedPortion,
+                     "Post-review spec: 'committed value untouched.' This VM never had a committed portion (no " +
+                         "loadPortion call, no prior commit) — committedPortion stays nil, and must never become 1. " +
+                         "Catches: committedPortion being set to the old clamp floor (1).")
+        XCTAssertEqual(vm.portionText, "",
+                       "The displayed text reverts to the previous committed value — nil here, so the field goes " +
+                           "back to empty, not to the clamped floor (\"1\"). Catches: portionText being snapped to " +
+                           "\"1\".")
     }
 
     func test_portionChanged_falseBeforePortionLoadReady_evenIfTextEdited() {
@@ -782,5 +790,131 @@ final class EditEntryViewModelTests: BaseTestCase {
                 "commitPortionText() may change it. Catches: clearing the field prematurely nil-ing out " +
                 "committedPortion before the user confirms."
         )
+    }
+
+    func test_revertPortion_atSeededValue_unmarksEdited_noWriteOnCommit() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 330) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("0")
+
+        _ = vm.commitPortionText()
+
+        XCTAssertEqual(vm.portionText, "330",
+                       "Post-review bullet 1: 'portion 330, type \"0\" → text 330 back.' The reverted display must " +
+                           "be the loaded/committed serving (330), not the old clamp floor.")
+        XCTAssertFalse(vm.portionChanged,
+                       "Post-review bullet 2: the revert un-marks portionEdited because the reverted value (330) " +
+                           "equals the SEEDED value (330). Catches: the un-mark condition being skipped, which " +
+                           "would report portionChanged=true for a field that is visually back to its original state.")
+
+        let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
+                       "An un-marked, unchanged portion must never trigger a metadata write. " +
+                           "Catches: the un-mark logic being cosmetic only, while startPortionPersist still fires " +
+                           "off stale internal state.")
+    }
+
+    func test_revertPortion_fromEmptySeed_unmarksEdited_noDeleteWriteOnCommit() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: nil) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("0")
+
+        _ = vm.commitPortionText()
+
+        XCTAssertEqual(vm.portionText, "",
+                       "Post-review bullet 2: 'empty portion, type \"0\" → text back to empty.' With no loaded " +
+                           "serving, committedPortion was never set, so revert falls back to the empty string.")
+        XCTAssertNil(vm.committedPortion,
+                     "committedPortion must stay nil — the rejected \"0\" must never manufacture a committed value " +
+                         "out of an empty field.")
+        XCTAssertFalse(vm.portionChanged,
+                       "sameGrams(nil, nil) is true (no seed, nothing committed) — the revert un-marks the edit.")
+
+        let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
+                       "Post-review bullet 2: 'NO delete write (aborted entry into empty field).' Catches: the " +
+                           "un-marked state still being treated as portionChanged=true, which would fire an " +
+                           "unwanted grams:nil delete write for a field the user never actually committed.")
+    }
+
+    func test_revertPortion_fromSeedAboveCap_unmarksEdited_neverTruncatesStoredServing() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 1500) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        XCTAssertEqual(vm.committedPortion, 999,
+                       "Sanity precondition: loadPortion seeds the CLAMPED 999, even though the true stored " +
+                           "serving is 1500 — this is the exact situation the MAJOR-3 gate exists to protect.")
+
+        vm.setPortionText("0")
+        _ = vm.commitPortionText()
+
+        XCTAssertEqual(vm.portionText, "999",
+                       "Post-review bullet 2: 'stored 1500 (seed clamps to 999), type \"0\" → reverts to 999.' The " +
+                           "revert target is the seeded/committed 999, never the raw 1500 or the old clamp floor 1.")
+        XCTAssertFalse(vm.portionChanged,
+                       "sameGrams(999, seededPortion=clamp(1500)=999) is true — the revert un-marks the edit.")
+
+        let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
+                       "Post-review bullet 2: 'NO write (the 1500 doc survives — this guards the old MAJOR-3 " +
+                           "hole).' A rejected '0' round-trip through an above-cap seeded field must never truncate " +
+                           "the user's original 1500 g serving down to 999 in Firestore. " +
+                           "Catches: the un-mark logic not covering the above-cap seed case, silently reintroducing " +
+                           "the MAJOR-3 hole this whole gate exists to close.")
+    }
+
+    func test_revertPortion_afterValidEditCommitted_thenRejected_staysMarkedAndPersistsEditedValue() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 330) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("250")
+        _ = vm.commitPortionText()
+        XCTAssertEqual(vm.committedPortion, 250,
+                       "Sanity precondition: the valid edit 330→250 committed successfully.")
+
+        vm.setPortionText("0")
+        let wasRejected = vm.commitPortionText()
+
+        XCTAssertTrue(wasRejected, "The below-min \"0\" is rejected (reverted), same pulse signal as any revert.")
+        XCTAssertEqual(vm.portionText, "250",
+                       "Post-review bullet 2: 'valid edit 330→250 committed, then rejected \"0\" → reverts to 250.' " +
+                           "The revert target is the LAST COMMITTED value (250), not the original seed (330). " +
+                           "Catches: revertPortion reverting to the seed instead of the most recent committed value.")
+        XCTAssertTrue(vm.portionChanged,
+                      "Post-review bullet 2: 'edit STAYS marked (250 ≠ seed 330).' Because the reverted/committed " +
+                          "value (250) differs from the seeded value (330), the un-mark condition is false, so the " +
+                          "edit stays marked and portionChanged reads true (ready + edited + 250 ≠ seed 330). " +
+                          "Catches: the revert always un-marking regardless of whether it actually returned to the " +
+                          "seed.")
+
+        let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
+                       "Post-review bullet 2: '250 persists on commit.' Because the edit stayed marked, the write " +
+                           "must still fire.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastGrams ?? -1, 250, accuracy: 0.001,
+                       "The committed 250 (survived the rejected \"0\") is what persists — not 330 (the seed) and " +
+                           "not 0/1 (the rejected input).")
     }
 }
