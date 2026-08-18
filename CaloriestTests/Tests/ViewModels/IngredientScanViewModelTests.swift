@@ -6,11 +6,17 @@ final class IngredientScanViewModelTests: BaseTestCase {
 
     private func makeScanningVM(
         repo: MockIngredientRepository = MockIngredientRepository(),
-        client: MockFoodSearchClient = MockFoodSearchClient()
+        client: MockFoodSearchClient = MockFoodSearchClient(),
+        warmer: MockFoodImageWarmer = MockFoodImageWarmer()
     ) -> IngredientScanViewModel {
-        let vm = IngredientScanViewModel(uid: "uid-scan", ingredientRepository: repo, client: client)
+        let vm = IngredientScanViewModel(uid: "uid-scan", ingredientRepository: repo, client: client, imageWarmer: warmer)
         vm.stage = .scanning
         return vm
+    }
+
+    private func isLooking(_ stage: IngredientScanViewModel.Stage) -> Bool {
+        if case .looking = stage { return true }
+        return false
     }
 
     private func detectedIngredient(_ stage: IngredientScanViewModel.Stage) -> Ingredient? {
@@ -278,5 +284,149 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "resumeScanning clears lastHandled so the same barcode can be rescanned after the user dismisses detected. " +
                            "Catches resumeScanning forgetting to clear lastHandled (without the clear the second handleBarcode " +
                            "is deduped and findByBarcodeCallCount stays at 1).")
+    }
+
+    func test_handleBarcode_historyHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadline1_0() async throws {
+        let repo = MockIngredientRepository()
+        let existing = Ingredient.makeMock(
+            id: "ing-warm-history", name: "Warmed History Ingredient", barcode: "04820000000030",
+            imageURL: "https://caloriest-api.comeodore.services/v1/image/warmed-history-ingredient"
+        )
+        repo.findByBarcodeHandler = { _, _ in existing }
+        let client = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
+
+        vm.handleBarcode("4820000000030")
+        await vm.lookupTask?.value
+
+        XCTAssertEqual(warmer.callCount, 1,
+                       "Owner decision 2026-08-19 (FoodImageWarmup.detectedCardDeadline): a history hit with a " +
+                           "valid imageURL must call warm(...) exactly once via deliverPick. " +
+                           "Catches a missing warm call on the history-hit path.")
+        let expectedURL = try XCTUnwrap(
+            URL(string: "https://caloriest-api.comeodore.services/v1/image/warmed-history-ingredient")
+        )
+        XCTAssertEqual(warmer.lastURLs, [expectedURL],
+                       "warm must be called with exactly [thatURL] — catches passing an empty/wrong/extra-element array.")
+        XCTAssertEqual(warmer.lastDeadline, 1.0,
+                       "Owner decision 2026-08-19: the scan detected-card warm deadline is a fixed 1.0s " +
+                           "(FoodImageWarmup.detectedCardDeadline, raised from 0.6s) — deliverPick relies on the " +
+                           "convenience warm(imageURL:deadline:) default. Catches a wrong literal or a dropped deadline.")
+        XCTAssertNotNil(detectedIngredient(vm.stage),
+                        "The history-hit path must still reach .detected after the warm call completes.")
+    }
+
+    func test_handleBarcode_historyMiss_proxyHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadline1_0() async throws {
+        let repo = MockIngredientRepository()
+        let client = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        client.barcodeHandler = { ean in
+            MockFoodSearchClient.makeProduct(
+                barcode: ean, slug: "warmed-proxy-ingredient", name: "Warmed Proxy Ingredient",
+                imageURL: "https://caloriest-api.comeodore.services/v1/image/warmed-proxy-ingredient",
+                kcal: 150, protein: 6, fat: 4, carbs: 18
+            )
+        }
+        let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
+
+        vm.handleBarcode("4820000000031")
+        await vm.lookupTask?.value
+
+        XCTAssertEqual(warmer.callCount, 1,
+                       "Owner decision 2026-08-19 (FoodImageWarmup.detectedCardDeadline): a proxy hit with a valid " +
+                           "imageURL must ALSO call warm(...) exactly once via deliverPick — the contract is " +
+                           "symmetric across both resolution paths. Catches the proxy-hit branch skipping the prewarm.")
+        let expectedURL = try XCTUnwrap(
+            URL(string: "https://caloriest-api.comeodore.services/v1/image/warmed-proxy-ingredient")
+        )
+        XCTAssertEqual(warmer.lastURLs, [expectedURL],
+                       "warm must be called with exactly [thatURL] on the proxy-hit path too.")
+        XCTAssertEqual(warmer.lastDeadline, 1.0,
+                       "Owner decision 2026-08-19: deadline is a fixed 1.0s on the proxy-hit path too.")
+        XCTAssertNotNil(detectedIngredient(vm.stage),
+                        "The proxy-hit path must still reach .detected after the warm call completes.")
+    }
+
+    func test_handleBarcode_historyHit_nilImageURL_doesNotCallWarmer_stillTransitionsToDetected() async {
+        let repo = MockIngredientRepository()
+        let existing = Ingredient.makeMock(id: "ing-no-image", name: "No Image Ingredient", barcode: "04820000000032")
+        repo.findByBarcodeHandler = { _, _ in existing }
+        let client = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
+
+        vm.handleBarcode("4820000000032")
+        await vm.lookupTask?.value
+
+        XCTAssertEqual(warmer.callCount, 0,
+                       "FoodImageWarming.warm(imageURL:) guards on a nil/empty URL before ever calling " +
+                           "warm(urls:deadline:) — a history hit with no imageURL must NOT trigger a warm call. " +
+                           "Catches warm being invoked unconditionally regardless of imageURL presence.")
+        XCTAssertNotNil(detectedIngredient(vm.stage),
+                        "The VM must still transition to .detected when there is no image to warm.")
+    }
+
+    func test_handleBarcode_withImage_stageStaysLookingUntilWarmerResolves_thenDetected() async {
+        let repo = MockIngredientRepository()
+        let existing = Ingredient.makeMock(
+            id: "ing-gated", name: "Gated Ingredient", barcode: "04820000000033",
+            imageURL: "https://x.test/gated-ingredient.jpg"
+        )
+        repo.findByBarcodeHandler = { _, _ in existing }
+        let client = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        warmer.warmHandler = { _, _ in
+            await entryGate.open()
+            await releaseGate.wait()
+        }
+        let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
+
+        vm.handleBarcode("4820000000033")
+        await entryGate.wait()
+
+        XCTAssertTrue(isLooking(vm.stage),
+                      "While warm(...) is still pending inside deliverPick, the stage must stay .looking — NOT " +
+                          ".detected. Catches transitioning to .detected before awaiting warm.")
+        XCTAssertNil(detectedIngredient(vm.stage),
+                     "No detected Ingredient is exposed before warm resolves.")
+
+        await releaseGate.open()
+        await vm.lookupTask?.value
+
+        XCTAssertNotNil(detectedIngredient(vm.stage),
+                        "Once warm(...) resolves, the stage advances to .detected.")
+    }
+
+    func test_handleBarcode_tearDownWhileWarmerPending_neverTransitionsToDetected() async {
+        let repo = MockIngredientRepository()
+        let existing = Ingredient.makeMock(
+            id: "ing-cancelled", name: "Cancelled Ingredient", barcode: "04820000000034",
+            imageURL: "https://x.test/cancelled-ingredient.jpg"
+        )
+        repo.findByBarcodeHandler = { _, _ in existing }
+        let client = MockFoodSearchClient()
+        let warmer = MockFoodImageWarmer()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        warmer.warmHandler = { _, _ in
+            await entryGate.open()
+            await releaseGate.wait()
+        }
+        let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
+
+        vm.handleBarcode("4820000000034")
+        await entryGate.wait()
+
+        await vm.tearDown()
+        await releaseGate.open()
+        try? await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertNil(detectedIngredient(vm.stage),
+                     "Cancelling the lookup task via tearDown() while warm(...) is still in flight must prevent " +
+                         "the .detected transition once warm resolves. Catches a missing Task.isCancelled guard " +
+                         "after the warm await in deliverPick.")
     }
 }

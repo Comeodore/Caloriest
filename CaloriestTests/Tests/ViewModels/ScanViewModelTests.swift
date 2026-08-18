@@ -369,7 +369,7 @@ final class ScanViewModelTests: BaseTestCase {
                           "Spec source: 'guard let foodId = existing.id else { transition(to: .error) }'")
     }
 
-    func test_handleBarcode_proxyHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadlinePoint6() async throws {
+    func test_handleBarcode_proxyHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadline1_0() async throws {
         let repo = MockFoodRepository()
         let client = MockFoodSearchClient()
         let warmer = MockFoodImageWarmer()
@@ -394,14 +394,15 @@ final class ScanViewModelTests: BaseTestCase {
         XCTAssertEqual(warmer.lastURLs, [expectedURL],
                        "Task spec (scan image prewarm) point 1: warm must be called with exactly [thatURL] — " +
                            "catches passing an empty/wrong/extra-element array.")
-        XCTAssertEqual(warmer.lastDeadline, 0.6,
-                       "Task spec (scan image prewarm) point 1: the warm deadline is a fixed 0.6s. " +
+        XCTAssertEqual(warmer.lastDeadline, 1.0,
+                       "Owner decision 2026-08-19: the scan detected-card warm deadline is a fixed 1.0s " +
+                           "(FoodImageWarmup.detectedCardDeadline, raised from 0.6s). " +
                            "Catches a wrong literal or a dropped deadline parameter.")
         XCTAssertNotNil(detectedFood(vm.stage),
                         "The remote path must still reach .detected after the warm call completes.")
     }
 
-    func test_handleBarcode_localLibraryHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadlinePoint6() async throws {
+    func test_handleBarcode_localLibraryHit_withImageURL_warmsExactlyOnceWithThatURLAndDeadline1_0() async throws {
         let repo = MockFoodRepository()
         var food = Food.makeMock(name: "Own Library Image Product", barcode: "08410111111111",
                                  imageURL: "https://caloriest-api.comeodore.services/v1/image/own-library-product")
@@ -422,8 +423,9 @@ final class ScanViewModelTests: BaseTestCase {
         XCTAssertEqual(warmer.lastURLs, [expectedURL],
                        "Task spec (scan image prewarm) point 1: warm must be called with exactly [thatURL] on the " +
                            "own-library path too.")
-        XCTAssertEqual(warmer.lastDeadline, 0.6,
-                       "Task spec (scan image prewarm) point 1: deadline is 0.6s on the own-library path too.")
+        XCTAssertEqual(warmer.lastDeadline, 1.0,
+                       "Owner decision 2026-08-19: the scan detected-card warm deadline is a fixed 1.0s on the " +
+                           "own-library path too (FoodImageWarmup.detectedCardDeadline, raised from 0.6s).")
         XCTAssertNotNil(detectedFood(vm.stage),
                         "The own-library path must still reach .detected after the warm call completes.")
     }

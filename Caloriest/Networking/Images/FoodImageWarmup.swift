@@ -15,7 +15,7 @@ extension FoodImageWarming {
 }
 
 enum FoodImageWarmup {
-    static let detectedCardDeadline: TimeInterval = 0.6
+    static let detectedCardDeadline: TimeInterval = 1.0
 }
 
 struct FoodImageWarmer: FoodImageWarming {
