@@ -50,7 +50,6 @@ struct EditEntryView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
                 .padding(.top, 8)
-                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: vm.showsPortionControls)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
