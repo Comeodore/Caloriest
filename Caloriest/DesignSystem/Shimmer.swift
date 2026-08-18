@@ -29,25 +29,11 @@ nonisolated enum ShimmerTiming {
 
 struct Shimmer: ViewModifier {
 
-    enum ShimmerStyle {
-        case tinted
-        case onWhite
-    }
-
-    var running: Bool = true
-    var masksToContent: Bool = true
-    var style: ShimmerStyle = .tinted
-    var overrideProgress: Double?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        masked(content)
-    }
-
-    private var staticProgress: Double? {
-        if let overrideProgress { return overrideProgress }
-        return nil
+        overlaid(content).mask(content)
     }
 
     private var gradient: LinearGradient {
@@ -79,26 +65,15 @@ struct Shimmer: ViewModifier {
     }
 
     private var usesDarkGloss: Bool {
-        style == .tinted && colorScheme == .dark
-    }
-
-    @ViewBuilder
-    private func masked(_ content: Content) -> some View {
-        if masksToContent {
-            overlaid(content).mask(content)
-        } else {
-            overlaid(content)
-        }
+        colorScheme == .dark
     }
 
     private func overlaid(_ content: Content) -> some View {
         content.overlay {
-            if running {
-                if usesDarkGloss {
-                    sweep.allowsHitTesting(false).blendMode(.plusLighter)
-                } else {
-                    sweep.allowsHitTesting(false)
-                }
+            if usesDarkGloss {
+                sweep.allowsHitTesting(false).blendMode(.plusLighter)
+            } else {
+                sweep.allowsHitTesting(false)
             }
         }
     }
@@ -107,10 +82,8 @@ struct Shimmer: ViewModifier {
     private var sweep: some View {
         if reduceMotion {
             Color.clear
-        } else if let staticProgress {
-            band(progress: staticProgress)
         } else {
-            TimelineView(.animation(minimumInterval: nil, paused: !running)) { context in
+            TimelineView(.animation) { context in
                 band(progress: ShimmerTiming.progress(at: context.date.timeIntervalSinceReferenceDate))
             }
         }

@@ -53,7 +53,7 @@ enum AppMotion {
         static let recipeFocusRing: Double = 0.16
         static let recipeHighlightFade: Double = 0.6
         static let recipeCtaColor: Double = 0.18
-        static let foodImageFade: Double = 0.22
+        static let foodImageFade: Double = 0.3
         static let searchDebounce: Double = 0.25
         static let geminiPhase: Double = 0.32
         static let geminiHeaderIn: Double = 0.3

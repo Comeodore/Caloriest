@@ -119,7 +119,7 @@ struct FoodImageView<Placeholder: View>: View {
                 placeholder()
                     .transition(.opacity)
             } else {
-                shimmerOverlay
+                loadingIndicator
                     .transition(.opacity)
             }
         }
@@ -173,9 +173,10 @@ struct FoodImageView<Placeholder: View>: View {
         }
     }
 
-    private var shimmerOverlay: some View {
-        Color.clear
-            .modifier(Shimmer(masksToContent: false, style: .onWhite))
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    private var loadingIndicator: some View {
+        ProgressView()
+            .progressViewStyle(.circular)
+            .tint(AppColor.photoChipSpinner)
+            .controlSize(variant == .hero ? .large : .regular)
     }
 }
