@@ -7,9 +7,11 @@ struct EditEntryView: View {
 
     @State private var vm: EditEntryViewModel
     @State private var gramsText: String = ""
+    @State private var invalidPulseCount: Int = 0
     @State private var nameFocused = false
     @State private var brandFocused = false
     @State private var gramsFocused = false
+    @State private var portionFocused = false
     @Environment(\.dismiss) private var dismiss
 
     init(entry: DiaryEntry, uid: String) {
@@ -37,12 +39,18 @@ struct EditEntryView: View {
                     brandCard
                     sectionEyebrow("Amount")
                     gramsCard
-                    sectionEyebrow("This portion")
+                    servingChipsRow
+                    sectionEyebrow("This serving")
                     nutritionCard
+                    if vm.showsPortionControls {
+                        sectionEyebrow("Portion size")
+                        portionRow
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
                 .padding(.top, 8)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: vm.showsPortionControls)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
@@ -51,6 +59,8 @@ struct EditEntryView: View {
             }
         }
         .background(tapOutsideDismissLayer)
+        .task { await vm.loadPortion(uid: uid) }
+        .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onChange(of: vm.grams) { _, newValue in
             if (Double(gramsText) ?? -1) != newValue {
                 gramsText = newValue == 0 ? "" : MacroFormat.oneDecimal(newValue)
@@ -113,6 +123,23 @@ struct EditEntryView: View {
         }
     }
 
+    @ViewBuilder
+    private var servingChipsRow: some View {
+        if let portion = vm.committedPortion {
+            PortionChipsRow(portion: portion, isLiquid: vm.isLiquid, onSelect: vm.setGrams)
+                .padding(.top, 12)
+        }
+    }
+
+    private var portionRow: some View {
+        PortionEditRow(
+            text: portionTextBinding,
+            isFocused: $portionFocused,
+            isLiquid: vm.isLiquid,
+            onCommit: handlePortionCommit
+        )
+    }
+
     private var nutritionCard: some View {
         CaloriesCardSurface(padding: 16) {
             VStack(spacing: 12) {
@@ -163,7 +190,14 @@ struct EditEntryView: View {
     }
 
     private var anyFieldFocused: Bool {
-        nameFocused || brandFocused || gramsFocused
+        nameFocused || brandFocused || gramsFocused || portionFocused
+    }
+
+    private var portionTextBinding: Binding<String> {
+        Binding(
+            get: { vm.portionText },
+            set: { vm.setPortionText($0) }
+        )
     }
 
     private var tapOutsideDismissLayer: some View {
@@ -207,6 +241,15 @@ struct EditEntryView: View {
             .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
+    }
+
+    private func handlePortionCommit() {
+        let clamped = withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            vm.commitPortionText()
+        }
+        if clamped {
+            invalidPulseCount += 1
+        }
     }
 
     private func dismissKeyboard() {

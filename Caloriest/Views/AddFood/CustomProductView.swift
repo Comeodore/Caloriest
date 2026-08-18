@@ -292,6 +292,7 @@ struct CustomProductView: View {
             brand: trimmedBrand.isEmpty ? nil : trimmedBrand,
             per100g: per100,
             defaultServingG: 100,
+            lastLoggedGrams: nil,
             servingName: nil,
             emoji: nil,
             imageURL: nil,

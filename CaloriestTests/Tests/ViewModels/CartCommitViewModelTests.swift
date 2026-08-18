@@ -20,6 +20,7 @@ final class CartCommitViewModelTests: BaseTestCase {
             brand: nil,
             per100g: CachedMacros(kcal: kcal, p: p, f: f, c: c),
             defaultServingG: defaultServingG,
+            lastLoggedGrams: nil,
             servingName: nil,
             emoji: nil,
             imageURL: nil,
@@ -648,5 +649,438 @@ final class CartCommitViewModelTests: BaseTestCase {
                        "setGrams(100.5): fractional gram survives the round-trip through gramsText. " +
                            "Spec §task-1: 'one decimal allowed'. " +
                            "Catches: Int truncation in setGrams (100.5 → 100, losing 0.5).")
+    }
+
+    func test_init_portionText_seededFromPortionGrams_forFoodWithServing() {
+        let item = makeFoodItem(defaultServingG: 150)
+        let vm = makeVM(items: [item])
+        XCTAssertEqual(vm.portionText[item.id], "150",
+                       "Portion feature spec: init seeds portionText from item.portionGrams for food items " +
+                           "(clamped + oneDecimal-formatted). defaultServingG=150 → portionText=\"150\". " +
+                           "Catches: portionText being left empty on init, forcing a blank portion field on first render.")
+        XCTAssertEqual(vm.committedPortion(for: item), 150,
+                       "Portion feature spec: committedPortionGrams is seeded at init alongside portionText. " +
+                           "Catches: committedPortion staying nil until the user explicitly commits, which would " +
+                           "make portionChanged() report a bogus change on an untouched item.")
+    }
+
+    func test_init_portionText_notSeeded_whenPortionGramsNil() {
+        let item = makeFoodItem(defaultServingG: nil)
+        let vm = makeVM(items: [item])
+        XCTAssertNil(vm.portionText[item.id],
+                     "Portion feature spec: init only seeds portionText 'guard let portion = item.portionGrams else " +
+                         "{ continue }' — a food with no defaultServingG gets no portion entry. " +
+                         "Catches: portionText being seeded with a fabricated default (e.g. \"100\").")
+        XCTAssertNil(vm.committedPortion(for: item),
+                     "committedPortionGrams likewise stays unset when portionGrams is nil.")
+    }
+
+    func test_init_committedPortion_seededClamped_whenServingAboveCap() {
+        let item = makeFoodItem(defaultServingG: 1500)
+        let vm = makeVM(items: [item])
+        XCTAssertEqual(vm.committedPortion(for: item), 999,
+                       "Portion feature spec: 'Portion fields reuse PortionClamp.portion (min 1, cap 999)' — even " +
+                           "the init seed is clamped. defaultServingG=1500 → committedPortion=999, not 1500. " +
+                           "Catches: init seeding the raw unclamped defaultServingG value.")
+    }
+
+    func test_init_portionText_notSeeded_forFixedRecipe() {
+        let item = makeFixedDish()
+        let vm = makeVM(items: [item])
+        XCTAssertNil(vm.portionText[item.id],
+                     "Recipes never carry a portionGrams (CartItem.portionGrams is nil for .recipe), so init must " +
+                         "not create a portionText entry for a FIXED recipe. " +
+                         "Catches: a recipe item accidentally getting a portion entry seeded from rawWeightG.")
+    }
+
+    func test_setPortionText_updatesLiveTextOnly_doesNotChangeCommittedPortion() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "300")
+
+        XCTAssertEqual(vm.committedPortion(for: item), 100,
+                       "Portion feature spec: 'setPortionText updates live text only' — committedPortionGrams must " +
+                           "NOT change until commitPortionText runs. Catches: setPortionText writing straight into " +
+                           "committedPortionGrams, collapsing the live/committed distinction.")
+        XCTAssertEqual(vm.portion(for: item) ?? -1, 300, accuracy: 0.001,
+                       "The live-text getter (portion(for:)) DOES reflect the just-typed value. " +
+                           "Catches: portion(for:) reading committedPortionGrams instead of the live portionText.")
+    }
+
+    func test_setPortionText_neverMutatesGramsText() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        let gramsTextBefore = vm.gramsText[item.id]
+
+        vm.setPortionText(item, raw: "300")
+        _ = vm.commitPortionText(item)
+
+        XCTAssertEqual(vm.gramsText[item.id], gramsTextBefore,
+                       "Portion feature spec: 'Editing portion never mutates gramsText.' Editing and committing the " +
+                           "portion field must leave the logged-amount gramsText completely untouched. " +
+                           "Catches: a shared-state bug where the portion commit path also writes gramsText.")
+    }
+
+    func test_commitPortionText_1500_clampsTo999_returnsTrue() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "1500")
+
+        let wasClamped = vm.commitPortionText(item)
+
+        XCTAssertTrue(wasClamped,
+                      "Portion feature spec: commitPortionText(\"1500\") → clamps to 999 and returns true (the value " +
+                          "WAS clamped). Catches: the clamped-vs-original comparison being inverted or omitted.")
+        XCTAssertEqual(vm.committedPortion(for: item), 999,
+                       "commitPortionText(\"1500\") commits the clamped value 999, not the raw 1500. " +
+                           "Catches: committedPortionGrams storing the unclamped input.")
+    }
+
+    func test_commitPortionText_100_noClamp_returnsFalse() {
+        let item = makeFoodItem(defaultServingG: 50)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "100")
+
+        let wasClamped = vm.commitPortionText(item)
+
+        XCTAssertFalse(wasClamped,
+                       "Portion feature spec: commitPortionText(\"100\") is within [1, 999] → not clamped, returns " +
+                           "false. Catches: commitPortionText always returning true regardless of whether clamping " +
+                           "actually occurred.")
+        XCTAssertEqual(vm.committedPortion(for: item), 100,
+                       "commitPortionText(\"100\") commits exactly 100.")
+    }
+
+    func test_commitPortionText_0_clampsTo1_returnsTrue() {
+        let item = makeFoodItem(defaultServingG: 50)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "0")
+
+        let wasClamped = vm.commitPortionText(item)
+
+        XCTAssertTrue(wasClamped,
+                      "Portion feature spec: commitPortionText(\"0\") → PortionClamp.portion.clamp(0) = 1 (raised to " +
+                          "minGrams), which differs from the raw 0 → returns true. " +
+                          "Catches: a floor of 0 being applied instead of 1, which would report unclamped (false).")
+        XCTAssertEqual(vm.committedPortion(for: item), 1,
+                       "commitPortionText(\"0\") commits the floor value 1, matching PortionClamp.portion.minGrams.")
+    }
+
+    func test_commitPortionText_emptyText_removesCommittedPortion_returnsFalse() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "")
+
+        let wasClamped = vm.commitPortionText(item)
+
+        XCTAssertFalse(wasClamped,
+                       "Portion feature spec: 'is removed when text parses to nothing' — an empty/unparseable " +
+                           "portionText returns false (no clamp happened, there is no value). " +
+                           "Catches: the empty-text guard branch incorrectly reporting true.")
+        XCTAssertNil(vm.committedPortion(for: item),
+                     "Committing an empty portion field must clear committedPortionGrams back to nil — the seeded " +
+                         "committedPortion(=100) must not survive. Catches: the guard's else-branch failing to " +
+                         "remove the previously committed value.")
+    }
+
+    func test_portionChanged_noEdit_isFalse() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        XCTAssertFalse(vm.portionChanged(for: item),
+                       "Portion feature spec: an untouched portion field (still seeded to item.portionGrams) must " +
+                           "report portionChanged=false. Catches: portionChanged comparing against the wrong " +
+                           "baseline (e.g. defaultGrams) and reporting a spurious change.")
+    }
+
+    func test_portionChanged_afterLiveEdit_isTrueBeforeCommit() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "150")
+
+        XCTAssertTrue(vm.portionChanged(for: item),
+                      "portionChanged() must read the LIVE portion(for:) value, not the committed one — a live edit " +
+                          "(before commitPortionText is ever called) must already report changed=true. " +
+                          "Catches: portionChanged comparing committedPortionGrams (still 100, unedited) instead of " +
+                          "the live text, which would wrongly report false here.")
+    }
+
+    func test_buildCommitItems_foodItem_defaultServingG_reflectsLiveEditedPortion_notCommitted() {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "live-portion", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "300")
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertEqual(commits[0].defaultServingG ?? -1, 300, accuracy: 0.001,
+                       "Portion feature spec: 'buildCommitItems() carries the LIVE edited portion into " +
+                           "CartCommitItem.defaultServingG' — even though commitPortionText was never called (so " +
+                           "committedPortionGrams is still 100), buildCommitItems must use the live-edited 300. " +
+                           "Catches: defaultServingG being sourced from committedPortionGrams instead of the live " +
+                           "portion(for:) getter, which would wrongly emit 100.")
+    }
+
+    func test_buildCommitItems_recipeItem_defaultServingGIsNil() {
+        let item = makeFixedDish()
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertNil(commits[0].defaultServingG,
+                     "buildCommitItems: a recipe commit item never carries a defaultServingG (recipes have no " +
+                         "persisted default serving concept). Catches: a stray non-nil value leaking through for " +
+                         "recipe commits, which would corrupt the (recipe-less) FoodRepository metadata write.")
+    }
+
+    func test_commit_ownLibraryPortionChanged_callsUpdateDefaultServing_withLiveClampedGrams() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-portion-1", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "1500")
+
+        let result = await vm.commit(uid: "uid-portion")
+
+        XCTAssertTrue(result,
+                      "commit succeeds when the underlying commitCart call succeeds, regardless of the portion " +
+                          "metadata write.")
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 1,
+                       "Portion feature spec: commit(uid:) calls FoodRepository.updateDefaultServing for own-library " +
+                           "items whose portion changed vs the food's original defaultServingG. " +
+                           "Catches: the portion-persist step never firing at all.")
+        XCTAssertEqual(repo.updateDefaultServingLastFoodIdPath, "foods/lib-portion-1",
+                       "updateDefaultServing receives 'foods/{foodId}' built from the ownLibrary provenance. " +
+                           "Catches: the path missing the 'foods/' prefix or using the wrong id.")
+        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 999, accuracy: 0.001,
+                       "updateDefaultServing receives the LIVE clamped portion (PortionClamp.portion.clamp(1500)=999), " +
+                           "not the raw 1500. Catches: the unclamped value being persisted to Firestore.")
+        XCTAssertEqual(repo.updateDefaultServingLastUid, "uid-portion",
+                       "updateDefaultServing forwards the uid passed to commit(uid:).")
+    }
+
+    func test_commit_ownLibraryPortionUnchanged_doesNotCallUpdateDefaultServing() async {
+        let item = makeFoodItem(defaultServingG: 100)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+
+        _ = await vm.commit(uid: "uid-portion")
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "Portion feature spec: updateDefaultServing is called ONLY when the portion actually changed " +
+                           "(per sameGrams). An untouched portion field must not trigger a metadata write on every " +
+                           "commit. Catches: the portionChanged guard being dropped, writing on every single commit.")
+    }
+
+    func test_commit_remoteFoodPortionChanged_noReusedFoodIdPath_doesNotCallUpdateDefaultServing() async {
+        let food = SelectedFood.makeMockRemote(slug: "remote-portion", barcode: nil, defaultServingG: 150)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "300")
+
+        _ = await vm.commit(uid: "uid-portion")
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "Portion feature spec (post-review contract): the portion metadata write needs a resolvable " +
+                           "foodIdPath — 'existingFoodIdPath(for:) ?? reusedFoodIdPaths[index]'. A brand-new remote " +
+                           "pick (commitCartOutcome carries an EMPTY reusedFoodIdPaths, the mock's default) has " +
+                           "neither an ownLibrary provenance nor a reused dedupe path, so there is no Food doc to " +
+                           "update yet — even though the portion WAS changed. " +
+                           "Catches: falling back to some other index or always attempting the write when no path " +
+                           "resolves.")
+    }
+
+    func test_commit_remoteFoodPortionChanged_dedupedOntoExistingLibraryFood_callsUpdateDefaultServing_withReusedFoodIdPath() async {
+        let food = SelectedFood.makeMockRemote(slug: "remote-reused", barcode: nil, defaultServingG: 150)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        repo.commitCartOutcome = CartCommitOutcome(reusedFoodIdPaths: [0: "foods/x"])
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "300")
+
+        let result = await vm.commit(uid: "uid-reused")
+
+        XCTAssertTrue(result,
+                      "Commit succeeds on the happy path.")
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 1,
+                       "Post-review spec: 'persistPortionEdits now also fires for reused-dedupe remote picks' — " +
+                           "when commitCart's CartCommitOutcome reports index 0 deduped onto an existing library " +
+                           "food ('foods/x'), an edited portion on that item must trigger exactly one " +
+                           "updateDefaultServing call. Catches: persistPortionEdits ignoring reusedFoodIdPaths " +
+                           "entirely and only ever looking at ownLibrary provenance.")
+        XCTAssertEqual(repo.updateDefaultServingLastFoodIdPath, "foods/x",
+                       "The write targets the REUSED existing food's path from the outcome, not a path derived " +
+                           "from the remote item's own (non-ownLibrary) provenance. " +
+                           "Catches: the reused path being ignored in favour of a nil/garbage foodIdPath.")
+        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 300, accuracy: 0.001,
+                       "The write carries the live clamped edited grams (300), matching the same clamp contract as " +
+                           "the ownLibrary case.")
+    }
+
+    func test_commit_recipeItem_neverCallsUpdateDefaultServing() async {
+        let item = makeFixedDish()
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+
+        _ = await vm.commit(uid: "uid-portion")
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "A recipe/dish item must never trigger a Food-doc portion write. " +
+                           "Catches: the recipe branch being accidentally routed into the food-portion persist path.")
+    }
+
+    func test_commit_recipeItem_evenIfForciblyMarkedEdited_neverCallsUpdateDefaultServing() async {
+        let item = makeFixedDish()
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "300")
+
+        _ = await vm.commit(uid: "uid-portion")
+
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "Isolates the recipe-specific gate from the edited gate: setPortionText forces " +
+                           "portionEdited(item)=true and portion(for:item)=300, which differs from item.portionGrams " +
+                           "(nil for recipes), so portionChanged(for:) IS true here — the write must still be " +
+                           "skipped because existingFoodIdPath(for:) only matches the '.food' case (returns nil for " +
+                           "'.recipe') and the default commitCartOutcome carries no reused path for this index. " +
+                           "Catches: existingFoodIdPath or the reusedFoodIdPaths lookup accidentally matching a " +
+                           "recipe item and routing it into a food-doc write.")
+    }
+
+    func test_commit_ownLibraryPortion_neverTouched_storedServingAboveCap_neverCallsUpdateDefaultServing() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-untouched-1500", defaultServingG: 1500)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        XCTAssertEqual(vm.committedPortion(for: item), 999,
+                       "Sanity precondition: init still seeds the CLAMPED display text (999) even though the true " +
+                           "stored serving (1500) exceeds the cap — this is exactly the situation the new gate must " +
+                           "survive without misfiring.")
+
+        let result = await vm.commit(uid: "uid-untouched")
+
+        XCTAssertTrue(result,
+                      "Commit succeeds via commitCart regardless of the portion metadata gate.")
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
+                       "NEW GATE (post-review): 'an untouched portion field never persists.' Before this gate, " +
+                           "portionChanged(for:) compared the clamped display text (999) against the TRUE stored " +
+                           "serving (1500) via sameGrams and found them different, so a completely untouched item " +
+                           "would have silently overwritten the user's 1500 g serving down to 999 on every unrelated " +
+                           "commit. Now portionChanged(for:) requires portionEdited(item) first, and setPortionText " +
+                           "was never called here. Catches: portionChanged(for:) reverting to " +
+                           "'!sameGrams(portion(for:), item.portionGrams)' without the portionEdited(item) && guard.")
+    }
+
+    func test_portionEdited_falseInitially_trueAfterSetPortionText() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+
+        XCTAssertFalse(vm.portionEdited(item),
+                       "portionEditedIds starts empty — seeding portionText/committedPortionGrams at init must not " +
+                           "itself count as an edit. Catches: portionEdited(_:) treating any seeded item as edited.")
+
+        vm.setPortionText(item, raw: "150")
+
+        XCTAssertTrue(vm.portionEdited(item),
+                      "setPortionText is the sole inserter into portionEditedIds. Catches: portionEdited(_:) reading " +
+                          "the wrong backing set, or setPortionText never flipping it.")
+    }
+
+    func test_buildCommitItems_portionEdited_clearedText_setsPortionEditedTrue_andDefaultServingGNil() {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-cleared", defaultServingG: 150)
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "")
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertTrue(commits[0].portionEdited,
+                      "Delta-3 spec: portionEdited must be true once setPortionText was called, even when the user " +
+                          "cleared the field to empty — this is the flag FoodRepository.materializedServing " +
+                          "branches on. Catches: portionEdited being derived from a non-empty text check instead of " +
+                          "the portionEditedIds set.")
+        XCTAssertNil(commits[0].defaultServingG,
+                     "Delta-3 three-way matrix: 'portionEdited && defaultServingG nil ⇒ the Firestore doc has NO " +
+                         "defaultServingG key at all.' An empty portionText resolves through portion(for:) to nil, " +
+                         "so CartCommitItem.defaultServingG must be nil here — the separately-tested Codable " +
+                         "contract on Food then omits the key entirely rather than writing null or falling back to " +
+                         "grams.")
+    }
+
+    func test_buildCommitItems_portionEdited_withValue_setsPortionEditedTrue_andDefaultServingGEqualsLiveValue() {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-edited-value", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+        vm.setPortionText(item, raw: "300")
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertTrue(commits[0].portionEdited,
+                      "portionEdited must be true after an explicit setPortionText edit.")
+        XCTAssertEqual(commits[0].defaultServingG ?? -1, 300, accuracy: 0.001,
+                       "Delta-3 three-way matrix: 'portionEdited && value ⇒ that value.' The materialized serving " +
+                           "must be exactly the live-edited 300, not the original 100. Catches: defaultServingG " +
+                           "being sourced from the pre-edit value instead of the live portion(for:) getter.")
+    }
+
+    func test_buildCommitItems_portionUntouched_setsPortionEditedFalse() {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-untouched-2", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertFalse(commits[0].portionEdited,
+                       "Delta-3 three-way matrix: '!portionEdited ⇒ defaultServingG ?? grams (legacy fallback " +
+                           "preserved).' An untouched item must carry portionEdited=false into the commit item so " +
+                           "FoodRepository takes the legacy-fallback branch instead of the explicit-edit branch. " +
+                           "Catches: portionEdited defaulting to true, which would make every unedited food doc " +
+                           "skip the legacy fallback.")
+    }
+
+    func test_buildCommitItems_portionUntouched_noStoredServing_defaultServingGIsNil_portionEditedFalse() {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-no-serving", defaultServingG: nil)
+        let item = CartItem.food(food)
+        let vm = makeVM(items: [item])
+
+        let commits = vm.buildCommitItems()
+
+        XCTAssertFalse(commits[0].portionEdited,
+                       "An untouched food with no stored serving must still carry portionEdited=false.")
+        XCTAssertNil(commits[0].defaultServingG,
+                     "With no portionGrams to seed and no edit, portion(for:) has no portionText entry and returns " +
+                         "nil, so CartCommitItem.defaultServingG is nil. NOTE: the Firestore-level fallback to " +
+                         "item.grams ('defaultServingG ?? grams') lives in FoodRepository's private " +
+                         "materializedServing/makeFoodDoc, which requires a live Firestore instance and is reachable " +
+                         "only via integration testing — out of scope for this unit lane. This test proves the " +
+                         "VM-level contract that feeds that private function; the Codable half of the contract " +
+                         "(absent key vs explicit null) is proven separately in FoodCodableTests.")
+    }
+
+    func test_commit_updateDefaultServingThrows_isSwallowed_commitStillSucceeds() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-portion-throws", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        struct MetadataError: Error, LocalizedError {
+            var errorDescription: String? {
+                "metadata write failed"
+            }
+        }
+        repo.updateDefaultServingHandler = { _, _, _ in throw MetadataError() }
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "150")
+
+        let result = await vm.commit(uid: "uid-portion")
+
+        XCTAssertTrue(result,
+                      "Portion feature spec: 'a thrown metadata error is swallowed and commit still returns success' " +
+                          "— updateDefaultServing throwing must not fail the overall commit. " +
+                          "Catches: the metadata error being rethrown and aborting the whole commit after the diary " +
+                          "entry was already written.")
+        XCTAssertNil(vm.commitError,
+                     "The swallowed metadata error must not surface as commitError — that field is reserved for " +
+                         "commitCart failures. Catches: the portion-write error leaking into the same error surface.")
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 1,
+                       "Sanity check: the write was actually attempted (not skipped) before being swallowed.")
     }
 }

@@ -59,6 +59,35 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
         }
     }
 
+    var fetchFoodHandler: ((String, String) async throws -> Food?)?
+    private(set) var fetchFoodCallCount = 0
+    private(set) var fetchFoodLastArgs: (foodIdPath: String, uid: String)?
+
+    func fetchFood(foodIdPath: String, uid: String) async throws -> Food? {
+        fetchFoodCallCount += 1
+        fetchFoodLastArgs = (foodIdPath, uid)
+        if let handler = fetchFoodHandler {
+            return try await handler(foodIdPath, uid)
+        }
+        return nil
+    }
+
+    var updateDefaultServingHandler: ((String, Double?, String) async throws -> Void)?
+    private(set) var updateDefaultServingCallCount = 0
+    private(set) var updateDefaultServingLastFoodIdPath: String?
+    private(set) var updateDefaultServingLastGrams: Double?
+    private(set) var updateDefaultServingLastUid: String?
+
+    func updateDefaultServing(foodIdPath: String, grams: Double?, uid: String) async throws {
+        updateDefaultServingCallCount += 1
+        updateDefaultServingLastFoodIdPath = foodIdPath
+        updateDefaultServingLastGrams = grams
+        updateDefaultServingLastUid = uid
+        if let handler = updateDefaultServingHandler {
+            try await handler(foodIdPath, grams, uid)
+        }
+    }
+
     var deleteFoodError: Error?
     private(set) var deleteFoodCallCount = 0
     private(set) var deleteFoodLastArgs: (foodId: String, uid: String)?
@@ -72,16 +101,19 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
     }
 
     var commitCartError: Error?
+    var commitCartOutcome = CartCommitOutcome()
     private(set) var commitCartCallCount = 0
     private(set) var commitCartLastItems: [CartCommitItem]?
     private(set) var commitCartLastUid: String?
 
-    func commitCart(items: [CartCommitItem], uid: String) async throws {
+    @discardableResult
+    func commitCart(items: [CartCommitItem], uid: String) async throws -> CartCommitOutcome {
         commitCartCallCount += 1
         commitCartLastItems = items
         commitCartLastUid = uid
         if let commitCartError {
             throw commitCartError
         }
+        return commitCartOutcome
     }
 }

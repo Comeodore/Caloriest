@@ -25,9 +25,12 @@ final nonisolated class CartCommitViewModel {
     private(set) var items: [CartItem]
 
     var gramsText: [String: String] = [:]
+    var portionText: [String: String] = [:]
     var saving: Bool = false
     var commitError: CommitError?
     var showsSoftCapToast: Bool = false
+    private(set) var committedPortionGrams: [String: Double] = [:]
+    private(set) var portionEditedIds: Set<String> = []
 
     private let foodRepository: FoodRepositoryProtocol
 
@@ -43,6 +46,12 @@ final nonisolated class CartCommitViewModel {
         self.foodRepository = foodRepository
         for item in items where !item.isFixedRecipe {
             gramsText[item.id] = MacroFormat.oneDecimal(PortionClamp.portion.clamp(Double(item.defaultGrams)))
+        }
+        for item in items {
+            guard let portion = item.portionGrams else { continue }
+            let clamped = PortionClamp.portion.clamp(portion)
+            portionText[item.id] = MacroFormat.oneDecimal(clamped)
+            committedPortionGrams[item.id] = clamped
         }
     }
 
@@ -113,6 +122,40 @@ final nonisolated class CartCommitViewModel {
         }
     }
 
+    func portion(for item: CartItem) -> Double? {
+        guard let text = portionText[item.id], let value = Double(text), value > 0 else { return nil }
+        return PortionClamp.portion.clamp(value)
+    }
+
+    func committedPortion(for item: CartItem) -> Double? {
+        committedPortionGrams[item.id]
+    }
+
+    func portionEdited(_ item: CartItem) -> Bool {
+        portionEditedIds.contains(item.id)
+    }
+
+    func setPortionText(_ item: CartItem, raw: String) {
+        portionEditedIds.insert(item.id)
+        portionText[item.id] = raw
+    }
+
+    func commitPortionText(_ item: CartItem) -> Bool {
+        guard let text = portionText[item.id], let value = Double(text) else {
+            portionText[item.id] = ""
+            committedPortionGrams[item.id] = nil
+            return false
+        }
+        let clamped = PortionClamp.portion.clamp(value)
+        portionText[item.id] = MacroFormat.oneDecimal(clamped)
+        committedPortionGrams[item.id] = clamped
+        return clamped != value
+    }
+
+    func portionChanged(for item: CartItem) -> Bool {
+        portionEdited(item) && !PortionClamp.sameGrams(portion(for: item), item.portionGrams)
+    }
+
     func isValid(_ item: CartItem) -> Bool {
         if item.isFixedRecipe { return true }
         guard let grams = grams(for: item) else { return false }
@@ -139,7 +182,8 @@ final nonisolated class CartCommitViewModel {
                 isLiquid: item.isLiquid,
                 emoji: item.emoji,
                 imageURL: item.imageURL,
-                defaultServingG: defaultServingG(for: item)
+                defaultServingG: defaultServingG(for: item),
+                portionEdited: portionEdited(item)
             )
         }
     }
@@ -154,7 +198,8 @@ final nonisolated class CartCommitViewModel {
         commitError = nil
         let commitItems = buildCommitItems()
         do {
-            try await foodRepository.commitCart(items: commitItems, uid: uid)
+            let outcome = try await foodRepository.commitCart(items: commitItems, uid: uid)
+            await persistPortionEdits(reusedFoodIdPaths: outcome.reusedFoodIdPaths, uid: uid)
             saving = false
             return true
         } catch {
@@ -163,6 +208,31 @@ final nonisolated class CartCommitViewModel {
             Self.logger.error("[AddFood] CartCommitViewModel.commit failed: \(error.localizedDescription, privacy: .public)")
             return false
         }
+    }
+
+    @MainActor
+    private func persistPortionEdits(reusedFoodIdPaths: [Int: String], uid: String) async {
+        for (index, item) in items.enumerated() {
+            guard portionChanged(for: item) else { continue }
+            guard let foodIdPath = existingFoodIdPath(for: item) ?? reusedFoodIdPaths[index] else { continue }
+            do {
+                try await foodRepository.updateDefaultServing(
+                    foodIdPath: foodIdPath,
+                    grams: portion(for: item),
+                    uid: uid
+                )
+            } catch {
+                Self.logger
+                    .error(
+                        "[AddFood] persistPortionEdits failed foodId=\(foodIdPath, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                    )
+            }
+        }
+    }
+
+    private func existingFoodIdPath(for item: CartItem) -> String? {
+        guard case let .food(food) = item, case let .ownLibrary(foodId) = food.provenance else { return nil }
+        return "foods/\(foodId)"
     }
 
     private func kind(for item: CartItem) -> CartCommitItem.Kind {
@@ -180,7 +250,7 @@ final nonisolated class CartCommitViewModel {
 
     private func defaultServingG(for item: CartItem) -> Double? {
         switch item {
-        case let .food(food): food.defaultServingG
+        case .food: portion(for: item)
         case .recipe: nil
         }
     }

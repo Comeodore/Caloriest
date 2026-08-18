@@ -284,4 +284,334 @@ final class EditEntryViewModelTests: BaseTestCase {
         XCTAssertNotNil(vm.saveError,
                         "saveError must be set after failure so the View can surface an error state.")
     }
+
+    func test_loadPortion_foodFound_fillsPortionTextAndCommittedPortion_setsReady() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 250) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+
+        await vm.loadPortion(uid: "u1")
+
+        XCTAssertEqual(vm.portionLoad, .ready,
+                       "Portion feature spec: loadPortion via fetchFood — a found doc transitions portionLoad to " +
+                           ".ready. Catches: the state staying .loading or being set to .unavailable on success.")
+        XCTAssertEqual(vm.portionText, "250",
+                       "loadPortion fills portionText from the fetched Food's defaultServingG (clamped, " +
+                           "oneDecimal-formatted). Catches: portionText staying empty after a successful fetch.")
+        XCTAssertEqual(vm.committedPortion, 250,
+                       "committedPortion is seeded alongside portionText on a successful load. " +
+                           "Catches: committedPortion staying nil, which would make portionChanged report a false " +
+                           "positive on an untouched field.")
+    }
+
+    func test_loadPortion_foodMissing_setsUnavailable_doesNotFillPortionText() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in nil }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+
+        await vm.loadPortion(uid: "u1")
+
+        XCTAssertEqual(vm.portionLoad, .unavailable,
+                       "Portion feature spec: 'missing doc → .unavailable'. Catches: a nil Food result being " +
+                           "mistaken for .ready with an empty portion.")
+        XCTAssertEqual(vm.portionText, "",
+                       "A missing Food doc must leave portionText untouched (still empty) — no fabricated value. " +
+                           "Catches: portionText being filled with a default like \"100\" despite no Food found.")
+    }
+
+    func test_loadPortion_repositoryThrows_setsUnavailable() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in throw NSError(domain: "test", code: 1) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+
+        await vm.loadPortion(uid: "u1")
+
+        XCTAssertEqual(vm.portionLoad, .unavailable,
+                       "Portion feature spec: 'thrown error → .unavailable'. Catches: an uncaught throw crashing the " +
+                           "async load instead of degrading gracefully to .unavailable.")
+    }
+
+    func test_loadPortion_suppressedWhenPortionAlreadyEdited_preservesUserText() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 250) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        vm.setPortionText("999")
+
+        await vm.loadPortion(uid: "u1")
+
+        XCTAssertEqual(vm.portionText, "999",
+                       "Portion feature spec: 'the async fill is suppressed when the user already edited the " +
+                           "portion field (portionEdited)' — the fetched 250 must NOT overwrite the user's typed " +
+                           "999. Catches: the portionEdited guard being ignored, clobbering in-flight user input.")
+        XCTAssertEqual(vm.portionLoad, .ready,
+                       "Even when the text-fill is suppressed, portionLoad still transitions to .ready — the fetch " +
+                           "itself succeeded. Catches: the portionEdited guard being applied too broadly and " +
+                           "leaving portionLoad stuck at .loading forever.")
+        XCTAssertNil(vm.committedPortion,
+                     "committedPortion must also stay untouched (nil, its init default) since the user never " +
+                         "explicitly committed a value. Catches: committedPortion being seeded from the fetch " +
+                         "despite the suppression.")
+    }
+
+    func test_commitPortionText_1500_clampsTo999_returnsTrue() {
+        let vm = EditEntryViewModel(
+            entry: makeEntry(grams: 100),
+            diaryRepository: MockDiaryRepository(),
+            foodRepository: MockFoodRepository()
+        )
+        vm.setPortionText("1500")
+
+        let wasClamped = vm.commitPortionText()
+
+        XCTAssertTrue(wasClamped,
+                      "Portion feature spec: commitPortionText(\"1500\") clamps to 999 and reports true. " +
+                          "Catches: the clamped-vs-raw comparison being dropped, always returning false.")
+        XCTAssertEqual(vm.committedPortion, 999,
+                       "commitPortionText commits the clamped 999, not the raw 1500.")
+    }
+
+    func test_commitPortionText_100_noClamp_returnsFalse() {
+        let vm = EditEntryViewModel(
+            entry: makeEntry(grams: 100),
+            diaryRepository: MockDiaryRepository(),
+            foodRepository: MockFoodRepository()
+        )
+        vm.setPortionText("100")
+
+        let wasClamped = vm.commitPortionText()
+
+        XCTAssertFalse(wasClamped,
+                       "commitPortionText(\"100\") is within [1, 999] → not clamped, returns false.")
+        XCTAssertEqual(vm.committedPortion, 100,
+                       "commitPortionText(\"100\") commits exactly 100.")
+    }
+
+    func test_commitPortionText_0_clampsTo1_returnsTrue() {
+        let vm = EditEntryViewModel(
+            entry: makeEntry(grams: 100),
+            diaryRepository: MockDiaryRepository(),
+            foodRepository: MockFoodRepository()
+        )
+        vm.setPortionText("0")
+
+        let wasClamped = vm.commitPortionText()
+
+        XCTAssertTrue(wasClamped,
+                      "commitPortionText(\"0\") clamps up to the floor (minGrams=1), which differs from the raw 0 " +
+                          "→ returns true. Catches: a floor of 0 instead of 1.")
+        XCTAssertEqual(vm.committedPortion, 1,
+                       "commitPortionText(\"0\") commits the floor value 1.")
+    }
+
+    func test_portionChanged_falseBeforePortionLoadReady_evenIfTextEdited() {
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: MockFoodRepository())
+        vm.setPortionText("300")
+
+        XCTAssertFalse(vm.portionChanged,
+                       "Portion feature spec: 'portion write is skipped when state never reached .ready' — " +
+                           "portionChanged gates on portionLoad == .ready. Since loadPortion was never called, " +
+                           "portionLoad is still .loading, so portionChanged must be false regardless of the " +
+                           "300-vs-nil text delta. Catches: portionChanged omitting the portionLoad == .ready gate.")
+    }
+
+    func test_portionChanged_trueAfterReadyAndTextDiffers() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+
+        vm.setPortionText("200")
+
+        XCTAssertTrue(vm.portionChanged,
+                      "Once portionLoad == .ready (originalPortion=100 loaded) and the user edits to 200, " +
+                          "portionChanged must be true. Catches: portionChanged comparing against the wrong " +
+                          "baseline or never becoming true after a real edit.")
+    }
+
+    func test_commit_updateEntryThrows_skipsPortionWrite_andReturnsFalse() async {
+        let diaryRepo = MockDiaryRepository()
+        diaryRepo.updateEntryHandler = { _, _, _, _, _, _ in throw NSError(domain: "test", code: 500) }
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: diaryRepo, foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("200")
+
+        let committed = await vm.commit(uid: "u1")
+
+        XCTAssertFalse(committed,
+                       "Portion feature spec: an updateEntry failure keeps the error surface — commit must return " +
+                           "false.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
+                       "Portion feature spec: 'updateEntry failure keeps the error surface and skips the portion " +
+                           "write' — the portion write must never fire when the diary update itself failed, proving " +
+                           "the portion write is gated to run only after updateEntry succeeds. " +
+                           "Catches: the portion write firing unconditionally regardless of the updateEntry outcome.")
+    }
+
+    func test_commit_portionCleared_afterReady_persistsGramsNil_delete() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 200) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("")
+
+        let committed = await vm.commit(uid: "u1")
+
+        XCTAssertTrue(committed,
+                      "Clearing the portion field must not fail the overall commit.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
+                       "Portion feature spec: 'clearing the field persists grams: nil (delete)' — the write must " +
+                           "still happen (callCount 1 distinguishes this from 'never called').")
+        XCTAssertNil(foodRepo.updateDefaultServingLastGrams,
+                     "The persisted grams value must be nil — an empty portionText resolves to nil, signalling a " +
+                         "delete of the stored default serving. Catches: an empty field being coerced to 0 or to " +
+                         "the previous value instead of nil.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastFoodIdPath, "foods/food-1",
+                       "updateDefaultServing receives the entry's foodId untouched.")
+    }
+
+    func test_commit_portionWriteThrows_stillReturnsOverallSuccess() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        struct MetadataError: Error, LocalizedError {
+            var errorDescription: String? {
+                "metadata write failed"
+            }
+        }
+        foodRepo.updateDefaultServingHandler = { _, _, _ in throw MetadataError() }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("300")
+
+        let committed = await vm.commit(uid: "u1")
+
+        XCTAssertTrue(committed,
+                      "Portion feature spec: 'portion-write failure still returns overall success' — a thrown " +
+                          "updateDefaultServing must not fail commit(). Catches: the metadata error propagating and " +
+                          "flipping the overall result to false after the diary entry was already saved.")
+        XCTAssertNil(vm.saveError,
+                     "The swallowed portion-write error must not surface as saveError — that surface is reserved " +
+                         "for updateEntry/applyIdentityEdit failures. Catches: the portion error leaking into " +
+                         "saveError and confusing the user about which write actually failed.")
+    }
+
+    func test_commit_portionLoadNeverReady_skipsPortionWrite_commitStillSucceeds() async {
+        let foodRepo = MockFoodRepository()
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        vm.setPortionText("300")
+
+        let committed = await vm.commit(uid: "u1")
+
+        XCTAssertTrue(committed,
+                      "Commit must still succeed via updateEntry even though the portion field was never loaded.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
+                       "Portion feature spec: 'portion write is skipped when state never reached .ready' — since " +
+                           "loadPortion was never called, portionLoad stays .loading, so portionChanged is false and " +
+                           "the write must never fire despite the edited text. " +
+                           "Catches: the portion write firing off the raw text edit without checking portionLoad.")
+    }
+
+    func test_commit_portionChangedAndReady_callsUpdateDefaultServing_withLiveClampedGrams() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("1500")
+
+        let committed = await vm.commit(uid: "u1")
+
+        XCTAssertTrue(committed, "Commit succeeds on the happy path.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
+                       "A ready, changed portion must trigger exactly one updateDefaultServing call.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastGrams ?? -1, 999, accuracy: 0.001,
+                       "updateDefaultServing receives the clamped live value (PortionClamp.portion.clamp(1500)=999), " +
+                           "not the raw 1500. Catches: the unclamped value leaking into the Firestore write.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastFoodIdPath, "foods/food-1",
+                       "updateDefaultServing receives the entry's foodId untouched.")
+    }
+
+    func test_portionChanged_falseWhenReadyButNeverEdited_evenWhenDisplayTextDiffersFromStoredServing() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 1500) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+
+        await vm.loadPortion(uid: "u1")
+
+        XCTAssertFalse(vm.portionChanged,
+                       "NEW GATE (post-review): portionChanged now requires 'portionEdited' FIRST. loadPortion " +
+                           "seeded the CLAMPED display text (\"999\") from the true stored serving (1500), so the " +
+                           "live resolvedPortion (999) differs from originalPortion (1500) — under the OLD contract " +
+                           "(portionLoad == .ready && !sameGrams(...), no edited gate) this would have reported " +
+                           "changed=true purely from clamp-vs-stored drift, with no user action at all. " +
+                           "Catches: portionChanged reverting to the old two-term expression without the " +
+                           "portionEdited && guard.")
+    }
+
+    func test_commit_portionNeverEdited_afterReadyWithStoredServingAboveCap_doesNotPersistTruncatedValue() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 1500) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+
+        let committed = await vm.commit(uid: "u1")
+
+        XCTAssertTrue(committed,
+                      "Saving unrelated fields (name/grams unchanged here) must still succeed via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
+                       "NEW GATE (post-review): 'an untouched portion field never persists.' Opening the screen for " +
+                           "a food with defaultServingG=1500 seeds the display text clamped to 999; saving WITHOUT " +
+                           "ever touching the portion field must never call updateDefaultServing — otherwise every " +
+                           "unrelated save (e.g. just fixing a typo in the name) would silently truncate the user's " +
+                           "1500 g serving down to 999 in Firestore. Catches: persistPortionEdit firing off " +
+                           "portionLoad == .ready && !sameGrams(...) alone, without requiring portionEdited.")
+    }
+
+    func test_showsPortionControls_whileLoading_isFalse() {
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: MockFoodRepository())
+
+        XCTAssertFalse(vm.showsPortionControls,
+                       "Post-review spec: showsPortionControls is true ONLY in .ready (was also true during " +
+                           ".loading). A freshly-initialized VM with a non-empty foodId starts in .loading, before " +
+                           "loadPortion ever resolves — the portion row must stay hidden until data actually " +
+                           "arrives. Catches: showsPortionControls reverting to 'portionLoad != .unavailable', which " +
+                           "would show an empty/misleading portion row during the fetch.")
+    }
+
+    func test_showsPortionControls_whenReady_isTrue() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+
+        await vm.loadPortion(uid: "u1")
+
+        XCTAssertTrue(vm.showsPortionControls,
+                      "Once loadPortion resolves a found Food doc, portionLoad becomes .ready and the portion row " +
+                          "must show. Catches: showsPortionControls never becoming true, hiding the row forever.")
+    }
+
+    func test_showsPortionControls_whenUnavailable_isFalse() {
+        var entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        entry.foodId = nil
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: MockFoodRepository())
+
+        XCTAssertFalse(vm.showsPortionControls,
+                       "An entry with no foodId starts (and stays) .unavailable — the portion row must never show. " +
+                           "Catches: showsPortionControls returning true for any non-.loading state.")
+    }
 }

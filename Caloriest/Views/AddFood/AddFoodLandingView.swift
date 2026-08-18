@@ -713,7 +713,8 @@ struct AddFoodLandingView: View {
         let selected = SelectedFood(
             ownLibrary: food,
             foodId: foodId,
-            defaultServingG: lastUsedGrams(foodId: foodId) ?? food.defaultServingG
+            defaultServingG: food.defaultServingG,
+            lastLoggedGrams: lastUsedGrams(foodId: foodId)
         )
         toggle(.food(selected))
     }

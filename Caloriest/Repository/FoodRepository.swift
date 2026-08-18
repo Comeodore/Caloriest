@@ -20,9 +20,14 @@ protocol FoodRepositoryProtocol {
         uid: String
     ) async throws
 
+    func fetchFood(foodIdPath: String, uid: String) async throws -> Food?
+
+    func updateDefaultServing(foodIdPath: String, grams: Double?, uid: String) async throws
+
     func deleteFood(foodId: String, uid: String) async throws
 
-    func commitCart(items: [CartCommitItem], uid: String) async throws
+    @discardableResult
+    func commitCart(items: [CartCommitItem], uid: String) async throws -> CartCommitOutcome
 }
 
 nonisolated struct CartCommitItem {
@@ -46,6 +51,12 @@ nonisolated struct CartCommitItem {
     var emoji: String?
     var imageURL: String?
     var defaultServingG: Double?
+    var portionEdited = false
+}
+
+nonisolated struct CartCommitOutcome {
+
+    var reusedFoodIdPaths: [Int: String] = [:]
 }
 
 struct FoodRepository: FoodRepositoryProtocol {
@@ -213,6 +224,43 @@ struct FoodRepository: FoodRepositoryProtocol {
         }
     }
 
+    func fetchFood(foodIdPath: String, uid: String) async throws -> Food? {
+        let bareFoodId = Self.bareFoodId(from: foodIdPath)
+        do {
+            let snapshot = try await FirestorePaths.foods(db, uid).document(bareFoodId).getDocument()
+            guard snapshot.exists else { return nil }
+            return try snapshot.data(as: Food.self)
+        } catch {
+            Self.logger
+                .error(
+                    "[Food] fetchFood failed: foodId=\(bareFoodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw error
+        }
+    }
+
+    func updateDefaultServing(foodIdPath: String, grams: Double?, uid: String) async throws {
+        let bareFoodId = Self.bareFoodId(from: foodIdPath)
+        do {
+            try await FirestorePaths.foods(db, uid).document(bareFoodId).updateData([
+                "defaultServingG": FirestoreEncoding.servingFieldValue(grams),
+                "updatedAt": FieldValue.serverTimestamp()
+            ])
+            Self.logger
+                .notice(
+                    "[Food] updateDefaultServing success: foodId=\(bareFoodId, privacy: .private) cleared=\(grams == nil, privacy: .public)"
+                )
+        } catch let error as NSError where Self.isMissingDocument(error) {
+            Self.logger.notice("[Food] updateDefaultServing skipped, missing food: foodId=\(bareFoodId, privacy: .private)")
+        } catch {
+            Self.logger
+                .error(
+                    "[Food] updateDefaultServing failed: foodId=\(bareFoodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            throw error
+        }
+    }
+
     func deleteFood(foodId: String, uid: String) async throws {
         do {
             try await FirestorePaths.foods(db, uid).document(foodId).delete()
@@ -226,9 +274,10 @@ struct FoodRepository: FoodRepositoryProtocol {
         }
     }
 
-    func commitCart(items: [CartCommitItem], uid: String) async throws {
+    @discardableResult
+    func commitCart(items: [CartCommitItem], uid: String) async throws -> CartCommitOutcome {
         guard !items.isEmpty else {
-            return
+            return CartCommitOutcome()
         }
 
         var resolvedRemoteFoodIds: [Int: String] = [:]
@@ -257,6 +306,7 @@ struct FoodRepository: FoodRepositoryProtocol {
                 try await batch.commit()
             }
             Self.logger.notice("[Food] commitCart success: items=\(items.count, privacy: .public)")
+            return CartCommitOutcome(reusedFoodIdPaths: resolvedRemoteFoodIds.mapValues { "foods/\($0)" })
         } catch {
             Self.logger
                 .error("[Food] commitCart failed: msg=\(error.localizedDescription, privacy: .public)")
@@ -315,6 +365,13 @@ struct FoodRepository: FoodRepositoryProtocol {
         try batch.setData(from: entry, forDocument: diaryRef, merge: false)
     }
 
+    private func materializedServing(item: CartCommitItem) -> Double? {
+        if item.portionEdited {
+            return item.defaultServingG
+        }
+        return item.defaultServingG ?? item.grams
+    }
+
     private func makeFoodDoc(
         item: CartCommitItem,
         id: String,
@@ -329,7 +386,7 @@ struct FoodRepository: FoodRepositoryProtocol {
             barcode: barcode,
             slug: slug,
             per100g: item.per100g,
-            defaultServingG: item.defaultServingG ?? item.grams,
+            defaultServingG: materializedServing(item: item),
             source: source,
             isLiquid: item.isLiquid,
             emoji: item.emoji,
@@ -342,6 +399,10 @@ struct FoodRepository: FoodRepositoryProtocol {
     private static let maxBatchWrites = 450
 
     private static let maxCartItemsPerBatch = 225
+
+    private static func isMissingDocument(_ error: NSError) -> Bool {
+        error.domain == FirestoreErrorDomain && error.code == FirestoreErrorCode.notFound.rawValue
+    }
 
     private static func bareFoodId(from path: String) -> String {
         if let separator = path.lastIndex(of: "/") {

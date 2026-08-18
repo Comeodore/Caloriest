@@ -17,6 +17,7 @@ enum AppColor {
     static let accentCarbs = Color("accent.carbs")
     static let accentCalories = Color("accent.calories")
     static let accentSystem = Color("accent.system")
+    static let accentTint = Color("accent.tint")
     static let accentWarn = Color("accent.warn")
     static let accentCta = Color("accent.cta")
     static let borderGlass = Color("border.glass")

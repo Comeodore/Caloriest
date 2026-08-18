@@ -15,6 +15,12 @@ final nonisolated class EditEntryViewModel {
         }
     }
 
+    enum PortionLoad {
+        case loading
+        case ready
+        case unavailable
+    }
+
     static let minGrams = PortionClamp.portion.minGrams
     static let maxGrams = PortionClamp.portion.cap
 
@@ -30,12 +36,17 @@ final nonisolated class EditEntryViewModel {
     var grams: Double
     var name: String
     var brand: String
+    var portionText: String = ""
     var saving: Bool = false
     var saveError: SaveError?
     var showsSoftCapToast: Bool = false
+    private(set) var portionLoad: PortionLoad
+    private(set) var committedPortion: Double?
 
     private let diaryRepository: DiaryRepositoryProtocol
     private let foodRepository: FoodRepositoryProtocol
+    private var originalPortion: Double?
+    private var portionEdited = false
 
     init(
         entry: DiaryEntry,
@@ -51,6 +62,7 @@ final nonisolated class EditEntryViewModel {
         brand = entry.brand ?? ""
         per100g = Self.recoverPer100g(from: entry)
         isLiquid = entry.isLiquid ?? false
+        portionLoad = entry.foodId?.isEmpty == false ? .loading : .unavailable
         self.diaryRepository = diaryRepository
         self.foodRepository = foodRepository
     }
@@ -61,6 +73,19 @@ final nonisolated class EditEntryViewModel {
 
     var computedMacros: CachedMacros {
         per100g.scaled(by: grams / 100.0)
+    }
+
+    var showsPortionControls: Bool {
+        portionLoad == .ready
+    }
+
+    var resolvedPortion: Double? {
+        guard let value = Double(portionText), value > 0 else { return nil }
+        return PortionClamp.portion.clamp(value)
+    }
+
+    var portionChanged: Bool {
+        portionEdited && portionLoad == .ready && !PortionClamp.sameGrams(resolvedPortion, originalPortion)
     }
 
     func adjustGrams(by delta: Double) {
@@ -80,6 +105,50 @@ final nonisolated class EditEntryViewModel {
             grams = Self.maxGrams
         } else {
             grams = max(0, value)
+        }
+    }
+
+    func setPortionText(_ raw: String) {
+        portionEdited = true
+        portionText = raw
+    }
+
+    func commitPortionText() -> Bool {
+        guard let value = Double(portionText) else {
+            portionText = ""
+            committedPortion = nil
+            return false
+        }
+        let clamped = PortionClamp.portion.clamp(value)
+        portionText = MacroFormat.oneDecimal(clamped)
+        committedPortion = clamped
+        return clamped != value
+    }
+
+    @MainActor
+    func loadPortion(uid: String) async {
+        guard let foodId, !foodId.isEmpty, portionLoad == .loading else { return }
+        do {
+            guard let food = try await foodRepository.fetchFood(foodIdPath: foodId, uid: uid) else {
+                portionLoad = .unavailable
+                return
+            }
+            let serving = food.defaultServingG.flatMap { $0 > 0 ? $0 : nil }
+            originalPortion = serving
+            if !portionEdited, let serving {
+                let clamped = PortionClamp.portion.clamp(serving)
+                portionText = MacroFormat.oneDecimal(clamped)
+                committedPortion = clamped
+            }
+            portionLoad = .ready
+        } catch is CancellationError {
+            return
+        } catch {
+            Self.logger
+                .error(
+                    "[Diary] loadPortion failed foodId=\(foodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
+            portionLoad = .unavailable
         }
     }
 
@@ -112,6 +181,7 @@ final nonisolated class EditEntryViewModel {
                     uid: uid
                 )
             }
+            await persistPortionEdit(uid: uid)
             saving = false
             return true
         } catch {
@@ -122,6 +192,19 @@ final nonisolated class EditEntryViewModel {
                     "[Diary] EditEntryViewModel.commit failed id=\(self.entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
                 )
             return false
+        }
+    }
+
+    @MainActor
+    private func persistPortionEdit(uid: String) async {
+        guard portionChanged, let foodId, !foodId.isEmpty else { return }
+        do {
+            try await foodRepository.updateDefaultServing(foodIdPath: foodId, grams: resolvedPortion, uid: uid)
+        } catch {
+            Self.logger
+                .error(
+                    "[Diary] persistPortionEdit failed foodId=\(foodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                )
         }
     }
 

@@ -212,6 +212,33 @@ final class FoodCodableTests: FirestoreTestCase {
         )
     }
 
+    func test_food_defaultServingG_nil_encodesWithKeyAbsent_notNull() throws {
+        let food = Food.makeMock(defaultServingG: nil)
+        let encoded = try Firestore.Encoder().encode(food)
+        XCTAssertNil(
+            encoded["defaultServingG"],
+            "Portion feature delta-3 spec (post-review): 'portionEdited && defaultServingG nil ⇒ the Firestore doc " +
+                "has NO defaultServingG key at all (cleared = absent, not null, not grams)'. Firestore.Encoder() " +
+                "must omit a nil Optional<Double> entirely — encoded[\"defaultServingG\"] as Any? must itself be " +
+                "nil (key absent), not .some(NSNull()) (key present holding an explicit null). " +
+                "Catches: an @ExplicitNull-style annotation being added to Food.defaultServingG, which would write " +
+                "an explicit null instead and break the 'absent, not null' contract that FoodRepository's cleared-" +
+                "portion write relies on."
+        )
+    }
+
+    func test_food_defaultServingG_present_encodesWithValue() throws {
+        let food = Food.makeMock(defaultServingG: 250)
+        let encoded = try Firestore.Encoder().encode(food)
+        XCTAssertEqual(
+            encoded["defaultServingG"] as? Double,
+            250,
+            "Contrast case for the absent-key test above: a non-nil defaultServingG must encode as a present " +
+                "numeric value, not be dropped or coerced to null. Catches: the encoder omitting every optional " +
+                "regardless of nil-ness, which would also hide legitimately-set servings."
+        )
+    }
+
     func test_food_isLiquidAbsent_decodesAsNil_perSchema6() throws {
         let dictWithoutIsLiquid: [String: Any] = [
             "name": "Legacy Solid Food",

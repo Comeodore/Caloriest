@@ -85,12 +85,22 @@ enum CartItem: Identifiable, Hashable {
     var defaultGrams: Int {
         switch self {
         case let .food(food):
-            return Int((food.defaultServingG ?? 100).rounded())
+            return Int((food.lastLoggedGrams ?? food.defaultServingG ?? 100).rounded())
         case let .recipe(dish, lastUsedGrams):
             if RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) {
                 return Int(dish.rawWeightG.rounded())
             }
             return Int((lastUsedGrams ?? dish.cookedWeightG ?? 100).rounded())
+        }
+    }
+
+    var portionGrams: Double? {
+        switch self {
+        case let .food(food):
+            guard let serving = food.defaultServingG, serving > 0 else { return nil }
+            return serving
+        case .recipe:
+            return nil
         }
     }
 

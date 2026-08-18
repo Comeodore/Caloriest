@@ -12,6 +12,7 @@ nonisolated struct SelectedFood: Hashable {
     var brand: String?
     var per100g: CachedMacros
     var defaultServingG: Double?
+    var lastLoggedGrams: Double?
     var servingName: String?
     var emoji: String?
     var imageURL: String?
@@ -39,6 +40,7 @@ nonisolated extension SelectedFood {
             brand: brand,
             per100g: per100g,
             defaultServingG: defaultServingG,
+            lastLoggedGrams: nil,
             servingName: servingName,
             emoji: product.emoji,
             imageURL: product.imageURL,
@@ -48,12 +50,13 @@ nonisolated extension SelectedFood {
         )
     }
 
-    init(ownLibrary food: Food, foodId: String, defaultServingG: Double?) {
+    init(ownLibrary food: Food, foodId: String, defaultServingG: Double?, lastLoggedGrams: Double? = nil) {
         self.init(
             name: food.name,
             brand: food.brand,
             per100g: food.per100g,
             defaultServingG: defaultServingG,
+            lastLoggedGrams: lastLoggedGrams,
             servingName: nil,
             emoji: food.emoji,
             imageURL: food.imageURL,

@@ -14,4 +14,9 @@ nonisolated struct PortionClamp {
     func willSoftCap(_ value: Double) -> Bool {
         value > cap
     }
+
+    static func sameGrams(_ lhs: Double?, _ rhs: Double?) -> Bool {
+        guard let lhs, let rhs else { return lhs == nil && rhs == nil }
+        return MacroFormat.oneDecimal(lhs) == MacroFormat.oneDecimal(rhs)
+    }
 }

@@ -138,4 +138,48 @@ final class PortionClampTests: BaseTestCase {
                 "would never flag any value."
         )
     }
+
+    func test_sameGrams_bothNil_isTrue() {
+        XCTAssertTrue(
+            PortionClamp.sameGrams(nil, nil),
+            "Portion feature spec: sameGrams(nil, nil) must be true — no stored portion on either side is " +
+                "'unchanged', not a mismatch. Catches: a guard that returns false whenever either side is nil, " +
+                "which would make every food-with-no-serving look 'portion changed' on every commit."
+        )
+    }
+
+    func test_sameGrams_lhsNilRhsValue_isFalse() {
+        XCTAssertFalse(
+            PortionClamp.sameGrams(nil, 150),
+            "Portion feature spec: sameGrams(nil, 150) must be false — a missing value is never equal to a " +
+                "concrete grams value. Catches: nil being coerced to 0 or to the other side's value before compare."
+        )
+    }
+
+    func test_sameGrams_lhsValueRhsNil_isFalse() {
+        XCTAssertFalse(
+            PortionClamp.sameGrams(150, nil),
+            "Symmetric to the nil/value case with sides swapped. Catches: an implementation that only null-checks " +
+                "one parameter (e.g. 'guard let rhs else { return true }'), which would wrongly pass this direction."
+        )
+    }
+
+    func test_sameGrams_150point0_vs_150point04_atDisplayPrecision_isTrue() {
+        XCTAssertTrue(
+            PortionClamp.sameGrams(150.0, 150.04),
+            "Portion feature spec: sameGrams compares at display precision (MacroFormat.oneDecimal), which rounds " +
+                "and strips trailing zeros — 150.0 → \"150\", 150.04 → \"150\" (rounds to the tenth: 150.04*10=1500.4 " +
+                "rounds to 1500 → 150.0 → \"150\"). Catches: an exact Double '==' compare, which would treat these " +
+                "as different and report a spurious portion change on every food-repository write."
+        )
+    }
+
+    func test_sameGrams_150_vs_151_isFalse() {
+        XCTAssertFalse(
+            PortionClamp.sameGrams(150, 151),
+            "Portion feature spec: sameGrams(150, 151) must be false — a whole-gram difference survives display " +
+                "rounding (\"150\" vs \"151\"). Catches: a comparison tolerance loose enough to round to the nearest " +
+                "10 (or otherwise coarser than one decimal place), which would wrongly call this pair equal."
+        )
+    }
 }

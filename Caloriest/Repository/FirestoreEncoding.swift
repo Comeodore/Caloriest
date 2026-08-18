@@ -23,4 +23,9 @@ nonisolated enum FirestoreEncoding {
         guard let trimmed = brand?.trimmedNonEmpty else { return FieldValue.delete() }
         return trimmed
     }
+
+    static func servingFieldValue(_ grams: Double?) -> Any {
+        guard let grams else { return FieldValue.delete() }
+        return grams
+    }
 }

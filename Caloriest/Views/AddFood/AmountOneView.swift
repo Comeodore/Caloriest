@@ -13,6 +13,7 @@ struct AmountOneView: View {
     @State private var gramsText: String
     @State private var invalidPulseCount: Int = 0
     @State private var gramsFocused = false
+    @State private var portionFocused = false
     @Environment(\.dismiss) private var dismiss
 
     init(
@@ -47,12 +48,13 @@ struct AmountOneView: View {
                 VStack(spacing: 0) {
                     eyebrow("How much are you eating this time?")
                     gramsCard
-                    if let chips = vm.commonServingGrams(for: item) {
-                        commonServingsRow(chips)
-                            .padding(.top, 12)
-                    }
+                    servingChipsRow
                     eyebrow("This serving")
                     servingCard
+                    if showsPortionRow {
+                        eyebrow("Portion size")
+                        portionRow
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -61,7 +63,7 @@ struct AmountOneView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: gramsFocused, onTap: dismissKeyboard)
+                KeyboardDismissButton(visible: anyFieldFocused, onTap: dismissKeyboard)
             }
         }
         .background(tapDismissLayer)
@@ -119,6 +121,26 @@ struct AmountOneView: View {
                     .padding(.top, 4)
             }
         }
+    }
+
+    @ViewBuilder
+    private var servingChipsRow: some View {
+        if let portion = vm.committedPortion(for: item) {
+            PortionChipsRow(portion: portion, isLiquid: item.isLiquid, onSelect: handleServingTap)
+                .padding(.top, 12)
+        } else if let chips = vm.commonServingGrams(for: item) {
+            commonServingsRow(chips)
+                .padding(.top, 12)
+        }
+    }
+
+    private var portionRow: some View {
+        PortionEditRow(
+            text: portionTextBinding,
+            isFocused: $portionFocused,
+            isLiquid: item.isLiquid,
+            onCommit: handlePortionCommit
+        )
     }
 
     private func commonServingsRow(_ chips: [Double]) -> some View {
@@ -211,6 +233,15 @@ struct AmountOneView: View {
         return (per100.p + per100.f + per100.c) > 0
     }
 
+    private var showsPortionRow: Bool {
+        if case .food = item { return true }
+        return false
+    }
+
+    private var anyFieldFocused: Bool {
+        gramsFocused || portionFocused
+    }
+
     private var tapDismissLayer: some View {
         SheetBackground()
             .ignoresSafeArea()
@@ -225,6 +256,13 @@ struct AmountOneView: View {
 
     private func servingChips(_ grams: [Double]) -> [ServingChip] {
         zip(["0.5×", "1×", "2×"], grams).map { ServingChip(label: $0.0, grams: $0.1) }
+    }
+
+    private var portionTextBinding: Binding<String> {
+        Binding(
+            get: { vm.portionText[item.id] ?? "" },
+            set: { vm.setPortionText(item, raw: $0) }
+        )
     }
 
     private var softCapBinding: Binding<Bool> {
@@ -271,6 +309,15 @@ struct AmountOneView: View {
 
     private func handleServingTap(grams: Double) {
         vm.setGrams(item, grams)
+    }
+
+    private func handlePortionCommit() {
+        let clamped = withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            vm.commitPortionText(item)
+        }
+        if clamped {
+            invalidPulseCount += 1
+        }
     }
 
     private func dismissKeyboard() {

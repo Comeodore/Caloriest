@@ -9,6 +9,7 @@ struct FoodPreviewCard: View {
     let imageURL: String?
     let kcal: Double?
     let macros: CachedMacros?
+    let portionGrams: Double?
 
     private static let width: CGFloat = 300
 
@@ -20,6 +21,7 @@ struct FoodPreviewCard: View {
         imageURL = food.imageURL
         kcal = food.per100g.kcal
         macros = food.per100g
+        portionGrams = food.defaultServingG
     }
 
     init?(cartItem: CartItem) {
@@ -31,6 +33,7 @@ struct FoodPreviewCard: View {
         imageURL = cartItem.imageURL
         kcal = cartItem.per100g.kcal
         macros = cartItem.per100g
+        portionGrams = cartItem.portionGrams
     }
 
     init(hit: FoodSearchHit, macrosOverride: CachedMacros? = nil) {
@@ -41,6 +44,7 @@ struct FoodPreviewCard: View {
         imageURL = hit.imageURL
         kcal = hit.kcal100
         macros = macrosOverride ?? Self.hitMacros(hit)
+        portionGrams = hit.defaultServingG
     }
 
     static func hitMacros(_ hit: FoodSearchHit) -> CachedMacros? {
@@ -92,6 +96,11 @@ struct FoodPreviewCard: View {
             Text(subtitle)
                 .font(AppFont.caption1.monospacedDigit())
                 .foregroundStyle(AppColor.textSecondary)
+            if let portionLine {
+                Text(portionLine)
+                    .font(AppFont.caption1.monospacedDigit())
+                    .foregroundStyle(AppColor.textTertiary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -146,6 +155,11 @@ struct FoodPreviewCard: View {
         let head = serving.withBrandPrefix(brand)
         guard let kcal else { return head }
         return "\(head) · \(KcalFormat.plain(kcal)) kcal"
+    }
+
+    private var portionLine: String? {
+        guard let portionGrams, portionGrams > 0 else { return nil }
+        return "Portion · \(MacroFormat.oneDecimal(portionGrams)) \(MacroFormat.unitShort(isLiquid: isLiquid))"
     }
 
     private var resolvedImageURL: URL? {

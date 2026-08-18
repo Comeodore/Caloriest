@@ -125,6 +125,60 @@ final class CartItemTests: BaseTestCase {
                            "the isFixed branch gates it: FIXED uses rawWeightG, not the lastUsedGrams ?? 100 fallback.")
     }
 
+    func test_defaultGrams_food_lastLoggedGramsPresent_prefersOverDefaultServingG() {
+        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 330, lastLoggedGrams: 250)
+        let item = CartItem.food(food)
+        XCTAssertEqual(item.defaultGrams, 250,
+                       "CartItem.defaultGrams: Int((lastLoggedGrams ?? defaultServingG ?? 100).rounded()). " +
+                           "lastLoggedGrams=250 takes precedence over defaultServingG=330 → 250. " +
+                           "Catches: defaultGrams ignoring lastLoggedGrams and using defaultServingG (330) instead.")
+    }
+
+    func test_defaultGrams_food_lastLoggedGramsZero_usesZero_notFallbackToDefaultServingG() {
+        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 330, lastLoggedGrams: 0)
+        let item = CartItem.food(food)
+        XCTAssertEqual(item.defaultGrams, 0,
+                       "CartItem.defaultGrams uses nil-coalescing only ('lastLoggedGrams ?? defaultServingG ?? 100'), " +
+                           "with no positivity filter on lastLoggedGrams (unlike portionGrams). lastLoggedGrams=0 is a " +
+                           "present, non-nil value, so it wins over defaultServingG=330 → 0. " +
+                           "Catches: a stray '> 0' guard being copied from portionGrams onto the defaultGrams path, " +
+                           "which would wrongly fall through to defaultServingG=330.")
+    }
+
+    func test_portionGrams_food_returnsDefaultServingG_regardlessOfLastLoggedGrams() {
+        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 330, lastLoggedGrams: 250)
+        let item = CartItem.food(food)
+        XCTAssertEqual(item.portionGrams, 330,
+                       "CartItem.portionGrams is the TRUE defaultServingG, independent of lastLoggedGrams — " +
+                           "330, not 250. Catches: portionGrams accidentally reusing the lastLoggedGrams-aware " +
+                           "defaultGrams logic instead of reading defaultServingG directly.")
+    }
+
+    func test_portionGrams_food_nilDefaultServingG_returnsNil() {
+        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: nil)
+        let item = CartItem.food(food)
+        XCTAssertNil(item.portionGrams,
+                     "CartItem.portionGrams: nil defaultServingG → nil (no true serving to persist). " +
+                         "Catches: portionGrams falling back to 100 like defaultGrams does.")
+    }
+
+    func test_portionGrams_food_zeroDefaultServingG_returnsNil() {
+        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 0)
+        let item = CartItem.food(food)
+        XCTAssertNil(item.portionGrams,
+                     "Portion feature spec: portionGrams is nil 'when the stored value is <= 0'. defaultServingG=0 " +
+                         "is the exact boundary. Catches: a '>= 0' guard (off-by-one on the boundary sign) that " +
+                         "would let 0 pass through as a legitimate serving size.")
+    }
+
+    func test_portionGrams_recipe_alwaysNil() {
+        let dish = Dish.makeMock(id: "recipe-portion-test", rawWeightG: 300, cookedWeightG: nil)
+        let item = CartItem.recipe(dish)
+        XCTAssertNil(item.portionGrams,
+                     "CartItem.portionGrams for a .recipe case is always nil — recipes have no persisted default " +
+                         "serving. Catches: portionGrams deriving a value from rawWeightG or cookedWeightG for recipes.")
+    }
+
     func test_isFixedRecipe_food_isFalse() {
         let item = CartItem.food(SelectedFood.makeMockOwnLibrary())
         XCTAssertFalse(item.isFixedRecipe,
