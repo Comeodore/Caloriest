@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import Caloriest
 
@@ -445,6 +446,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         vm.setPortionText("200")
 
         let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
 
         XCTAssertFalse(committed,
                        "Portion feature spec: an updateEntry failure keeps the error surface — commit must return " +
@@ -465,6 +467,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         vm.setPortionText("")
 
         let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(committed,
                       "Clearing the portion field must not fail the overall commit.")
@@ -494,6 +497,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         vm.setPortionText("300")
 
         let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(committed,
                       "Portion feature spec: 'portion-write failure still returns overall success' — a thrown " +
@@ -512,6 +516,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         vm.setPortionText("300")
 
         let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(committed,
                       "Commit must still succeed via updateEntry even though the portion field was never loaded.")
@@ -531,6 +536,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         vm.setPortionText("1500")
 
         let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(committed, "Commit succeeds on the happy path.")
         XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
@@ -568,6 +574,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         await vm.loadPortion(uid: "u1")
 
         let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(committed,
                       "Saving unrelated fields (name/grams unchanged here) must still succeed via updateEntry.")
@@ -613,5 +620,167 @@ final class EditEntryViewModelTests: BaseTestCase {
         XCTAssertFalse(vm.showsPortionControls,
                        "An entry with no foodId starts (and stays) .unavailable — the portion row must never show. " +
                            "Catches: showsPortionControls returning true for any non-.loading state.")
+    }
+
+    func test_commit_returnsSuccess_beforePortionWriteCompletes_thenWriteLandsAfterRelease() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let gateIsBlockingLock = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: nil)
+        let gateOpenLock = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: nil)
+        let commitReturned = OSAllocatedUnfairLock<Bool>(initialState: false)
+        foodRepo.updateDefaultServingHandler = { _, _, _ in
+            await withCheckedContinuation { (openWait: CheckedContinuation<Void, Never>) in
+                gateOpenLock.withLock { $0 = openWait }
+                gateIsBlockingLock.withLock { $0 }?.resume()
+            }
+        }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("150")
+
+        let commitTask = Task {
+            let result = await vm.commit(uid: "u1")
+            commitReturned.withLock { $0 = true }
+            return result
+        }
+
+        await withCheckedContinuation { (blockSignal: CheckedContinuation<Void, Never>) in
+            gateIsBlockingLock.withLock { $0 = blockSignal }
+        }
+
+        XCTAssertTrue(
+            commitReturned.withLock { $0 },
+            "Delta-1 spec: 'fire-and-forget portion persist' — commit(uid:) must have already RETURNED by the time " +
+                "the portion-persist handler reaches its blocking point. Catches: commit()/startPortionPersist " +
+                "reverting to awaiting the write inline, which would leave commitReturned still false here."
+        )
+
+        let result = await commitTask.value
+        XCTAssertTrue(result, "commit succeeds via updateEntry regardless of the still-pending portion write.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
+                       "Sanity: the handler DID get invoked (it's what we gated) — it just hasn't returned yet.")
+
+        gateOpenLock.withLock { $0 }?.resume()
+        await vm.portionPersistTask?.value
+
+        XCTAssertEqual(foodRepo.updateDefaultServingLastFoodIdPath, "foods/food-1",
+                       "After release, the fire-and-forget task completes and the write landed with the right " +
+                           "foodIdPath.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastGrams ?? -1, 150, accuracy: 0.001,
+                       "...and with the live clamped grams (150).")
+    }
+
+    func test_portionPersistTask_nilWhenNothingChanged() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+
+        _ = await vm.commit(uid: "u1")
+
+        XCTAssertNil(
+            vm.portionPersistTask,
+            "Delta-1 spec: portionPersistTask must be nil when nothing changed — an untouched portion field must " +
+                "never spawn a write task at all. Catches: startPortionPersist(uid:) spawning a Task unconditionally " +
+                "even when portionChanged is false."
+        )
+    }
+
+    func test_portionPersistTask_nonNilWhenEditPersisted() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("200")
+
+        _ = await vm.commit(uid: "u1")
+
+        XCTAssertNotNil(
+            vm.portionPersistTask,
+            "Delta-1 spec: an edit that actually changes the portion must spawn the fire-and-forget task."
+        )
+        await vm.portionPersistTask?.value
+    }
+
+    func test_portionPersistTask_survivesVMDeallocation_writeStillLands() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        var vm: EditEntryViewModel? = EditEntryViewModel(
+            entry: entry,
+            diaryRepository: MockDiaryRepository(),
+            foodRepository: foodRepo
+        )
+        await vm?.loadPortion(uid: "u1")
+        vm?.setPortionText("300")
+
+        _ = await vm?.commit(uid: "u1")
+        let task = vm?.portionPersistTask
+        XCTAssertNotNil(task, "Sanity precondition: an edit was made, so a task must have been spawned.")
+
+        vm = nil
+
+        await task?.value
+
+        XCTAssertEqual(
+            foodRepo.updateDefaultServingCallCount, 1,
+            "Delta-1 spec: the portion-persist Task captures plain values + the repository, NEVER self — releasing " +
+                "the VM must not lose the in-flight write. Catches: the task closure capturing self (even weakly), " +
+                "which would make the write silently vanish once the VM deallocates before the task runs."
+        )
+        XCTAssertEqual(foodRepo.updateDefaultServingLastFoodIdPath, "foods/food-1",
+                       "The write that survives deallocation still carries the right foodIdPath.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastGrams ?? -1, 300, accuracy: 0.001,
+                       "...and the right (live clamped) grams.")
+    }
+
+    func test_liveVsCommitted_afterLoadReadyAndLiveEdit_committedStaysOriginal_liveReflectsTypedText() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 330) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+
+        vm.setPortionText("350")
+
+        XCTAssertEqual(
+            vm.committedPortion, 330,
+            "Delta-2 spec: 'the row mounts on committedPortion' — committedPortion must stay at the loaded 330 " +
+                "until an explicit commitPortionText() call, even after the user types a new value. " +
+                "Catches: setPortionText writing straight into committedPortion, collapsing the live/committed " +
+                "distinction the display rule depends on."
+        )
+        XCTAssertEqual(
+            vm.resolvedPortion ?? -1, 350, accuracy: 0.001,
+            "Delta-2 spec: 'the displayed number is livePortion ?? committed' — resolvedPortion (the live parse of " +
+                "portionText) must reflect the just-typed 350, independent of committedPortion. " +
+                "Catches: resolvedPortion reading committedPortion instead of the live portionText."
+        )
+    }
+
+    func test_liveVsCommitted_afterClearingText_resolvedPortionIsNil_committedPortionIntact() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 330) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+
+        vm.setPortionText("")
+
+        XCTAssertNil(
+            vm.resolvedPortion,
+            "Delta-2 spec: clearing the field must resolve to nil live-side (Double(\"\") fails the parse) — the " +
+                "view falls back to displaying committedPortion, but that fallback is view-side, not VM-side. " +
+                "Catches: resolvedPortion defaulting to 0 or silently reusing committedPortion."
+        )
+        XCTAssertEqual(
+            vm.committedPortion, 330,
+            "committedPortion must remain untouched (330) after merely clearing the live text — only " +
+                "commitPortionText() may change it. Catches: clearing the field prematurely nil-ing out " +
+                "committedPortion before the user confirms."
+        )
     }
 }

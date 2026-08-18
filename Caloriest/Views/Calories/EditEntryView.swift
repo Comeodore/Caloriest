@@ -124,9 +124,13 @@ struct EditEntryView: View {
 
     @ViewBuilder
     private var servingChipsRow: some View {
-        if let portion = vm.committedPortion {
-            PortionChipsRow(portion: portion, isLiquid: vm.isLiquid, onSelect: vm.setGrams)
-                .padding(.top, 12)
+        if let committed = vm.committedPortion {
+            PortionChipsRow(
+                portion: vm.resolvedPortion ?? committed,
+                isLiquid: vm.isLiquid,
+                onSelect: vm.setGrams
+            )
+            .padding(.top, 12)
         }
     }
 

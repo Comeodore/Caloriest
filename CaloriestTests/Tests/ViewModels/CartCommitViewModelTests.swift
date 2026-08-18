@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import Caloriest
 
@@ -840,6 +841,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         vm.setPortionText(item, raw: "1500")
 
         let result = await vm.commit(uid: "uid-portion")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(result,
                       "commit succeeds when the underlying commitCart call succeeds, regardless of the portion " +
@@ -864,6 +866,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let vm = makeVM(items: [item], repo: repo)
 
         _ = await vm.commit(uid: "uid-portion")
+        await vm.portionPersistTask?.value
 
         XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
                        "Portion feature spec: updateDefaultServing is called ONLY when the portion actually changed " +
@@ -879,6 +882,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         vm.setPortionText(item, raw: "300")
 
         _ = await vm.commit(uid: "uid-portion")
+        await vm.portionPersistTask?.value
 
         XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
                        "Portion feature spec (post-review contract): the portion metadata write needs a resolvable " +
@@ -899,6 +903,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         vm.setPortionText(item, raw: "300")
 
         let result = await vm.commit(uid: "uid-reused")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(result,
                       "Commit succeeds on the happy path.")
@@ -923,6 +928,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let vm = makeVM(items: [item], repo: repo)
 
         _ = await vm.commit(uid: "uid-portion")
+        await vm.portionPersistTask?.value
 
         XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
                        "A recipe/dish item must never trigger a Food-doc portion write. " +
@@ -936,6 +942,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         vm.setPortionText(item, raw: "300")
 
         _ = await vm.commit(uid: "uid-portion")
+        await vm.portionPersistTask?.value
 
         XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
                        "Isolates the recipe-specific gate from the edited gate: setPortionText forces " +
@@ -958,6 +965,7 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "survive without misfiring.")
 
         let result = await vm.commit(uid: "uid-untouched")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(result,
                       "Commit succeeds via commitCart regardless of the portion metadata gate.")
@@ -1071,6 +1079,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         vm.setPortionText(item, raw: "150")
 
         let result = await vm.commit(uid: "uid-portion")
+        await vm.portionPersistTask?.value
 
         XCTAssertTrue(result,
                       "Portion feature spec: 'a thrown metadata error is swallowed and commit still returns success' " +
@@ -1082,5 +1091,137 @@ final class CartCommitViewModelTests: BaseTestCase {
                          "commitCart failures. Catches: the portion-write error leaking into the same error surface.")
         XCTAssertEqual(repo.updateDefaultServingCallCount, 1,
                        "Sanity check: the write was actually attempted (not skipped) before being swallowed.")
+    }
+
+    func test_commit_returnsSuccess_beforePortionWriteCompletes_thenWriteLandsAfterRelease() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-suspended", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        let gateIsBlockingLock = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: nil)
+        let gateOpenLock = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: nil)
+        let commitReturned = OSAllocatedUnfairLock<Bool>(initialState: false)
+        repo.updateDefaultServingHandler = { _, _, _ in
+            await withCheckedContinuation { (openWait: CheckedContinuation<Void, Never>) in
+                gateOpenLock.withLock { $0 = openWait }
+                gateIsBlockingLock.withLock { $0 }?.resume()
+            }
+        }
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "150")
+
+        let commitTask = Task {
+            let result = await vm.commit(uid: "uid-suspended")
+            commitReturned.withLock { $0 = true }
+            return result
+        }
+
+        await withCheckedContinuation { (blockSignal: CheckedContinuation<Void, Never>) in
+            gateIsBlockingLock.withLock { $0 = blockSignal }
+        }
+
+        XCTAssertTrue(
+            commitReturned.withLock { $0 },
+            "Delta-1 spec: 'fire-and-forget portion persist' — commit(uid:) must have already RETURNED by the time " +
+                "the portion-persist handler reaches its blocking point (proven by the gate signal above), because " +
+                "commit spawns portionPersistTask and returns without awaiting it. " +
+                "Catches: commit()/startPortionPersist reverting to awaiting the write inline, which would leave " +
+                "commitReturned still false here (commit would be stuck alongside the gated handler)."
+        )
+
+        let result = await commitTask.value
+        XCTAssertTrue(result, "commit succeeds via commitCart regardless of the still-pending portion write.")
+        XCTAssertEqual(repo.updateDefaultServingCallCount, 1,
+                       "Sanity: the handler DID get invoked (it's what we gated) — it just hasn't returned yet.")
+
+        gateOpenLock.withLock { $0 }?.resume()
+        await vm.portionPersistTask?.value
+
+        XCTAssertEqual(repo.updateDefaultServingLastFoodIdPath, "foods/lib-suspended",
+                       "After release, the fire-and-forget task completes and the write landed with the right " +
+                           "foodIdPath.")
+        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 150, accuracy: 0.001,
+                       "...and with the live clamped grams (150).")
+    }
+
+    func test_portionPersistTask_nilWhenNothingChanged() async {
+        let item = makeFoodItem(defaultServingG: 100)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+
+        _ = await vm.commit(uid: "uid-notask")
+
+        XCTAssertNil(
+            vm.portionPersistTask,
+            "Delta-1 spec: portionPersistTask must be nil when nothing changed — an untouched portion field must " +
+                "never spawn a write task at all, not merely skip calling the repository. " +
+                "Catches: startPortionPersist spawning a Task unconditionally even when portionEdits(...) is empty."
+        )
+    }
+
+    func test_portionPersistTask_nonNilWhenEditPersisted() async {
+        let item = makeFoodItem(defaultServingG: 100)
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [item], repo: repo)
+        vm.setPortionText(item, raw: "200")
+
+        _ = await vm.commit(uid: "uid-task")
+
+        XCTAssertNotNil(
+            vm.portionPersistTask,
+            "Delta-1 spec: an edit that actually changes the portion must spawn the fire-and-forget task. " +
+                "Catches: portionPersistTask staying nil even though an edit was persisted."
+        )
+        await vm.portionPersistTask?.value
+    }
+
+    func test_portionPersistTask_survivesVMDeallocation_writeStillLands() async {
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-dealloc", defaultServingG: 100)
+        let item = CartItem.food(food)
+        let repo = MockFoodRepository()
+        var vm: CartCommitViewModel? = makeVM(items: [item], repo: repo)
+        vm?.setPortionText(item, raw: "150")
+
+        _ = await vm?.commit(uid: "uid-dealloc")
+        let task = vm?.portionPersistTask
+        XCTAssertNotNil(task, "Sanity precondition: an edit was made, so a task must have been spawned.")
+
+        vm = nil
+
+        await task?.value
+
+        XCTAssertEqual(
+            repo.updateDefaultServingCallCount, 1,
+            "Delta-1 spec: the portion-persist Task captures plain values + the repository, NEVER self — releasing " +
+                "the VM (vm = nil) must not lose the in-flight write. " +
+                "Catches: the task closure capturing 'self' (even weakly), which would make the write silently " +
+                "vanish (or crash on a nonisolated-class MainActor-hop-on-dealloc) once the VM deallocates before " +
+                "the task runs."
+        )
+        XCTAssertEqual(repo.updateDefaultServingLastFoodIdPath, "foods/lib-dealloc",
+                       "The write that survives deallocation still carries the right foodIdPath.")
+        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 150, accuracy: 0.001,
+                       "...and the right (live clamped) grams.")
+    }
+
+    func test_liveVsCommitted_afterClearingLiveText_portionForItemIsNil_committedPortionIntact() {
+        let item = makeFoodItem(defaultServingG: 100)
+        let vm = makeVM(items: [item])
+
+        vm.setPortionText(item, raw: "")
+
+        XCTAssertNil(
+            vm.portion(for: item),
+            "Delta-2 spec: clearing the live text (without ever calling commitPortionText) must resolve " +
+                "portion(for:) to nil — Double(\"\") fails to parse. The view's fallback to committedPortion " +
+                "('livePortion ?? committed') is view-side, not VM-side. " +
+                "Catches: portion(for:) silently falling back to committedPortionGrams instead of returning nil."
+        )
+        XCTAssertEqual(
+            vm.committedPortion(for: item), 100,
+            "Delta-2 spec: 'the row mounts on committedPortion' — committedPortionGrams must remain untouched " +
+                "(100, the init-seeded value) after merely clearing the live text; only commitPortionText(_:) may " +
+                "change it. Catches: setPortionText prematurely nil-ing out committedPortionGrams before the user " +
+                "confirms via commitPortionText."
+        )
     }
 }

@@ -4,6 +4,7 @@ struct PortionChipsRow: View {
 
     private static let chipHeight: CGFloat = 36
     private static let multiplierWidth: CGFloat = 56
+    private static let portionPadding: CGFloat = 15
     private static let captionFont = Font.system(size: 10, weight: .semibold, design: .default)
     private static let valueFont = Font.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit()
 
@@ -16,6 +17,7 @@ struct PortionChipsRow: View {
             portionChip
             multiplierChip("0.5×", grams: scaled(by: 0.5))
             multiplierChip("2×", grams: scaled(by: 2))
+            Spacer(minLength: 0)
         }
     }
 
@@ -35,7 +37,8 @@ struct PortionChipsRow: View {
                     .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, minHeight: Self.chipHeight)
+            .padding(.horizontal, Self.portionPadding)
+            .frame(minHeight: Self.chipHeight)
             .background(
                 Capsule(style: .continuous)
                     .fill(AppColor.accentTint)

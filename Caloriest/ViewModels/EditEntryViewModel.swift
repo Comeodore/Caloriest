@@ -42,6 +42,7 @@ final nonisolated class EditEntryViewModel {
     var showsSoftCapToast: Bool = false
     private(set) var portionLoad: PortionLoad
     private(set) var committedPortion: Double?
+    private(set) var portionPersistTask: Task<Void, Never>?
 
     private let diaryRepository: DiaryRepositoryProtocol
     private let foodRepository: FoodRepositoryProtocol
@@ -181,7 +182,7 @@ final nonisolated class EditEntryViewModel {
                     uid: uid
                 )
             }
-            await persistPortionEdit(uid: uid)
+            startPortionPersist(uid: uid)
             saving = false
             return true
         } catch {
@@ -196,15 +197,19 @@ final nonisolated class EditEntryViewModel {
     }
 
     @MainActor
-    private func persistPortionEdit(uid: String) async {
+    private func startPortionPersist(uid: String) {
         guard portionChanged, let foodId, !foodId.isEmpty else { return }
-        do {
-            try await foodRepository.updateDefaultServing(foodIdPath: foodId, grams: resolvedPortion, uid: uid)
-        } catch {
-            Self.logger
-                .error(
-                    "[Diary] persistPortionEdit failed foodId=\(foodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
+        let repository = foodRepository
+        let grams = resolvedPortion
+        portionPersistTask = Task { @MainActor in
+            do {
+                try await repository.updateDefaultServing(foodIdPath: foodId, grams: grams, uid: uid)
+            } catch {
+                Self.logger
+                    .error(
+                        "[Diary] persistPortionEdit failed foodId=\(foodId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                    )
+            }
         }
     }
 

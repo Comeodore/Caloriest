@@ -479,12 +479,19 @@ struct AddFoodLandingView: View {
                     removeFromListMenuItem(item)
                 }
             } preview: {
-                if let card = FoodPreviewCard(cartItem: item) {
-                    card
-                }
+                sessionPreviewCard(item)
             }
             .hairlineBelow(hasFollowing || index < items.count - 1)
             .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder
+    private func sessionPreviewCard(_ item: CartItem) -> some View {
+        if let foodId = libraryFoodId(of: item), let live = libraryFoods.first(where: { $0.id == foodId }) {
+            FoodPreviewCard(food: live)
+        } else if let card = FoodPreviewCard(cartItem: item) {
+            card
         }
     }
 

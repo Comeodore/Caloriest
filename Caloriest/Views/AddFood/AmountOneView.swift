@@ -125,9 +125,13 @@ struct AmountOneView: View {
 
     @ViewBuilder
     private var servingChipsRow: some View {
-        if let portion = vm.committedPortion(for: item) {
-            PortionChipsRow(portion: portion, isLiquid: item.isLiquid, onSelect: handleServingTap)
-                .padding(.top, 12)
+        if let committed = vm.committedPortion(for: item) {
+            PortionChipsRow(
+                portion: vm.portion(for: item) ?? committed,
+                isLiquid: item.isLiquid,
+                onSelect: handleServingTap
+            )
+            .padding(.top, 12)
         } else if let chips = vm.commonServingGrams(for: item) {
             commonServingsRow(chips)
                 .padding(.top, 12)

@@ -4,6 +4,11 @@ import OSLog
 @Observable
 final nonisolated class CartCommitViewModel {
 
+    struct PortionEdit {
+        let foodIdPath: String
+        let grams: Double?
+    }
+
     enum CommitError: Error, Equatable, LocalizedError {
         case failed(String)
 
@@ -31,6 +36,7 @@ final nonisolated class CartCommitViewModel {
     var showsSoftCapToast: Bool = false
     private(set) var committedPortionGrams: [String: Double] = [:]
     private(set) var portionEditedIds: Set<String> = []
+    private(set) var portionPersistTask: Task<Void, Never>?
 
     private let foodRepository: FoodRepositoryProtocol
 
@@ -199,7 +205,7 @@ final nonisolated class CartCommitViewModel {
         let commitItems = buildCommitItems()
         do {
             let outcome = try await foodRepository.commitCart(items: commitItems, uid: uid)
-            await persistPortionEdits(reusedFoodIdPaths: outcome.reusedFoodIdPaths, uid: uid)
+            startPortionPersist(reusedFoodIdPaths: outcome.reusedFoodIdPaths, uid: uid)
             saving = false
             return true
         } catch {
@@ -211,22 +217,29 @@ final nonisolated class CartCommitViewModel {
     }
 
     @MainActor
-    private func persistPortionEdits(reusedFoodIdPaths: [Int: String], uid: String) async {
-        for (index, item) in items.enumerated() {
-            guard portionChanged(for: item) else { continue }
-            guard let foodIdPath = existingFoodIdPath(for: item) ?? reusedFoodIdPaths[index] else { continue }
-            do {
-                try await foodRepository.updateDefaultServing(
-                    foodIdPath: foodIdPath,
-                    grams: portion(for: item),
-                    uid: uid
-                )
-            } catch {
-                Self.logger
-                    .error(
-                        "[AddFood] persistPortionEdits failed foodId=\(foodIdPath, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                    )
+    private func startPortionPersist(reusedFoodIdPaths: [Int: String], uid: String) {
+        let edits = portionEdits(reusedFoodIdPaths: reusedFoodIdPaths)
+        guard !edits.isEmpty else { return }
+        let repository = foodRepository
+        portionPersistTask = Task { @MainActor in
+            for edit in edits {
+                do {
+                    try await repository.updateDefaultServing(foodIdPath: edit.foodIdPath, grams: edit.grams, uid: uid)
+                } catch {
+                    Self.logger
+                        .error(
+                            "[AddFood] persistPortionEdits failed foodId=\(edit.foodIdPath, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                        )
+                }
             }
+        }
+    }
+
+    private func portionEdits(reusedFoodIdPaths: [Int: String]) -> [PortionEdit] {
+        items.enumerated().compactMap { index, item in
+            guard portionChanged(for: item) else { return nil }
+            guard let foodIdPath = existingFoodIdPath(for: item) ?? reusedFoodIdPaths[index] else { return nil }
+            return PortionEdit(foodIdPath: foodIdPath, grams: portion(for: item))
         }
     }
 
