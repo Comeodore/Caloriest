@@ -917,4 +917,78 @@ final class EditEntryViewModelTests: BaseTestCase {
                        "The committed 250 (survived the rejected \"0\") is what persists — not 330 (the seed) and " +
                            "not 0/1 (the rejected input).")
     }
+
+    func test_revertThenClear_seed330_edit250_reject0_thenClear_firesExactlyOneDeleteWriteOnCommit() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 330) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("250")
+        _ = vm.commitPortionText()
+        XCTAssertEqual(vm.committedPortion, 250, "Sanity: the valid edit 330→250 committed.")
+        vm.setPortionText("0")
+        _ = vm.commitPortionText()
+        XCTAssertTrue(vm.portionChanged,
+                      "Sanity (already covered): 250 ≠ seed 330, so the revert stays marked and portionChanged " +
+                          "reads true.")
+
+        vm.setPortionText("")
+        _ = vm.commitPortionText()
+
+        XCTAssertNil(vm.committedPortion,
+                     "Untested-path spec: the explicit clear branch (the empty-text guard clause in " +
+                         "commitPortionText) sets committedPortion to nil regardless of the prior revert history.")
+        XCTAssertTrue(vm.portionChanged,
+                      "Untested-path spec: 'committed goes nil WITHOUT the clear branch touching portionEdited' — " +
+                          "portionChanged still reads edited && ready && !sameGrams(nil, 330) → true. " +
+                          "Catches: the clear branch accidentally un-marking the edit, which would silently " +
+                          "swallow the pending delete on commit.")
+
+        let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
+                       "Untested-path spec: 'on Save/Add the delete must still fire' — exactly one call, not zero " +
+                           "(swallowed) and not more than one (double-fired).")
+        XCTAssertNil(foodRepo.updateDefaultServingLastGrams,
+                     "The write carries grams: nil — the FieldValue.delete path.")
+    }
+
+    func test_revertThenClear_inverseOrder_clearFirst_thenReject0_revertTargetsNil_deleteStillFiresOnce() async {
+        let foodRepo = MockFoodRepository()
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 330) }
+        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
+        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
+        await vm.loadPortion(uid: "u1")
+        vm.setPortionText("250")
+        _ = vm.commitPortionText()
+        XCTAssertEqual(vm.committedPortion, 250, "Sanity: the valid edit 330→250 committed.")
+        vm.setPortionText("")
+        _ = vm.commitPortionText()
+        XCTAssertNil(vm.committedPortion, "Sanity: the explicit clear commits nil first, before any revert.")
+
+        vm.setPortionText("0")
+        _ = vm.commitPortionText()
+
+        XCTAssertEqual(vm.portionText, "",
+                       "Inverse-order spec: 'revert targets nil, text stays empty' — revertPortion reads the " +
+                           "just-cleared committedPortion (nil), so the reverted display falls back to empty, not " +
+                           "the stale 250. Catches: revertPortion caching an earlier committed value.")
+        XCTAssertNil(vm.committedPortion,
+                     "revertPortion never writes committedPortion — it stays nil exactly as the clear left it.")
+        XCTAssertTrue(vm.portionChanged,
+                      "sameGrams(nil, seed=330) is false, so the edit stays marked — same as the forward-order case.")
+
+        let committed = await vm.commit(uid: "u1")
+        await vm.portionPersistTask?.value
+
+        XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
+        XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
+                       "Inverse-order spec: 'pending delete not resurrected' — the delete write still fires " +
+                           "exactly once, unaffected by the extra revert step performed after the clear.")
+        XCTAssertNil(foodRepo.updateDefaultServingLastGrams,
+                     "The write still carries grams: nil, not a value resurrected by the revert.")
+    }
 }
