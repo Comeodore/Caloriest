@@ -240,14 +240,29 @@ final class CartItemTests: BaseTestCase {
         )
     }
 
-    func test_imageURL_recipe_alwaysNil_perImageWiringSpec() {
-        let dish = Dish.makeMock(id: "dish-image-test", name: "Borscht")
+    func test_imageURL_recipe_passesThroughFromDish_perNewFieldsSpec() {
+        let dish = Dish.makeMock(
+            id: "dish-image-test", name: "Borscht",
+            imageURL: "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        )
+        let item = CartItem.recipe(dish)
+        XCTAssertEqual(
+            item.imageURL,
+            "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA",
+            "Task spec: 'CartItem.imageURL returns dish.imageURL for the .recipe case' — Dish now carries a " +
+                "recipe-photo imageURL, and CartItem must pass it through exactly like the .food case passes " +
+                "through SelectedFood.imageURL. Catches: the computed property still hardcoding nil for .recipe " +
+                "now that Dish.imageURL exists (this test supersedes the pre-feature 'always nil' contract)."
+        )
+    }
+
+    func test_imageURL_recipe_nilWhenDishImageURLNil_perNewFieldsSpec() {
+        let dish = Dish.makeMock(id: "dish-no-image-test", name: "Varenyky", imageURL: nil)
         let item = CartItem.recipe(dish)
         XCTAssertNil(
             item.imageURL,
-            "Task spec: 'recipe pick → nil' — CartItem.imageURL for a .recipe case must always be nil " +
-                "regardless of any dish-level data, since Dish carries no imageURL field at all. " +
-                "Catches: the computed property accidentally deriving an image from an ingredient snapshot."
+            "A recipe with no persisted photo (dish.imageURL nil) must surface CartItem.imageURL as nil, not a " +
+                "fabricated packshot or emoji fallback."
         )
     }
 

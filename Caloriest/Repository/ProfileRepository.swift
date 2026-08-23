@@ -121,6 +121,13 @@ struct ProfileRepository: ProfileRepositoryProtocol {
         }
 
         await SharedRecipeRepository().deleteOwned(uid: uid)
+        let recipeImagesPurged = await RecipeImageRepository().deleteAllOwned(uid: uid)
+        if !recipeImagesPurged {
+            Self.logger
+                .error(
+                    "[Profile] purgeUserData recipeImagesOrphaned uid=\(uid, privacy: .private) — proxy recipe images survived the purge"
+                )
+        }
 
         try await userRef.delete()
         Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")

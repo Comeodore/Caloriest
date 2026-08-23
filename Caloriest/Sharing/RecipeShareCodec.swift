@@ -15,6 +15,7 @@ nonisolated enum RecipeShareCodec {
     static let maxRecipes = 15
     static let maxIngredientsPerDish = RecipeMath.ingredientCountRange.upperBound
     static let maxNameLength = RecipeMath.nameLengthRange.upperBound
+    static let maxDescriptionLength = RecipeMath.descriptionLengthRange.upperBound
     static let maxBrandLength = 60
     static let maxEmojiLength = 8
 
@@ -58,7 +59,9 @@ nonisolated enum RecipeShareCodec {
         return Dish(
             id: nil,
             name: name,
+            descriptionText: clampedDescription(wire.descriptionText),
             emoji: clampedEmoji(wire.emoji),
+            imageURL: RecipeImageURL.sanitized(wire.imageURL),
             ingredients: ingredients,
             rawWeightG: rawWeight,
             cookedWeightG: cooked,
@@ -132,6 +135,11 @@ nonisolated enum RecipeShareCodec {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return clamped(trimmed, to: maxBrandLength)
+    }
+
+    static func clampedDescription(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmedNonEmpty else { return nil }
+        return clamped(trimmed, to: maxDescriptionLength)
     }
 
     static func clampedEmoji(_ value: String?) -> String? {

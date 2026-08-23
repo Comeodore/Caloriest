@@ -22,7 +22,9 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case name = "n"
+        case descriptionText = "ds"
         case emoji = "e"
+        case imageURL = "img"
         case ingredients = "ing"
         case rawWeightG = "raw"
         case cookedWeightG = "ck"
@@ -32,7 +34,9 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
     }
 
     var name: String
+    var descriptionText: String?
     var emoji: String?
+    var imageURL: String?
     var ingredients: [RecipeShareIngredient]
     var rawWeightG: Double
     var cookedWeightG: Double?
@@ -42,7 +46,9 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
 
     init(
         name: String,
+        descriptionText: String? = nil,
         emoji: String?,
+        imageURL: String? = nil,
         ingredients: [RecipeShareIngredient],
         rawWeightG: Double,
         cookedWeightG: Double?,
@@ -51,7 +57,9 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
         isLiquid: Bool?
     ) {
         self.name = name
+        self.descriptionText = descriptionText
         self.emoji = emoji
+        self.imageURL = imageURL
         self.ingredients = ingredients
         self.rawWeightG = rawWeightG
         self.cookedWeightG = cookedWeightG
@@ -62,7 +70,9 @@ nonisolated struct RecipeShareDish: Codable, Equatable {
 
     init(from dish: Dish) {
         self.name = dish.name
+        self.descriptionText = RecipeShareCodec.clampedDescription(dish.descriptionText)
         self.emoji = dish.emoji
+        self.imageURL = RecipeImageURL.sanitized(dish.imageURL)
         self.ingredients = dish.ingredients.map(RecipeShareIngredient.init(from:))
         self.rawWeightG = dish.rawWeightG
         self.cookedWeightG = dish.cookedWeightG

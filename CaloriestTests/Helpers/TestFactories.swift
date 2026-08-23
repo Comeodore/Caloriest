@@ -189,7 +189,9 @@ extension Dish {
     static func makeMock(
         id: String? = "mock-dish-1",
         name: String = "Mock Dish",
+        descriptionText: String? = nil,
         emoji: String? = nil,
+        imageURL: String? = nil,
         ingredients: [DishIngredient] = [DishIngredient.makeMock()],
         rawWeightG: Double = 100,
         cookedWeightG: Double? = nil,
@@ -200,7 +202,9 @@ extension Dish {
         Dish(
             id: id,
             name: name,
+            descriptionText: descriptionText,
             emoji: emoji,
+            imageURL: imageURL,
             ingredients: ingredients,
             rawWeightG: rawWeightG,
             cookedWeightG: cookedWeightG,

@@ -38,7 +38,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Caloriest uses your camera to scan food barcodes — that's all.</string>
+	<string>Caloriest uses your camera to scan food barcodes and to take photos of your recipes — that's all.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

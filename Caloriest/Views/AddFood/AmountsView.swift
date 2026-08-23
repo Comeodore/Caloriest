@@ -242,7 +242,7 @@ private struct AmountRow: View {
         case let .food(food):
             FoodEmojiChip(imageURL: food.imageURL, emoji: food.emoji)
         case let .recipe(dish, _):
-            FoodEmojiChip.recipe(emoji: dish.emoji)
+            FoodEmojiChip.recipe(imageURL: dish.imageURL, emoji: dish.emoji)
         }
     }
 

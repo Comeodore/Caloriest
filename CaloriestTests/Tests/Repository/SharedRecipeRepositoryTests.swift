@@ -62,7 +62,9 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
         return Dish(
             id: nil,
             name: name,
+            descriptionText: nil,
             emoji: nil,
+            imageURL: nil,
             ingredients: [ingredient],
             rawWeightG: rawWeight,
             cookedWeightG: nil,

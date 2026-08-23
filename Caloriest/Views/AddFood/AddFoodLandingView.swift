@@ -511,7 +511,7 @@ struct AddFoodLandingView: View {
     private func recipeRows(_ recipes: [Dish]) -> some View {
         ForEach(Array(recipes.enumerated()), id: \.element.id) { index, dish in
             SelectRow(
-                thumb: .recipe(emoji: dish.emoji),
+                thumb: .recipe(imageURL: dish.imageURL, emoji: dish.emoji),
                 name: dish.name,
                 brand: nil,
                 serving: recipeServing(dish),

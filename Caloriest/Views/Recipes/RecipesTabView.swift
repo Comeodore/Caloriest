@@ -83,7 +83,7 @@ private struct RecipesTabBody: View {
     @State private var selectionMode: Bool = false
     @State private var selectedDishIDs: Set<String> = []
     @State private var shareViewModel: RecipeShareViewModel?
-    @State private var showsCapToast: Bool = false
+    @State private var toastMessage: String?
 
     private let dishRepository = RepositoryFactory.dishRepository()
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
@@ -147,7 +147,7 @@ private struct RecipesTabBody: View {
                 .padding(.bottom, 16)
         }
         .overlay(alignment: .top) {
-            capToastOverlay
+            toastOverlay
                 .padding(.top, 8)
         }
         .sheet(item: $shareViewModel) { viewModel in
@@ -362,10 +362,10 @@ private struct RecipesTabBody: View {
         )
     }
 
-    private var capToastOverlay: some View {
+    private var toastOverlay: some View {
         ZStack {
-            if showsCapToast {
-                Text("You can share up to \(RecipeShareCodec.maxRecipes) recipes")
+            if let toastMessage {
+                Text(toastMessage)
                     .font(AppFont.footnote)
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textOnAccent)
@@ -379,7 +379,7 @@ private struct RecipesTabBody: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsCapToast)
+        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: toastMessage)
     }
 
     private func isSelected(_ dish: Dish) -> Bool {
@@ -560,9 +560,19 @@ private struct RecipesTabBody: View {
     private func handleSave(draft: RecipeDraftViewModel) {
         Task {
             let didSave = await draft.save(uid: uid, history: ingredientHistory)
-            if didSave {
-                handleCloseBuilder()
+            guard didSave else { return }
+            let outcome = draft.photoSaveOutcome
+            handleCloseBuilder()
+            if let outcome {
+                presentToast(Self.photoToast(outcome))
             }
+        }
+    }
+
+    private static func photoToast(_ outcome: RecipeDraftViewModel.PhotoSaveOutcome) -> String {
+        switch outcome {
+        case .dropped: "Photo didn't upload — recipe saved without it"
+        case .keptPrevious: "New photo didn't upload — kept the old one"
         }
     }
 
@@ -589,18 +599,19 @@ private struct RecipesTabBody: View {
             selectedDishIDs.remove(id)
         } else {
             guard selectedDishIDs.count < RecipeShareCodec.maxRecipes else {
-                presentCapToast()
+                presentToast("You can share up to \(RecipeShareCodec.maxRecipes) recipes")
                 return
             }
             selectedDishIDs.insert(id)
         }
     }
 
-    private func presentCapToast() {
-        showsCapToast = true
+    private func presentToast(_ message: String) {
+        toastMessage = message
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            showsCapToast = false
+            guard toastMessage == message else { return }
+            toastMessage = nil
         }
     }
 

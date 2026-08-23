@@ -1,11 +1,19 @@
+import UIKit
 import XCTest
 @testable import Caloriest
 
 @MainActor
 final class RecipeDraftViewModelTests: BaseTestCase {
 
-    private func makeVM(repo: MockDishRepository = MockDishRepository()) -> RecipeDraftViewModel {
-        RecipeDraftViewModel(dishRepository: repo)
+    private func makeVM(
+        repo: MockDishRepository = MockDishRepository(),
+        imageRepo: MockRecipeImageRepository = MockRecipeImageRepository()
+    ) -> RecipeDraftViewModel {
+        RecipeDraftViewModel(dishRepository: repo, imageRepository: imageRepo)
+    }
+
+    private func makeImage(size: CGSize = CGSize(width: 10, height: 10)) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { _ in }
     }
 
     private func rafIngredients() -> [Ingredient] {
@@ -25,8 +33,11 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         ]
     }
 
-    private func makeRafDraft(repo: MockDishRepository = MockDishRepository()) -> RecipeDraftViewModel {
-        let vm = makeVM(repo: repo)
+    private func makeRafDraft(
+        repo: MockDishRepository = MockDishRepository(),
+        imageRepo: MockRecipeImageRepository = MockRecipeImageRepository()
+    ) -> RecipeDraftViewModel {
+        let vm = makeVM(repo: repo, imageRepo: imageRepo)
         vm.name = "Раф"
         vm.isLiquid = true
         vm.appendIngredients(rafIngredients())
@@ -636,5 +647,455 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                        "recipes.md §5.2: 'Save recomputes totals/per100g' — 50 g @ 5 kcal/100 g = 2.5 kcal.")
         XCTAssertEqual(repo.saveDishLastDish?.emoji, "☕️",
                        "Edit mode keeps the dish's existing emoji seed.")
+    }
+
+    // MARK: - descriptionText
+
+    func test_setDescriptionText_capsAt2000Characters_expectedFromSpec() {
+        let vm = makeVM()
+        let tooLong = String(repeating: "x", count: 2500)
+
+        vm.setDescriptionText(tooLong)
+
+        XCTAssertEqual(
+            vm.descriptionText.count, 2000,
+            "Task spec: 'capped at 2000' — RecipeDraftViewModel.descriptionMaxLength mirrors " +
+                "RecipeMath.descriptionLengthRange.upperBound. Typed input beyond the cap must be truncated live, " +
+                "mirroring setGrams/setCookedText's sanitize-on-keystroke behaviour. " +
+                "Mutant: no cap applied, letting an unbounded string reach buildDish()."
+        )
+        XCTAssertEqual(
+            vm.descriptionText, String(repeating: "x", count: 2000),
+            "The cap must keep the FIRST 2000 characters (a prefix), not the last 2000 or a truncated-then-reordered value."
+        )
+    }
+
+    func test_setDescriptionText_within2000_setsExactly_expectedFromSpec() {
+        let vm = makeVM()
+
+        vm.setDescriptionText("A cozy espresso with steamed cream.")
+
+        XCTAssertEqual(vm.descriptionText, "A cozy espresso with steamed cream.",
+                       "Text within the cap must be stored verbatim, unmodified.")
+    }
+
+    func test_buildDish_descriptionText_trimmedNonEmpty_savesTrimmedValue_expectedFromSpec() {
+        let vm = makeVM()
+        vm.setDescriptionText("  A lovely soup.  ")
+
+        let dish = vm.buildDish()
+
+        XCTAssertEqual(
+            dish.descriptionText, "A lovely soup.",
+            "Task spec: buildDish threads descriptionText through trimmedNonEmpty before persisting — " +
+                "surrounding whitespace must be trimmed. Mutant: the raw untrimmed draft string is persisted."
+        )
+    }
+
+    func test_buildDish_descriptionText_whitespaceOnly_savesNil_expectedFromSpec() {
+        let vm = makeVM()
+        vm.setDescriptionText("      ")
+
+        let dish = vm.buildDish()
+
+        XCTAssertNil(
+            dish.descriptionText,
+            "Task spec: 'trimmed-empty saves as nil in buildDish' — a whitespace-only draft description must " +
+                "persist as nil, not an empty or whitespace-only string. Mutant: buildDish persists '' instead of nil."
+        )
+    }
+
+    func test_buildDish_descriptionText_untouchedDraft_savesNil_expectedFromSpec() {
+        let vm = makeVM()
+
+        let dish = vm.buildDish()
+
+        XCTAssertNil(dish.descriptionText, "A fresh, untouched draft (empty description) must persist nil.")
+    }
+
+    func test_isDirty_descriptionEdit_flipsDirty_thenCleanOnRevert_expectedFromSpec() {
+        let vm = makeVM()
+        XCTAssertFalse(vm.isDirty, "A fresh draft with no description edits starts clean.")
+
+        vm.setDescriptionText("A note about this recipe.")
+        XCTAssertTrue(
+            vm.isDirty,
+            "Task spec: 'isDirty tracks description ... changes' — typing a description must flip the draft dirty, " +
+                "mirroring how a typed name flips it dirty."
+        )
+
+        vm.setDescriptionText("")
+        XCTAssertFalse(vm.isDirty, "Restoring the original empty description returns the signature to baseline.")
+    }
+
+    // MARK: - Photo state machine
+
+    func test_setPhoto_transitionsSynchronouslyToUploading_expectedFromSpec() {
+        let vm = makeVM()
+
+        vm.setPhoto(makeImage())
+
+        XCTAssertTrue(
+            vm.photo.isUploading,
+            "setPhoto must transition to .uploading synchronously, before the async encode/upload resolves, so " +
+                "the picker sheet can dismiss showing a spinner immediately."
+        )
+        XCTAssertTrue(vm.photo.hasPhoto, "An .uploading state counts as 'has photo' for gating removePhoto/isDirty.")
+    }
+
+    func test_setPhoto_success_resolvesToUploadedWithServerURL_expectedFromSpec() async {
+        let imageRepo = MockRecipeImageRepository()
+        let entryGate = AsyncGate()
+        let releaseGate = AsyncGate()
+        imageRepo.uploadHandler = { _ in
+            await entryGate.open()
+            await releaseGate.wait()
+            return UploadedRecipeImage(
+                id: "up-1", url: "https://caloriest-api.comeodore.services/v1/recipe-image/up-1"
+            )
+        }
+        let vm = makeVM(imageRepo: imageRepo)
+
+        vm.setPhoto(makeImage())
+        await entryGate.wait()
+        await releaseGate.open()
+        await vm.awaitPhotoUploads()
+
+        XCTAssertEqual(
+            vm.photo.uploadedURL, "https://caloriest-api.comeodore.services/v1/recipe-image/up-1",
+            "Task spec: 'setPhoto → uploading → uploaded(url) on success'. Mutant: the resolved server url is " +
+                "dropped and the local staged image URL (none exists) or a placeholder is used instead."
+        )
+        XCTAssertFalse(vm.photo.isUploading, "Once resolved, the state must no longer report .isUploading.")
+    }
+
+    func test_setPhoto_uploadThrows_resolvesToFailed_expectedFromSpec() async {
+        let imageRepo = MockRecipeImageRepository()
+        imageRepo.uploadHandler = { _ in throw RecipeImageError.offline }
+        let vm = makeVM(imageRepo: imageRepo)
+        let picked = makeImage()
+
+        vm.setPhoto(picked)
+        await vm.awaitPhotoUploads()
+
+        XCTAssertTrue(
+            vm.photo.isFailed,
+            "Task spec: 'setPhoto → uploading → failed on error'. Mutant: a thrown upload error is swallowed and " +
+                "the state silently reverts to .none, losing the retry affordance."
+        )
+        XCTAssertEqual(
+            vm.photo.stagedImage, picked,
+            ".failed must still carry the originally picked image so the UI can show it with a retry CTA."
+        )
+    }
+
+    func test_retryPhotoUpload_afterFailure_reUploadsSameImage_canSucceed_expectedFromSpec() async {
+        let imageRepo = MockRecipeImageRepository()
+        var shouldFail = true
+        imageRepo.uploadHandler = { _ in
+            if shouldFail {
+                throw RecipeImageError.offline
+            }
+            return UploadedRecipeImage(
+                id: "retry-ok", url: "https://caloriest-api.comeodore.services/v1/recipe-image/retry-ok"
+            )
+        }
+        let vm = makeVM(imageRepo: imageRepo)
+        vm.setPhoto(makeImage())
+        await vm.awaitPhotoUploads()
+        XCTAssertTrue(vm.photo.isFailed, "Precondition: the first upload attempt failed.")
+
+        shouldFail = false
+        vm.retryPhotoUpload()
+        await vm.awaitPhotoUploads()
+
+        XCTAssertEqual(
+            vm.photo.uploadedURL, "https://caloriest-api.comeodore.services/v1/recipe-image/retry-ok",
+            "Task spec: 'retryPhotoUpload' must re-attempt the same failed image and can resolve to .uploaded on " +
+                "a successful retry."
+        )
+        XCTAssertEqual(imageRepo.uploadCallCount, 2, "The retry must call upload again, not reuse a cached failure.")
+    }
+
+    func test_retryPhotoUpload_whenNotFailed_isNoOp_expectedFromSpec() {
+        let vm = makeVM()
+
+        vm.retryPhotoUpload()
+
+        XCTAssertEqual(vm.photo, .none, "retryPhotoUpload with no failed photo (state is .none) must be a no-op.")
+    }
+
+    func test_removePhoto_clearsToNone_expectedFromSpec() async {
+        let imageRepo = MockRecipeImageRepository()
+        let vm = makeVM(imageRepo: imageRepo)
+        vm.setPhoto(makeImage())
+        await vm.awaitPhotoUploads()
+        XCTAssertTrue(vm.photo.hasPhoto, "Precondition: a photo is staged.")
+
+        vm.removePhoto()
+
+        XCTAssertEqual(vm.photo, .none, "removePhoto must clear the state back to .none.")
+    }
+
+    func test_removePhoto_noExistingPhoto_isNoOp_expectedFromSpec() {
+        let vm = makeVM()
+
+        vm.removePhoto()
+
+        XCTAssertEqual(vm.photo, .none, "removePhoto with no photo staged must be a safe no-op, never crash.")
+    }
+
+    func test_removePhoto_thenSave_doesNotAwaitTheDiscardedInFlightUpload_expectedFromSpec() async {
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let releaseGate = AsyncGate()
+        imageRepo.uploadHandler = { _ in
+            await releaseGate.wait()
+            return UploadedRecipeImage(
+                id: "stuck", url: "https://caloriest-api.comeodore.services/v1/recipe-image/stuck"
+            )
+        }
+        let vm = makeRafDraft(repo: dishRepo, imageRepo: imageRepo)
+        vm.setPhoto(makeImage())
+        XCTAssertTrue(vm.photo.isUploading, "Precondition: the upload is in flight and gated open.")
+
+        vm.removePhoto()
+
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(
+            saved,
+            "Task spec: 'removePhoto clears and a later save doesn't await it' — save() must complete promptly " +
+                "even though the original upload's gate is still closed. If save() incorrectly awaited the " +
+                "discarded task, this line would hang until the test times out."
+        )
+        XCTAssertNil(dishRepo.saveDishLastDish?.imageURL, "The removed photo must persist as nil imageURL.")
+
+        await releaseGate.open()
+    }
+
+    // MARK: - BLOCKER-2 regression: editing a dish with a photo, replacement upload fails
+
+    func test_buildDish_editingDishWithPhoto_failedReplacementUpload_keepsPreviousImageURL_blocker2Regression() async {
+        let originalURL = "https://caloriest-api.comeodore.services/v1/recipe-image/orig123"
+        let dish = Dish.makeMock(
+            id: "dish-1", name: "Раф", imageURL: originalURL,
+            ingredients: [DishIngredient.makeMock(name: "Espresso", grams: 40)], rawWeightG: 40
+        )
+        let imageRepo = MockRecipeImageRepository()
+        imageRepo.uploadHandler = { _ in throw RecipeImageError.offline }
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: MockDishRepository(), imageRepository: imageRepo)
+
+        vm.setPhoto(makeImage())
+        await vm.awaitPhotoUploads()
+        XCTAssertTrue(vm.photo.isFailed, "Precondition: the replacement upload failed.")
+
+        let built = vm.buildDish()
+
+        XCTAssertEqual(
+            built.imageURL, originalURL,
+            "BLOCKER-2 regression: buildDish must keep the dish's PREVIOUS imageURL when a replacement photo " +
+                "upload fails — the existing photo must never be silently dropped. " +
+                "Mutant: resolvedImageURL returns nil for .failed instead of falling back to previousImageURL."
+        )
+    }
+
+    func test_save_editingDishWithPhoto_failedReplacementUpload_keepsPreviousURL_outcomeKeptPrevious_blocker2() async {
+        let originalURL = "https://caloriest-api.comeodore.services/v1/recipe-image/orig123"
+        let dish = Dish.makeMock(
+            id: "dish-1", name: "Раф", imageURL: originalURL,
+            ingredients: [DishIngredient.makeMock(name: "Espresso", grams: 40)], rawWeightG: 40
+        )
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        imageRepo.uploadHandler = { _ in throw RecipeImageError.offline }
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: dishRepo, imageRepository: imageRepo)
+        vm.setPhoto(makeImage())
+
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(saved, "The recipe itself remains valid and must save even though the photo replacement failed.")
+        XCTAssertEqual(
+            dishRepo.saveDishLastDish?.imageURL, originalURL,
+            "BLOCKER-2 regression: the committed dish must keep the previous photo url when the replacement " +
+                "upload failed."
+        )
+        XCTAssertEqual(
+            vm.photoSaveOutcome, .keptPrevious,
+            "Task spec: 'kept-previous case → .keptPrevious' — photoSaveOutcome must report .keptPrevious, " +
+                "distinguishing this from a brand-new recipe's .dropped outcome."
+        )
+        await vm.photoCleanupTask?.value
+        XCTAssertEqual(
+            imageRepo.deleteCallCount, 0,
+            "BLOCKER-2 regression: cleanup must never delete the previous id when the previous photo is the one " +
+                "actually being kept and saved (savedId == the previous id)."
+        )
+    }
+
+    func test_save_editingDishWithPhoto_explicitRemovePhoto_savesNilImageURL_andCleansPreviousId_expectedFromSpec() async {
+        let originalURL = "https://caloriest-api.comeodore.services/v1/recipe-image/orig123"
+        let dish = Dish.makeMock(
+            id: "dish-1", name: "Раф", imageURL: originalURL,
+            ingredients: [DishIngredient.makeMock(name: "Espresso", grams: 40)], rawWeightG: 40
+        )
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: dishRepo, imageRepository: imageRepo)
+
+        vm.removePhoto()
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(saved, "A valid draft with the photo explicitly removed must still save.")
+        XCTAssertNil(
+            dishRepo.saveDishLastDish?.imageURL,
+            "Task spec: 'explicit removePhoto then save → imageURL nil' — the committed dish must have no photo."
+        )
+        await vm.photoCleanupTask?.value
+        XCTAssertEqual(
+            imageRepo.deleteCallCount, 1,
+            "Task spec: 'the previous id IS cleaned' — the orphaned previous photo must be deleted after the save commits."
+        )
+        XCTAssertEqual(
+            imageRepo.deletedIds, ["orig123"],
+            "The exact previous id, extracted from the ORIGINAL dish.imageURL, must be the one deleted."
+        )
+    }
+
+    func test_setPhoto_multiPickAThenB_onlyBSaved_andASOrphanedIdCleaned_expectedFromSpec() async throws {
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let imageA = makeImage(size: CGSize(width: 10, height: 10))
+        let imageB = makeImage(size: CGSize(width: 90, height: 90))
+        let sizeA = try XCTUnwrap(RecipePhotoEncoder.jpegData(from: imageA)?.count)
+        let sizeB = try XCTUnwrap(RecipePhotoEncoder.jpegData(from: imageB)?.count)
+        XCTAssertNotEqual(sizeA, sizeB, "Precondition: the two picked images must encode to distinguishable byte sizes.")
+        let aGate = AsyncGate()
+        let bGate = AsyncGate()
+        let urlA = "https://caloriest-api.comeodore.services/v1/recipe-image/id-A"
+        let urlB = "https://caloriest-api.comeodore.services/v1/recipe-image/id-B"
+        imageRepo.uploadHandler = { data in
+            if data.count == sizeA {
+                await aGate.wait()
+                return UploadedRecipeImage(id: "id-A", url: urlA)
+            }
+            await bGate.wait()
+            return UploadedRecipeImage(id: "id-B", url: urlB)
+        }
+        let vm = makeRafDraft(repo: dishRepo, imageRepo: imageRepo)
+
+        vm.setPhoto(imageA)
+        vm.setPhoto(imageB)
+        await bGate.open()
+        await aGate.open()
+
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(saved, "A valid draft with a resolved second photo pick must save.")
+        XCTAssertEqual(
+            dishRepo.saveDishLastDish?.imageURL, urlB,
+            "Task spec: 'multi-pick (A then B) → only B saved' — the SECOND pick's uploaded url must be the one " +
+                "persisted, even though A's upload also eventually resolves in the background."
+        )
+        await vm.photoCleanupTask?.value
+        XCTAssertEqual(
+            imageRepo.deletedIds, ["id-A"],
+            "Task spec: 'A's id cleaned' — the first pick's orphaned uploaded id must be deleted after save, while " +
+                "B's id (the one actually saved) must survive."
+        )
+    }
+
+    func test_save_awaitsInFlightUpload_beforeCallingDishRepository_expectedFromSpec() async {
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let entered = AsyncGate()
+        let releaseGate = AsyncGate()
+        imageRepo.uploadHandler = { _ in
+            await entered.open()
+            await releaseGate.wait()
+            return UploadedRecipeImage(
+                id: "slow-id", url: "https://caloriest-api.comeodore.services/v1/recipe-image/slow-id"
+            )
+        }
+        let vm = makeRafDraft(repo: dishRepo, imageRepo: imageRepo)
+        vm.setPhoto(makeImage())
+        await entered.wait()
+
+        let saveTask = Task { await vm.save(uid: "uid-recipes", history: []) }
+        try? await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(
+            dishRepo.saveDishCallCount, 0,
+            "Task spec: 'save awaits in-flight upload' — the dish repository must not be called while the photo " +
+                "upload is still pending."
+        )
+
+        await releaseGate.open()
+        let saved = await saveTask.value
+
+        XCTAssertTrue(saved, "save() completes once the awaited upload resolves.")
+        XCTAssertEqual(
+            dishRepo.saveDishLastDish?.imageURL, "https://caloriest-api.comeodore.services/v1/recipe-image/slow-id",
+            "The resolved upload's url must be the one actually committed once save() proceeds."
+        )
+    }
+
+    func test_save_newRecipe_failedUpload_savesNilImageURL_andOutcomeDropped_expectedFromSpec() async {
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        imageRepo.uploadHandler = { _ in throw RecipeImageError.offline }
+        let vm = makeRafDraft(repo: dishRepo, imageRepo: imageRepo)
+        vm.setPhoto(makeImage())
+
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(saved, "The recipe itself is still valid and must save even though the photo upload failed.")
+        XCTAssertNil(
+            dishRepo.saveDishLastDish?.imageURL,
+            "Task spec: 'failed upload on a NEW recipe → dish saves with imageURL nil' — there is no previous " +
+                "photo to fall back to."
+        )
+        XCTAssertEqual(
+            vm.photoSaveOutcome, .dropped,
+            "Task spec: 'photoSaveOutcome == .dropped' for a brand-new recipe whose only photo attempt failed."
+        )
+    }
+
+    func test_isDirty_photoPick_flipsDirty_clearsOnRemove_expectedFromSpec() async {
+        let imageRepo = MockRecipeImageRepository()
+        let vm = makeVM(imageRepo: imageRepo)
+        XCTAssertFalse(vm.isDirty, "A fresh draft with no photo starts clean.")
+
+        vm.setPhoto(makeImage())
+        XCTAssertTrue(
+            vm.isDirty,
+            "Task spec: 'isDirty tracks ... photo changes' — picking a photo (even mid-upload) must flip the " +
+                "draft dirty immediately, since Signature.photo differentiates .none from .staged/.uploaded."
+        )
+
+        await vm.awaitPhotoUploads()
+        XCTAssertTrue(vm.isDirty, "The draft stays dirty once the photo resolves to .uploaded.")
+
+        vm.removePhoto()
+        XCTAssertFalse(vm.isDirty, "Removing the photo returns to the fresh-draft (.none) baseline, clean again.")
+    }
+
+    func test_isDirty_editModeWithExistingPhoto_removePhoto_flipsDirty_expectedFromSpec() {
+        let originalURL = "https://caloriest-api.comeodore.services/v1/recipe-image/orig123"
+        let dish = Dish.makeMock(
+            id: "d1", name: "Раф", imageURL: originalURL,
+            ingredients: [DishIngredient.makeMock(name: "Espresso", grams: 40)], rawWeightG: 40
+        )
+        let vm = RecipeDraftViewModel(
+            dish: dish, dishRepository: MockDishRepository(), imageRepository: MockRecipeImageRepository()
+        )
+        XCTAssertFalse(vm.isDirty, "An untouched edit of a dish with an existing photo starts clean.")
+
+        vm.removePhoto()
+
+        XCTAssertTrue(
+            vm.isDirty,
+            "Removing an existing baseline photo (.uploaded(url) → .none) must flip the draft dirty, mirroring a " +
+                "row grams edit diverging from the loaded baseline."
+        )
     }
 }

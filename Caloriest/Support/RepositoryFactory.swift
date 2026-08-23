@@ -1,7 +1,7 @@
 @preconcurrency import FirebaseAuth
 import Foundation
 
-enum RepositoryFactory {
+nonisolated enum RepositoryFactory {
 
     static func foodRepository() -> FoodRepositoryProtocol {
         FoodRepository()
@@ -21,6 +21,10 @@ enum RepositoryFactory {
 
     static func sharedRecipeRepository() -> SharedRecipeRepositoryProtocol {
         SharedRecipeRepository()
+    }
+
+    static func recipeImageRepository() -> RecipeImageRepositoryProtocol {
+        RecipeImageRepository()
     }
 
     static func foodSearchClient() -> FoodSearchClientProtocol {

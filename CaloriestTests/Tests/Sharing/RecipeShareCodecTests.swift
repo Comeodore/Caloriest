@@ -6,7 +6,9 @@ final class RecipeShareCodecTests: BaseTestCase {
 
     private func makeDish(
         name: String = "Test Dish",
+        descriptionText: String? = nil,
         emoji: String? = nil,
+        imageURL: String? = nil,
         ingredients: [DishIngredient] = [DishIngredient.makeMock()],
         rawWeightG: Double = 100,
         cookedWeightG: Double? = nil,
@@ -17,7 +19,9 @@ final class RecipeShareCodecTests: BaseTestCase {
         Dish(
             id: nil,
             name: name,
+            descriptionText: descriptionText,
             emoji: emoji,
+            imageURL: imageURL,
             ingredients: ingredients,
             rawWeightG: rawWeightG,
             cookedWeightG: cookedWeightG,
@@ -695,6 +699,280 @@ final class RecipeShareCodecTests: BaseTestCase {
         XCTAssertEqual(decodedDish.per100g.kcal, per100g.kcal, accuracy: 0.01,
                        "ADR honest-numbers: per100g.kcal recomputed from RecipeMath. " +
                            "Hand-derived: totals.kcal = 500 × 1.65 = 825; effectiveWeight = 380; per100g = 825×100/380 ≈ 217.1")
+    }
+
+    // MARK: - descriptionText + imageURL (recipe description + photo feature)
+
+    func test_clampedDescription_nil_returnsNil_expectedFromSpec() {
+        XCTAssertNil(
+            RecipeShareCodec.clampedDescription(nil),
+            "A nil description must sanitize to nil, never an empty string."
+        )
+    }
+
+    func test_clampedDescription_emptyString_returnsNil_expectedFromSpec() {
+        XCTAssertNil(
+            RecipeShareCodec.clampedDescription(""),
+            "RecipeMath.descriptionLengthRange floor is 0, but the trimmed/empty→nil convention (mirroring " +
+                "clampedBrand/clampedEmoji) means an empty string is stored as nil, not an empty string key."
+        )
+    }
+
+    func test_clampedDescription_whitespaceOnly_returnsNil_expectedFromSpec() {
+        XCTAssertNil(
+            RecipeShareCodec.clampedDescription("   \n\t  "),
+            "Task spec explicit check: 'whitespace-only → nil' — a description of only spaces/tabs/newlines must " +
+                "trim to empty and sanitize to nil. Mutant: whitespace preserved as a 'blank but present' description."
+        )
+    }
+
+    func test_clampedDescription_leadingTrailingWhitespace_trims_expectedFromSpec() {
+        XCTAssertEqual(
+            RecipeShareCodec.clampedDescription("  A cozy espresso.  "),
+            "A cozy espresso.",
+            "Surrounding whitespace must be trimmed before storage, mirroring clampedName/clampedBrand."
+        )
+    }
+
+    func test_clampedDescription_exactly2000Chars_returnsUnchanged_expectedFromSpec() {
+        let exactly2000 = String(repeating: "a", count: 2000)
+        XCTAssertEqual(
+            RecipeShareCodec.clampedDescription(exactly2000),
+            exactly2000,
+            "RecipeMath.descriptionLengthRange = 0...2000 — 2000 is the inclusive ceiling and must pass unchanged. " +
+                "Mutant: an off-by-one cap at 1999 truncates the boundary value."
+        )
+    }
+
+    func test_clampedDescription_2001Chars_truncatesTo2000_expectedFromSpec() {
+        let tooLong = String(repeating: "b", count: 2001)
+        let result = RecipeShareCodec.clampedDescription(tooLong)
+        XCTAssertEqual(
+            result?.count, 2000,
+            "Task spec: 'caps at 2000 characters' — one character over the ceiling must be truncated to exactly 2000."
+        )
+        XCTAssertEqual(
+            result, String(repeating: "b", count: 2000),
+            "The clamp must keep the FIRST 2000 characters (a prefix), not truncate from the front or middle."
+        )
+    }
+
+    func test_sanitizedDish_descriptionText_threadsThroughClampedDescription_expectedFromSpec() throws {
+        let wireDish = RecipeShareDish(
+            name: "dish",
+            descriptionText: "  A rich borscht with beets and sour cream.  ",
+            emoji: nil,
+            ingredients: [RecipeShareIngredient(
+                name: "Beet", brand: nil, grams: 200.0,
+                per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+                isLiquid: nil, emoji: nil
+            )],
+            rawWeightG: 200.0,
+            cookedWeightG: nil,
+            totals: RecipeShareMacros(CachedMacros(kcal: 86, p: 3.2, f: 0.4, c: 19.2)),
+            per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+            isLiquid: nil
+        )
+
+        let dish = try RecipeShareCodec.sanitizedDish(from: wireDish)
+
+        XCTAssertEqual(
+            dish.descriptionText, "A rich borscht with beets and sour cream.",
+            "sanitizedDish(from:) must run wire.descriptionText through clampedDescription (trim + cap), " +
+                "mirroring how name/brand/emoji are sanitized."
+        )
+    }
+
+    func test_sanitizedDish_descriptionTextAbsent_decodesNil_expectedFromSpec() throws {
+        let wireDish = RecipeShareDish(
+            name: "dish",
+            emoji: nil,
+            ingredients: [RecipeShareIngredient(
+                name: "Beet", brand: nil, grams: 200.0,
+                per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+                isLiquid: nil, emoji: nil
+            )],
+            rawWeightG: 200.0,
+            cookedWeightG: nil,
+            totals: RecipeShareMacros(CachedMacros(kcal: 86, p: 3.2, f: 0.4, c: 19.2)),
+            per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+            isLiquid: nil
+        )
+
+        let dish = try RecipeShareCodec.sanitizedDish(from: wireDish)
+
+        XCTAssertNil(
+            dish.descriptionText,
+            "Task spec: 'old payloads without ds/img decode with nils' — a wire dish built without descriptionText " +
+                "(RecipeShareDish's default = nil) must sanitize to nil, never a fabricated empty string."
+        )
+    }
+
+    func test_sanitizedDish_imageURL_validRecipeImageURL_survivesSanitization_expectedFromSpec() throws {
+        let validURL = "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        let wireDish = RecipeShareDish(
+            name: "dish",
+            emoji: nil,
+            imageURL: validURL,
+            ingredients: [RecipeShareIngredient(
+                name: "Beet", brand: nil, grams: 200.0,
+                per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+                isLiquid: nil, emoji: nil
+            )],
+            rawWeightG: 200.0,
+            cookedWeightG: nil,
+            totals: RecipeShareMacros(CachedMacros(kcal: 86, p: 3.2, f: 0.4, c: 19.2)),
+            per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+            isLiquid: nil
+        )
+
+        let dish = try RecipeShareCodec.sanitizedDish(from: wireDish)
+
+        XCTAssertEqual(
+            dish.imageURL, validURL,
+            "Task spec: sanitizedDish(from:) must run wire.imageURL through RecipeImageURL.sanitized — a valid " +
+                "canonical recipe-image URL must survive."
+        )
+    }
+
+    func test_sanitizedDish_imageURL_hostileForeignHost_becomesNilOnDecode_securitySpec() throws {
+        let hostileURL = "https://evil.example.com/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        let wireDish = RecipeShareDish(
+            name: "dish",
+            emoji: nil,
+            imageURL: hostileURL,
+            ingredients: [RecipeShareIngredient(
+                name: "Beet", brand: nil, grams: 200.0,
+                per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+                isLiquid: nil, emoji: nil
+            )],
+            rawWeightG: 200.0,
+            cookedWeightG: nil,
+            totals: RecipeShareMacros(CachedMacros(kcal: 86, p: 3.2, f: 0.4, c: 19.2)),
+            per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+            isLiquid: nil
+        )
+
+        let dish = try RecipeShareCodec.sanitizedDish(from: wireDish)
+
+        XCTAssertNil(
+            dish.imageURL,
+            "Task spec: 'Hostile img values (foreign host etc.) become nil on decode' — a foreign-host URL smuggled " +
+                "into an incoming share payload must never survive into the imported Dish. " +
+                "Mutant: wire.imageURL is copied verbatim without running through RecipeImageURL.sanitized."
+        )
+    }
+
+    func test_recipeShareDish_initFromDish_hostileForeignHostImageURL_becomesNilOnEncode_securitySpec() {
+        let hostileURL = "https://evil.example.com/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        let dish = makeDish(name: "Corrupted Local Dish", imageURL: hostileURL)
+
+        let wire = RecipeShareDish(from: dish)
+
+        XCTAssertNil(
+            wire.imageURL,
+            "Task spec: 'Hostile img values become nil ... on encode (encode-side clamp also applied)' — even if a " +
+                "local Dish somehow carries a foreign-host imageURL, RecipeShareDish(from:) must sanitize it away " +
+                "before it ever reaches the outgoing share payload. Mutant: RecipeShareDish.init(from:) copies " +
+                "dish.imageURL verbatim instead of running RecipeImageURL.sanitized."
+        )
+    }
+
+    func test_recipeShareDish_initFromDish_validImageURL_survivesEncode_expectedFromSpec() {
+        let validURL = "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        let dish = makeDish(name: "Raf Coffee", imageURL: validURL)
+
+        let wire = RecipeShareDish(from: dish)
+
+        XCTAssertEqual(wire.imageURL, validURL, "A valid recipe-image imageURL must survive the outbound encode.")
+    }
+
+    func test_recipeShareDish_decode_legacyPayloadWithoutDsOrImgKeys_bothDecodeNil_expectedFromSpec() throws {
+        let legacyJSON = """
+        {"n":"Legacy Dish","e":null,"ing":[{"n":"Beet","g":200,"p":{"k":43,"p":1.6,"f":0.2,"c":9.6}}], \
+        "raw":200,"ck":null,"t":{"k":86,"p":3.2,"f":0.4,"c":19.2},"p":{"k":43,"p":1.6,"f":0.2,"c":9.6},"l":null}
+        """
+        let decoded = try JSONDecoder().decode(RecipeShareDish.self, from: Data(legacyJSON.utf8))
+
+        XCTAssertNil(
+            decoded.descriptionText,
+            "Task spec: 'old payloads without ds/img decode with nils' — a legacy wire payload predating this " +
+                "feature has no 'ds' key and must decode nil, never throw a missing-key error."
+        )
+        XCTAssertNil(
+            decoded.imageURL,
+            "Task spec: a legacy wire payload with no 'img' key must decode nil."
+        )
+        XCTAssertEqual(decoded.name, "Legacy Dish", "Sibling fields must still decode from the legacy payload.")
+    }
+
+    func test_recipeShareDish_encode_usesShortWireKeysDsAndImg_expectedFromSpec() throws {
+        let wireDish = RecipeShareDish(
+            name: "dish",
+            descriptionText: "A short description.",
+            emoji: nil,
+            imageURL: "https://caloriest-api.comeodore.services/v1/recipe-image/abc123",
+            ingredients: [RecipeShareIngredient(
+                name: "Beet", brand: nil, grams: 200.0,
+                per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+                isLiquid: nil, emoji: nil
+            )],
+            rawWeightG: 200.0,
+            cookedWeightG: nil,
+            totals: RecipeShareMacros(CachedMacros(kcal: 86, p: 3.2, f: 0.4, c: 19.2)),
+            per100g: RecipeShareMacros(CachedMacros(kcal: 43, p: 1.6, f: 0.2, c: 9.6)),
+            isLiquid: nil
+        )
+
+        let data = try JSONEncoder().encode(wireDish)
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        XCTAssertEqual(
+            json["ds"] as? String, "A short description.",
+            "RecipeShareEnvelope.swift CodingKeys: descriptionText encodes under the short wire key 'ds'. " +
+                "Mutant: reverts to the long property name 'descriptionText', bloating the share payload."
+        )
+        XCTAssertEqual(
+            json["img"] as? String, "https://caloriest-api.comeodore.services/v1/recipe-image/abc123",
+            "RecipeShareEnvelope.swift CodingKeys: imageURL encodes under the short wire key 'img'."
+        )
+        XCTAssertNil(json["descriptionText"], "The long property name must never appear alongside the short key.")
+        XCTAssertNil(json["imageURL"], "The long property name must never appear alongside the short key.")
+    }
+
+    func test_codec_dishesFromEnvelope_descriptionTextAndImageURL_surviveFullRoundTrip_expectedFromSpec() throws {
+        let validURL = "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        let dish = makeDish(
+            name: "Raf Coffee",
+            descriptionText: "A cozy espresso with steamed cream.",
+            imageURL: validURL,
+            ingredients: [makeIngredient(name: "Espresso", grams: 40, per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8))],
+            rawWeightG: 40
+        )
+        let envelope = RecipeShareEnvelope(dishes: [dish])
+
+        let decoded = try RecipeShareCodec.dishes(from: envelope)
+
+        let result = try XCTUnwrap(decoded.first)
+        XCTAssertEqual(
+            result.descriptionText, "A cozy espresso with steamed cream.",
+            "descriptionText must survive the full Dish→RecipeShareEnvelope(dishes:)→RecipeShareCodec.dishes round trip."
+        )
+        XCTAssertEqual(
+            result.imageURL, validURL,
+            "A valid imageURL must survive the full round trip end to end."
+        )
+    }
+
+    func test_codec_dishesFromEnvelope_noDescriptionOrImage_bothDecodeNil_expectedFromSpec() throws {
+        let dish = makeDish(name: "Plain Dish")
+        let envelope = RecipeShareEnvelope(dishes: [dish])
+
+        let decoded = try RecipeShareCodec.dishes(from: envelope)
+
+        let result = try XCTUnwrap(decoded.first)
+        XCTAssertNil(result.descriptionText, "A dish with no description must decode nil end to end, not ''.")
+        XCTAssertNil(result.imageURL, "A dish with no photo must decode nil end to end.")
     }
 
     func test_codec_dishesFromEnvelope_cyrillicName_utf8Fidelity_expectedFromSpec() throws {

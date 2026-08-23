@@ -64,7 +64,7 @@ enum CartItem: Identifiable, Hashable {
     var imageURL: String? {
         switch self {
         case let .food(food): food.imageURL
-        case .recipe: nil
+        case let .recipe(dish, _): dish.imageURL
         }
     }
 

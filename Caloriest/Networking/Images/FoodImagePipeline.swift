@@ -2,7 +2,7 @@ import Foundation
 import Nuke
 import SwiftUI
 
-enum FoodImageCachePolicy {
+nonisolated enum FoodImageCachePolicy {
 
     static let proxyHost = "caloriest-api.comeodore.services"
 
@@ -32,6 +32,15 @@ nonisolated enum FoodImageVariant {
     }
 }
 
+nonisolated enum FoodImageDisplayStyle {
+    case packshot
+    case photo
+
+    static func resolved(for url: URL) -> FoodImageDisplayStyle {
+        RecipeImageURL.isUserPhoto(url) ? .photo : .packshot
+    }
+}
+
 enum FoodImagePipeline {
 
     private static let diskCacheSizeLimit = 100 * 1024 * 1024
@@ -53,15 +62,7 @@ enum FoodImagePipeline {
     ) -> ImageRequest {
         ImageRequest(
             url: url,
-            processors: [
-                PackshotTrimProcessor(),
-                ImageProcessors.Resize(
-                    size: variant.targetPixels,
-                    unit: .pixels,
-                    contentMode: .aspectFit,
-                    upscale: false
-                )
-            ],
+            processors: processors(for: url, variant: variant),
             priority: priority,
             options: FoodImageCachePolicy.requestOptions(for: url)
         )
@@ -77,6 +78,43 @@ enum FoodImagePipeline {
             shared.cache[targetRequest] = container
         }
         Task { _ = try? await shared.data(for: targetRequest) }
+    }
+
+    nonisolated static func seedCache(_ image: PlatformImage, for urlString: String?, variant: FoodImageVariant = .chip) {
+        guard let urlString, let url = URL(string: urlString) else { return }
+        let seededRequest = request(for: url, variant: variant)
+        guard shared.cache[seededRequest] == nil else { return }
+        let processed = processors(for: url, variant: variant).reduce(image) { current, processor in
+            processor.process(current) ?? current
+        }
+        shared.cache[seededRequest] = ImageContainer(image: processed)
+    }
+
+    private nonisolated static func processors(
+        for url: URL,
+        variant: FoodImageVariant
+    ) -> [any ImageProcessing] {
+        switch FoodImageDisplayStyle.resolved(for: url) {
+        case .packshot:
+            [
+                PackshotTrimProcessor(),
+                ImageProcessors.Resize(
+                    size: variant.targetPixels,
+                    unit: .pixels,
+                    contentMode: .aspectFit,
+                    upscale: false
+                )
+            ]
+        case .photo:
+            [
+                ImageProcessors.Resize(
+                    size: variant.targetPixels,
+                    unit: .pixels,
+                    contentMode: .aspectFill,
+                    upscale: false
+                )
+            ]
+        }
     }
 
     private nonisolated static func cachedContainer(for urlString: String?) -> ImageContainer? {
@@ -130,6 +168,10 @@ struct FoodImageView<Placeholder: View>: View {
         FoodImagePipeline.request(for: url, variant: variant)
     }
 
+    private var displayStyle: FoodImageDisplayStyle {
+        .resolved(for: url)
+    }
+
     private var displayImage: UIImage? {
         if let loaded = loadedByURL[url] { return loaded }
         if let cached = FoodImagePipeline.shared.cache[request]?.image { return cached }
@@ -163,13 +205,25 @@ struct FoodImageView<Placeholder: View>: View {
         }
     }
 
+    @ViewBuilder
     private func loadedImage(_ image: Image) -> some View {
-        ZStack {
-            AppColor.photoChipBackground
-            image
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .padding(inset)
+        switch displayStyle {
+        case .packshot:
+            ZStack {
+                AppColor.photoChipBackground
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .padding(inset)
+            }
+        case .photo:
+            Color.clear
+                .overlay {
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
     }
 

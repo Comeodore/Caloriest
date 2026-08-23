@@ -174,6 +174,93 @@ final class DishCodableTests: FirestoreTestCase {
         )
     }
 
+    func test_dish_roundTrip_preservesDescriptionTextAndImageURL_perNewFieldsSpec() throws {
+        let original = Dish.makeMock(
+            name: "Raf Coffee",
+            descriptionText: "A cozy Ukrainian-style espresso with steamed cream, finished with vanilla sugar.",
+            imageURL: "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+        )
+        let decoded = try firestoreRoundTrip(original, documentPath: "users/uid/dishes/dish-desc-photo")
+        XCTAssertEqual(
+            decoded.descriptionText,
+            "A cozy Ukrainian-style espresso with steamed cream, finished with vanilla sugar.",
+            "Task spec: Dish.descriptionText is Codable with no CodingKeys — it must survive an encode/decode " +
+                "round trip byte-for-byte. Mutant: the field is dropped or truncated during encode."
+        )
+        XCTAssertEqual(
+            decoded.imageURL,
+            "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA",
+            "Task spec: Dish.imageURL (the recipe-photo form, distinct from DishIngredient.imageURL) must survive " +
+                "an encode/decode round trip. Mutant: the field is dropped, or confused with an ingredient's imageURL."
+        )
+    }
+
+    func test_dish_decode_absentDescriptionTextAndImageURL_decodesNil_perNewFieldsSpec() throws {
+        let legacyDict: [String: Any] = [
+            "name": "Легасі Борщ",
+            "ingredients": [
+                [
+                    "name": "Beet",
+                    "grams": 200.0,
+                    "per100g": ["kcal": 43.0, "p": 1.6, "f": 0.2, "c": 9.6]
+                ]
+            ],
+            "rawWeightG": 200.0,
+            "totals": ["kcal": 86.0, "p": 3.2, "f": 0.4, "c": 19.2],
+            "per100g": ["kcal": 43.0, "p": 1.6, "f": 0.2, "c": 9.6],
+            "createdAt": NSNull(),
+            "updatedAt": NSNull()
+        ]
+        let decoded = try firestoreDecodeDict(legacyDict, as: Dish.self, documentPath: "users/uid/dishes/dish-legacy")
+        XCTAssertNil(
+            decoded.descriptionText,
+            "Task spec: 'old docs without the fields must decode with nils' — a legacy Dish doc predating this " +
+                "feature has no 'descriptionText' key at all and must decode nil, never crash or default to ''."
+        )
+        XCTAssertNil(
+            decoded.imageURL,
+            "Task spec: 'old docs without the fields must decode with nils' — a legacy Dish doc has no 'imageURL' " +
+                "key and must decode nil, never crash."
+        )
+        XCTAssertEqual(decoded.name, "Легасі Борщ",
+                       "Sibling fields on the same legacy doc must still decode correctly alongside the two new " +
+                           "optional keys being absent.")
+    }
+
+    func test_dish_encode_descriptionTextAndImageURL_useBarePropertyNamesAsWireKeys_perNewFieldsSpec() throws {
+        let dish = Dish.makeMock(
+            name: "Raf Coffee",
+            descriptionText: "Steamed cream over espresso.",
+            imageURL: "https://caloriest-api.comeodore.services/v1/recipe-image/abc123"
+        )
+        let dict = try Firestore.Encoder().encode(dish)
+        XCTAssertEqual(
+            dict["descriptionText"] as? String, "Steamed cream over espresso.",
+            "Task spec: 'Codable with no CodingKeys (wire names = property names)' — the wire key must be the " +
+                "literal property name 'descriptionText', not a shortened or renamed key. " +
+                "Mutant: a CodingKeys enum is introduced that renames this to e.g. 'desc' or 'd'."
+        )
+        XCTAssertEqual(
+            dict["imageURL"] as? String, "https://caloriest-api.comeodore.services/v1/recipe-image/abc123",
+            "Task spec: the wire key must be the literal property name 'imageURL'. " +
+                "Mutant: renamed to 'img' or 'photoURL'."
+        )
+    }
+
+    func test_dish_encode_nilDescriptionTextAndImageURL_omitKeys_perFirestoreOptionalConvention() throws {
+        let dish = Dish.makeMock(name: "No Photo Dish", descriptionText: nil, imageURL: nil)
+        let dict = try Firestore.Encoder().encode(dish)
+        XCTAssertNil(
+            dict["descriptionText"],
+            "recipes.md/CLAUDE.md optional-Firestore convention: a nil descriptionText must omit the key entirely, " +
+                "not encode NSNull or an empty string."
+        )
+        XCTAssertNil(
+            dict["imageURL"],
+            "recipes.md/CLAUDE.md optional-Firestore convention: a nil imageURL must omit the key entirely."
+        )
+    }
+
     func test_dish_encode_nilCookedWeight_omitsKey_perFirestoreOptionalConvention() throws {
         let fixed = Dish.makeMock(name: "Раф", cookedWeightG: nil)
         let dict = try Firestore.Encoder().encode(fixed)

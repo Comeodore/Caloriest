@@ -1,16 +1,25 @@
+import OSLog
+import PhotosUI
 import SwiftUI
 import UIKit
 
 struct RecipeNameStepView: View {
 
     private static let autoFocusAfterPushMs = 420
+    private static let descriptionPrompt = "Steps, tips, anything worth keeping"
+    private static let logger: Logger = .caloriest(.recipe)
 
     @Bindable var draft: RecipeDraftViewModel
     let onClose: () -> Void
     let onNext: () -> Void
 
     @State private var showDiscardAlert = false
+    @State private var showPhotoDialog = false
+    @State private var showCamera = false
+    @State private var showLibrary = false
+    @State private var libraryItem: PhotosPickerItem?
     @State private var nameFocused = false
+    @FocusState private var descriptionFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,8 +37,14 @@ struct RecipeNameStepView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     RecipeFieldLabel("Recipe name")
                     nameCard
+                    RecipeFieldLabel("Description · optional")
+                        .padding(.top, 22)
+                    descriptionCard
+                    RecipeFieldLabel("Photo · optional")
+                        .padding(.top, 22)
+                    photoCard
                     liquidSection
-                        .padding(.top, 14)
+                        .padding(.top, 22)
                     liquidFooter
                 }
                 .padding(.horizontal, 16)
@@ -40,15 +55,23 @@ struct RecipeNameStepView: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: nameFocused, onTap: dismissKeyboard)
+                KeyboardDismissButton(visible: nameFocused || descriptionFocused, onTap: dismissKeyboard)
             }
         }
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
+        .photosPicker(isPresented: $showLibrary, selection: $libraryItem, matching: .images)
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPhotoPicker(onCapture: handleCapture, onDismiss: dismissCamera)
+                .ignoresSafeArea()
+        }
+        .onChange(of: libraryItem) { _, item in
+            handleLibraryPick(item)
+        }
         .alert(draft.isEditing ? "Discard changes?" : "Discard new recipe?", isPresented: $showDiscardAlert) {
             Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {}
             Button("Discard", role: .destructive) {
-                onClose()
+                handleDiscard()
             }
         } message: {
             Text("Your changes won't be saved.")
@@ -57,10 +80,7 @@ struct RecipeNameStepView: View {
 
     private var nameCard: some View {
         GlassSurface(radius: Radius.recipeListCard, padding: 0) {
-            HStack(spacing: 9) {
-                Image(systemName: "pencil")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(AppColor.textSecondary)
+            HStack(spacing: 11) {
                 QuickAddNameField(
                     text: $draft.name,
                     placeholder: "e.g. Flat white",
@@ -80,17 +100,71 @@ struct RecipeNameStepView: View {
         }
     }
 
+    private var descriptionCard: some View {
+        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+            descriptionField
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+        }
+    }
+
+    private var descriptionField: some View {
+        TextField("", text: descriptionBinding, axis: .vertical)
+            .lineLimit(1...8)
+            .font(AppFont.body)
+            .tint(AppColor.accentSystem)
+            .foregroundStyle(AppColor.textPrimary)
+            .textInputAutocapitalization(.sentences)
+            .focused($descriptionFocused)
+            .overlay(alignment: .topLeading) {
+                descriptionPlaceholder
+            }
+    }
+
+    @ViewBuilder
+    private var descriptionPlaceholder: some View {
+        if draft.descriptionText.isEmpty {
+            Text(Self.descriptionPrompt)
+                .font(AppFont.body)
+                .foregroundStyle(AppColor.textTertiary)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var photoCard: some View {
+        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+            RecipePhotoRow(photo: draft.photo, onTap: handlePhotoTap)
+                .confirmationDialog("Recipe photo", isPresented: $showPhotoDialog, titleVisibility: .hidden) {
+                    photoDialogActions
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var photoDialogActions: some View {
+        if draft.photo.isFailed {
+            Button("Try Again") {
+                draft.retryPhotoUpload()
+            }
+        }
+        if CameraPhotoPicker.isAvailable {
+            Button("Take Photo") {
+                showCamera = true
+            }
+        }
+        Button("Choose from Library") {
+            showLibrary = true
+        }
+        if draft.photo.hasPhoto {
+            Button("Remove Photo", role: .destructive) {
+                draft.removePhoto()
+            }
+        }
+    }
+
     private var liquidSection: some View {
         GlassSurface(radius: Radius.recipeListCard, padding: 0) {
             HStack(spacing: 11) {
-                RoundedRectangle(cornerRadius: Radius.recipeIconBadge, style: .continuous)
-                    .fill(AppColor.accentSystem.opacity(0.16))
-                    .frame(width: 30, height: 30)
-                    .overlay(
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: 17))
-                            .foregroundStyle(AppColor.accentSystem)
-                    )
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Liquid")
                         .font(AppFont.rowTitle)
@@ -130,6 +204,15 @@ struct RecipeNameStepView: View {
         )
     }
 
+    private var descriptionBinding: Binding<String> {
+        Binding(
+            get: { draft.descriptionText },
+            set: { newValue in
+                draft.setDescriptionText(newValue)
+            }
+        )
+    }
+
     private var tapOutsideDismissLayer: some View {
         OnbBackground()
             .ignoresSafeArea()
@@ -149,6 +232,33 @@ struct RecipeNameStepView: View {
         onNext()
     }
 
+    private func handlePhotoTap() {
+        dismissKeyboard()
+        showPhotoDialog = true
+    }
+
+    private func handleCapture(_ image: UIImage) {
+        showCamera = false
+        draft.setPhoto(image)
+    }
+
+    private func dismissCamera() {
+        showCamera = false
+    }
+
+    private func handleLibraryPick(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        Task { @MainActor in
+            defer { libraryItem = nil }
+            let data = try? await item.loadTransferable(type: Data.self)
+            guard let data, let image = UIImage(data: data) else {
+                Self.logger.error("[Recipe] nameStep.libraryPick could not load image data")
+                return
+            }
+            draft.setPhoto(image)
+        }
+    }
+
     private func handleCancel() {
         if draft.isDirty {
             dismissKeyboard()
@@ -156,6 +266,11 @@ struct RecipeNameStepView: View {
             return
         }
         dismissKeyboard()
+        handleDiscard()
+    }
+
+    private func handleDiscard() {
+        draft.discardPhotoUploads()
         onClose()
     }
 

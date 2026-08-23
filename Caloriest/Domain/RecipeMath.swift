@@ -11,6 +11,7 @@ nonisolated enum RecipeMath {
     static let gramsRange: ClosedRange<Double> = 1...5000
     static let cookedWeightRange: ClosedRange<Double> = 1...20_000
     static let nameLengthRange: ClosedRange<Int> = 1...60
+    static let descriptionLengthRange: ClosedRange<Int> = 0...2000
     static let ingredientCountRange: ClosedRange<Int> = 1...40
 
     static func totals(of portions: [RecipeIngredientPortion]) -> CachedMacros {

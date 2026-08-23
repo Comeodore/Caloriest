@@ -4,7 +4,7 @@ struct SelectRow: View {
 
     enum Thumb {
         case food(imageURL: String?, emoji: String?)
-        case recipe(emoji: String?)
+        case recipe(imageURL: String?, emoji: String?)
     }
 
     let thumb: Thumb
@@ -38,7 +38,7 @@ struct SelectRow: View {
         case let .food(food):
             .food(imageURL: food.imageURL, emoji: food.emoji)
         case let .recipe(dish, _):
-            .recipe(emoji: dish.emoji)
+            .recipe(imageURL: dish.imageURL, emoji: dish.emoji)
         }
         self.init(
             thumb: thumb,
@@ -83,8 +83,8 @@ struct SelectRow: View {
         switch thumb {
         case let .food(imageURL, emoji):
             FoodEmojiChip(imageURL: imageURL, emoji: emoji)
-        case let .recipe(emoji):
-            FoodEmojiChip.recipe(emoji: emoji)
+        case let .recipe(imageURL, emoji):
+            FoodEmojiChip.recipe(imageURL: imageURL, emoji: emoji)
         }
     }
 

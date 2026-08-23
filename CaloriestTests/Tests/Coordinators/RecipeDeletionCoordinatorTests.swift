@@ -4,8 +4,8 @@ import XCTest
 @MainActor
 final class RecipeDeletionCoordinatorTests: BaseTestCase {
 
-    private func makeDish(id: String?, name: String = "Раф") -> Dish {
-        Dish.makeMock(id: id, name: name)
+    private func makeDish(id: String?, name: String = "Раф", imageURL: String? = nil) -> Dish {
+        Dish.makeMock(id: id, name: name, imageURL: imageURL)
     }
 
     func test_scheduleDeletion_addsPendingKeyedByDishId_perSpec5_1UndoPattern() {
@@ -134,5 +134,111 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
                       "Undo on a non-pending id must not crash or mutate anything.")
         XCTAssertEqual(repo.deleteDishCallCount, 0,
                        "No repo side effects from a stray undo.")
+    }
+
+    // MARK: - Recipe-photo cleanup (recipe description + photo feature)
+
+    func test_scheduleDeletion_windowExpires_dishHasValidPhoto_cleansUpExtractedId_expectedFromSpec() async {
+        let repo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let coordinator = RecipeDeletionCoordinator(imageRepository: imageRepo)
+        let photoURL = "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+
+        coordinator.scheduleDeletion(
+            of: makeDish(id: "dish-1", imageURL: photoURL), repo: repo, uid: "alice", window: .milliseconds(30)
+        )
+        await pollUntil { coordinator.imageCleanupTask != nil }
+        await coordinator.imageCleanupTask?.value
+
+        XCTAssertEqual(
+            repo.deleteDishCallCount, 1,
+            "Task spec: 'cleanup fires ONLY after the deferred Firestore delete commits' — by the time the image " +
+                "cleanup task exists, the dish delete must already have committed."
+        )
+        XCTAssertEqual(
+            imageRepo.deletedIds, ["N3xR7hQ_9mZpT2yLwKd5fA"],
+            "The image repository must be called with the id extracted from dish.imageURL via RecipeImageURL.id(from:)."
+        )
+    }
+
+    func test_scheduleDeletion_undoWithinWindow_imageCleanupNeverRuns_expectedFromSpec() async {
+        let repo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let coordinator = RecipeDeletionCoordinator(imageRepository: imageRepo)
+        let photoURL = "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+
+        coordinator.scheduleDeletion(
+            of: makeDish(id: "dish-1", imageURL: photoURL), repo: repo, uid: "alice", window: .milliseconds(80)
+        )
+        coordinator.undo(dishId: "dish-1")
+        try? await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(repo.deleteDishCallCount, 0, "Undo must cancel the deferred Firestore delete.")
+        XCTAssertNil(
+            coordinator.imageCleanupTask,
+            "Task spec: 'skipped on undo within the window' — with the Firestore delete cancelled, the image " +
+                "cleanup must never even be scheduled."
+        )
+        XCTAssertEqual(imageRepo.deleteCallCount, 0, "The image repository must never be called after an undo.")
+    }
+
+    func test_scheduleDeletion_dishHasNoImageURL_cleanupSkipped_expectedFromSpec() async {
+        let repo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let coordinator = RecipeDeletionCoordinator(imageRepository: imageRepo)
+
+        coordinator.scheduleDeletion(
+            of: makeDish(id: "dish-1", imageURL: nil), repo: repo, uid: "alice", window: .milliseconds(30)
+        )
+        try? await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(repo.deleteDishCallCount, 1, "Precondition: the dish delete itself still commits.")
+        XCTAssertNil(
+            coordinator.imageCleanupTask,
+            "Task spec: 'skipped when dish.imageURL nil' — a recipe with no photo must never schedule an image cleanup."
+        )
+        XCTAssertEqual(imageRepo.deleteCallCount, 0, "The image repository must never be called for a photo-less recipe.")
+    }
+
+    func test_scheduleDeletion_dishHasForeignImageURL_cleanupSkipped_securitySpec() async {
+        let repo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let coordinator = RecipeDeletionCoordinator(imageRepository: imageRepo)
+        let foreignURL = "https://evil.example.com/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+
+        coordinator.scheduleDeletion(
+            of: makeDish(id: "dish-1", imageURL: foreignURL), repo: repo, uid: "alice", window: .milliseconds(30)
+        )
+        try? await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(repo.deleteDishCallCount, 1, "Precondition: the dish delete itself still commits.")
+        XCTAssertNil(
+            coordinator.imageCleanupTask,
+            "Task spec: 'skipped when dish.imageURL ... foreign' — RecipeImageURL.id(from:) returns nil for a " +
+                "foreign-host URL, so scheduleImageCleanup must bail out before ever calling the image repository."
+        )
+        XCTAssertEqual(imageRepo.deleteCallCount, 0, "A foreign imageURL must never reach the image repository.")
+    }
+
+    func test_scheduleDeletion_dishDeleteFailsBothAttempts_imageCleanupNeverScheduled_expectedFromSpec() async {
+        let repo = MockDishRepository()
+        repo.deleteDishHandler = { _, _ in throw NSError(domain: "firestore", code: -1) }
+        let imageRepo = MockRecipeImageRepository()
+        let coordinator = RecipeDeletionCoordinator(imageRepository: imageRepo)
+        let photoURL = "https://caloriest-api.comeodore.services/v1/recipe-image/N3xR7hQ_9mZpT2yLwKd5fA"
+
+        coordinator.scheduleDeletion(
+            of: makeDish(id: "dish-1", imageURL: photoURL), repo: repo, uid: "alice", window: .milliseconds(30)
+        )
+        try? await Task.sleep(for: .milliseconds(400))
+
+        XCTAssertEqual(repo.deleteDishCallCount, 2, "Precondition: both the initial attempt and the one retry failed.")
+        XCTAssertNil(
+            coordinator.imageCleanupTask,
+            "Task spec: 'cleanup fires ONLY after the deferred Firestore delete commits' — if the dish delete " +
+                "never succeeds (even after the retry), the image cleanup must never be scheduled, or the photo " +
+                "of a recipe that still exists in Firestore would be deleted."
+        )
+        XCTAssertEqual(imageRepo.deleteCallCount, 0, "No image cleanup call when the underlying delete never committed.")
     }
 }
