@@ -31,6 +31,11 @@ struct MealRow: View {
                 .onTapGesture {
                     handleRowTap()
                 }
+                .contextMenu {
+                    menuItems
+                } preview: {
+                    DiaryEntryPreview(entry: entry, uid: uid)
+                }
                 .offset(x: visibleOffset)
         }
         .clipped()
@@ -58,6 +63,20 @@ struct MealRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        Button {
+            handleMenuEdit()
+        } label: {
+            Label("Edit", systemImage: "pencil")
+        }
+        Button(role: .destructive) {
+            handleDelete()
+        } label: {
+            Label("Delete", systemImage: "trash")
+        }
     }
 
     private var deleteAction: some View {
@@ -101,6 +120,11 @@ struct MealRow: View {
         onEdit(entry)
     }
 
+    private func handleMenuEdit() {
+        resetSwipe()
+        onEdit(entry)
+    }
+
     private func handleSwipeChanged(_ translationX: CGFloat) {
         dragTranslation = translationX
     }
@@ -130,6 +154,15 @@ struct MealRow: View {
         withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
             dragTranslation = 0
             isRevealed = true
+        }
+    }
+
+    private func resetSwipe() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            isRevealed = false
+            dragTranslation = 0
         }
     }
 
@@ -165,12 +198,7 @@ struct MealRow: View {
             return
         }
         let window: Duration = .seconds(4)
-        var resetTransaction = Transaction()
-        resetTransaction.disablesAnimations = true
-        withTransaction(resetTransaction) {
-            isRevealed = false
-            dragTranslation = 0
-        }
+        resetSwipe()
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             coordinator.scheduleDeletion(
                 of: entry,

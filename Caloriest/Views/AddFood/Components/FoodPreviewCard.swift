@@ -47,6 +47,23 @@ struct FoodPreviewCard: View {
         portionGrams = hit.defaultServingG
     }
 
+    init(entry: DiaryEntry, resolvedFood: Food? = nil) {
+        let per100g = Self.entryMacros(entry)
+        name = entry.name ?? "Untitled food"
+        brand = entry.brand
+        isLiquid = entry.isLiquid ?? false
+        emoji = entry.emoji
+        imageURL = entry.imageURL
+        kcal = per100g?.kcal
+        macros = per100g
+        portionGrams = resolvedFood?.defaultServingG
+    }
+
+    static func entryMacros(_ entry: DiaryEntry) -> CachedMacros? {
+        guard entry.grams > 0 else { return nil }
+        return entry.cachedMacros.scaled(by: 100.0 / entry.grams)
+    }
+
     static func hitMacros(_ hit: FoodSearchHit) -> CachedMacros? {
         guard let protein = hit.protein100, let fat = hit.fat100, let carbs = hit.carbs100 else {
             return nil
