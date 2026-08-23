@@ -79,7 +79,6 @@ private struct RecipesTabBody: View {
 
     @State private var path: [RecipeRoute] = []
     @State private var deletionCoordinator = RecipeDeletionCoordinator()
-    @State private var dishPendingDelete: Dish?
     @State private var sessionFound: [Ingredient] = []
     @State private var ingredientFilterResetToken = 0
     @State private var selectionMode: Bool = false
@@ -162,18 +161,6 @@ private struct RecipesTabBody: View {
             RecipeShareOptionsSheet(viewModel: viewModel, uid: uid) {
                 handleShareCompleted()
             }
-        }
-        .alert(
-            "Delete recipe?",
-            isPresented: deleteAlertPresented,
-            presenting: dishPendingDelete
-        ) { dish in
-            Button("Cancel", role: .cancel) {}
-            Button("Delete", role: .destructive) {
-                handleConfirmDelete(dish)
-            }
-        } message: { _ in
-            Text("Past diary entries are kept.")
         }
     }
 
@@ -396,15 +383,6 @@ private struct RecipesTabBody: View {
         return selectedDishIDs.contains(id)
     }
 
-    private var deleteAlertPresented: Binding<Bool> {
-        Binding(
-            get: { dishPendingDelete != nil },
-            set: { isPresented in
-                if !isPresented { dishPendingDelete = nil }
-            }
-        )
-    }
-
     @ViewBuilder
     private func destination(for route: RecipeRoute) -> some View {
         switch route {
@@ -510,10 +488,6 @@ private struct RecipesTabBody: View {
     }
 
     private func handleDeleteRequest(_ dish: Dish) {
-        dishPendingDelete = dish
-    }
-
-    private func handleConfirmDelete(_ dish: Dish) {
         let window: Duration = .seconds(4)
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             deletionCoordinator.scheduleDeletion(

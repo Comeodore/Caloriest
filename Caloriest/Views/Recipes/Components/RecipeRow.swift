@@ -29,9 +29,6 @@ struct RecipeRow: View {
             Button(action: onEdit) {
                 Label("Edit", systemImage: "pencil")
             }
-            Button(role: .destructive, action: onDelete) {
-                Label("Delete", systemImage: "trash")
-            }
         }
     }
 
