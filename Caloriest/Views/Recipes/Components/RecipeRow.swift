@@ -18,6 +18,7 @@ struct RecipeRow: View {
         ) {
             rowContent
                 .background(AppColor.rowSolid)
+                .contextMenuLiftShape()
                 .contextMenu { menuItems }
         }
     }

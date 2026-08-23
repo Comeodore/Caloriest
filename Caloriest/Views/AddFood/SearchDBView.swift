@@ -215,6 +215,7 @@ struct SearchDBView: View {
             ) {
                 handleRemoteTap(hit: hit)
             }
+            .contextMenuLiftShape()
             .contextMenu {
                 NutritionBasisMenuPicker(portionGrams: hit.defaultServingG, isLiquid: hit.isLiquid ?? false)
                 Button {

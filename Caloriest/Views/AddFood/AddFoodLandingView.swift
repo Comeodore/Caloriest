@@ -420,6 +420,7 @@ struct AddFoodLandingView: View {
             ) {
                 toggleFood(food)
             }
+            .contextMenuLiftShape()
             .contextMenu {
                 NutritionBasisMenuPicker(portionGrams: food.defaultServingG, isLiquid: food.isLiquid ?? false)
                 deleteMenuItem(foodId: food.id)
@@ -477,6 +478,7 @@ struct AddFoodLandingView: View {
             ) {
                 toggleSessionItem(item)
             }
+            .contextMenuLiftShape()
             .contextMenu {
                 sessionBasisPicker(item)
                 if let foodId = libraryFoodId(of: item) {

@@ -38,6 +38,7 @@ struct MealRow: View {
                 .onTapGesture {
                     handleRowTap()
                 }
+                .contextMenuLiftShape()
                 .contextMenu {
                     menuItems
                 } preview: {

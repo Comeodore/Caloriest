@@ -22,4 +22,5 @@ enum Radius {
     static let recipeDashedAdd: CGFloat = 11
     static let recipeGramsChip: CGFloat = 7
     static let recipePreviewCard: CGFloat = 18
+    static let contextMenuLift: CGFloat = 14
 }
