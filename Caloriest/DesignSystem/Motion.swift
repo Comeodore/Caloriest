@@ -65,11 +65,6 @@ enum AppMotion {
         static let launchOverlayFade: Double = 0.22
     }
 
-    enum Delay {
-
-        static let menuDismissSettle: Double = 0.6
-    }
-
     enum Launch {
 
         static let oneSpin: Animation = .timingCurve(0.6, 0.1, 0.4, 0.9, duration: Duration.launchSpin)

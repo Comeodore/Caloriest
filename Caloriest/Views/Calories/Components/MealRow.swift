@@ -84,11 +84,6 @@ struct MealRow: View {
         } label: {
             Label("Edit", systemImage: "pencil")
         }
-        Button(role: .destructive) {
-            handleMenuDelete()
-        } label: {
-            Label("Delete", systemImage: "trash")
-        }
     }
 
     private var deleteAction: some View {
@@ -148,12 +143,6 @@ struct MealRow: View {
     private func handleMenuEdit() {
         resetSwipe()
         onEdit(entry)
-    }
-
-    private func handleMenuDelete() {
-        DeferredMenuAction.run {
-            handleDelete()
-        }
     }
 
     private func handleSwipeChanged(_ translationX: CGFloat) {
