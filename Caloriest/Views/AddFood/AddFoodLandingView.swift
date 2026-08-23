@@ -434,7 +434,9 @@ struct AddFoodLandingView: View {
     private func deleteMenuItem(foodId: String?) -> some View {
         if let foodId {
             Button(role: .destructive) {
-                deleteFromLibrary(foodId: foodId)
+                DeferredMenuAction.run {
+                    deleteFromLibrary(foodId: foodId)
+                }
             } label: {
                 Label("Delete from products", systemImage: "trash")
             }
@@ -443,11 +445,17 @@ struct AddFoodLandingView: View {
 
     private func removeFromListMenuItem(_ item: CartItem) -> some View {
         Button {
-            cart.removeAll { $0.id == item.id }
-            extraRecents.removeAll { $0.id == item.id }
+            DeferredMenuAction.run {
+                removeFromList(itemId: item.id)
+            }
         } label: {
             Label("Remove from list", systemImage: "minus.circle")
         }
+    }
+
+    private func removeFromList(itemId: String) {
+        cart.removeAll { $0.id == itemId }
+        extraRecents.removeAll { $0.id == itemId }
     }
 
     private func deleteFromLibrary(foodId: String) {

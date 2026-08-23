@@ -21,7 +21,6 @@ struct MealRow: View {
     @State private var dragTranslation: CGFloat = 0
     @State private var isRevealed: Bool = false
     @State private var foodResolution: DiaryFoodResolver.Resolution = .unresolved
-    @State private var pendingMenuDelete: Bool = false
 
     private let repo = DiaryRepository()
 
@@ -43,12 +42,6 @@ struct MealRow: View {
                     menuItems
                 } preview: {
                     DiaryEntryPreview(entry: entry, uid: uid, resolution: $foodResolution)
-                        .onAppear {
-                            pendingMenuDelete = false
-                        }
-                        .onDisappear {
-                            handleMenuDismiss()
-                        }
                 }
                 .offset(x: visibleOffset)
         }
@@ -158,13 +151,9 @@ struct MealRow: View {
     }
 
     private func handleMenuDelete() {
-        pendingMenuDelete = true
-    }
-
-    private func handleMenuDismiss() {
-        guard pendingMenuDelete else { return }
-        pendingMenuDelete = false
-        handleDelete()
+        DeferredMenuAction.run {
+            handleDelete()
+        }
     }
 
     private func handleSwipeChanged(_ translationX: CGFloat) {
