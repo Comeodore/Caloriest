@@ -134,6 +134,43 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                        "recipes.md §4: ingredients 1…40 — a 41st row blocks the gate.")
     }
 
+    func test_kcalForGrams_chickenThigh800gAt209_returns1672_matchesRecipeMathKcal_perSheetPanFixture() throws {
+        let vm = makeVM()
+        vm.appendIngredients([
+            Ingredient.makeMock(id: "ing-chicken", name: "Chicken Thigh Raw",
+                                per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0))
+        ])
+        vm.setGrams(rowId: vm.rows[0].rowId, text: "800")
+        let kcalForGrams = try XCTUnwrap(
+            vm.rows[0].kcalForGrams,
+            "A row with grams typed and gate-passing per100g must report a non-nil kcalForGrams."
+        )
+        XCTAssertEqual(
+            kcalForGrams, 1672, accuracy: 0.001,
+            "recipes.md §4 Sheet-Pan fixture: 800 / 100 × 209 = 1672, hand-computed before running. " +
+                "Row.kcalForGrams delegates to RecipeMath.kcal(grams:per100g:) — this regression guard catches " +
+                "the extraction drifting from the shared Domain formula (e.g. reverting to a stale inline " +
+                "grams/1000×per100g.kcal or dropping the grams parse)."
+        )
+        XCTAssertEqual(
+            kcalForGrams, RecipeMath.kcal(grams: 800, per100g: vm.rows[0].per100g), accuracy: 0.001,
+            "Row.kcalForGrams and RecipeMath.kcal(grams:per100g:) must agree for the same inputs — the extraction " +
+                "must not have introduced any divergent scaling."
+        )
+    }
+
+    func test_kcalForGrams_emptyGramsText_returnsNil_neverFabricatesZero_perHonestNumbersRule() {
+        let vm = makeVM()
+        vm.appendIngredients([Ingredient.makeMock(id: "ing-1", name: "Espresso",
+                                                  per100g: CachedMacros(kcal: 5, p: 0.1, f: 0, c: 0.8))])
+        XCTAssertNil(
+            vm.rows[0].kcalForGrams,
+            "CLAUDE.md standing rule 4 (honest numbers): a row with no grams typed yet must report kcalForGrams " +
+                "nil, never a fabricated 0. Catches: 'guard let gramsValue else { return nil }' being replaced " +
+                "with a '?? 0' default that would render a false '0 kcal' preview."
+        )
+    }
+
     func test_appendIngredients_imageURL_threadsFromHistoryIngredientIntoRow_perImageWiringSpec() {
         let vm = makeVM()
         vm.appendIngredients([

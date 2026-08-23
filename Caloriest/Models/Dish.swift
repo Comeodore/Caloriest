@@ -18,6 +18,17 @@ struct Dish: Codable, Identifiable, Equatable {
     @ServerTimestamp var updatedAt: Timestamp?
 }
 
+extension Dish {
+
+    var summaryLine: String {
+        if RecipeMath.isFixed(cookedWeightG: cookedWeightG) {
+            return "\(KcalFormat.plain(totals.kcal)) kcal · whole portion"
+        }
+        let unit = MacroFormat.unitShort(isLiquid: isLiquid ?? false)
+        return "\(KcalFormat.plain(per100g.kcal)) kcal / 100 \(unit)"
+    }
+}
+
 nonisolated struct DishIngredient: Codable, Hashable {
 
     var ingredientId: String?

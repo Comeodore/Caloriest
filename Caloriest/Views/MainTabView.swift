@@ -13,6 +13,7 @@ struct MainTabView: View {
     @FirestoreQuery private var dishes: [Dish]
     @State private var selected: MainTab = .calories
     @State private var topInset: CGFloat = 0
+    @State private var recipeDetailPresented = false
 
     init(
         uid: String,
@@ -61,7 +62,7 @@ struct MainTabView: View {
                     tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
                 }
                 Tab(MainTab.recipes.label, systemImage: recipesSymbol, value: MainTab.recipes) {
-                    tabContent(RecipesTabView(uid: uid, dishes: dishes))
+                    recipesTab
                 }
                 Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
                     tabContent(ProfileView(uid: uid, user: user))
@@ -76,7 +77,7 @@ struct MainTabView: View {
                     .tabItem {
                         Label(MainTab.calories.label, systemImage: caloriesSymbol)
                     }
-                tabContent(RecipesTabView(uid: uid, dishes: dishes))
+                recipesTab
                     .tag(MainTab.recipes)
                     .tabItem {
                         Label(MainTab.recipes.label, systemImage: recipesSymbol)
@@ -101,10 +102,17 @@ struct MainTabView: View {
         .allowsHitTesting(false)
     }
 
-    private func tabContent(_ screen: some View) -> some View {
+    private func tabContent(_ screen: some View, topScrim: Bool = true) -> some View {
         screen
             .background(OnbBackground().ignoresSafeArea())
-            .modifier(TopEdgeBlur(topInset: topInset))
+            .modifier(TopEdgeBlur(topInset: topInset, active: topScrim))
+    }
+
+    private var recipesTab: some View {
+        tabContent(
+            RecipesTabView(uid: uid, dishes: dishes, onDetailPresented: handleRecipeDetailPresented),
+            topScrim: !recipeDetailPresented
+        )
     }
 
     private var caloriesSymbol: String {
@@ -136,6 +144,12 @@ struct MainTabView: View {
         }
         .contentShape(Rectangle())
     }
+
+    private func handleRecipeDetailPresented(_ presented: Bool) {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.backdropFade)) {
+            recipeDetailPresented = presented
+        }
+    }
 }
 
 private struct TabBarMinimizeOnScroll: ViewModifier {
@@ -152,10 +166,13 @@ private struct TabBarMinimizeOnScroll: ViewModifier {
 private struct TopEdgeBlur: ViewModifier {
 
     let topInset: CGFloat
+    var active: Bool = true
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
-            TopBarScrim(topInset: topInset)
+            if active {
+                TopBarScrim(topInset: topInset)
+            }
         }
     }
 }

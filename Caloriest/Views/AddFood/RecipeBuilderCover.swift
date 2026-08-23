@@ -57,6 +57,8 @@ private struct RecipeBuilderCoverBody: View {
     @ViewBuilder
     private func destination(for route: RecipeRoute) -> some View {
         switch route {
+        case .detail:
+            EmptyView()
         case let .nameStep(draft):
             RecipeNameStepView(
                 draft: draft,
@@ -169,7 +171,7 @@ private struct RecipeBuilderCoverBody: View {
         switch route {
         case .ingredientSearch, .scan:
             true
-        case .ingredientSelect, .nameStep, .ingredientsStep, .reviewStep:
+        case .detail, .ingredientSelect, .nameStep, .ingredientsStep, .reviewStep:
             false
         }
     }

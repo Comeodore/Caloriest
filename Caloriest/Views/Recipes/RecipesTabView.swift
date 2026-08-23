@@ -7,12 +7,13 @@ struct RecipesTabView: View {
     let uid: String
     let dishes: [Dish]
     var prewarm: Bool = false
+    var onDetailPresented: (Bool) -> Void = { _ in }
 
     var body: some View {
         if prewarm {
             RecipesTabPrewarmBody(dishes: dishes)
         } else {
-            RecipesTabBody(uid: uid, dishes: dishes)
+            RecipesTabBody(uid: uid, dishes: dishes, onDetailPresented: onDetailPresented)
         }
     }
 }
@@ -72,6 +73,7 @@ private struct RecipesTabBody: View {
 
     let uid: String
     let dishes: [Dish]
+    let onDetailPresented: (Bool) -> Void
 
     @FirestoreQuery private var ingredientHistory: [Ingredient]
 
@@ -88,9 +90,10 @@ private struct RecipesTabBody: View {
     private let dishRepository = RepositoryFactory.dishRepository()
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
 
-    init(uid: String, dishes: [Dish]) {
+    init(uid: String, dishes: [Dish], onDetailPresented: @escaping (Bool) -> Void) {
         self.uid = uid
         self.dishes = dishes
+        self.onDetailPresented = onDetailPresented
         self._ingredientHistory = FirestoreQuery(
             collectionPath: "users/\(uid)/ingredients",
             predicates: [
@@ -109,6 +112,11 @@ private struct RecipesTabBody: View {
                 }
         }
         .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
+        .onChange(of: detailRouteActive) { _, active in onDetailPresented(active) }
+    }
+
+    private var detailRouteActive: Bool {
+        path.contains(where: \.isDetail)
     }
 
     private var visibleDishes: [Dish] {
@@ -256,6 +264,7 @@ private struct RecipesTabBody: View {
                             dish: dish,
                             onOpen: { handleOpen(dish) },
                             onDelete: { handleDeleteRequest(dish) },
+                            onEdit: { handleEditRequest(dish) },
                             onToggleSelect: { toggleSelection(dish) },
                             selectionMode: selectionMode,
                             selected: isSelected(dish)
@@ -399,6 +408,12 @@ private struct RecipesTabBody: View {
     @ViewBuilder
     private func destination(for route: RecipeRoute) -> some View {
         switch route {
+        case let .detail(dishId):
+            RecipeDetailView(
+                dish: visibleDishes.first { $0.id == dishId },
+                onEdit: { handleEditFromDetail(dishId: dishId) },
+                onMissing: { handleDetailMissing(dishId: dishId) }
+            )
         case let .nameStep(draft):
             RecipeNameStepView(
                 draft: draft,
@@ -471,8 +486,23 @@ private struct RecipesTabBody: View {
     }
 
     private func handleOpen(_ dish: Dish) {
+        guard path.isEmpty, let dishId = dish.id else { return }
+        push(.detail(dishId: dishId))
+    }
+
+    private func handleEditRequest(_ dish: Dish) {
         guard path.isEmpty else { return }
         push(.nameStep(RecipeDraftViewModel(dish: dish)))
+    }
+
+    private func handleEditFromDetail(dishId: String) {
+        guard path.count == 1 else { return }
+        guard let dish = visibleDishes.first(where: { $0.id == dishId }) else { return }
+        push(.nameStep(RecipeDraftViewModel(dish: dish)))
+    }
+
+    private func handleDetailMissing(dishId: String) {
+        path.removeAll { $0 == .detail(dishId: dishId) }
     }
 
     private func handleCloseBuilder() {
@@ -552,7 +582,7 @@ private struct RecipesTabBody: View {
         switch route {
         case .ingredientSearch, .scan:
             true
-        case .ingredientSelect, .nameStep, .ingredientsStep, .reviewStep:
+        case .detail, .ingredientSelect, .nameStep, .ingredientsStep, .reviewStep:
             false
         }
     }

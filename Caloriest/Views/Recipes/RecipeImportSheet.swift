@@ -282,7 +282,7 @@ private struct RecipeImportRow: View {
                             .foregroundStyle(AppColor.textTertiary)
                     }
                 }
-                Text(subline)
+                Text(dish.summaryLine)
                     .font(AppFont.footnote.monospacedDigit())
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textSecondary)
@@ -294,13 +294,5 @@ private struct RecipeImportRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .contentShape(Rectangle())
-    }
-
-    private var subline: String {
-        let unit = MacroFormat.unitShort(isLiquid: dish.isLiquid ?? false)
-        if RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) {
-            return "\(KcalFormat.plain(dish.totals.kcal)) kcal · whole portion"
-        }
-        return "\(KcalFormat.plain(dish.per100g.kcal)) kcal / 100 \(unit)"
     }
 }

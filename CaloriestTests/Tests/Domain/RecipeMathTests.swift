@@ -140,6 +140,65 @@ final class RecipeMathTests: BaseTestCase {
                        "recipes.md §4: name 1…60 chars.")
     }
 
+    func test_kcal_chickenThigh800gAt209_returns1672_perSheetPanFixture() {
+        let kcal = RecipeMath.kcal(grams: 800, per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0))
+        XCTAssertEqual(kcal, 1672, accuracy: 0.001,
+                       "recipes.md §4 Sheet-Pan fixture: kcal = grams / 100 × per100g.kcal = 800 / 100 × 209 = " +
+                           "8 × 209 = 1672, hand-computed before running. Catches: a swapped divisor (÷1000 → 167.2) " +
+                           "or swapped operands (per100g.kcal / 100 × grams still 1672, but grams / per100g.kcal alone would not).")
+    }
+
+    func test_kcal_250gAt82_returns205_perSpec4Formula() {
+        let kcal = RecipeMath.kcal(grams: 250, per100g: CachedMacros(kcal: 82, p: 5, f: 2, c: 10))
+        XCTAssertEqual(kcal, 205, accuracy: 0.001,
+                       "Spec formula 'kcal = grams / 100 × per100g.kcal': 250 / 100 × 82 = 2.5 × 82 = 205, " +
+                           "hand-computed. Catches: rounding the intermediate grams/100 to an Int (250/100 → 2 → 164).")
+    }
+
+    func test_kcal_zeroGrams_returnsZero_neverFabricatesFromPer100g_perHonestNumbersRule() {
+        let kcal = RecipeMath.kcal(grams: 0, per100g: CachedMacros(kcal: 500, p: 10, f: 10, c: 10))
+        XCTAssertEqual(kcal, 0, accuracy: 0.001,
+                       "CLAUDE.md standing rule 4 (honest numbers): 0 g of any ingredient contributes 0 kcal " +
+                           "regardless of a large, non-zero per100g.kcal (500). Catches: a mutant that returns " +
+                           "per100g.kcal directly when grams is 0, or a guard that substitutes a default row size.")
+    }
+
+    func test_kcal_fractionalGrams12_5At40_returns5_perSpec4Formula() {
+        let kcal = RecipeMath.kcal(grams: 12.5, per100g: CachedMacros(kcal: 40, p: 2, f: 1, c: 5))
+        XCTAssertEqual(kcal, 5, accuracy: 0.001,
+                       "Hand-computed: 12.5 / 100 × 40 = 0.125 × 40 = 5. Catches: truncating fractional grams to " +
+                           "an Int before dividing (12 / 100 × 40 = 4.8, still wrong but a different failure mode) " +
+                           "or truncating the 0.125 intermediate to 0.")
+    }
+
+    func test_kcal_gramsRangeLowerBound1_returns2_09_perSpec4Bounds() {
+        let kcal = RecipeMath.kcal(grams: RecipeMath.gramsRange.lowerBound, per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0))
+        XCTAssertEqual(kcal, 2.09, accuracy: 0.001,
+                       "recipes.md §4: gramsRange lower bound is 1 g. Hand-computed: 1 / 100 × 209 = 2.09. " +
+                           "Catches: an off-by-one boundary shift that would instead compute for 0 g or 2 g.")
+    }
+
+    func test_kcal_gramsRangeUpperBound5000_returns10450_perSpec4Bounds() {
+        let kcal = RecipeMath.kcal(grams: RecipeMath.gramsRange.upperBound, per100g: CachedMacros(kcal: 209, p: 17.2, f: 15.2, c: 0))
+        XCTAssertEqual(kcal, 10_450, accuracy: 0.001,
+                       "recipes.md §4: gramsRange upper bound is 5000 g. Hand-computed: 5000 / 100 × 209 = 50 × 209 = " +
+                           "10450. Catches: an off-by-one boundary shift, or an overflow/precision loss at the top " +
+                           "of the range.")
+    }
+
+    func test_kcal_sumOverRafPortions_equalsTotalsKcal_perSpec4ConsistencyInvariant() {
+        let perPortionSum = rafPortions.reduce(0.0) { $0 + RecipeMath.kcal(grams: $1.grams, per100g: $1.per100g) }
+        let totalsKcal = RecipeMath.totals(of: rafPortions).kcal
+        XCTAssertEqual(perPortionSum, 269, accuracy: 0.001,
+                       "recipes.md §4 Раф fixture: kcal(40,5)=2 + kcal(100,207)=207 + kcal(15,400)=60 = 269, " +
+                           "hand-computed per-ingredient before running.")
+        XCTAssertEqual(perPortionSum, totalsKcal, accuracy: 0.001,
+                       "Consistency invariant: Σ RecipeMath.kcal(grams:per100g:) over a portion list must equal " +
+                           "RecipeMath.totals(of:).kcal — the single-portion helper and the reduce-based totals " +
+                           "aggregator must agree on the same density math. Catches: kcal(grams:per100g:) and " +
+                           "totals(of:) diverging (e.g. one uses a different scale factor).")
+    }
+
     private func assertDensityInvariant(
         portions: [RecipeIngredientPortion],
         cookedWeightG: Double?,

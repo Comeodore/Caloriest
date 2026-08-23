@@ -5,6 +5,7 @@ struct RecipeRow: View {
     let dish: Dish
     let onOpen: () -> Void
     let onDelete: () -> Void
+    var onEdit: () -> Void = {}
     var onToggleSelect: () -> Void = {}
     var selectionMode: Bool = false
     var selected: Bool = false
@@ -16,6 +17,20 @@ struct RecipeRow: View {
             swipeEnabled: !selectionMode
         ) {
             rowContent
+                .background(AppColor.rowSolid)
+                .contextMenu { menuItems }
+        }
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        if !selectionMode {
+            Button(action: onEdit) {
+                Label("Edit", systemImage: "pencil")
+            }
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete", systemImage: "trash")
+            }
         }
     }
 
@@ -36,7 +51,7 @@ struct RecipeRow: View {
                             .foregroundStyle(AppColor.textTertiary)
                     }
                 }
-                Text(subline)
+                Text(dish.summaryLine)
                     .font(AppFont.footnote.monospacedDigit())
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textSecondary)
@@ -72,14 +87,6 @@ struct RecipeRow: View {
 
     private var trailingSymbolSize: CGFloat {
         selectionMode ? 22 : 13
-    }
-
-    private var subline: String {
-        let unit = MacroFormat.unitShort(isLiquid: dish.isLiquid ?? false)
-        if RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) {
-            return "\(KcalFormat.plain(dish.totals.kcal)) kcal · whole portion"
-        }
-        return "\(KcalFormat.plain(dish.per100g.kcal)) kcal / 100 \(unit)"
     }
 
     private func handleOpen() {

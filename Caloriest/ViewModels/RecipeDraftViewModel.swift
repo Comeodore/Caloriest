@@ -83,7 +83,7 @@ final nonisolated class RecipeDraftViewModel {
 
         var kcalForGrams: Double? {
             guard let gramsValue else { return nil }
-            return gramsValue / 100.0 * per100g.kcal
+            return RecipeMath.kcal(grams: gramsValue, per100g: per100g)
         }
 
         var isInvalid: Bool {

@@ -14,6 +14,10 @@ nonisolated enum RecipeMath {
     static let descriptionLengthRange: ClosedRange<Int> = 0...2000
     static let ingredientCountRange: ClosedRange<Int> = 1...40
 
+    static func kcal(grams: Double, per100g: CachedMacros) -> Double {
+        grams / 100.0 * per100g.kcal
+    }
+
     static func totals(of portions: [RecipeIngredientPortion]) -> CachedMacros {
         portions.reduce(CachedMacros.zero) { sum, portion in
             sum + portion.per100g.scaled(by: portion.grams / 100.0)
