@@ -13,6 +13,8 @@ struct FoodPreviewCard: View {
 
     private static let width: CGFloat = 300
 
+    @AppStorage(NutritionBasis.storageKey) private var storedBasis: NutritionBasis = .per100
+
     init(food: Food) {
         name = food.name
         brand = food.brand
@@ -84,6 +86,7 @@ struct FoodPreviewCard: View {
         }
         .frame(width: Self.width, alignment: .leading)
         .background(AppColor.bgElevated)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: effectiveBasis)
     }
 
     private var infoBlock: some View {
@@ -96,9 +99,9 @@ struct FoodPreviewCard: View {
             } else {
                 textBlock
             }
-            if let macros, macros.p + macros.f + macros.c > 0 {
+            if let displayedMacros, displayedMacros.p + displayedMacros.f + displayedMacros.c > 0 {
                 HairlineSeparator(color: AppColor.separator)
-                macrosRow(macros)
+                macrosRow(displayedMacros)
             }
         }
     }
@@ -113,11 +116,7 @@ struct FoodPreviewCard: View {
             Text(subtitle)
                 .font(AppFont.caption1.monospacedDigit())
                 .foregroundStyle(AppColor.textSecondary)
-            if let portionLine {
-                Text(portionLine)
-                    .font(AppFont.caption1.monospacedDigit())
-                    .foregroundStyle(AppColor.textTertiary)
-            }
+                .contentTransition(.opacity)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -143,6 +142,7 @@ struct FoodPreviewCard: View {
             Text("\(MacroFormat.grams(value)) g")
                 .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
+                .contentTransition(.numericText())
         }
         .frame(maxWidth: .infinity)
     }
@@ -168,15 +168,42 @@ struct FoodPreviewCard: View {
     }
 
     private var subtitle: String {
-        let serving = "100 \(MacroFormat.unitShort(isLiquid: isLiquid))"
-        let head = serving.withBrandPrefix(brand)
-        guard let kcal else { return head }
-        return "\(head) · \(KcalFormat.plain(kcal)) kcal"
+        let head = displayedServing.withBrandPrefix(brand)
+        guard let displayedKcal else { return head }
+        return "\(head) · \(KcalFormat.plain(displayedKcal)) kcal"
     }
 
-    private var portionLine: String? {
-        guard let portionGrams, portionGrams > 0 else { return nil }
-        return "Portion · \(MacroFormat.oneDecimal(portionGrams)) \(MacroFormat.unitShort(isLiquid: isLiquid))"
+    private var switchablePortion: Double? {
+        NutritionBasis.switchablePortion(portionGrams)
+    }
+
+    private var effectiveBasis: NutritionBasis {
+        switchablePortion == nil ? .per100 : storedBasis
+    }
+
+    private var displayedServing: String {
+        guard effectiveBasis == .perPortion, let switchablePortion else {
+            return NutritionBasis.amountLabel(grams: 100, isLiquid: isLiquid)
+        }
+        return "Portion \(NutritionBasis.amountLabel(grams: switchablePortion, isLiquid: isLiquid))"
+    }
+
+    private var displayedKcal: Double? {
+        switch effectiveBasis {
+        case .per100:
+            kcal
+        case .perPortion:
+            NutritionBasis.perPortionKcal(per100Kcal: kcal, portionGrams: switchablePortion)
+        }
+    }
+
+    private var displayedMacros: CachedMacros? {
+        switch effectiveBasis {
+        case .per100:
+            macros
+        case .perPortion:
+            NutritionBasis.perPortionMacros(per100: macros, portionGrams: switchablePortion)
+        }
     }
 
     private var resolvedImageURL: URL? {

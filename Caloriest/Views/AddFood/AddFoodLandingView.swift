@@ -421,6 +421,7 @@ struct AddFoodLandingView: View {
                 toggleFood(food)
             }
             .contextMenu {
+                NutritionBasisMenuPicker(portionGrams: food.defaultServingG, isLiquid: food.isLiquid ?? false)
                 deleteMenuItem(foodId: food.id)
             } preview: {
                 FoodPreviewCard(food: food)
@@ -473,6 +474,7 @@ struct AddFoodLandingView: View {
                 toggleSessionItem(item)
             }
             .contextMenu {
+                sessionBasisPicker(item)
                 if let foodId = libraryFoodId(of: item) {
                     deleteMenuItem(foodId: foodId)
                 } else {
@@ -488,11 +490,23 @@ struct AddFoodLandingView: View {
 
     @ViewBuilder
     private func sessionPreviewCard(_ item: CartItem) -> some View {
-        if let foodId = libraryFoodId(of: item), let live = libraryFoods.first(where: { $0.id == foodId }) {
+        if let live = sessionLiveFood(item) {
             FoodPreviewCard(food: live)
         } else if let card = FoodPreviewCard(cartItem: item) {
             card
         }
+    }
+
+    private func sessionLiveFood(_ item: CartItem) -> Food? {
+        guard let foodId = libraryFoodId(of: item) else { return nil }
+        return libraryFoods.first { $0.id == foodId }
+    }
+
+    private func sessionBasisPicker(_ item: CartItem) -> NutritionBasisMenuPicker {
+        guard let live = sessionLiveFood(item) else {
+            return NutritionBasisMenuPicker(portionGrams: item.portionGrams, isLiquid: item.isLiquid)
+        }
+        return NutritionBasisMenuPicker(portionGrams: live.defaultServingG, isLiquid: live.isLiquid ?? false)
     }
 
     private func sessionRecipeRows(_ items: [CartItem], hasFollowing: Bool) -> some View {

@@ -14,6 +14,7 @@ struct MealRow: View {
 
     @State private var dragTranslation: CGFloat = 0
     @State private var isRevealed: Bool = false
+    @State private var foodResolution: DiaryFoodResolver.Resolution = .unresolved
 
     private let repo = DiaryRepository()
 
@@ -34,11 +35,12 @@ struct MealRow: View {
                 .contextMenu {
                     menuItems
                 } preview: {
-                    DiaryEntryPreview(entry: entry, uid: uid)
+                    DiaryEntryPreview(entry: entry, uid: uid, resolution: $foodResolution)
                 }
                 .offset(x: visibleOffset)
         }
         .clipped()
+        .task(id: entry.foodId) { await prefetchFood() }
     }
 
     private var rowContent: some View {
@@ -67,6 +69,10 @@ struct MealRow: View {
 
     @ViewBuilder
     private var menuItems: some View {
+        NutritionBasisMenuPicker(
+            portionGrams: foodResolution.food?.defaultServingG,
+            isLiquid: entry.isLiquid ?? false
+        )
         Button {
             handleMenuEdit()
         } label: {
@@ -110,6 +116,13 @@ struct MealRow: View {
 
     private var revealWidth: CGFloat {
         SwipeGeometry.reveal(forOffset: visibleOffset)
+    }
+
+    private func prefetchFood() async {
+        guard let foodId = entry.foodId, !foodId.isEmpty else { return }
+        guard !foodResolution.isFresh(for: foodId) else { return }
+        guard case let .resolved(food) = await DiaryFoodResolver.resolve(foodIdPath: foodId, uid: uid) else { return }
+        foodResolution = .resolved(foodIdPath: foodId, food: food)
     }
 
     private func handleRowTap() {

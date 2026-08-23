@@ -4,21 +4,18 @@ struct DiaryEntryPreview: View {
 
     let entry: DiaryEntry
     let uid: String
-
-    @State private var resolvedFood: Food?
+    @Binding var resolution: DiaryFoodResolver.Resolution
 
     var body: some View {
-        FoodPreviewCard(entry: entry, resolvedFood: resolvedFood)
+        FoodPreviewCard(entry: entry, resolvedFood: resolution.food)
             .task { await resolveFood() }
     }
 
     private func resolveFood() async {
         guard let foodId = entry.foodId, !foodId.isEmpty else { return }
-        guard let food = try? await RepositoryFactory.foodRepository().fetchFood(foodIdPath: foodId, uid: uid) else {
-            return
-        }
+        guard case let .resolved(food) = await DiaryFoodResolver.resolve(foodIdPath: foodId, uid: uid) else { return }
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade)) {
-            resolvedFood = food
+            resolution = .resolved(foodIdPath: foodId, food: food)
         }
     }
 }
