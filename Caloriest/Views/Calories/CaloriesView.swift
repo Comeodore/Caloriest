@@ -39,6 +39,7 @@ struct CaloriesView: View {
     @State private var entriesByDay: [CalendarDay: [DiaryEntry]] = [:]
     @State private var slideForward: Bool = true
     @State private var prefetcher = FoodImagePrefetcher()
+    @State private var foodRefreshTick: Int = 0
 
     init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
         self.uid = uid
@@ -139,6 +140,7 @@ struct CaloriesView: View {
                     onNext: { shiftWeek(by: 1) }
                 )
                 dayContent
+                    .environment(\.diaryFoodRefreshTick, foodRefreshTick)
             }
             .padding(.bottom, 4)
         }
@@ -148,7 +150,7 @@ struct CaloriesView: View {
             UndoToastOverlay()
                 .padding(.bottom, 12)
         }
-        .sheet(item: $addingMeal) { meal in
+        .sheet(item: $addingMeal, onDismiss: handleFoodSheetDismiss) { meal in
             AddFoodSheet(
                 meal: meal,
                 uid: uid,
@@ -159,7 +161,7 @@ struct CaloriesView: View {
             )
             .presentationDetents([.large])
         }
-        .sheet(item: $editingEntry) { entry in
+        .sheet(item: $editingEntry, onDismiss: handleFoodSheetDismiss) { entry in
             EditEntryView(entry: entry, uid: uid)
                 .presentationDetents([.large])
         }
@@ -417,6 +419,10 @@ struct CaloriesView: View {
 
     private func handleEditTap(_ entry: DiaryEntry) {
         editingEntry = entry
+    }
+
+    private func handleFoodSheetDismiss() {
+        foodRefreshTick += 1
     }
 
     private static func mondayWeek(containing day: CalendarDay) -> [CalendarDay] {

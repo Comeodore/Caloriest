@@ -3,6 +3,11 @@ import SwiftUI
 
 struct MealRow: View {
 
+    private struct PrefetchKey: Equatable {
+        let entry: DiaryEntry
+        let tick: Int
+    }
+
     private static let logger: Logger = .caloriest(.diaryDelete)
 
     let entry: DiaryEntry
@@ -11,6 +16,7 @@ struct MealRow: View {
     let onEdit: (DiaryEntry) -> Void
 
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
+    @Environment(\.diaryFoodRefreshTick) private var foodRefreshTick
 
     @State private var dragTranslation: CGFloat = 0
     @State private var isRevealed: Bool = false
@@ -44,7 +50,7 @@ struct MealRow: View {
                 .offset(x: visibleOffset)
         }
         .clipped()
-        .task(id: entry) { await prefetchFood() }
+        .task(id: prefetchKey) { await prefetchFood() }
     }
 
     private var rowContent: some View {
@@ -120,6 +126,10 @@ struct MealRow: View {
 
     private var revealWidth: CGFloat {
         SwipeGeometry.reveal(forOffset: visibleOffset)
+    }
+
+    private var prefetchKey: PrefetchKey {
+        PrefetchKey(entry: entry, tick: foodRefreshTick)
     }
 
     private func prefetchFood() async {
