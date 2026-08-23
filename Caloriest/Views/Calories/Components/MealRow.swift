@@ -40,7 +40,7 @@ struct MealRow: View {
                 .offset(x: visibleOffset)
         }
         .clipped()
-        .task(id: entry.foodId) { await prefetchFood() }
+        .task(id: entry) { await prefetchFood() }
     }
 
     private var rowContent: some View {
@@ -120,7 +120,9 @@ struct MealRow: View {
 
     private func prefetchFood() async {
         guard let foodId = entry.foodId, !foodId.isEmpty else { return }
-        guard !foodResolution.isFresh(for: foodId) else { return }
+        if case .resolved = foodResolution {
+            foodResolution = .unresolved
+        }
         guard case let .resolved(food) = await DiaryFoodResolver.resolve(foodIdPath: foodId, uid: uid) else { return }
         foodResolution = .resolved(foodIdPath: foodId, food: food)
     }
