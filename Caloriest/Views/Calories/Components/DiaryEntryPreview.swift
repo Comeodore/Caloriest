@@ -13,7 +13,7 @@ struct DiaryEntryPreview: View {
     }
 
     private func resolveFood() async {
-        guard let foodId = entry.foodId, !foodId.isEmpty, resolvedFood == nil else { return }
+        guard let foodId = entry.foodId, !foodId.isEmpty else { return }
         guard let food = try? await RepositoryFactory.foodRepository().fetchFood(foodIdPath: foodId, uid: uid) else {
             return
         }
