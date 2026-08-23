@@ -1,6 +1,6 @@
 # ADR — Why no SwiftData
 
-**Status:** Accepted, May 2026
+**Status:** SUPERSEDED (owner, 2026-08-19) — SwiftData/CoreData are allowed as part of the Firebase exit direction (CLAUDE.md, "Direction: phase Firebase out"). Originally accepted May 2026; the rationale below is historical.
 **Supersedes:** the long-form rationale that used to live in CLAUDE.md.
 
 ## Decision
