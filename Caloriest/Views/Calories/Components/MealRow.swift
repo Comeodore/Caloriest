@@ -43,6 +43,9 @@ struct MealRow: View {
                     menuItems
                 } preview: {
                     DiaryEntryPreview(entry: entry, uid: uid, resolution: $foodResolution)
+                        .onAppear {
+                            pendingMenuDelete = false
+                        }
                         .onDisappear {
                             handleMenuDismiss()
                         }
