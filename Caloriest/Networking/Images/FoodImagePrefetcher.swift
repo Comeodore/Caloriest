@@ -1,7 +1,7 @@
 import Foundation
 import Nuke
 
-final class FoodImagePrefetcher {
+final nonisolated class FoodImagePrefetcher {
 
     private let prefetcher: ImagePrefetcher
 
