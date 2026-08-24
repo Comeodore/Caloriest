@@ -16,6 +16,9 @@ struct WeightView: View {
     private static let reminderOffSheetHeight: CGFloat = 220
     private static let reminderCompactDetent: PresentationDetent = .height(reminderOffSheetHeight)
     private static let reminderDetents: Set<PresentationDetent> = [reminderCompactDetent, .medium, .large]
+    private static let saveRevealAnimation: Animation = AppMotion
+        .ease(duration: AppMotion.Duration.weightRangeSwitch)
+        .delay(AppMotion.Duration.weightSaveReveal)
     private static let bellDiameter: CGFloat = 38
     private static let bellHitSide: CGFloat = 44
     private static let ctaHeight: CGFloat = 52
@@ -61,24 +64,29 @@ struct WeightView: View {
             VStack(alignment: .leading, spacing: 0) {
                 titleRow
 
-                statsBlock(frame)
-                    .padding(.horizontal, 16)
+                if queriesResolved {
+                    statsBlock(frame)
+                        .padding(.horizontal, 16)
+                        .animation(Self.saveRevealAnimation, value: frame.latest)
 
-                rangePicker(frame)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 18)
+                    rangePicker(frame)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 18)
 
-                WeightChartCard(plot: frame.plot)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
+                    WeightChartCard(plot: frame.plot)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        .animation(Self.saveRevealAnimation, value: frame.latest)
 
-                logButton
-                    .padding(.horizontal, 16)
-                    .padding(.top, 18)
+                    logButton
+                        .padding(.horizontal, 16)
+                        .padding(.top, 18)
+                }
             }
             .padding(.bottom, 46)
         }
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .sheet(isPresented: $logging) { logSheet(frame.latest?.kg) }
         .sheet(isPresented: $editingReminder, onDismiss: handleReminderSheetDismiss) { reminderSheet }
         .task { await refreshAuthorization() }
@@ -89,6 +97,10 @@ struct WeightView: View {
         .onChange(of: weights.isEmpty) { _, _ in presentPendingLogIfReady() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
         .onChange(of: reminder.enabled) { _, enabled in handleReminderEnabledChange(enabled) }
+    }
+
+    private var queriesResolved: Bool {
+        !profiles.isEmpty || !weights.isEmpty
     }
 
     private func consumeWeighInRequest() {
@@ -161,7 +173,7 @@ struct WeightView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     AnimatedNumber(
                         value: latest.kg,
-                        animation: AppMotion.countTweenShort,
+                        animation: AppMotion.countTween.delay(AppMotion.Duration.weightSaveReveal),
                         font: AppFont.heroRemaining,
                         color: AppColor.textPrimary,
                         kerning: -0.6
