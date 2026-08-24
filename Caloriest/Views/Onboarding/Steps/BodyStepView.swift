@@ -4,8 +4,6 @@ struct BodyStepView: View {
 
     private static let heightMinCm: Double = 120
     private static let heightMaxCm: Double = 220
-    private static let weightMinKg: Double = 30
-    private static let weightMaxKg: Double = 220
 
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void
@@ -80,10 +78,10 @@ struct BodyStepView: View {
             value: currentKgBinding,
             focused: $weightFocused,
             unit: "kg",
-            minimum: Self.weightMinKg,
-            maximum: Self.weightMaxKg,
+            minimum: WeightLimits.minKg,
+            maximum: WeightLimits.maxKg,
             step: 0.1,
-            precision: 1,
+            precision: WeightLimits.precision,
             hintAsSubtitle: true
         )
     }

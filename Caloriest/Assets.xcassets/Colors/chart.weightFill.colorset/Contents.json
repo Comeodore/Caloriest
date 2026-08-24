@@ -1,0 +1,41 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "0.260",
+          "blue": "0x92",
+          "green": "0x7A",
+          "red": "0x6B"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "0.140",
+          "blue": "0xE0",
+          "green": "0xC7",
+          "red": "0xB9"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "description": "Top stop of the weight-chart area gradient, fading to clear at the plot floor. Deliberate alpha divergence: dark uses the light accent.system value, so 0.26 read as gray fog over near-black; 0.14 keeps it a tint."
+  }
+}

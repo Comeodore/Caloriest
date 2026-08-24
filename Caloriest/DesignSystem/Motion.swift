@@ -60,6 +60,8 @@ enum AppMotion {
         static let geminiBorderSpin: Double = 2.2
         static let geminiCtaPress: Double = 0.15
         static let scannerWarmup: Double = 0.32
+        static let weightRangeSwitch: Double = 0.42
+        static let weightScrubCallout: Double = 0.16
         static let authRoute: Double = 0.5
         static let launchSpin: Double = 1.5
         static let launchOverlayFade: Double = 0.22

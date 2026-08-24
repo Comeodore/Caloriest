@@ -138,6 +138,9 @@ final nonisolated class AuthCoordinator {
             throw AuthError.underlying(error)
         }
 
+        WeighInReminder.clearStored()
+        await WeighInReminderScheduler().cancelAll()
+
         await finishSignOut(context: "deleteAccount")
     }
 

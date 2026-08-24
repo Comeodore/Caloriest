@@ -8,6 +8,8 @@ struct CaloriestApp: App {
 
     private static let logger: Logger = .caloriest(.appLifecycle)
 
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     @State private var authCoordinator: AuthCoordinator
     @State private var launchCoordinator: LaunchCoordinator
     @State private var shareImportCoordinator: ShareImportCoordinator
@@ -52,6 +54,7 @@ struct CaloriestApp: App {
                 .environment(authCoordinator)
                 .environment(launchCoordinator)
                 .environment(shareImportCoordinator)
+                .environment(appDelegate.notificationRouter)
                 .onOpenURL(perform: handleOpenURL)
         }
     }

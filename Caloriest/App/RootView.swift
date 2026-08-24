@@ -5,7 +5,11 @@ struct RootView: View {
     @Environment(AuthCoordinator.self) private var auth
     @Environment(LaunchCoordinator.self) private var launch
     @Environment(ShareImportCoordinator.self) private var shareImport
+    @Environment(NotificationRouter.self) private var notifications
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance: String = "system"
+
+    private let weighInScheduler = WeighInReminderScheduler()
 
     var body: some View {
         ZStack {
@@ -26,6 +30,10 @@ struct RootView: View {
         .task { await launch.runSafetyTimeout() }
         .task { await ProxyPrewarmer.prewarm() }
         .task { await warmQRPipeline() }
+        .task { await syncWeighInReminders() }
+        .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
+        .onChange(of: auth.state) { _, _ in discardUnconsumableWeighInRequest() }
+        .onChange(of: notifications.weighInRequested) { _, _ in discardUnconsumableWeighInRequest() }
     }
 
     private var routeContent: some View {
@@ -96,6 +104,20 @@ struct RootView: View {
 
     private func dismissImport() {
         shareImport.clear()
+    }
+
+    private func handleScenePhase(_ phase: ScenePhase) {
+        guard phase == .active else { return }
+        Task { await syncWeighInReminders() }
+    }
+
+    private func discardUnconsumableWeighInRequest() {
+        guard notifications.weighInRequested, case .signedOut = auth.state else { return }
+        notifications.clearWeighIn()
+    }
+
+    private func syncWeighInReminders() async {
+        await weighInScheduler.sync(WeighInReminder.stored())
     }
 
     private func warmQRPipeline() async {

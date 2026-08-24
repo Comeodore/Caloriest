@@ -10,6 +10,7 @@ struct MainTabView: View {
 
     @Environment(AuthCoordinator.self) private var auth
     @Environment(LaunchCoordinator.self) private var launch
+    @Environment(NotificationRouter.self) private var notifications
     @FirestoreQuery private var dishes: [Dish]
     @State private var selected: MainTab = .calories
     @State private var topInset: CGFloat = 0
@@ -52,6 +53,8 @@ struct MainTabView: View {
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: auth.isDeletingAccount)
+        .onAppear { routeWeighInRequestIfNeeded() }
+        .onChange(of: notifications.weighInRequested) { _, _ in routeWeighInRequestIfNeeded() }
     }
 
     @ViewBuilder
@@ -60,6 +63,9 @@ struct MainTabView: View {
             TabView(selection: $selected) {
                 Tab(MainTab.calories.label, systemImage: caloriesSymbol, value: MainTab.calories) {
                     tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
+                }
+                Tab(MainTab.weight.label, systemImage: weightSymbol, value: MainTab.weight) {
+                    tabContent(WeightView(uid: uid))
                 }
                 Tab(MainTab.recipes.label, systemImage: recipesSymbol, value: MainTab.recipes) {
                     recipesTab
@@ -76,6 +82,11 @@ struct MainTabView: View {
                     .tag(MainTab.calories)
                     .tabItem {
                         Label(MainTab.calories.label, systemImage: caloriesSymbol)
+                    }
+                tabContent(WeightView(uid: uid))
+                    .tag(MainTab.weight)
+                    .tabItem {
+                        Label(MainTab.weight.label, systemImage: weightSymbol)
                     }
                 recipesTab
                     .tag(MainTab.recipes)
@@ -94,6 +105,7 @@ struct MainTabView: View {
 
     private var prewarmLayer: some View {
         ZStack {
+            tabContent(WeightView(uid: uid, prewarm: true))
             tabContent(RecipesTabView(uid: uid, dishes: dishes, prewarm: true))
             tabContent(ProfileView(uid: uid, user: user))
         }
@@ -117,6 +129,10 @@ struct MainTabView: View {
 
     private var caloriesSymbol: String {
         selected == .calories ? "flame.fill" : "flame"
+    }
+
+    private var weightSymbol: String {
+        "figure"
     }
 
     private var recipesSymbol: String {
@@ -143,6 +159,12 @@ struct MainTabView: View {
             }
         }
         .contentShape(Rectangle())
+    }
+
+    private func routeWeighInRequestIfNeeded() {
+        guard notifications.weighInRequested else { return }
+        selected = .weight
+        notifications.clearWeighIn()
     }
 
     private func handleRecipeDetailPresented(_ presented: Bool) {

@@ -11,6 +11,10 @@ nonisolated enum RepositoryFactory {
         DiaryRepository()
     }
 
+    static func weightRepository() -> WeightRepositoryProtocol {
+        WeightRepository()
+    }
+
     static func dishRepository() -> DishRepositoryProtocol {
         DishRepository()
     }

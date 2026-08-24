@@ -1,0 +1,335 @@
+import FirebaseFirestore
+import SwiftUI
+
+struct WeightView: View {
+
+    private struct Frame {
+        let samples: [WeightSample]
+        let visible: [WeightSample]
+        let latest: WeightSample?
+        let targetKg: Double?
+        let progress: WeightProgress
+        let plot: WeightChartCard.Plot
+    }
+
+    private static let logSheetHeight: CGFloat = 320
+    private static let reminderOffSheetHeight: CGFloat = 220
+    private static let reminderCompactDetent: PresentationDetent = .height(reminderOffSheetHeight)
+    private static let reminderDetents: Set<PresentationDetent> = [reminderCompactDetent, .medium, .large]
+    private static let bellDiameter: CGFloat = 38
+    private static let bellHitSide: CGFloat = 44
+    private static let ctaHeight: CGFloat = 52
+    private static let disabledOpacity: Double = 0.5
+    private static let weightsQueryLimit: Int = 2000
+
+    let uid: String
+    var prewarm: Bool = false
+
+    @Environment(\.scenePhase) private var scenePhase
+    @FirestoreQuery private var weights: [WeightEntry]
+    @FirestoreQuery private var profiles: [PrivateProfile]
+    @AppStorage(WeighInReminder.storageKey) private var reminder: WeighInReminder = .default
+
+    @State private var range: WeightRange = .month
+    @State private var logging: Bool = false
+    @State private var editingReminder: Bool = false
+    @State private var reminderDetent: PresentationDetent = .medium
+    @State private var authorized: Bool = true
+
+    private let scheduler = WeighInReminderScheduler()
+
+    init(uid: String, prewarm: Bool = false) {
+        self.uid = uid
+        self.prewarm = prewarm
+        self._weights = FirestoreQuery(
+            collectionPath: "users/\(uid)/weights",
+            predicates: [
+                .order(by: "updatedAt", descending: true),
+                .limit(to: Self.weightsQueryLimit)
+            ]
+        )
+        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private")
+    }
+
+    var body: some View {
+        let frame = makeFrame()
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                titleRow
+
+                statsBlock(frame)
+                    .padding(.horizontal, 16)
+
+                rangePicker(frame)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 18)
+
+                WeightChartCard(plot: frame.plot)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+
+                logButton
+                    .padding(.horizontal, 16)
+                    .padding(.top, 18)
+            }
+            .padding(.bottom, 46)
+        }
+        .scrollIndicators(.hidden)
+        .sheet(isPresented: $logging) { logSheet(frame.latest?.kg) }
+        .sheet(isPresented: $editingReminder, onDismiss: handleReminderSheetDismiss) { reminderSheet }
+        .task { await refreshAuthorization() }
+        .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
+        .onChange(of: reminder.enabled) { _, enabled in handleReminderEnabledChange(enabled) }
+    }
+
+    private var titleRow: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text("Weight")
+                .font(AppFont.dateTitle)
+                .kerning(0.36)
+                .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 12)
+            reminderButton
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
+    private var reminderButton: some View {
+        Button(action: handleReminderTap) {
+            Image(systemName: remindersDeliver ? "bell.fill" : "bell")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(AppColor.textPrimary)
+                .frame(width: Self.bellDiameter, height: Self.bellDiameter)
+                .modifier(CircularSurface())
+                .frame(width: Self.bellHitSide, height: Self.bellHitSide)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var remindersDeliver: Bool {
+        reminder.enabled && authorized
+    }
+
+    @ViewBuilder
+    private func statsBlock(_ frame: Frame) -> some View {
+        if let latest = frame.latest {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("CURRENT")
+                    .font(AppFont.chipLabel)
+                    .kerning(0.4)
+                    .foregroundStyle(AppColor.textSecondary)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    AnimatedNumber(
+                        value: latest.kg,
+                        animation: AppMotion.countTweenShort,
+                        font: AppFont.heroRemaining,
+                        color: AppColor.textPrimary,
+                        kerning: -0.6
+                    ) { MacroFormat.oneDecimal($0) }
+                    Text("kg")
+                        .font(AppFont.unitLabel)
+                        .foregroundStyle(AppColor.textSecondary)
+                    Spacer(minLength: 12)
+                    if let deltaText = deltaText(frame) {
+                        Text(deltaText)
+                            .font(AppFont.footnote)
+                            .foregroundStyle(AppColor.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .contentTransition(.opacity)
+                    }
+                }
+                Text(dayCaption(latest.day))
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+                if let targetText = targetText(frame) {
+                    Text(targetText)
+                        .font(AppFont.footnote)
+                        .foregroundStyle(AppColor.textSecondary)
+                        .padding(.top, 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func rangePicker(_ frame: Frame) -> some View {
+        SegmentedControl(
+            WeightRange.allCases.map { (value: $0, label: $0.title) },
+            selection: rangeBinding,
+            labelKerning: -0.08
+        )
+        .disabled(frame.samples.isEmpty)
+        .opacity(frame.samples.isEmpty ? Self.disabledOpacity : 1)
+    }
+
+    private var logButton: some View {
+        Button(action: handleLogTap) {
+            Text("Log weight")
+                .font(AppFont.headline)
+                .kerning(-0.43)
+                .foregroundStyle(AppColor.textOnAccent)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.ctaHeight)
+                .background(Capsule(style: .continuous).fill(AppColor.accentCta))
+                .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(WeightCtaPressStyle())
+    }
+
+    private func logSheet(_ latestKg: Double?) -> some View {
+        WeightLogSheet(uid: uid, viewModel: WeightLogViewModel(initialKg: latestKg))
+            .presentationDetents([.height(Self.logSheetHeight)])
+    }
+
+    private var reminderSheet: some View {
+        WeightReminderSheet(reminder: $reminder, scheduler: scheduler)
+            .presentationDetents(Self.reminderDetents, selection: $reminderDetent)
+    }
+
+    private var rangeBinding: Binding<WeightRange> {
+        Binding(
+            get: { range },
+            set: { newRange in
+                withAnimation(AppMotion.ease(duration: AppMotion.Duration.weightRangeSwitch)) {
+                    range = newRange
+                }
+            }
+        )
+    }
+
+    private func handleLogTap() {
+        logging = true
+    }
+
+    private func handleReminderTap() {
+        reminderDetent = reminder.enabled ? .medium : Self.reminderCompactDetent
+        editingReminder = true
+    }
+
+    private func handleReminderEnabledChange(_ enabled: Bool) {
+        let desired: PresentationDetent = enabled ? .medium : Self.reminderCompactDetent
+        guard reminderDetent != desired else { return }
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+            reminderDetent = desired
+        }
+    }
+
+    private func handleReminderSheetDismiss() {
+        let committed = reminder
+        Task {
+            await scheduler.sync(committed)
+            await refreshAuthorization()
+        }
+    }
+
+    private func handleScenePhase(_ phase: ScenePhase) {
+        guard phase == .active else { return }
+        Task { await refreshAuthorization() }
+    }
+
+    private func refreshAuthorization() async {
+        guard !prewarm else { return }
+        authorized = await scheduler.authorizationStatus() == .authorized
+    }
+
+    private func makeFrame() -> Frame {
+        let now = Date()
+        let calendar = AppCalendar.shared
+        let samples = weights
+            .compactMap { entry -> WeightSample? in
+                guard let id = entry.id, let day = CalendarDay(iso: id), entry.kg > 0 else { return nil }
+                return WeightSample(day: day, kg: entry.kg, calendar: calendar)
+            }
+            .sorted { $0.day < $1.day }
+        let visible = range.visible(in: samples, now: now)
+        let profile = profiles.first
+        let latest = samples.last
+        let targetKg = profile?.goal == .maintain ? nil : profile?.targetKg
+        return Frame(
+            samples: samples,
+            visible: visible,
+            latest: latest,
+            targetKg: targetKg,
+            progress: WeightProgress.make(
+                visible: visible,
+                currentKg: latest?.kg,
+                goal: profile?.goal,
+                targetKg: profile?.targetKg
+            ),
+            plot: WeightChartCard.Plot.make(
+                samples: samples,
+                visible: visible,
+                range: range,
+                targetKg: targetKg,
+                now: now
+            )
+        )
+    }
+
+    private func deltaText(_ frame: Frame) -> String? {
+        guard let delta = frame.progress.deltaKg else { return nil }
+        let magnitude = MacroFormat.oneDecimal(abs(delta))
+        if magnitude == "0" {
+            return "No change \(range.spanLabel)"
+        }
+        let sign = delta > 0 ? "+" : "−"
+        return "\(sign)\(magnitude) kg \(range.spanLabel)"
+    }
+
+    private func targetText(_ frame: Frame) -> String? {
+        switch frame.progress.target {
+        case .unset:
+            return nil
+        case .reached:
+            return "Target reached"
+        case let .toGo(kg):
+            guard let target = frame.targetKg else { return nil }
+            return "Target \(MacroFormat.oneDecimal(target)) kg · \(MacroFormat.oneDecimal(kg)) kg to go"
+        }
+    }
+
+    private func dayCaption(_ day: CalendarDay) -> String {
+        switch RelativeDayLabel.of(day, relativeTo: .today()) {
+        case .today: return "Today"
+        case .yesterday: return "Yesterday"
+        case .tomorrow: return "Tomorrow"
+        case nil: break
+        }
+        let format = day.year == CalendarDay.today().year ? "d MMM" : "d MMM yyyy"
+        return AppCalendar.formatted(day, format: format)
+    }
+}
+
+private struct CircularSurface: ViewModifier {
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content.background(Circle().fill(AppColor.bgTint))
+        }
+    }
+}
+
+private struct WeightCtaPressStyle: ButtonStyle {
+
+    private static let pressDuration: Double = 0.14
+    private static let pressedOpacity: Double = 0.88
+    private static let pressedScale: CGFloat = 0.985
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .pressTransform(
+                isPressed: configuration.isPressed,
+                restingOpacity: 1.0,
+                pressedOpacity: Self.pressedOpacity,
+                pressedScale: Self.pressedScale,
+                duration: Self.pressDuration
+            )
+    }
+}

@@ -20,6 +20,7 @@ enum AppColor {
     static let accentTint = Color("accent.tint")
     static let accentWarn = Color("accent.warn")
     static let accentCta = Color("accent.cta")
+    static let chartWeightFill = Color("chart.weightFill")
     static let borderGlass = Color("border.glass")
     static let borderGlassDark = Color("border.glassDark")
     static let separator = Color("separator")

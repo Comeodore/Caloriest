@@ -2,9 +2,6 @@ import SwiftUI
 
 struct TargetWeightStepView: View {
 
-    private static let targetMinKg: Double = 30
-    private static let targetMaxKg: Double = 220
-
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
@@ -83,10 +80,10 @@ struct TargetWeightStepView: View {
                 value: targetKgBinding,
                 focused: $targetFocused,
                 unit: "kg",
-                minimum: Self.targetMinKg,
-                maximum: Self.targetMaxKg,
+                minimum: WeightLimits.minKg,
+                maximum: WeightLimits.maxKg,
                 step: 0.1,
-                precision: 1,
+                precision: WeightLimits.precision,
                 hint: directionHint,
                 hintIsError: directionHint != nil
             ) {
