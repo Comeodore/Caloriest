@@ -46,6 +46,7 @@ struct WeightChartCard: View {
     private static let calloutWidth: CGFloat = 96
     private static let calloutHeight: CGFloat = 42
     private static let calloutTopInset: CGFloat = 2
+    private static let calloutBandHeight: CGFloat = 46
     private static let axisLabelEdgeFraction: Double = 0.10
     private static let emptyGlyphSide: CGFloat = 60
     private static let emptyGlyphRadius: CGFloat = 16
@@ -59,13 +60,17 @@ struct WeightChartCard: View {
             if plot.samples.isEmpty {
                 emptyPlate
             } else {
-                chart
-                    .frame(height: Self.plotHeight)
-                    .overlay {
-                        if plot.visible.isEmpty {
-                            emptyRangeLabel
+                VStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: Self.calloutBandHeight)
+                    chart
+                        .frame(height: Self.plotHeight)
+                        .overlay {
+                            if plot.visible.isEmpty {
+                                emptyRangeLabel
+                            }
                         }
-                    }
+                }
             }
         }
     }
@@ -173,7 +178,7 @@ struct WeightChartCard: View {
                 callout(selected)
                     .position(
                         x: calloutCenterX(for: selected, proxy: proxy, plot: plot),
-                        y: plot.minY + Self.calloutTopInset + Self.calloutHeight / 2
+                        y: plot.minY - Self.calloutBandHeight + Self.calloutTopInset + Self.calloutHeight / 2
                     )
             }
         }
