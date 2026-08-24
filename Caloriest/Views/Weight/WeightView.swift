@@ -223,7 +223,7 @@ struct WeightView: View {
     }
 
     private var reminderSheet: some View {
-        WeightReminderSheet(reminder: $reminder, scheduler: scheduler)
+        WeightReminderSheet(reminder: $reminder, detent: $reminderDetent, scheduler: scheduler)
             .presentationDetents(Self.reminderDetents, selection: $reminderDetent)
     }
 
