@@ -107,7 +107,7 @@ struct RootView: View {
     }
 
     private func handleScenePhase(_ phase: ScenePhase) {
-        guard phase == .active else { return }
+        guard phase == .active || phase == .background else { return }
         Task { await syncWeighInReminders() }
     }
 
