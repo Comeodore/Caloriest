@@ -6,9 +6,11 @@ struct WeightChartCard: View {
     struct Plot {
 
         private static let symbolLimit: Int = 20
+        private static let symbolCandidateLimit: Int = 40
 
         let samples: [WeightSample]
         let visible: [WeightSample]
+        let symbolSamples: [WeightSample]
         let range: WeightRange
         let scale: WeightChartScale
         let xDomain: ClosedRange<Date>
@@ -28,6 +30,7 @@ struct WeightChartCard: View {
             return Plot(
                 samples: samples,
                 visible: visible,
+                symbolSamples: Array(samples.suffix(symbolCandidateLimit)),
                 range: range,
                 scale: scale,
                 xDomain: range.domain(visible: visible, now: now),
@@ -96,15 +99,14 @@ struct WeightChartCard: View {
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
 
-            if plot.showsSymbols {
-                ForEach(plot.samples) { sample in
-                    PointMark(
-                        x: .value("Day", sample.date),
-                        y: .value("Weight", sample.kg)
-                    )
-                    .foregroundStyle(AppColor.accentSystem)
-                    .symbolSize(Self.symbolSize)
-                }
+            ForEach(plot.symbolSamples) { sample in
+                PointMark(
+                    x: .value("Day", sample.date),
+                    y: .value("Weight", sample.kg)
+                )
+                .foregroundStyle(AppColor.accentSystem)
+                .symbolSize(Self.symbolSize)
+                .opacity(plot.showsSymbols ? 1 : 0)
             }
 
             if let targetLineKg = plot.targetLineKg {
