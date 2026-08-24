@@ -62,6 +62,8 @@ enum AppMotion {
         static let scannerWarmup: Double = 0.32
         static let weightRangeSwitch: Double = 0.42
         static let weightScrubCallout: Double = 0.16
+        static let weighInRoutePresent: Double = 0.35
+        static let weighInRouteDataDeadline: Double = 1.2
         static let authRoute: Double = 0.5
         static let launchSpin: Double = 1.5
         static let launchOverlayFade: Double = 0.22

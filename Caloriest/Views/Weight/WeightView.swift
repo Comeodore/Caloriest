@@ -27,12 +27,15 @@ struct WeightView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(NotificationRouter.self) private var notifications
+    @Environment(LaunchCoordinator.self) private var launch
     @FirestoreQuery private var weights: [WeightEntry]
     @FirestoreQuery private var profiles: [PrivateProfile]
     @AppStorage(WeighInReminder.storageKey) private var reminder: WeighInReminder = .default
 
     @State private var range: WeightRange = .month
     @State private var logging: Bool = false
+    @State private var pendingWeighInLog: Bool = false
+    @State private var pendingLogDeadlinePassed: Bool = false
     @State private var editingReminder: Bool = false
     @State private var reminderDetent: PresentationDetent = .medium
     @State private var authorized: Bool = true
@@ -79,8 +82,11 @@ struct WeightView: View {
         .sheet(isPresented: $logging) { logSheet(frame.latest?.kg) }
         .sheet(isPresented: $editingReminder, onDismiss: handleReminderSheetDismiss) { reminderSheet }
         .task { await refreshAuthorization() }
+        .task(id: pendingWeighInLog) { await runPendingLogDeadline() }
         .onAppear { consumeWeighInRequest() }
         .onChange(of: notifications.weighInRequested) { _, _ in consumeWeighInRequest() }
+        .onChange(of: launch.overlayDismissed) { _, _ in presentPendingLogIfReady() }
+        .onChange(of: weights.isEmpty) { _, _ in presentPendingLogIfReady() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
         .onChange(of: reminder.enabled) { _, enabled in handleReminderEnabledChange(enabled) }
     }
@@ -89,7 +95,27 @@ struct WeightView: View {
         guard !prewarm, notifications.weighInRequested else { return }
         notifications.clearWeighIn()
         editingReminder = false
-        logging = true
+        pendingLogDeadlinePassed = false
+        pendingWeighInLog = true
+        presentPendingLogIfReady()
+    }
+
+    private func presentPendingLogIfReady() {
+        guard pendingWeighInLog, launch.overlayDismissed else { return }
+        guard !weights.isEmpty || pendingLogDeadlinePassed else { return }
+        pendingWeighInLog = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.weighInRoutePresent))
+            logging = true
+        }
+    }
+
+    private func runPendingLogDeadline() async {
+        guard pendingWeighInLog else { return }
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.weighInRouteDataDeadline))
+        guard pendingWeighInLog else { return }
+        pendingLogDeadlinePassed = true
+        presentPendingLogIfReady()
     }
 
     private var titleRow: some View {
