@@ -164,7 +164,6 @@ struct MainTabView: View {
     private func routeWeighInRequestIfNeeded() {
         guard notifications.weighInRequested else { return }
         selected = .weight
-        notifications.clearWeighIn()
     }
 
     private func handleRecipeDetailPresented(_ presented: Bool) {

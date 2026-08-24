@@ -26,6 +26,7 @@ struct WeightView: View {
     var prewarm: Bool = false
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(NotificationRouter.self) private var notifications
     @FirestoreQuery private var weights: [WeightEntry]
     @FirestoreQuery private var profiles: [PrivateProfile]
     @AppStorage(WeighInReminder.storageKey) private var reminder: WeighInReminder = .default
@@ -78,8 +79,17 @@ struct WeightView: View {
         .sheet(isPresented: $logging) { logSheet(frame.latest?.kg) }
         .sheet(isPresented: $editingReminder, onDismiss: handleReminderSheetDismiss) { reminderSheet }
         .task { await refreshAuthorization() }
+        .onAppear { consumeWeighInRequest() }
+        .onChange(of: notifications.weighInRequested) { _, _ in consumeWeighInRequest() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
         .onChange(of: reminder.enabled) { _, enabled in handleReminderEnabledChange(enabled) }
+    }
+
+    private func consumeWeighInRequest() {
+        guard !prewarm, notifications.weighInRequested else { return }
+        notifications.clearWeighIn()
+        editingReminder = false
+        logging = true
     }
 
     private var titleRow: some View {
