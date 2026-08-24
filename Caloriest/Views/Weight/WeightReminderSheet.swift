@@ -8,6 +8,8 @@ struct WeightReminderSheet: View {
     private static let rowVerticalPadding: CGFloat = 12
     private static let controlHitSide: CGFloat = 44
     private static let countFieldInset: CGFloat = 9
+    private static let rowRevealAnimation: Animation = AppMotion
+        .ease(duration: AppMotion.Duration.disclosureGrid)
 
     private static let weekdayOrder: [Int] = {
         let first = AppCalendar.shared.firstWeekday
@@ -101,13 +103,16 @@ struct WeightReminderSheet: View {
                 if reminder.cadence.frequency == .weekly {
                     weekdayRow
                         .hairlineBelow(true)
+                        .transition(.opacity)
                 }
                 if reminder.cadence.frequency == .custom {
                     customRow
                         .hairlineBelow(true)
+                        .transition(.opacity)
                 }
                 timeRow
             }
+            .animation(Self.rowRevealAnimation, value: reminder.cadence.frequency)
         }
     }
 
