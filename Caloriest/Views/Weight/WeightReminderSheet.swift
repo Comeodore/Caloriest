@@ -22,7 +22,6 @@ struct WeightReminderSheet: View {
     }()
 
     @Binding var reminder: WeighInReminder
-    @Binding var detent: PresentationDetent
 
     let scheduler: WeighInReminderScheduler
 
@@ -32,15 +31,12 @@ struct WeightReminderSheet: View {
     @State private var status: UNAuthorizationStatus?
     @State private var countText: String
     @State private var countFocused: Bool = false
-    @State private var timeExpanded: Bool = false
 
     init(
         reminder: Binding<WeighInReminder>,
-        detent: Binding<PresentationDetent>,
         scheduler: WeighInReminderScheduler = WeighInReminderScheduler()
     ) {
         self._reminder = reminder
-        self._detent = detent
         self.scheduler = scheduler
         self._countText = State(initialValue: String(reminder.wrappedValue.cadence.customCount ?? 1))
     }
@@ -73,12 +69,6 @@ struct WeightReminderSheet: View {
         }
         .task { await refreshStatus() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
-        .onChange(of: reminder.enabled) { _, _ in collapseTimeWheel() }
-    }
-
-    private func collapseTimeWheel() {
-        guard timeExpanded else { return }
-        timeExpanded = false
     }
 
     @ToolbarContentBuilder
@@ -210,34 +200,22 @@ struct WeightReminderSheet: View {
             HStack(spacing: 8) {
                 rowLabel("Time")
                 Spacer(minLength: 8)
-                Button(action: handleTimeTap) {
-                    Text(Self.timeLabel(timeBinding.wrappedValue))
-                        .font(AppFont.headline)
-                        .foregroundStyle(timeExpanded ? AppColor.accentSystem : AppColor.textPrimary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
-                                .fill(AppColor.bgTint)
-                        )
-                }
-                .buttonStyle(.plain)
+                Text(Self.timeLabel(timeBinding.wrappedValue))
+                    .font(AppFont.headline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.recipeGramsChip, style: .continuous)
+                            .fill(AppColor.bgTint)
+                    )
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            if timeExpanded {
-                DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .frame(maxWidth: .infinity)
-            }
-        }
-    }
-
-    private func handleTimeTap() {
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-            timeExpanded.toggle()
-            detent = timeExpanded ? .large : .medium
+            .padding(.top, 8)
+            DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
         }
     }
 

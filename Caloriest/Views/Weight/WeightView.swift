@@ -14,8 +14,16 @@ struct WeightView: View {
 
     private static let logSheetHeight: CGFloat = 320
     private static let reminderOffSheetHeight: CGFloat = 220
+    private static let reminderScheduleSheetHeight: CGFloat = 544
+    private static let reminderScheduleTallSheetHeight: CGFloat = 596
     private static let reminderCompactDetent: PresentationDetent = .height(reminderOffSheetHeight)
-    private static let reminderDetents: Set<PresentationDetent> = [reminderCompactDetent, .medium, .large]
+    private static let reminderScheduleDetent: PresentationDetent = .height(reminderScheduleSheetHeight)
+    private static let reminderScheduleTallDetent: PresentationDetent = .height(reminderScheduleTallSheetHeight)
+    private static let reminderDetents: Set<PresentationDetent> = [
+        reminderCompactDetent,
+        reminderScheduleDetent,
+        reminderScheduleTallDetent
+    ]
     private static let saveRevealAnimation: Animation = AppMotion
         .ease(duration: AppMotion.Duration.weightRangeSwitch)
         .delay(AppMotion.Duration.weightSaveReveal)
@@ -40,7 +48,7 @@ struct WeightView: View {
     @State private var pendingWeighInLog: Bool = false
     @State private var pendingLogDeadlinePassed: Bool = false
     @State private var editingReminder: Bool = false
-    @State private var reminderDetent: PresentationDetent = .medium
+    @State private var reminderDetent: PresentationDetent = reminderCompactDetent
     @State private var authorized: Bool = true
 
     private let scheduler = WeighInReminderScheduler()
@@ -96,7 +104,7 @@ struct WeightView: View {
         .onChange(of: launch.overlayDismissed) { _, _ in presentPendingLogIfReady() }
         .onChange(of: weights.isEmpty) { _, _ in presentPendingLogIfReady() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
-        .onChange(of: reminder.enabled) { _, enabled in handleReminderEnabledChange(enabled) }
+        .onChange(of: reminder) { _, _ in handleReminderShapeChange() }
     }
 
     private var queriesResolved: Bool {
@@ -235,7 +243,7 @@ struct WeightView: View {
     }
 
     private var reminderSheet: some View {
-        WeightReminderSheet(reminder: $reminder, detent: $reminderDetent, scheduler: scheduler)
+        WeightReminderSheet(reminder: $reminder, scheduler: scheduler)
             .presentationDetents(Self.reminderDetents, selection: $reminderDetent)
     }
 
@@ -255,15 +263,23 @@ struct WeightView: View {
     }
 
     private func handleReminderTap() {
-        reminderDetent = reminder.enabled ? .medium : Self.reminderCompactDetent
+        reminderDetent = Self.reminderDetent(for: reminder)
         editingReminder = true
     }
 
-    private func handleReminderEnabledChange(_ enabled: Bool) {
-        let desired: PresentationDetent = enabled ? .medium : Self.reminderCompactDetent
+    private func handleReminderShapeChange() {
+        let desired = Self.reminderDetent(for: reminder)
         guard reminderDetent != desired else { return }
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
             reminderDetent = desired
+        }
+    }
+
+    private static func reminderDetent(for reminder: WeighInReminder) -> PresentationDetent {
+        guard reminder.enabled else { return reminderCompactDetent }
+        switch reminder.cadence.frequency {
+        case .daily, .monthly: return reminderScheduleDetent
+        case .weekly, .custom: return reminderScheduleTallDetent
         }
     }
 
