@@ -5,7 +5,7 @@ const path = require('path');
 const os = require('os');
 
 const PROJECT_ID = process.env.PROJECT_ID || 'caloriest-febf1';
-const UID = process.env.UID || '0xrZKBrn9VYyn6IcHvJEQp4cRnw2';
+const UID = process.env.UID || 'NTSq4ncuKRT98PElcj5809UQSZR2';
 const DAY = process.env.DAY || '2026-05-26';
 
 const FIREBASE_CLI_CONFIG = path.join(
