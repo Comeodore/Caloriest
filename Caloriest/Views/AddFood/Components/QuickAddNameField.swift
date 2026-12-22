@@ -13,6 +13,7 @@ struct QuickAddNameField: UIViewRepresentable {
     var maxLength: Int = QuickAddNameField.defaultMaxLength
     var focusOnAppear: Bool = false
     var autoFocusDelayMs: Int = QuickAddNameField.defaultAutoFocusDelayMs
+    var returnKey: UIReturnKeyType = .done
     var onReturn: (() -> Void)?
 
     func makeUIView(context: Context) -> UITextField {
@@ -28,7 +29,7 @@ struct QuickAddNameField: UIViewRepresentable {
         }
         field.autocapitalizationType = .sentences
         field.keyboardType = .default
-        field.returnKeyType = .done
+        field.returnKeyType = returnKey
         field.borderStyle = .none
         field.clearButtonMode = .never
         field.backgroundColor = .clear
@@ -82,7 +83,7 @@ struct QuickAddNameField: UIViewRepresentable {
 
     private static var textAttributes: [NSAttributedString.Key: Any] {
         [
-            .font: UIFont.systemFont(ofSize: 17, weight: .regular),
+            .font: UIFont.systemFont(ofSize: 17),
             .kern: -0.43,
             .foregroundColor: UIColor(named: "text.primary") ?? .label
         ]
@@ -90,7 +91,7 @@ struct QuickAddNameField: UIViewRepresentable {
 
     private static var placeholderAttributes: [NSAttributedString.Key: Any] {
         [
-            .font: UIFont.systemFont(ofSize: 17, weight: .regular),
+            .font: UIFont.systemFont(ofSize: 17),
             .kern: -0.43,
             .foregroundColor: UIColor(named: "text.tertiary") ?? .placeholderText
         ]
@@ -171,7 +172,9 @@ struct QuickAddNameField: UIViewRepresentable {
         }
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-            textField.resignFirstResponder()
+            if textField.returnKeyType != .next {
+                textField.resignFirstResponder()
+            }
             onReturn?()
             return false
         }

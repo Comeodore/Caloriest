@@ -24,7 +24,7 @@ struct NewRecipeButton: View {
             }
             .padding(.vertical, 9)
             .padding(.horizontal, 14)
-            .frame(width: 240)
+            .frame(maxWidth: .infinity)
             .contentShape(RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous))
         }
         .buttonStyle(.plain)

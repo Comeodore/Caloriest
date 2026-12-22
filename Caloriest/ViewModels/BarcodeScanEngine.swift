@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import VisionKit
 
 protocol BarcodeScanLookupRunner: AnyObject {
     func runLookup(barcode: String) async
@@ -16,77 +15,80 @@ final nonisolated class BarcodeScanEngine<Detected> {
         case scanning
         case looking(barcode: String)
         case detected(Detected)
+        case incomplete(ProductPrefill)
         case notFound(barcode: String)
         case error(message: String)
     }
 
-    enum LookupGate {
-        case notWhileLooking
-        case onlyWhileScanning
-    }
-
     var stage: Stage = .checkingPermission
 
-    private let gate: LookupGate
-    private var lastHandled: String?
+    private(set) var barcode: String?
     private(set) var lookupTask: Task<Void, Never>?
     @ObservationIgnored weak var delegate: (any BarcodeScanLookupRunner)?
 
-    init(gate: LookupGate) {
-        self.gate = gate
+    private let camera: ScannerCamera
+
+    init(camera: ScannerCamera = SystemScannerCamera()) {
+        self.camera = camera
     }
 
     @MainActor
     func start() async {
-        guard scannerHardwareAvailable() else {
+        guard camera.isSupported else {
             transition(to: .unsupported)
             return
         }
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            transition(to: .scanning)
-        case .notDetermined:
-            let granted = await AVCaptureDevice.requestAccess(for: .video)
-            transition(to: granted ? .scanning : .denied)
-        case .denied, .restricted:
+        guard await hasCameraAccess() else {
             transition(to: .denied)
-        @unknown default:
-            transition(to: .denied)
+            return
         }
+        transition(to: camera.isAvailable ? .scanning : .unsupported)
     }
 
     @MainActor
     func tearDown() async {
         lookupTask?.cancel()
         lookupTask = nil
-        lastHandled = nil
+        barcode = nil
     }
 
     @MainActor
-    func handleBarcode(_ barcode: String) {
-        let code = BarcodeFormat.gtin14(barcode)
-        guard code != lastHandled else { return }
-        guard canBeginLookup else { return }
+    func handleBarcode(_ scanned: String) {
+        let code = BarcodeFormat.gtin14(scanned)
+        guard case .scanning = stage, code != barcode else { return }
         beginLookup(code)
     }
 
     @MainActor
     func resumeScanning() async {
-        lastHandled = nil
+        barcode = nil
         await start()
     }
 
     @MainActor
-    func recheckPermissionFromForeground() async {
-        guard case .denied = stage else { return }
-        let status = AVCaptureDevice.authorizationStatus(for: .video)
-        guard status == .authorized else { return }
-        transition(to: .scanning)
+    func retry() async {
+        guard let barcode else {
+            await start()
+            return
+        }
+        beginLookup(barcode)
     }
 
     @MainActor
-    func resetLastHandled() {
-        lastHandled = nil
+    func cameraFailed() {
+        switch stage {
+        case .scanning, .looking:
+            lookupTask?.cancel()
+            transition(to: .error(message: String(localized: "The camera stopped working. Try again.")))
+        default:
+            break
+        }
+    }
+
+    @MainActor
+    func recheckPermissionFromForeground() async {
+        guard case .denied = stage, camera.authorization == .authorized else { return }
+        await start()
     }
 
     @MainActor
@@ -94,29 +96,20 @@ final nonisolated class BarcodeScanEngine<Detected> {
         stage = next
     }
 
-    @MainActor
-    private var canBeginLookup: Bool {
-        switch gate {
-        case .notWhileLooking:
-            if case .looking = stage { return false }
-            return true
-        case .onlyWhileScanning:
-            if case .scanning = stage { return true }
-            return false
+    private func hasCameraAccess() async -> Bool {
+        switch camera.authorization {
+        case .authorized: true
+        case .notDetermined: await camera.requestAccess()
+        default: false
         }
     }
 
     @MainActor
-    private func beginLookup(_ barcode: String) {
-        lastHandled = barcode
-        transition(to: .looking(barcode: barcode))
+    private func beginLookup(_ code: String) {
+        barcode = code
+        transition(to: .looking(barcode: code))
         lookupTask = Task { @MainActor [weak self] in
-            await self?.delegate?.runLookup(barcode: barcode)
+            await self?.delegate?.runLookup(barcode: code)
         }
-    }
-
-    @MainActor
-    private func scannerHardwareAvailable() -> Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     }
 }

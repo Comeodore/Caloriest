@@ -20,11 +20,12 @@ struct WelcomeView: View {
                 Spacer(minLength: 0)
 
                 heroBlock
-                    .padding(.bottom, 32)
+                    .padding(.bottom, 28)
 
                 continueWithGoogleButton
             }
             .padding(.horizontal, 24)
+            .padding(.top, 12)
             .padding(.bottom, 14)
 
             if phase == .signingIn {
@@ -96,16 +97,29 @@ struct WelcomeView: View {
                 .lineSpacing(38 * 0.08)
                 .foregroundStyle(AppColor.Onb.text)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 14)
+                .padding(.bottom, 18)
 
-            Text("A calm space for your daily numbers")
-                .font(AppFont.body)
-                .tracking(-0.24)
-                .lineSpacing(17 * 0.4)
-                .foregroundStyle(AppColor.Onb.textSec)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 10) {
+                benefit("Scan a barcode or search the shops", systemImage: "barcode.viewfinder")
+                benefit("See what is left for the day", systemImage: "circle.dotted.circle")
+                benefit("Follow your weight at your own pace", systemImage: "chart.line.uptrend.xyaxis")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func benefit(_ text: LocalizedStringKey, systemImage: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+                .font(AppFont.callout)
+                .foregroundStyle(AppColor.Onb.accent)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(AppFont.callout)
+                .foregroundStyle(AppColor.Onb.textSec)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var continueWithGoogleButton: some View {
@@ -120,8 +134,11 @@ struct WelcomeView: View {
                 Text("Continue with Google")
                     .font(AppFont.headline)
                     .tracking(-0.43)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(AppColor.Onb.text)
             }
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
         }
@@ -147,15 +164,12 @@ struct WelcomeView: View {
 
     private func friendlyMessage(for error: Error) -> String {
         if case AuthError.missingPresentingScene = error {
-            return "Couldn't find a window to present the sign-in sheet."
+            return String(localized: "Couldn't find a window to present the sign-in sheet.")
         }
         if case AuthError.missingIdToken = error {
-            return "Google didn't return a sign-in token. Please try again."
+            return String(localized: "Google didn't return a sign-in token. Please try again.")
         }
-        if case let AuthError.underlying(underlying) = error {
-            return underlying.localizedDescription
-        }
-        return error.localizedDescription
+        return String(localized: "Check your internet connection and try again.")
     }
 }
 

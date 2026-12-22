@@ -19,6 +19,7 @@ final nonisolated class LaunchCoordinator {
     enum ReadyReason: String {
         case welcome
         case onboarding
+        case waiting
         case today
         case prefetch
         case safetyTimeout

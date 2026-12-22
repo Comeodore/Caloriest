@@ -3,6 +3,8 @@ import UIKit
 
 struct MealSection: View {
 
+    private static let addRowPadding: CGFloat = 13
+
     let meal: Meal
     let entries: [DiaryEntry]
     let uid: String
@@ -58,7 +60,7 @@ struct MealSection: View {
     }
 
     private var totalKcal: Int {
-        Int(visibleEntries.reduce(0.0) { $0 + $1.cachedMacros.kcal }.rounded())
+        visibleEntries.reduce(0.0) { $0 + $1.cachedMacros.kcal }.wholeNumber
     }
 
     private var totalMacros: CachedMacros {
@@ -80,73 +82,98 @@ struct MealSection: View {
         }
         .padding(.top, 20)
         .padding(.horizontal, 16)
-        .onChange(of: visibleEntries.count) { _, _ in
-        }
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 0) {
-            HStack(alignment: .center, spacing: 6) {
-                Text(meal.displayName)
-                    .font(AppFont.title2)
-                    .kerning(0.35)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                if hasItems {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppColor.textSecondary)
-                        .rotationEffect(.degrees(open ? 0 : -90))
-                        .animation(
-                            AppMotion.ease(duration: AppMotion.Duration.chevronRotate),
-                            value: open
-                        )
+        ViewThatFits(in: .horizontal) {
+            headerRow(showsMacros: showMacros) {
+                title.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                headerRow(showsMacros: false) {
+                    title.minimumScaleFactor(0.7)
+                }
+                if showMacros {
+                    macroInlineRow
+                        .transition(.opacity)
                 }
             }
-            Spacer(minLength: 8)
-            HStack(alignment: .center, spacing: 0) {
-                macroInlineRow
-                    .opacity(showMacros ? 1 : 0)
-                    .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: showMacros)
-                kcalTotal
-            }
-            .layoutPriority(1)
         }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: showMacros)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard hasItems else { return }
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
-                open.toggle()
+        .onTapGesture(perform: toggleOpen)
+    }
+
+    private func headerRow(showsMacros: Bool, @ViewBuilder title: () -> some View) -> some View {
+        HStack(alignment: .center, spacing: 0) {
+            title()
+            Spacer(minLength: 8)
+            if showsMacros {
+                macroInlineRow
+                    .transition(.opacity)
+                macroDivider
+                    .transition(.opacity)
             }
+            kcalTotal
+                .layoutPriority(1)
+        }
+    }
+
+    private var title: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text(meal.displayName)
+                .font(AppFont.title2)
+                .kerning(0.35)
+                .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(1)
+            if hasItems {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(AppColor.textSecondary)
+                    .rotationEffect(.degrees(open ? 0 : -90))
+                    .animation(
+                        AppMotion.ease(duration: AppMotion.Duration.chevronRotate),
+                        value: open
+                    )
+            }
+        }
+    }
+
+    private func toggleOpen() {
+        guard hasItems else { return }
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            open.toggle()
         }
     }
 
     private var macroInlineRow: some View {
         HStack(alignment: .center, spacing: 8) {
-            MealMacroInline(name: "Protein", grams: totalMacros.p, color: AppColor.accentProtein)
-            MealMacroInline(name: "Fat", grams: totalMacros.f, color: AppColor.accentFat)
-            MealMacroInline(name: "Carbs", grams: totalMacros.c, color: AppColor.accentCarbs)
-            Capsule()
-                .fill(AppColor.separator)
-                .frame(width: 1, height: 13)
-                .padding(.leading, 2)
-                .padding(.trailing, 8)
+            MealMacroInline(grams: totalMacros.p, color: AppColor.accentProtein)
+            MealMacroInline(grams: totalMacros.f, color: AppColor.accentFat)
+            MealMacroInline(grams: totalMacros.c, color: AppColor.accentCarbs)
         }
         .fixedSize()
+    }
+
+    private var macroDivider: some View {
+        Capsule()
+            .fill(AppColor.separator)
+            .frame(width: 1, height: 13)
+            .padding(.leading, 10)
+            .padding(.trailing, 8)
     }
 
     private var kcalTotal: some View {
         KcalValueLabel(
             value: KcalFormat.plain(totalKcal),
             valueKerning: 0,
-            unitFont: .system(size: 12, weight: .medium, design: .default),
+            unitFont: Font.system(size: 12, weight: .medium),
             valueTransition: AnyView(
                 AnimatedNumber(
                     value: Double(totalKcal),
                     font: AppFont.mealKcal,
                     color: AppColor.textPrimary
-                ) { KcalFormat.plain(Int($0.rounded())) }
+                ) { KcalFormat.plain($0) }
             )
         )
     }
@@ -162,16 +189,12 @@ struct MealSection: View {
         HStack(alignment: .center, spacing: 0) {
             AnimatedCountLabel(
                 text: itemCountOrEmpty,
-                font: .system(size: 15, weight: .regular, design: .default),
+                font: Font.system(size: 15),
                 color: AppColor.textSecondary
             )
+            .padding(.vertical, Self.addRowPadding)
             .contentShape(Rectangle())
-            .onTapGesture {
-                guard hasItems else { return }
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
-                    open.toggle()
-                }
-            }
+            .onTapGesture(perform: toggleOpen)
             Spacer(minLength: 0)
             Button {
                 onAdd()
@@ -181,15 +204,16 @@ struct MealSection: View {
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(AppColor.textLink)
                     Text("Add")
-                        .font(.system(size: 15, weight: .medium, design: .default))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(AppColor.textLink)
                 }
+                .padding(.vertical, Self.addRowPadding)
+                .padding(.leading, 16)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 13)
         .overlay(alignment: .bottom) {
             HairlineSeparator()
                 .opacity(hasItems && open ? 1 : 0)
@@ -201,8 +225,8 @@ struct MealSection: View {
     }
 
     private var itemCountOrEmpty: String {
-        if !hasItems { return "No food logged." }
-        return visibleEntries.count == 1 ? "1 item" : "\(visibleEntries.count) items"
+        if !hasItems { return String(localized: "No food logged.") }
+        return String(localized: "\(visibleEntries.count) items")
     }
 
     private var entriesBody: some View {
@@ -231,7 +255,6 @@ struct MealSection: View {
 
 private struct MealMacroInline: View {
 
-    let name: String
     let grams: Double
     let color: Color
 
@@ -240,7 +263,7 @@ private struct MealMacroInline: View {
             Circle()
                 .fill(color)
                 .frame(width: 6, height: 6)
-            Text("\(Int(grams.rounded()))")
+            Text("\(grams.wholeNumber)")
                 .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
                 .kerning(-0.1)
                 .foregroundStyle(AppColor.textSecondary)

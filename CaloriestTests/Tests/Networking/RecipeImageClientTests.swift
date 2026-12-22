@@ -60,6 +60,21 @@ final class RecipeImageClientTests: BaseTestCase {
 
     // MARK: - Shape: delete one
 
+    func test_copy_asksForACopyOfAnotherUsersPhoto() async throws {
+        for status in [200, 201] {
+            URLProtocolStub.respond(status, json: #"{"id":"mine","url":"\#(Self.baseURL)/v1/recipe-image/mine"}"#)
+            let client = RecipeImageClient(baseURL: Self.baseURL, session: URLProtocolStub.makeStubbedSession())
+
+            let copy = try await client.copy(id: "theirs", bearer: "token")
+
+            let request = try XCTUnwrap(URLProtocolStub.captured().last)
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.path, "/v1/recipe-image/theirs/copy")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer token")
+            XCTAssertEqual(copy.id, "mine")
+        }
+    }
+
     func test_delete_sendsDeleteToV1RecipeImageSlashId_decodesDeletedTrue_expectedFromSpec() async throws {
         URLProtocolStub.reset()
         let stubSession = URLProtocolStub.makeStubbedSession()

@@ -95,4 +95,19 @@ final class AppCalendarTests: BaseTestCase {
         let dayInPlus12 = calPlus12.component(.day, from: instant)
         XCTAssertNotEqual(dayInPlus12, dayInMinus12)
     }
+
+    func test_formatted_followsTheOrderOfTheRegion() {
+        let day = CalendarDay(year: 2026, month: 12, day: 22)
+        let expected = [
+            "en_US": "Tue, December 22",
+            "en_GB": "Tue 22 December"
+        ]
+        for (identifier, text) in expected {
+            XCTAssertEqual(
+                AppCalendar.formatted(day, format: "EEE, d MMMM", locale: Locale(identifier: identifier)),
+                text,
+                identifier
+            )
+        }
+    }
 }

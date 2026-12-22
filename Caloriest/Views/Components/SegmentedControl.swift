@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum SegmentedMetrics {
-    static let height: CGFloat = 32
+    static let height: CGFloat = 36
     static let innerPadding: CGFloat = 2
     static let dividerHeight: CGFloat = 18
     static let dividerWidth: CGFloat = 1
@@ -83,7 +83,7 @@ struct SegmentedControl<Value: Equatable>: View {
     @ViewBuilder
     private func label(for segment: Segment) -> some View {
         let base = Text(segment.label)
-            .font(.system(size: 13, weight: segment.value == selection ? .semibold : .medium, design: .default))
+            .font(.system(size: 13, weight: segment.value == selection ? .semibold : .medium))
         Group {
             if let labelKerning {
                 base.kerning(labelKerning)
@@ -92,6 +92,9 @@ struct SegmentedControl<Value: Equatable>: View {
             }
         }
         .foregroundStyle(AppColor.textPrimary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
     }

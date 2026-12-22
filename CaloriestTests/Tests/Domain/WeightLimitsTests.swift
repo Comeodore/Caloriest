@@ -4,39 +4,6 @@ import XCTest
 @MainActor
 final class WeightLimitsTests: BaseTestCase {
 
-    func test_clamp_belowMin_29_9_clampsUpTo30_expectedFromSpec() {
-        XCTAssertEqual(
-            WeightLimits.clamp(29.9), 30,
-            "Spec (docs/features/weight.md Logging): valid range is 30-220 kg. 29.9 sits just below the " +
-                "floor and must clamp up to exactly 30. Catches: an off-by-one floor (29 instead of 30) or a " +
-                "missing lower clamp that would let 29.9 pass through unchanged."
-        )
-    }
-
-    func test_clamp_atMin30_isUnchanged_boundary_expectedFromSpec() {
-        XCTAssertEqual(
-            WeightLimits.clamp(30), 30,
-            "30 is the inclusive floor and must pass through unchanged. Catches: a strict '>' comparison that " +
-                "would spuriously clamp the boundary value itself."
-        )
-    }
-
-    func test_clamp_atMax220_isUnchanged_boundary_expectedFromSpec() {
-        XCTAssertEqual(
-            WeightLimits.clamp(220), 220,
-            "220 is the inclusive ceiling and must pass through unchanged. Catches: a strict '<' comparison " +
-                "that would spuriously clamp the boundary value itself."
-        )
-    }
-
-    func test_clamp_above220_1_clampsDownTo220_expectedFromSpec() {
-        XCTAssertEqual(
-            WeightLimits.clamp(220.1), 220,
-            "220.1 sits just above the ceiling and must clamp down to exactly 220. Catches: an off-by-one " +
-                "ceiling (221 instead of 220) or a missing upper clamp."
-        )
-    }
-
     func test_isInRange_29_9_returnsFalse_expectedFromSpec() {
         XCTAssertFalse(
             WeightLimits.isInRange(29.9),
@@ -65,12 +32,8 @@ final class WeightLimitsTests: BaseTestCase {
         )
     }
 
-    func test_maxIntDigits_is3_expectedFromSpec() {
-        XCTAssertEqual(
-            WeightLimits.maxIntDigits, 3,
-            "Spec (handoff): the weight field caps at 3 integer digits (up to 220, never 4 digits). Catches: " +
-                "a drifted cap that would let a 4-digit integer part through the numeric focus engine."
-        )
+    func test_maxIntDigits_keepsOneDigitMoreThanTheLimit() {
+        XCTAssertEqual(WeightLimits.maxIntDigits, 4, "1500 must stay 1500, so that the screen can refuse it")
     }
 
     func test_precision_is1_expectedFromSpec() {

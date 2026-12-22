@@ -2,8 +2,6 @@ import SwiftUI
 
 struct UndoToastPlate: View {
 
-    private static let plateRadius: CGFloat = 18
-    private static let outerHorizontalPadding: CGFloat = 12
     private static let trashCircleSize: CGFloat = 30
 
     let message: String
@@ -32,12 +30,7 @@ struct UndoToastPlate: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 8)
-        .padding(.vertical, 10)
-        .background(plateBackground)
-        .padding(.horizontal, Self.outerHorizontalPadding)
-        .shadow(color: Color.black.opacity(0.16), radius: 16, x: 0, y: 12)
+        .toastPlate()
     }
 
     private var trashCircle: some View {
@@ -49,24 +42,5 @@ struct UndoToastPlate: View {
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(AppColor.destructive)
             }
-    }
-
-    @ViewBuilder
-    private var plateBackground: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.plateRadius, style: .continuous)
-        if #available(iOS 26.0, *) {
-            shape
-                .fill(.clear)
-                .glassEffect(.regular.interactive(), in: shape)
-        } else {
-            shape
-                .fill(.ultraThinMaterial)
-                .overlay(shape.fill(AppColor.bgElevated))
-                .directionalBevel(
-                    highlight: AppColor.borderGlass,
-                    shadow: AppColor.borderGlassDark
-                )
-                .clipShape(shape)
-        }
     }
 }

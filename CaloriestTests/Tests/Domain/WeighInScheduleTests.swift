@@ -355,6 +355,23 @@ final class WeighInScheduleTests: BaseTestCase {
         }
     }
 
+    func test_afterALoggedWeight_theNextReminderBelongsToTheNextDay_whichStartsAtFour() throws {
+        let calendar = AppCalendar.shared
+        func time(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour)))
+        }
+        func next(at hour: Int, loggedAt now: Date) -> Date? {
+            let anchor = CalendarDay(year: 2026, month: 6, day: 1)
+            let reminder = WeighInReminder(enabled: true, cadence: .daily, hour: hour, minute: 0, anchorDay: anchor)
+            return WeighInSchedule.nextFireDate(of: reminder, after: WeighInSchedule.start(loggedToday: true, now: now))
+        }
+
+        XCTAssertEqual(next(at: 7, loggedAt: try time(10, 6)), try time(11, 7))
+        XCTAssertEqual(next(at: 7, loggedAt: try time(11, 1)), try time(11, 7), "At 01:00 the weight belongs to the 10th")
+        XCTAssertEqual(next(at: 4, loggedAt: try time(10, 6)), try time(11, 4))
+        XCTAssertEqual(next(at: 1, loggedAt: try time(10, 6)), try time(12, 1), "01:00 on the 11th is still the 10th")
+    }
+
     func test_prescheduleLimit_is30_expectedFromSpec() {
         XCTAssertEqual(
             WeighInSchedule.prescheduleLimit, 30,

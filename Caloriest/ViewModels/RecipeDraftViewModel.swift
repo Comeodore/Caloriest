@@ -52,13 +52,13 @@ final nonisolated class RecipeDraftViewModel {
 
         var errorDescription: String? {
             switch self {
-            case let .commitFailed(message):
-                "Couldn't save. \(message)"
+            case .commitFailed:
+                String(localized: "Couldn't save the recipe. Please try again.")
             }
         }
     }
 
-    struct Row: Identifiable, Equatable {
+    struct Row: Identifiable, Equatable, Codable {
 
         let rowId: UUID
         var ingredientId: String?
@@ -101,6 +101,11 @@ final nonisolated class RecipeDraftViewModel {
         }
     }
 
+    enum CookedProblem: Equatable {
+        case outOfRange
+        case doubtful
+    }
+
     struct PendingRowDeletion: Identifiable {
 
         let id: UUID
@@ -131,8 +136,8 @@ final nonisolated class RecipeDraftViewModel {
 
     static let nameMaxLength = 60
     static let descriptionMaxLength = RecipeMath.descriptionLengthRange.upperBound
-    static let maxGramsDigits = 4
-    static let maxCookedDigits = 5
+    static let maxGramsDigits = 5
+    static let maxCookedDigits = 6
 
     private static let logger: Logger = .caloriest(.recipe)
 
@@ -143,6 +148,8 @@ final nonisolated class RecipeDraftViewModel {
     private(set) var photoSaveOutcome: PhotoSaveOutcome?
     private(set) var photoUploadTask: Task<String?, Never>?
     private(set) var photoCleanupTask: Task<Void, Never>?
+    private(set) var unsentPhoto: Data?
+    @ObservationIgnored var photoWait: Duration = .seconds(5)
     private(set) var rows: [Row]
     private(set) var cookedWeightText: String
     private(set) var cookedWeightG: Double?
@@ -150,13 +157,17 @@ final nonisolated class RecipeDraftViewModel {
     private(set) var pendingRowDeletion: PendingRowDeletion?
     private(set) var saving: Bool = false
     private(set) var saveError: SaveError?
-    private(set) var cookedRevertPulse: Int = 0
+    private(set) var cookedProblemPulse: Int = 0
+    private var rawWeightWhenWeighed: Double?
+    private var questionedCookedText: String?
 
     private let editingDish: Dish?
     private let emojiSeed: String?
     private let baseline: Signature
     private let dishRepository: DishRepositoryProtocol
     private let imageRepository: RecipeImageRepositoryProtocol
+    private var attention: RowAttention?
+    private var isFinished = false
     private var previousImageURL: String?
     private var sessionUploadedImageIds: [String] = []
     private var photoUploadTasks: [Int: Task<String?, Never>] = [:]
@@ -166,6 +177,7 @@ final nonisolated class RecipeDraftViewModel {
     private var rowDeletionTask: Task<Void, Never>?
 
     init(
+        suggestedName: String = "",
         dishRepository: DishRepositoryProtocol = RepositoryFactory.dishRepository(),
         imageRepository: RecipeImageRepositoryProtocol = RepositoryFactory.recipeImageRepository()
     ) {
@@ -173,14 +185,14 @@ final nonisolated class RecipeDraftViewModel {
         self.imageRepository = imageRepository
         editingDish = nil
         emojiSeed = nil
-        name = ""
+        name = suggestedName
         descriptionText = ""
         isLiquid = false
         rows = []
         cookedWeightText = ""
         cookedWeightG = nil
         baseline = Self.signature(
-            name: "",
+            name: suggestedName,
             descriptionText: "",
             photo: .none,
             isLiquid: false,
@@ -205,6 +217,7 @@ final nonisolated class RecipeDraftViewModel {
         rows = loadedRows
         cookedWeightG = dish.cookedWeightG
         cookedWeightText = dish.cookedWeightG.map(Self.weightText(from:)) ?? ""
+        rawWeightWhenWeighed = Self.rawWeight(of: loadedRows)
         let loadedPhoto = Self.seededPhoto(from: dish.imageURL)
         photo = loadedPhoto
         previousImageURL = dish.imageURL
@@ -218,6 +231,47 @@ final nonisolated class RecipeDraftViewModel {
         )
     }
 
+    convenience init(
+        snapshot: RecipeDraftSnapshot,
+        unsentPhoto: UIImage? = nil,
+        dishRepository: DishRepositoryProtocol = RepositoryFactory.dishRepository(),
+        imageRepository: RecipeImageRepositoryProtocol = RepositoryFactory.recipeImageRepository()
+    ) {
+        if let original = snapshot.original {
+            self.init(dish: original.dish, dishRepository: dishRepository, imageRepository: imageRepository)
+        } else {
+            self.init(dishRepository: dishRepository, imageRepository: imageRepository)
+        }
+        name = snapshot.name
+        isLiquid = snapshot.isLiquid
+        descriptionText = snapshot.descriptionText
+        rows = snapshot.rows
+        setCookedText(snapshot.cookedWeightText)
+        rawWeightWhenWeighed = snapshot.rawWeightWhenWeighed
+        photo = Self.seededPhoto(from: snapshot.photoURL ?? snapshot.previousImageURL)
+        previousImageURL = snapshot.previousImageURL
+        sessionUploadedImageIds = snapshot.uploadedImageIds
+        if let unsentPhoto {
+            setPhoto(unsentPhoto)
+        }
+    }
+
+    var snapshot: RecipeDraftSnapshot? {
+        guard !isFinished, isDirty || !sessionUploadedImageIds.isEmpty else { return nil }
+        return RecipeDraftSnapshot(
+            original: editingDish.flatMap(RecipeDraftSnapshot.Original.init),
+            name: name,
+            descriptionText: descriptionText,
+            isLiquid: isLiquid,
+            rows: rows,
+            cookedWeightText: cookedWeightText,
+            rawWeightWhenWeighed: rawWeightWhenWeighed,
+            photoURL: photo.uploadedURL,
+            previousImageURL: previousImageURL,
+            uploadedImageIds: sessionUploadedImageIds
+        )
+    }
+
     var isEditing: Bool {
         editingDish != nil
     }
@@ -227,7 +281,11 @@ final nonisolated class RecipeDraftViewModel {
     }
 
     var rawWeight: Double {
-        RecipeMath.rawWeight(of: portions)
+        Self.rawWeight(of: rows)
+    }
+
+    private static func rawWeight(of rows: [Row]) -> Double {
+        rows.reduce(0) { $0 + ($1.gramsValue ?? 0) }
     }
 
     var totals: CachedMacros {
@@ -251,9 +309,27 @@ final nonisolated class RecipeDraftViewModel {
         return Double(cookedWeightText)
     }
 
-    var cookedDraftWarn: Bool {
+    var cookedProblem: CookedProblem? {
+        guard let typed = cookedDraftValue else { return nil }
+        guard RecipeMath.cookedWeightRange.contains(typed) else { return .outOfRange }
+        return RecipeMath.cookedWarn(cooked: typed, raw: rawWeight) ? .doubtful : nil
+    }
+
+    func showsCookedProblem(whileTyping: Bool) -> Bool {
         guard let typed = cookedDraftValue else { return false }
-        return !isPlausibleCooked(typed)
+        guard cookedProblem == .outOfRange || needsCookedConfirmation else { return false }
+        return !whileTyping || typed > rawWeight
+    }
+
+    var needsCookedConfirmation: Bool {
+        guard cookedProblem == .doubtful else { return false }
+        let unchangedSinceSaved = cookedWeightG == editingDish?.cookedWeightG && rawWeight == editingDish?.rawWeightG
+        return !unchangedSinceSaved
+    }
+
+    var cookedWeightIsStale: Bool {
+        guard cookedWeightG != nil, let rawWeightWhenWeighed else { return false }
+        return rawWeightWhenWeighed != rawWeight
     }
 
     var canProceedFromName: Bool {
@@ -261,13 +337,11 @@ final nonisolated class RecipeDraftViewModel {
     }
 
     var canProceedFromIngredients: Bool {
-        !rows.isEmpty
-            && rows.count <= RecipeMath.ingredientCountRange.upperBound
-            && rows.allSatisfy(\.isFilled)
+        ingredientsProblem == nil
     }
 
     var canSave: Bool {
-        canProceedFromName && canProceedFromIngredients
+        canProceedFromName && canProceedFromIngredients && cookedProblem != .outOfRange
     }
 
     var isDirty: Bool {
@@ -291,6 +365,7 @@ final nonisolated class RecipeDraftViewModel {
         discardPendingUploads()
         photoPickToken &+= 1
         let token = photoPickToken
+        unsentPhoto = nil
         photo = .uploading(image)
         let task = Task { @MainActor in
             await self.runPhotoUpload(image: image, token: token)
@@ -309,10 +384,12 @@ final nonisolated class RecipeDraftViewModel {
         discardPendingUploads()
         photoPickToken &+= 1
         previousImageURL = nil
+        unsentPhoto = nil
         photo = .none
     }
 
-    func discardPhotoUploads() {
+    func discard() {
+        isFinished = true
         let pending = Array(photoUploadTasks.values) + discardedUploadTasks
         let ids = sessionUploadedImageIds
         sessionUploadedImageIds = []
@@ -334,6 +411,17 @@ final nonisolated class RecipeDraftViewModel {
     func appendIngredients(_ ingredients: [Ingredient]) {
         let newRows = ingredients.map(Row.init(history:))
         rows.append(contentsOf: newRows)
+        attention = newRows.first.map { RowAttention(rowId: $0.rowId, alreadyAddedName: nil) }
+    }
+
+    func pointToExistingRow(_ row: Row) {
+        attention = RowAttention(rowId: row.rowId, alreadyAddedName: row.name)
+        highlightRow(row.rowId)
+    }
+
+    func takeAttention() -> RowAttention? {
+        defer { attention = nil }
+        return attention
     }
 
     func linkRow(_ rowId: UUID, toIngredientId ingredientId: String) {
@@ -388,35 +476,23 @@ final nonisolated class RecipeDraftViewModel {
 
     func setCookedText(_ raw: String) {
         let sanitized = Self.sanitizedCooked(raw)
-        if cookedWeightText != sanitized {
-            cookedWeightText = sanitized
-        }
-        if sanitized.isEmpty {
-            if cookedWeightG != nil {
-                cookedWeightG = nil
-            }
-            return
-        }
-        guard let parsed = Double(sanitized) else { return }
-        if isPlausibleCooked(parsed), cookedWeightG != parsed {
-            cookedWeightG = parsed
-        }
+        guard cookedWeightText != sanitized else { return }
+        cookedWeightText = sanitized
+        cookedWeightG = cookedProblem == nil ? cookedDraftValue : nil
+        rawWeightWhenWeighed = rawWeight
     }
 
-    func commitCookedOnBlur() {
-        guard !cookedWeightText.isEmpty else {
-            if cookedWeightG != nil {
-                cookedWeightG = nil
-            }
-            return
+    func finishCookedWeight() {
+        if cookedProblem == .outOfRange {
+            cookedWeightG = nil
+        } else {
+            cookedWeightG = cookedDraftValue
         }
-        guard let parsed = Double(cookedWeightText), isPlausibleCooked(parsed) else {
-            cookedRevertPulse &+= 1
-            let reverted = cookedWeightG.map(Self.weightText(from:)) ?? ""
-            cookedWeightText = reverted
-            return
+        guard questionedCookedText != cookedWeightText else { return }
+        questionedCookedText = cookedWeightText
+        if showsCookedProblem(whileTyping: false) {
+            cookedProblemPulse &+= 1
         }
-        cookedWeightG = parsed
     }
 
     func buildDish() -> Dish {
@@ -452,26 +528,40 @@ final nonisolated class RecipeDraftViewModel {
 
     @MainActor
     func save(uid: String, history: [Ingredient]) async -> Bool {
-        guard canSave else {
+        guard canSave, !saving, !isFinished else {
             return false
         }
         saving = true
         saveError = nil
         photoSaveOutcome = nil
-        await awaitPhotoUploads()
+        await waitForPhoto()
+        guard !isFinished else {
+            saving = false
+            return false
+        }
         let dish = buildDish()
         let outcome = photoOutcome(savedImageURL: dish.imageURL)
         do {
             _ = try await dishRepository.saveDishUpsertingIngredients(dish: dish, history: history, uid: uid)
             saving = false
+            isFinished = true
             photoSaveOutcome = outcome
-            startPhotoCleanup(savedImageURL: dish.imageURL)
+            startPhotoCleanup(savedImageURL: dish.imageURL, uid: uid)
             return true
         } catch {
             saving = false
             saveError = .commitFailed(error.localizedDescription)
             Self.logger.error("[Recipe] draft.save failed: \(error.localizedDescription, privacy: .public)")
             return false
+        }
+    }
+
+    @MainActor
+    private func waitForPhoto() async {
+        do {
+            try await ProxyDeadline.run(photoWait) { await self.awaitPhotoUploads() }
+        } catch {
+            Self.logger.error("[Recipe] draft.save goes on without the photo: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -485,10 +575,14 @@ final nonisolated class RecipeDraftViewModel {
             markPhotoFailed(image: image, token: token)
             return nil
         }
+        if token == photoPickToken {
+            unsentPhoto = data
+        }
         do {
             let uploaded = try await imageRepository.upload(jpegData: data)
             sessionUploadedImageIds.append(uploaded.id)
             if token == photoPickToken {
+                unsentPhoto = nil
                 let seededURL = uploaded.url
                 Task.detached(priority: .userInitiated) {
                     FoodImagePipeline.seedCache(image, for: seededURL)
@@ -513,25 +607,32 @@ final nonisolated class RecipeDraftViewModel {
     }
 
     @MainActor
-    private func startPhotoCleanup(savedImageURL: String?) {
+    private func startPhotoCleanup(savedImageURL: String?, uid: String) {
         let savedId = RecipeImageURL.id(from: savedImageURL)
-        var ids = sessionUploadedImageIds
-        if let previousId = RecipeImageURL.id(from: editingDish?.imageURL), !ids.contains(previousId) {
-            ids.append(previousId)
-        }
-        let pending = discardedUploadTasks
+        let ids = sessionUploadedImageIds
+        let removedId = savedId == nil ? RecipeImageURL.id(from: editingDish?.imageURL) : nil
+        let pending = discardedUploadTasks + photoUploadTasks.values
         sessionUploadedImageIds = []
         discardedUploadTasks = []
         photoUploadTasks = [:]
         photoUploadTask = nil
-        startCleanup(keeping: savedId, awaiting: pending, ids: ids)
+        startCleanup(keeping: savedId, awaiting: pending, ids: ids, removed: removedId.map { ($0, uid) })
     }
 
-    private func startCleanup(keeping savedId: String?, awaiting tasks: [Task<String?, Never>], ids: [String]) {
-        guard !tasks.isEmpty || !ids.isEmpty else { return }
+    private func startCleanup(
+        keeping savedId: String?,
+        awaiting tasks: [Task<String?, Never>],
+        ids: [String],
+        removed: (id: String, uid: String)? = nil
+    ) {
+        guard !tasks.isEmpty || !ids.isEmpty || removed != nil else { return }
         let repository = imageRepository
+        let recipes = dishRepository
         photoCleanupTask = Task {
             var orphans = ids
+            if let removed, await !recipes.isPhotoInUse(id: removed.id, uid: removed.uid) {
+                orphans.append(removed.id)
+            }
             for task in tasks {
                 if let uploadedId = await task.value, !orphans.contains(uploadedId) {
                     orphans.append(uploadedId)
@@ -550,7 +651,7 @@ final nonisolated class RecipeDraftViewModel {
     }
 
     private func photoOutcome(savedImageURL: String?) -> PhotoSaveOutcome? {
-        guard photo.isFailed else { return nil }
+        guard photo.isFailed || photo.isUploading else { return nil }
         return savedImageURL == nil ? .dropped : .keptPrevious
     }
 
@@ -560,10 +661,6 @@ final nonisolated class RecipeDraftViewModel {
         case .uploaded: photo.uploadedURL
         case .uploading, .failed: previousImageURL
         }
-    }
-
-    private func isPlausibleCooked(_ value: Double) -> Bool {
-        RecipeMath.cookedWeightRange.contains(value) && !RecipeMath.cookedWarn(cooked: value, raw: rawWeight)
     }
 
     private static func seededPhoto(from imageURL: String?) -> PhotoState {

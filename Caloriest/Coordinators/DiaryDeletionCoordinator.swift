@@ -8,10 +8,10 @@ final nonisolated class DiaryDeletionCoordinator {
 
         let id: UUID
         let entryId: String
-        let entrySnapshot: DiaryEntry
         let foodName: String
         let scheduledAt: Date
         let task: Task<Void, Never>
+        var canUndo = true
     }
 
     private static let logger: Logger = .caloriest(.diaryDelete)
@@ -26,7 +26,7 @@ final nonisolated class DiaryDeletionCoordinator {
 
     @MainActor
     var visibleToast: Pending? {
-        pending.values.max { $0.scheduledAt < $1.scheduledAt }
+        pending.values.filter(\.canUndo).max { $0.scheduledAt < $1.scheduledAt }
     }
 
     @MainActor
@@ -42,61 +42,38 @@ final nonisolated class DiaryDeletionCoordinator {
             return
         }
 
-        if let existing = pending[entryId] {
-            existing.task.cancel()
-        }
+        pending[entryId]?.task.cancel()
 
         let pendingId = UUID()
-        let scheduledAt = Date()
-
-        let task = Task { @MainActor in
-            do {
-                try await Task.sleep(for: window)
-            } catch {
-                self.pending.removeValue(forKey: entryId)
-                return
-            }
-
-            if Task.isCancelled {
-                self.pending.removeValue(forKey: entryId)
-                return
-            }
-
+        let task = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: window)
+            guard !Task.isCancelled, let self, pending[entryId]?.id == pendingId else { return }
+            pending[entryId]?.canUndo = false
             do {
                 try await repo.deleteEntry(id: entryId, uid: uid)
-                Self.logger.notice("[Diary] scheduleDeletion committed id=\(entryId, privacy: .private)")
             } catch {
                 Self.logger
                     .error(
-                        "[Diary] scheduleDeletion failed, retrying once: id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                        "[Diary] scheduleDeletion failed id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
                     )
-                do {
-                    try await repo.deleteEntry(id: entryId, uid: uid)
-                    Self.logger
-                        .notice("[Diary] scheduleDeletion committed on retry id=\(entryId, privacy: .private)")
-                } catch {
-                    Self.logger
-                        .error(
-                            "[Diary] scheduleDeletion retry failed (giving up, leaving row removed locally): id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                }
             }
-            self.pending.removeValue(forKey: entryId)
+            guard pending[entryId]?.id == pendingId else { return }
+            pending[entryId] = nil
         }
 
         pending[entryId] = Pending(
             id: pendingId,
             entryId: entryId,
-            entrySnapshot: entry,
             foodName: foodName,
-            scheduledAt: scheduledAt,
+            scheduledAt: Date(),
             task: task
         )
     }
 
     @MainActor
     func undo(entryId: String) {
-        guard let p = pending.removeValue(forKey: entryId) else { return }
+        guard let p = pending[entryId], p.canUndo else { return }
+        pending[entryId] = nil
         p.task.cancel()
     }
 }

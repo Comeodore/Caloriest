@@ -4,23 +4,19 @@ import OSLog
 @Observable
 final nonisolated class ShareImportCoordinator {
 
-    enum Reason: Equatable {
-        case notFound
-        case expired
-        case malformed
-    }
-
     enum State: Equatable {
         case idle
         case loading
         case pending([Dish])
-        case failed(Reason)
+        case failed(SharedRecipeError)
     }
 
     private static let logger: Logger = .caloriest(.sharing)
 
     private(set) var state: State = .idle
     private(set) var pendingToken: String?
+    private(set) var finishedImports: Int = 0
+    private var fetching: Task<Void, Never>?
 
     private let repository: SharedRecipeRepositoryProtocol
 
@@ -36,7 +32,8 @@ final nonisolated class ShareImportCoordinator {
     }
 
     var isRetryable: Bool {
-        state == .failed(.notFound)
+        if case .failed(.request) = state { return true }
+        return false
     }
 
     @discardableResult
@@ -55,7 +52,13 @@ final nonisolated class ShareImportCoordinator {
         fetch(token: token)
     }
 
+    func finish() {
+        clear()
+        finishedImports += 1
+    }
+
     func clear() {
+        fetching?.cancel()
         state = .idle
         pendingToken = nil
     }
@@ -63,29 +66,19 @@ final nonisolated class ShareImportCoordinator {
     private func fetch(token: String) {
         pendingToken = token
         state = .loading
-        Task { @MainActor in
+        fetching?.cancel()
+        fetching = Task { @MainActor in
             do {
                 let dishes = try await repository.fetch(token: token)
+                guard !Task.isCancelled else { return }
                 state = .pending(dishes)
-            } catch let error as SharedRecipeError {
-                let reason = Self.reason(for: error)
-                Self.logger.error("[Sharing] import fetch failed reason=\(String(describing: reason), privacy: .public)")
-                state = .failed(reason)
+            } catch is CancellationError {
             } catch {
-                Self.logger.error("[Sharing] import fetch failed reason=\(error.localizedDescription, privacy: .public)")
-                state = .failed(.malformed)
+                guard !Task.isCancelled else { return }
+                let failure = (error as? SharedRecipeError) ?? .request(ProxyError(error))
+                Self.logger.error("[Sharing] import fetch failed: \(String(describing: failure), privacy: .public)")
+                state = .failed(failure)
             }
-        }
-    }
-
-    private static func reason(for error: SharedRecipeError) -> Reason {
-        switch error {
-        case .notFound, .offline, .unauthenticated:
-            .notFound
-        case .expired:
-            .expired
-        case .malformed, .invalidPayload:
-            .malformed
         }
     }
 }

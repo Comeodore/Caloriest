@@ -12,12 +12,16 @@ struct AboutStepView: View {
     }
 
     private var age: Int? {
-        guard let year = selectedYear else { return nil }
-        return AppCalendar.shared.component(.year, from: Date()) - year
+        draft.ageYears
     }
 
-    private var canContinue: Bool {
-        draft.sex != nil && draft.dateOfBirth != nil
+    private var missing: LocalizedStringKey? {
+        switch (draft.sex, draft.dateOfBirth) {
+        case (nil, nil): "Choose your sex and birth year"
+        case (nil, _): "Choose your sex"
+        case (_, nil): "Choose your birth year"
+        default: nil
+        }
     }
 
     var body: some View {
@@ -25,8 +29,7 @@ struct AboutStepView: View {
             OnbContent {
                 OnbHead(
                     title: "A little about you",
-                    sub: "Two numbers that anchor",
-                    subBold: "your baseline"
+                    sub: "How much your body burns depends on sex and age"
                 )
 
                 sexBento
@@ -37,10 +40,10 @@ struct AboutStepView: View {
 
                 Spacer(minLength: 0)
 
-                OnbWhy("Sex and age tune your resting metabolic rate. Tap the year card to change it")
+                OnbWhy("You can change both later in your profile")
             }
 
-            OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
+            OnbCta("Continue", missing: missing, onTap: handleContinue)
         }
     }
 
@@ -76,10 +79,12 @@ struct AboutStepView: View {
                         Spacer()
 
                         HStack(spacing: 4) {
-                            Text("Tap to pick")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .tracking(10.5 * 0.06)
-                                .textCase(.uppercase)
+                            if selectedYear == nil {
+                                Text("Tap to pick")
+                                    .font(AppFont.eyebrow)
+                                    .tracking(10.5 * 0.06)
+                                    .textCase(.uppercase)
+                            }
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(AppColor.Onb.accent)
@@ -100,7 +105,7 @@ struct AboutStepView: View {
                                 .foregroundStyle(AppColor.Onb.textSec)
                             ageTextView
                         }
-                        .font(.system(size: 13, weight: .regular))
+                        .font(AppFont.footnote)
                         .monospacedDigit()
                         .tracking(-0.08)
                     }
@@ -150,7 +155,7 @@ struct AboutStepView: View {
         .animation(AppMotion.ease(duration: AppMotion.Duration.onbFadeUp), value: age)
     }
 
-    private func sectionLabel(_ text: String) -> some View {
+    private func sectionLabel(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(AppFont.caption2)
             .tracking(11 * 0.06)

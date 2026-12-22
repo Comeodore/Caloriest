@@ -8,11 +8,7 @@ enum RecipeRoute: Hashable {
     case ingredientSelect(RecipeDraftViewModel)
     case ingredientSearch(RecipeDraftViewModel, seed: String)
     case scan(RecipeDraftViewModel)
-
-    var isDetail: Bool {
-        if case .detail = self { return true }
-        return false
-    }
+    case createProduct(RecipeDraftViewModel, ProductPrefill)
 
     var isScan: Bool {
         if case .scan = self { return true }
@@ -22,5 +18,24 @@ enum RecipeRoute: Hashable {
     var isIngredientSearch: Bool {
         if case .ingredientSearch = self { return true }
         return false
+    }
+
+    var isCreateProduct: Bool {
+        if case .createProduct = self { return true }
+        return false
+    }
+
+    var isAboveIngredientSelection: Bool {
+        isScan || isIngredientSearch || isCreateProduct
+    }
+
+    var isAboveIngredients: Bool {
+        if case .ingredientSelect = self { return true }
+        return isAboveIngredientSelection
+    }
+
+    var startedDraft: RecipeDraftViewModel? {
+        if case let .nameStep(draft) = self { return draft }
+        return nil
     }
 }

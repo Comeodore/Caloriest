@@ -18,6 +18,7 @@ nonisolated enum RecipeImageNetworkError: Error, Equatable {
 
 protocol RecipeImageClientProtocol: Sendable {
     func upload(jpegData: Data, bearer: String) async throws -> UploadedRecipeImage
+    func copy(id: String, bearer: String) async throws -> UploadedRecipeImage
     func delete(id: String, bearer: String) async throws -> Bool
     func deleteAllOwned(bearer: String) async throws -> Int
 }
@@ -34,27 +35,52 @@ struct RecipeImageClient: RecipeImageClientProtocol {
 
     private let base: String
     private let session: Session
+    private let uploadLimit: Duration
 
-    nonisolated init(baseURL: String = ProxyAPI.baseURL, session: Session = ProxyAPI.session) {
+    nonisolated init(
+        baseURL: String = ProxyAPI.baseURL,
+        session: Session = ProxyAPI.session,
+        uploadLimit: Duration = .seconds(60)
+    ) {
         base = baseURL
         self.session = session
+        self.uploadLimit = uploadLimit
     }
 
     func upload(jpegData: Data, bearer: String) async throws -> UploadedRecipeImage {
         do {
-            return try await session.upload(
-                jpegData,
-                to: "\(base)/v1/recipe-image",
+            return try await ProxyDeadline.run(uploadLimit) {
+                try await session.upload(
+                    jpegData,
+                    to: "\(base)/v1/recipe-image",
+                    method: .post,
+                    headers: [
+                        "Authorization": "Bearer \(bearer)",
+                        "Content-Type": "image/jpeg"
+                    ]
+                )
+                .validate(statusCode: [200, 201])
+                .serializingDecodable(UploadedRecipeImage.self)
+                .value
+            }
+        } catch where error.isCancellation {
+            throw CancellationError()
+        } catch {
+            throw Self.mapError(error)
+        }
+    }
+
+    func copy(id: String, bearer: String) async throws -> UploadedRecipeImage {
+        do {
+            return try await session.request(
+                "\(base)/v1/recipe-image/\(id)/copy",
                 method: .post,
-                headers: [
-                    "Authorization": "Bearer \(bearer)",
-                    "Content-Type": "image/jpeg"
-                ]
+                headers: ["Authorization": "Bearer \(bearer)"]
             )
             .validate(statusCode: [200, 201])
             .serializingDecodable(UploadedRecipeImage.self)
             .value
-        } catch is CancellationError {
+        } catch where error.isCancellation {
             throw CancellationError()
         } catch {
             throw Self.mapError(error)
@@ -72,7 +98,7 @@ struct RecipeImageClient: RecipeImageClientProtocol {
             .serializingDecodable(DeleteOneResponse.self)
             .value
             .deleted
-        } catch is CancellationError {
+        } catch where error.isCancellation {
             throw CancellationError()
         } catch {
             throw Self.mapError(error)
@@ -90,7 +116,7 @@ struct RecipeImageClient: RecipeImageClientProtocol {
             .serializingDecodable(DeleteAllResponse.self)
             .value
             .deleted
-        } catch is CancellationError {
+        } catch where error.isCancellation {
             throw CancellationError()
         } catch {
             throw Self.mapError(error)
@@ -98,39 +124,14 @@ struct RecipeImageClient: RecipeImageClientProtocol {
     }
 
     nonisolated static func mapError(_ error: Error) -> RecipeImageNetworkError {
-        if let af = error as? AFError {
-            switch af {
-            case let .responseValidationFailed(reason):
-                if case let .unacceptableStatusCode(code) = reason {
-                    return mapStatus(code) ?? .malformed
-                }
-                return .malformed
-            case .responseSerializationFailed:
-                return .malformed
-            case let .sessionTaskFailed(underlying):
-                if let urlError = underlying as? URLError {
-                    let offlineCodes: [URLError.Code] = [
-                        .notConnectedToInternet, .timedOut, .networkConnectionLost,
-                        .cannotFindHost, .cannotConnectToHost
-                    ]
-                    if offlineCodes.contains(urlError.code) { return .offline }
-                }
-                return .malformed
-            default:
-                return .malformed
-            }
-        }
-        return .malformed
-    }
-
-    private nonisolated static func mapStatus(_ status: Int) -> RecipeImageNetworkError? {
-        switch status {
-        case 401, 403: .unauthorized
-        case 413: .tooLarge
-        case 415: .unsupportedType
-        case 429: .quotaExceeded
-        case 500...599: .server
-        default: nil
+        switch ProxyError(error) {
+        case .offline, .slow: .offline
+        case .unreachable, .sourcesUnavailable: error.asAFError?.responseCode == nil ? .offline : .server
+        case .signInAgain, .refused(403): .unauthorized
+        case .rateLimited: .quotaExceeded
+        case .refused(413): .tooLarge
+        case .refused(415): .unsupportedType
+        case .refused, .malformed: .malformed
         }
     }
 }

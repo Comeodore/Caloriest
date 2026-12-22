@@ -3,35 +3,16 @@ import SwiftUI
 struct FoodRowDisplay: View {
 
     let name: String
-    let brand: String?
+    let details: String?
     let kcalPer100g: Double?
-    let servingText: String
+    let isLiquid: Bool
     let imageURL: String?
-    let emoji: String?
-    let resolving: Bool
+    var emoji: String?
+    var isOwnProduct = false
+    var resolving = false
     let onTap: () -> Void
 
     @State private var showSpinner = false
-
-    init(
-        name: String,
-        brand: String? = nil,
-        kcalPer100g: Double? = nil,
-        servingText: String = "100 g",
-        imageURL: String? = nil,
-        emoji: String? = nil,
-        resolving: Bool = false,
-        onTap: @escaping () -> Void
-    ) {
-        self.name = name
-        self.brand = brand
-        self.kcalPer100g = kcalPer100g
-        self.servingText = servingText
-        self.imageURL = imageURL
-        self.emoji = emoji
-        self.resolving = resolving
-        self.onTap = onTap
-    }
 
     var body: some View {
         Button(action: onTap) {
@@ -44,31 +25,48 @@ struct FoodRowDisplay: View {
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 10) {
             FoodEmojiChip(imageURL: imageURL, emoji: emoji)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .font(AppFont.rowTitle)
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Text(subtitle)
-                    .font(AppFont.caption1.monospacedDigit())
-                    .foregroundStyle(AppColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .lineLimit(2)
+                if let details {
+                    caption(Text(details))
+                        .lineLimit(2)
+                }
+                if isOwnProduct {
+                    caption(Text("\(Image(systemName: "checkmark.circle.fill")) In your products"))
+                }
             }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if showSpinner {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(AppColor.textTertiary)
-            } else if let kcalPer100g {
-                KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
-            }
+            trailing
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if showSpinner {
+            ProgressView()
+                .controlSize(.small)
+                .tint(AppColor.textTertiary)
+        } else if let kcalPer100g {
+            VStack(alignment: .trailing, spacing: 2) {
+                KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
+                caption(isLiquid ? Text("per 100 ml") : Text("per 100 g"))
+            }
+            .fixedSize()
+        }
+    }
+
+    private func caption(_ text: Text) -> some View {
+        text
+            .font(AppFont.caption1.monospacedDigit())
+            .foregroundStyle(AppColor.textSecondary)
     }
 
     private func updateSpinner() async {
@@ -82,9 +80,5 @@ struct FoodRowDisplay: View {
         } catch {
             showSpinner = false
         }
-    }
-
-    private var subtitle: String {
-        servingText.withBrandPrefix(brand)
     }
 }

@@ -33,10 +33,27 @@ extension Ingredient {
 
 nonisolated extension Ingredient {
 
+    init(food: Food) {
+        self.init(
+            id: nil,
+            name: food.name,
+            brand: food.brand,
+            barcode: food.barcode,
+            per100g: food.per100g,
+            isLiquid: food.isLiquid,
+            emoji: food.emoji,
+            imageURL: food.imageURL,
+            source: food.source,
+            lastUsedAt: nil,
+            createdAt: nil,
+            updatedAt: nil
+        )
+    }
+
     init(from selected: SelectedFood) {
         let barcode: String? = switch selected.provenance {
         case let .remote(_, code): code
-        case .ownLibrary, .custom: nil
+        case .ownLibrary: nil
         }
         self.init(
             id: nil,

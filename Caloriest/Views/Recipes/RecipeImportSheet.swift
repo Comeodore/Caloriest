@@ -1,32 +1,20 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct RecipeImportSheet: View {
 
     let uid: String
     let dishes: [Dish]
+    let onAdded: () -> Void
     let onDismiss: () -> Void
 
-    @FirestoreQuery private var existing: [Dish]
-
     @State private var viewModel = RecipeImportViewModel()
-
-    init(uid: String, dishes: [Dish], onDismiss: @escaping () -> Void) {
-        self.uid = uid
-        self.dishes = dishes
-        self.onDismiss = onDismiss
-        self._existing = FirestoreQuery(
-            collectionPath: "users/\(uid)/dishes",
-            predicates: [.order(by: "name")]
-        )
-    }
 
     var body: some View {
         RecipeImportSheetBody(
             dishes: dishes,
-            existing: existing,
             uid: uid,
             viewModel: viewModel,
+            onAdded: onAdded,
             onDismiss: onDismiss
         )
     }
@@ -51,7 +39,7 @@ struct RecipeImportLoadingSheet: View {
 
 struct RecipeImportFailureSheet: View {
 
-    let reason: ShareImportCoordinator.Reason
+    let reason: SharedRecipeError
     let onRetry: (() -> Void)?
     let onDismiss: () -> Void
 
@@ -78,17 +66,22 @@ struct RecipeImportFailureSheet: View {
 
     private var title: String {
         switch reason {
-        case .notFound: "Couldn't load those recipes"
-        case .expired: "This link has expired"
-        case .malformed: "Couldn't read those recipes"
+        case .request(.offline): String(localized: "You're offline")
+        case .request: String(localized: "Couldn't load the recipes")
+        case .notFound: String(localized: "This link doesn't work")
+        case .expired: String(localized: "This link has expired")
+        case .newerVersion: String(localized: "Update Caloriest")
+        case .invalidPayload, .tooLarge: String(localized: "These recipes can't be added")
         }
     }
 
     private var message: String {
         switch reason {
-        case .notFound: "Check your connection and try again."
-        case .expired: "Ask the sender to share again."
-        case .malformed: "The shared recipe data was incomplete or damaged."
+        case .request(.offline): String(localized: "Connect to the internet, then try again.")
+        case let .request(failure): failure.message
+        case .notFound, .expired: String(localized: "Ask the sender for a new link.")
+        case .newerVersion: String(localized: "This link was made with a newer version of the app.")
+        case .invalidPayload, .tooLarge: String(localized: "The link is damaged or has numbers that can't be right.")
         }
     }
 
@@ -97,10 +90,12 @@ struct RecipeImportFailureSheet: View {
             Text("Try again")
                 .font(AppFont.headline)
                 .kerning(-0.43)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(AppColor.accentSystem, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .foregroundStyle(AppColor.textOnAccent)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(AppColor.accentCta, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -111,8 +106,10 @@ struct RecipeImportFailureSheet: View {
                 .font(AppFont.headline)
                 .kerning(-0.43)
                 .foregroundStyle(AppColor.textSecondary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 52)
         }
         .buttonStyle(.plain)
     }
@@ -121,9 +118,9 @@ struct RecipeImportFailureSheet: View {
 private struct RecipeImportSheetBody: View {
 
     let dishes: [Dish]
-    let existing: [Dish]
     let uid: String
     let viewModel: RecipeImportViewModel
+    let onAdded: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
@@ -150,7 +147,7 @@ private struct RecipeImportSheetBody: View {
     }
 
     private var headerTitle: String {
-        dishes.count == 1 ? "1 recipe shared with you" : "\(dishes.count) recipes shared with you"
+        String(localized: "\(dishes.count) recipes shared with you")
     }
 
     private var recipeList: some View {
@@ -174,7 +171,9 @@ private struct RecipeImportSheetBody: View {
         VStack(spacing: 8) {
             resultMessage
             addButton
-            cancelButton
+            if !isDone {
+                cancelButton
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
@@ -183,79 +182,84 @@ private struct RecipeImportSheetBody: View {
 
     @ViewBuilder
     private var resultMessage: some View {
-        if case let .done(added, total) = viewModel.state {
-            Text(resultText(added: added, total: total))
-                .font(AppFont.footnote)
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+        switch viewModel.state {
+        case let .done(added, total) where added < total:
+            footnote(resultText(added: added, total: total))
+        case .failed:
+            footnote(String(localized: "Couldn't add the recipes. Try again."))
+        case .ready, .importing, .done:
+            EmptyView()
         }
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(AppFont.footnote)
+            .kerning(-0.08)
+            .foregroundStyle(AppColor.textSecondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
     }
 
     private func resultText(added: Int, total: Int) -> String {
-        let skipped = total - added
-        if skipped <= 0 {
-            return added == 1 ? "Added 1 recipe" : "Added \(added) recipes"
+        if added > 0 {
+            return String(localized: "The new recipes were added. You already have the others.")
         }
-        return "Added \(added) · \(skipped) already in your library"
+        return total == 1
+            ? String(localized: "You already have this recipe.")
+            : String(localized: "You already have these recipes.")
+    }
+
+    private var isDone: Bool {
+        if case .done = viewModel.state { return true }
+        return false
     }
 
     private var addButton: some View {
-        Button(action: handleAdd) {
+        Button(action: isDone ? onAdded : handleAdd) {
             Text(addButtonTitle)
                 .font(AppFont.headline)
                 .kerning(-0.43)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .background(AppColor.accentSystem, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .foregroundStyle(AppColor.textOnAccent)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(AppColor.accentCta, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(addButtonDisabled)
-        .opacity(addButtonDisabled ? 0.5 : 1.0)
+        .disabled(viewModel.state == .importing)
+        .opacity(viewModel.state == .importing ? 0.5 : 1.0)
     }
 
     private var addButtonTitle: String {
         switch viewModel.state {
-        case .ready, .failed: "Add to my recipes"
-        case .importing: "Adding…"
-        case .done: "Done"
-        }
-    }
-
-    private var addButtonDisabled: Bool {
-        switch viewModel.state {
-        case .ready: false
-        case .importing, .done, .failed: true
+        case .ready, .failed: String(localized: "Add to my recipes")
+        case .importing: String(localized: "Adding…")
+        case .done: String(localized: "Done")
         }
     }
 
     private var cancelButton: some View {
         Button(action: onDismiss) {
-            Text(cancelButtonTitle)
+            Text("Cancel")
                 .font(AppFont.headline)
                 .kerning(-0.43)
                 .foregroundStyle(AppColor.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 52)
                 .background(AppColor.bgTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
     }
 
-    private var cancelButtonTitle: String {
-        if case .done = viewModel.state {
-            return "Close"
-        }
-        return "Cancel"
-    }
-
     private func handleAdd() {
         Task {
-            await viewModel.importDishes(dishes, existing: existing, uid: uid)
-            if case .done = viewModel.state {
-                onDismiss()
+            await viewModel.importDishes(dishes, uid: uid)
+            if case let .done(added, total) = viewModel.state, added == total {
+                onAdded()
             }
         }
     }
@@ -274,8 +278,7 @@ private struct RecipeImportRow: View {
                         .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                        .lineLimit(2)
                     if dish.isLiquid == true {
                         Image(systemName: "drop.fill")
                             .font(.system(size: 12))
@@ -286,8 +289,7 @@ private struct RecipeImportRow: View {
                     .font(AppFont.footnote.monospacedDigit())
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

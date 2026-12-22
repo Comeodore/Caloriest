@@ -14,15 +14,16 @@ nonisolated enum AppCalendar {
         return cal
     }
 
-    static func formatted(_ day: CalendarDay, format: String) -> String {
+    static func formatted(_ day: CalendarDay, format: String, locale: Locale = .current) -> String {
         let cal = shared
         let comps = DateComponents(year: day.year, month: day.month, day: day.day)
         guard let date = cal.date(from: comps) else { return day.iso }
         let formatter = DateFormatter()
         formatter.calendar = cal
-        formatter.locale = .current
+        formatter.locale = locale
         formatter.timeZone = .current
-        formatter.dateFormat = format
-        return formatter.string(from: date)
+        formatter.setLocalizedDateFormatFromTemplate(format)
+        let text = formatter.string(from: date)
+        return text.prefix(1).uppercased(with: locale) + text.dropFirst()
     }
 }

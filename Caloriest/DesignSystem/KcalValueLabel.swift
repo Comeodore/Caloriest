@@ -14,7 +14,7 @@ struct KcalValueLabel: View {
 
     init(
         value: String,
-        unit: String = "kcal",
+        unit: String = String(localized: "kcal"),
         spacing: CGFloat = 2,
         valueFont: Font = AppFont.kcalRowValue,
         valueKerning: CGFloat = -0.4,

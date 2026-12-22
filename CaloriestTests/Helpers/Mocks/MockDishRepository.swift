@@ -16,10 +16,9 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
     private(set) var deleteDishCallCount = 0
     private(set) var deleteDishLastArgs: (id: String, uid: String)?
 
-    var importDishesHandler: (([Dish], [Dish], String) async throws -> Int)?
+    var importDishesHandler: (([Dish], String) async throws -> Int)?
     private(set) var importDishesCallCount = 0
     private(set) var importDishesLastDishes: [Dish]?
-    private(set) var importDishesLastExisting: [Dish]?
     private(set) var importDishesLastUid: String?
 
     @discardableResult
@@ -68,34 +67,35 @@ final nonisolated class MockDishRepository: DishRepositoryProtocol {
         return "mock-dish-id"
     }
 
-    func deleteDish(id: String, uid: String) async throws {
+    var acknowledgesDeletes = true
+
+    func deleteDish(id: String, uid: String, acknowledged: @escaping @Sendable () -> Void) async throws {
         deleteDishCallCount += 1
         deleteDishLastArgs = (id, uid)
         if let handler = deleteDishHandler {
             try await handler(id, uid)
         }
+        if acknowledgesDeletes {
+            acknowledged()
+        }
     }
 
-    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int {
+    func importDishes(_ dishes: [Dish], uid: String) async throws -> Int {
         importDishesCallCount += 1
         importDishesLastDishes = dishes
-        importDishesLastExisting = existing
         importDishesLastUid = uid
-        if let handler = importDishesHandler {
-            return try await handler(dishes, existing, uid)
-        }
-        var takenNames = Set(existing.map { Self.normalizedName($0.name) })
-        var writtenCount = 0
-        for dish in dishes {
-            let key = Self.normalizedName(dish.name)
-            guard !takenNames.contains(key) else { continue }
-            takenNames.insert(key)
-            writtenCount += 1
-        }
-        return writtenCount
+        return try await importDishesHandler?(dishes, uid) ?? dishes.count
     }
 
-    private static func normalizedName(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    var deletedIds: Set<String> = []
+
+    func isDeleted(dishId: String, uid: String) async -> Bool {
+        deletedIds.contains(dishId)
+    }
+
+    var photoIdsInUse: Set<String> = []
+
+    func isPhotoInUse(id: String, uid: String) async -> Bool {
+        photoIdsInUse.contains(id)
     }
 }

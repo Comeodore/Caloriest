@@ -68,26 +68,26 @@ final class WeightChartCardPlotTests: BaseTestCase {
         )
     }
 
-    func test_make_showsSymbols_exactly20Visible_isTrue_boundary_expectedFromSpec() throws {
+    func test_make_showsSymbols_exactly32Visible_isTrue_boundary_expectedFromSpec() throws {
         let referenceNow = try now()
-        let visible = try (0..<20).map { try sample(daysAgo: $0, kg: 70, from: referenceNow) }
+        let visible = try (0..<32).map { try sample(daysAgo: $0, kg: 70, from: referenceNow) }
         let plot = WeightChartCard.Plot.make(samples: visible, visible: visible, range: .month, targetKg: nil, now: referenceNow)
         XCTAssertTrue(
             plot.showsSymbols,
-            "Spec (docs/features/weight.md Chart): 'Point symbols only while the visible range holds <= 20 " +
-                "entries'. Exactly 20 is the inclusive boundary. Catches: a strict '<' comparison that would " +
+            "Every day of the month view is marked: one month back to today is 32 days at most. " +
+                "Exactly 32 is the inclusive boundary. Catches: a strict '<' comparison that would " +
                 "exclude this boundary count."
         )
     }
 
-    func test_make_showsSymbols_21Visible_isFalse_boundary_expectedFromSpec() throws {
+    func test_make_showsSymbols_33Visible_isFalse_boundary_expectedFromSpec() throws {
         let referenceNow = try now()
-        let visible = try (0..<21).map { try sample(daysAgo: $0, kg: 70, from: referenceNow) }
+        let visible = try (0..<33).map { try sample(daysAgo: $0, kg: 70, from: referenceNow) }
         let plot = WeightChartCard.Plot.make(samples: visible, visible: visible, range: .month, targetKg: nil, now: referenceNow)
         XCTAssertFalse(
             plot.showsSymbols,
-            "21 visible entries crosses the 20-entry symbol budget. Catches: an off-by-one that would still " +
-                "show symbols at 21."
+            "33 visible entries crosses the 32-entry symbol budget. Catches: an off-by-one that would still " +
+                "show symbols at 33."
         )
     }
 
@@ -97,8 +97,8 @@ final class WeightChartCardPlotTests: BaseTestCase {
         let plot = WeightChartCard.Plot.make(samples: [historical], visible: [], range: .week, targetKg: nil, now: referenceNow)
         XCTAssertFalse(
             plot.showsSymbols,
-            "Spec: an empty visible range has nothing to mark with a point symbol. Catches: the '<= 20' guard " +
-                "alone (0 <= 20 is true) without the accompanying '!visible.isEmpty' guard."
+            "Spec: an empty visible range has nothing to mark with a point symbol. Catches: the '<= 32' guard " +
+                "alone (0 <= 32 is true) without the accompanying '!visible.isEmpty' guard."
         )
     }
 

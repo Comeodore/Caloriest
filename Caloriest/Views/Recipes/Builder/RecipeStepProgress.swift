@@ -3,6 +3,7 @@ import SwiftUI
 struct RecipeStepProgress: View {
 
     static let totalSteps = 3
+    static let gapBelow: CGFloat = 18
 
     let step: Int
 

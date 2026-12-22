@@ -134,67 +134,6 @@ final class CaloriesDayViewModelTests: BaseTestCase {
                           "and phase=.loaded. Honest empty / delete-all path.")
     }
 
-    func test_start_reflectLatestAuthoritativeOrNonEmptySnapshot_emptyFromCacheInMiddleIsIgnored_perNewSpec() async {
-        let entryA = DiaryEntry.makeMock(day: "2026-05-27", meal: .breakfast)
-        let entryB = DiaryEntry.makeMock(day: "2026-05-27", meal: .dinner)
-        let (stream, continuation) = makeStreamPair()
-        let vm = makeVM(stream: stream)
-
-        let startTask = Task { await vm.start(uid: testUID, day: testDay) }
-        defer { startTask.cancel() }
-
-        await Task.yield()
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [entryA], isFromCache: false))
-        await pollUntil(timeout: 1.0) { vm.phase == .loaded }
-        XCTAssertEqual(vm.entries.count, 1, "Pre-condition: first server snapshot landed with entryA")
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
-        try? await Task.sleep(for: .milliseconds(50))
-
-        XCTAssertEqual(vm.entries.count, 1,
-                       "New spec: an empty-from-cache snapshot (isFromCache==true && entries==[]) is IGNORED after " +
-                           "entries are already populated. entries must NOT be blanked to []. " +
-                           "Bug guard: 'No food logged' flash on day-switch is caused by this blank — the new spec prevents it.")
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [entryB], isFromCache: false))
-        await pollUntil(timeout: 1.0) { vm.entries.count == 1 && vm.entries.first?.meal == .dinner }
-
-        XCTAssertEqual(vm.entries.count, 1,
-                       "New spec: the final server-nonempty snapshot (entryB) replaces entries. entries has one element.")
-        XCTAssertEqual(vm.entries.first?.meal, .dinner,
-                       "New spec: entries reflects snapshot B (dinner), not snapshot A (breakfast). " +
-                           "The empty-from-cache in the middle was correctly ignored, not applied.")
-    }
-
-    func test_start_emptyFromCacheAfterNonEmptyAuthoritative_entriesRetainedNotBlanked_perNewSpec() async {
-        let entryA = DiaryEntry.makeMock(day: "2026-05-27", meal: .lunch)
-        let (stream, continuation) = makeStreamPair()
-        let vm = makeVM(stream: stream)
-
-        let startTask = Task { await vm.start(uid: testUID, day: testDay) }
-        defer { startTask.cancel() }
-
-        await Task.yield()
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [entryA], isFromCache: false))
-        await pollUntil(timeout: 1.0) { vm.phase == .loaded }
-        XCTAssertEqual(vm.entries.count, 1, "Pre-condition: loaded with entries=[entryA]")
-        XCTAssertEqual(vm.entries.first?.meal, .lunch, "Pre-condition: first entry is lunch")
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
-        try? await Task.sleep(for: .milliseconds(50))
-
-        XCTAssertEqual(vm.phase, .loaded,
-                       "New spec: phase stays .loaded — an empty-from-cache snapshot cannot regress phase.")
-        XCTAssertEqual(vm.entries.count, 1,
-                       "New spec: after a non-empty authoritative snapshot sets entries=A (loaded), a subsequent " +
-                           "empty-from-cache snapshot MUST leave entries==A. entries must NOT be blanked. " +
-                           "Spec source: feature spec 'empty-from-cache snapshot is IGNORED — entries is NOT changed'.")
-        XCTAssertEqual(vm.entries.first?.meal, .lunch,
-                       "New spec: entries.first.meal is still .lunch — the cached-empty snapshot was not applied.")
-    }
-
     func test_start_daySwitch_loadingNotBlankedOnStart_thenDayBFirstEmptyCacheRevealsDayB_perOfflineFirstReveal() async {
         let entryA = DiaryEntry.makeMock(day: "2026-05-27", meal: .breakfast)
         let entryB = DiaryEntry.makeMock(day: "2026-05-28", meal: .dinner)
@@ -270,42 +209,6 @@ final class CaloriesDayViewModelTests: BaseTestCase {
         }
     }
 
-    func test_start_dayBFirstEmptyCacheRevealsEmpty_thenLaterEmptyCacheAfterNonEmptyDoesNotBlank_perAntiBlankingGuard() async {
-        let entry = DiaryEntry.makeMock(day: "2026-05-27", meal: .lunch)
-        let (stream, continuation) = makeStreamPair()
-        let vm = makeVM(stream: stream)
-
-        let startTask = Task { await vm.start(uid: testUID, day: testDay) }
-        defer { startTask.cancel() }
-
-        await Task.yield()
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
-        await pollUntil(timeout: 1.0) { vm.phase == .loaded }
-        XCTContext.runActivity(named: "First empty-from-cache reveals empty (offline-first first reveal)") { _ in
-            XCTAssertEqual(vm.phase, .loaded, "First empty-from-cache snapshot reveals")
-            XCTAssertTrue(vm.entries.isEmpty, "First reveal carried zero entries")
-        }
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [entry], isFromCache: false))
-        await pollUntil(timeout: 1.0) { vm.entries.count == 1 }
-        XCTContext.runActivity(named: "Server snapshot populates entries (now a day with revealed entries)") { _ in
-            XCTAssertEqual(vm.entries.count, 1, "Authoritative server snapshot sets entries=[entry]")
-            XCTAssertEqual(vm.entries.first?.meal, .lunch, "Entry is lunch")
-        }
-
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
-        try? await Task.sleep(for: .milliseconds(50))
-        XCTContext.runActivity(named: "Anti-blanking guard preserved: empty-from-cache AFTER a non-empty reveal is ignored") { _ in
-            XCTAssertEqual(vm.entries.count, 1,
-                           "Spec: the aa7443e anti-blanking guard is PRESERVED for snapshots arriving AFTER a non-empty reveal — " +
-                               "once a day has revealed non-empty entries, a later empty-from-cache snapshot must NOT blank it. " +
-                               "Task-2 spec: 'apply the isFromCache && entries.isEmpty skip only to snapshots after a non-empty reveal'.")
-            XCTAssertEqual(vm.entries.first?.meal, .lunch,
-                           "Spec: entries.first is still .lunch — the post-reveal empty-from-cache snapshot was ignored, not applied.")
-        }
-    }
-
     func test_start_phaseDoesNotDoubleFlip_onSubsequentServerSnapshots_perRevealHeuristic() async {
         let entryA = DiaryEntry.makeMock(day: "2026-05-27", meal: .breakfast)
         let entryB = DiaryEntry.makeMock(day: "2026-05-27", meal: .lunch)
@@ -359,5 +262,17 @@ final class CaloriesDayViewModelTests: BaseTestCase {
                               "Spec source: 'Safety timeout firing with no authoritative snapshot now reveals EMPTY: " +
                               "sets entries=[] AND phase=.loaded'. entries must be [] after timeout, not stale prior data.")
         }
+    }
+
+    func test_lastEntryDeletedOffline_disappears() async {
+        let (stream, continuation) = makeStreamPair()
+        let vm = makeVM(stream: stream)
+        let startTask = Task { await vm.start(uid: testUID, day: testDay) }
+        defer { startTask.cancel() }
+
+        continuation.yield(DiaryEntriesSnapshot(entries: [.makeMock()], isFromCache: true))
+        await pollUntil { vm.entries.count == 1 }
+        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
+        await pollUntil { vm.entries.isEmpty }
     }
 }

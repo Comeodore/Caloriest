@@ -5,13 +5,13 @@ struct WeightChartCard: View {
 
     struct Plot {
 
-        private static let symbolLimit: Int = 20
+        private static let symbolLimit: Int = 32
         private static let symbolCandidateLimit: Int = 40
 
         let samples: [WeightSample]
         let visible: [WeightSample]
         let symbolSamples: [WeightSample]
-        let range: WeightRange
+        let axis: WeightChartAxis
         let scale: WeightChartScale
         let xDomain: ClosedRange<Date>
         let targetLineKg: Double?
@@ -27,31 +27,33 @@ struct WeightChartCard: View {
             let scale = WeightChartScale.make(visibleKg: visible.map(\.kg), targetKg: targetKg)
                 ?? WeightChartScale.make(visibleKg: samples.map(\.kg), targetKg: nil)
                 ?? .fallback
+            let xDomain = range.domain(visible: visible, now: now)
             return Plot(
                 samples: samples,
                 visible: visible,
                 symbolSamples: Array(samples.suffix(symbolCandidateLimit)),
-                range: range,
+                axis: WeightChartAxis(domain: xDomain),
                 scale: scale,
-                xDomain: range.domain(visible: visible, now: now),
+                xDomain: xDomain,
                 targetLineKg: scale.showsTargetLine ? targetKg : nil,
                 showsSymbols: !visible.isEmpty && visible.count <= symbolLimit
             )
         }
     }
 
-    private static let plotHeight: CGFloat = 248
+    static let regularHeight: CGFloat = 248
+    static let compactHeight: CGFloat = 168
     private static let symbolSize: CGFloat = 24
     private static let selectionSymbolSize: CGFloat = 64
     private static let calloutWidth: CGFloat = 96
     private static let calloutHeight: CGFloat = 42
     private static let calloutTopInset: CGFloat = 2
     private static let calloutBandHeight: CGFloat = 46
-    private static let axisLabelEdgeFraction: Double = 0.10
     private static let emptyGlyphSide: CGFloat = 60
     private static let emptyGlyphRadius: CGFloat = 16
 
     let plot: Plot
+    var plotHeight: CGFloat = Self.regularHeight
 
     @State private var rawSelection: Date?
 
@@ -63,11 +65,16 @@ struct WeightChartCard: View {
                 VStack(spacing: 0) {
                     Color.clear
                         .frame(height: Self.calloutBandHeight)
+                        .overlay {
+                            if let hint, selected == nil {
+                                hintLabel(hint)
+                            }
+                        }
                     chart
-                        .frame(height: Self.plotHeight)
+                        .frame(height: plotHeight)
                         .overlay {
                             if plot.visible.isEmpty {
-                                emptyRangeLabel
+                                hintLabel("No entries in this period")
                             }
                         }
                 }
@@ -89,11 +96,12 @@ struct WeightChartCard: View {
             ForEach(plot.samples) { sample in
                 AreaMark(
                     x: .value("Day", sample.date),
-                    yStart: .value("Floor", floorKg),
+                    yStart: .value("Weight", floorKg),
                     yEnd: .value("Weight", sample.kg)
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(areaGradient)
+                .accessibilityHidden(true)
 
                 LineMark(
                     x: .value("Day", sample.date),
@@ -112,6 +120,7 @@ struct WeightChartCard: View {
                 .foregroundStyle(AppColor.accentSystem)
                 .symbolSize(Self.symbolSize)
                 .opacity(plot.showsSymbols ? 1 : 0)
+                .accessibilityHidden(true)
             }
 
             if let targetLineKg = plot.targetLineKg {
@@ -190,7 +199,7 @@ struct WeightChartCard: View {
             Text(AppCalendar.formatted(sample.day, format: "d MMM"))
                 .font(AppFont.caption2)
                 .foregroundStyle(AppColor.textSecondary)
-            Text("\(MacroFormat.oneDecimal(sample.kg)) kg")
+            Text(Quantity.kilograms(sample.kg))
                 .font(AppFont.rowTitle)
                 .foregroundStyle(AppColor.textPrimary)
         }
@@ -210,9 +219,9 @@ struct WeightChartCard: View {
     }
 
     private var xAxis: some AxisContent {
-        AxisMarks(values: .automatic(desiredCount: 4)) { value in
+        AxisMarks(values: plot.axis.labels) { value in
             AxisValueLabel {
-                if let date = value.as(Date.self), clearsPlotEdges(date) {
+                if let date = value.as(Date.self) {
                     Text(axisLabel(for: date))
                         .font(AppFont.caption2)
                         .foregroundStyle(AppColor.textTertiary)
@@ -227,7 +236,7 @@ struct WeightChartCard: View {
                 .foregroundStyle(AppColor.separator)
             AxisValueLabel {
                 if let kg = value.as(Double.self) {
-                    Text(MacroFormat.decimal(kg, precision: plot.scale.tickPrecision))
+                    Text(DecimalText.shown(MacroFormat.decimal(kg, precision: plot.scale.tickPrecision)))
                         .font(AppFont.caption2)
                         .foregroundStyle(AppColor.textTertiary)
                 }
@@ -258,37 +267,30 @@ struct WeightChartCard: View {
                 .frame(maxWidth: 240)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: Self.plotHeight)
+        .frame(height: plotHeight)
     }
 
-    private var emptyRangeLabel: some View {
-        Text("No entries in this period")
+    private var hint: LocalizedStringKey? {
+        guard plot.visible.count == 1 else { return nil }
+        return plot.samples.count == 1
+            ? "Weigh in for a few days to see a trend"
+            : "Only one entry in this period"
+    }
+
+    private func hintLabel(_ text: LocalizedStringKey) -> some View {
+        Text(text)
             .font(AppFont.footnote)
-            .foregroundStyle(AppColor.textTertiary)
-    }
-
-    private var spansMultipleYears: Bool {
-        let calendar = AppCalendar.shared
-        let lower = calendar.component(.year, from: plot.xDomain.lowerBound)
-        let upper = calendar.component(.year, from: plot.xDomain.upperBound)
-        return lower != upper
-    }
-
-    private func clearsPlotEdges(_ date: Date) -> Bool {
-        let span = plot.xDomain.upperBound.timeIntervalSince(plot.xDomain.lowerBound)
-        guard span > 0 else { return true }
-        let margin = span * Self.axisLabelEdgeFraction
-        return date >= plot.xDomain.lowerBound.addingTimeInterval(margin)
-            && date <= plot.xDomain.upperBound.addingTimeInterval(-margin)
+            .foregroundStyle(AppColor.textSecondary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
+            .allowsHitTesting(false)
     }
 
     private func axisLabel(for date: Date) -> String {
-        guard plot.range.usesMonthAxis else {
-            return date.formatted(.dateTime.day().month(.abbreviated))
+        switch plot.axis.unit {
+        case .day: date.formatted(.dateTime.day().month(.abbreviated))
+        case .month where plot.axis.showsYear: date.formatted(.dateTime.month(.abbreviated).year())
+        case .month: date.formatted(.dateTime.month(.abbreviated))
         }
-        if spansMultipleYears {
-            return date.formatted(.dateTime.month(.abbreviated).year())
-        }
-        return date.formatted(.dateTime.month(.abbreviated))
     }
 }

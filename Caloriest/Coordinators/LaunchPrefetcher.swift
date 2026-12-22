@@ -1,62 +1,28 @@
+@preconcurrency import FirebaseFirestore
 import Foundation
 
-@Observable
-final nonisolated class LaunchPrefetcher {
+nonisolated struct LaunchPrefetcher {
 
-    enum Source: String, CaseIterable {
-        case user
-        case privateProfile
-        case diaryToday
-        case dishes
-        case recents
-        case libraryFoods
-    }
+    let db: Firestore
 
-    typealias ReadinessStream = @Sendable (String, CalendarDay) -> AsyncStream<ReadinessSnapshot>
-
-    private let streams: [Source: ReadinessStream]
-
-    init(
-        user: @escaping ReadinessStream = { uid, _ in ProfileRepository().observeUserReadiness(uid: uid) },
-        privateProfile: @escaping ReadinessStream = { uid, _ in ProfileRepository().observePrivateProfileReadiness(uid: uid) },
-        diaryToday: @escaping ReadinessStream = { uid, day in DiaryRepository().observeTodayReadiness(uid: uid, day: day) },
-        dishes: @escaping ReadinessStream = { uid, _ in DishRepository().observeReadiness(uid: uid) },
-        recents: @escaping ReadinessStream = { uid, _ in DiaryRepository().observeRecentsReadiness(uid: uid) },
-        libraryFoods: @escaping ReadinessStream = { uid, _ in FoodRepository().observeLibraryReadiness(uid: uid) }
-    ) {
-        streams = [
-            .user: user,
-            .privateProfile: privateProfile,
-            .diaryToday: diaryToday,
-            .dishes: dishes,
-            .recents: recents,
-            .libraryFoods: libraryFoods
-        ]
+    init(db: Firestore = Firestore.firestore()) {
+        self.db = db
     }
 
     func prefetch(uid: String, day: CalendarDay) async {
-        await withTaskGroup(of: Source.self) { group in
-            for source in Source.allCases {
-                guard let stream = streams[source] else { continue }
-                group.addTask {
-                    await Self.awaitReadiness(source: source, stream: stream(uid, day))
-                }
-            }
-            var remaining = Set(Source.allCases)
-            for await ready in group {
-                remaining.remove(ready)
-                if remaining.isEmpty {
-                    group.cancelAll()
-                    break
-                }
-            }
-        }
+        let diary = DiaryRepository(db: db)
+        async let profile: Void = load(FirestorePaths.privateProfile(db, uid).parent, as: PrivateProfile.self)
+        async let dishes: Void = load(DishRepository(db: db).dishesQuery(uid: uid), as: Dish.self)
+        async let foods: Void = load(FoodRepository(db: db).ownLibraryQuery(uid: uid), as: Food.self)
+        async let today: Void = load(diary.entriesQuery(uid: uid, day: day), as: DiaryEntry.self)
+        async let recents: Void = load(diary.recentsQuery(uid: uid), as: DiaryEntry.self)
+        _ = await (profile, dishes, foods, today, recents)
     }
 
-    private static func awaitReadiness(source: Source, stream: AsyncStream<ReadinessSnapshot>) async -> Source {
-        for await snapshot in stream where snapshot.isReady {
-            return source
+    private func load<T: Decodable>(_ query: Query, as type: T.Type) async {
+        guard case let .success(snapshot) = await query.firstAnswer() else { return }
+        Task.detached(priority: .background) {
+            snapshot.documents.logUnreadable(as: type)
         }
-        return source
     }
 }

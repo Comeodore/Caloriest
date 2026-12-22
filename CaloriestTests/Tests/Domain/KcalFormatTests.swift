@@ -4,16 +4,18 @@ import XCTest
 @MainActor
 final class KcalFormatTests: BaseTestCase {
 
-    func test_plain_int_1234_hasNoThousandsSeparator() {
-        XCTAssertEqual(KcalFormat.plain(1234), "1234")
+    private let group = Locale.current.groupingSeparator ?? ""
+
+    func test_plain_int_1234_isGroupedLikeOtherNumbersOfThePhone() {
+        XCTAssertEqual(KcalFormat.plain(1234), "1\(group)234")
     }
 
     func test_plain_int_zero_isZeroString() {
         XCTAssertEqual(KcalFormat.plain(0), "0")
     }
 
-    func test_plain_int_oneMillion_hasNoGroupingMarks() {
-        XCTAssertEqual(KcalFormat.plain(1_000_000), "1000000")
+    func test_plain_int_oneMillion_hasTwoGroupingMarks() {
+        XCTAssertEqual(KcalFormat.plain(1_000_000), "1\(group)000\(group)000")
     }
 
     func test_plain_int_negative_keepsMinusOnly() {
@@ -30,8 +32,8 @@ final class KcalFormatTests: BaseTestCase {
         XCTAssertEqual(KcalFormat.rounded(2000.0), 2000)
     }
 
-    func test_plain_double_1233point7_roundsThenFormatsWithoutSeparator() {
-        XCTAssertEqual(KcalFormat.plain(1233.7), "1234")
+    func test_plain_double_1233point7_roundsThenGroups() {
+        XCTAssertEqual(KcalFormat.plain(1233.7), "1\(group)234")
     }
 
     func test_plain_double_underOneThousand_isPlainDigits() {

@@ -4,11 +4,14 @@ struct DiaryEntryPreview: View {
 
     let entry: DiaryEntry
     let uid: String
+    let eatenLabel: String
+    @Binding var basis: NutritionBasis
     @Binding var resolution: DiaryFoodResolver.Resolution
 
     var body: some View {
-        FoodPreviewCard(entry: entry, resolvedFood: resolution.food)
+        FoodPreviewCard(entry: entry, eatenLabel: eatenLabel, resolvedFood: resolution.food, basis: basis)
             .task { await resolveFood() }
+            .onDisappear { basis = .eaten }
     }
 
     private func resolveFood() async {

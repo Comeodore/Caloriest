@@ -1,6 +1,6 @@
 import Foundation
 
-enum CartItem: Identifiable, Hashable {
+nonisolated enum CartItem: Identifiable, Hashable {
 
     case food(SelectedFood)
     case recipe(Dish, lastUsedGrams: Double?)
@@ -30,10 +30,12 @@ enum CartItem: Identifiable, Hashable {
             switch food.provenance {
             case let .ownLibrary(foodId):
                 "food.lib.\(foodId)"
-            case let .remote(slug, _):
+            case let .remote(slug, _) where !slug.isEmpty:
                 "food.remote.\(slug)"
-            case let .custom(localId):
-                "food.custom.\(localId)"
+            case let .remote(_, barcode?):
+                "food.barcode.\(barcode)"
+            case .remote:
+                "food.named.\([food.brand, food.name].compactMap(\.self).joined(separator: "."))"
             }
         case let .recipe(dish, _):
             "dish.\(dish.id ?? dish.name)"
@@ -75,6 +77,11 @@ enum CartItem: Identifiable, Hashable {
         }
     }
 
+    var isEstimate: Bool {
+        guard case let .food(food) = self else { return false }
+        return food.source == .gemini
+    }
+
     var isFixedRecipe: Bool {
         switch self {
         case .food: false
@@ -82,15 +89,15 @@ enum CartItem: Identifiable, Hashable {
         }
     }
 
-    var defaultGrams: Int {
+    var defaultGrams: Double {
         switch self {
         case let .food(food):
-            return Int((food.lastLoggedGrams ?? food.defaultServingG ?? 100).rounded())
+            return food.lastLoggedGrams ?? (servingIsWholePack ? nil : portionGrams) ?? 100
         case let .recipe(dish, lastUsedGrams):
             if RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) {
-                return Int(dish.rawWeightG.rounded())
+                return dish.rawWeightG
             }
-            return Int((lastUsedGrams ?? dish.cookedWeightG ?? 100).rounded())
+            return lastUsedGrams ?? dish.cookedWeightG ?? 100
         }
     }
 
@@ -102,6 +109,16 @@ enum CartItem: Identifiable, Hashable {
         case .recipe:
             return nil
         }
+    }
+
+    private var servingIsWholePack: Bool {
+        guard case let .food(food) = self, food.source != .userCreated, let packageGrams else { return false }
+        return PortionClamp.sameGrams(portionGrams, packageGrams)
+    }
+
+    var packageGrams: Double? {
+        guard case let .food(food) = self, let packageG = food.packageG, packageG > 0 else { return nil }
+        return packageG
     }
 
     var per100g: CachedMacros {

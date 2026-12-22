@@ -2,6 +2,11 @@ import SwiftUI
 
 struct FoodPreviewCard: View {
 
+    struct Eaten {
+        let label: String
+        let macros: CachedMacros
+    }
+
     let name: String
     let brand: String?
     let isLiquid: Bool
@@ -10,6 +15,9 @@ struct FoodPreviewCard: View {
     let kcal: Double?
     let macros: CachedMacros?
     let portionGrams: Double?
+    var eaten: Eaten?
+    var chosenBasis: NutritionBasis?
+    var isEstimate = false
 
     private static let width: CGFloat = 300
 
@@ -24,6 +32,7 @@ struct FoodPreviewCard: View {
         kcal = food.per100g.kcal
         macros = food.per100g
         portionGrams = food.defaultServingG
+        isEstimate = food.source == .gemini
     }
 
     init?(cartItem: CartItem) {
@@ -36,6 +45,7 @@ struct FoodPreviewCard: View {
         kcal = cartItem.per100g.kcal
         macros = cartItem.per100g
         portionGrams = cartItem.portionGrams
+        isEstimate = cartItem.isEstimate
     }
 
     init(hit: FoodSearchHit, macrosOverride: CachedMacros? = nil) {
@@ -49,9 +59,9 @@ struct FoodPreviewCard: View {
         portionGrams = hit.defaultServingG
     }
 
-    init(entry: DiaryEntry, resolvedFood: Food? = nil) {
+    init(entry: DiaryEntry, eatenLabel: String? = nil, resolvedFood: Food? = nil, basis: NutritionBasis = .eaten) {
         let per100g = Self.entryMacros(entry)
-        name = entry.name ?? "Untitled food"
+        name = entry.name ?? String(localized: "Untitled food")
         brand = entry.brand
         isLiquid = entry.isLiquid ?? false
         emoji = entry.emoji
@@ -59,6 +69,12 @@ struct FoodPreviewCard: View {
         kcal = per100g?.kcal
         macros = per100g
         portionGrams = resolvedFood?.defaultServingG
+        chosenBasis = basis
+        guard entry.grams > 0 else { return }
+        eaten = Eaten(
+            label: eatenLabel ?? NutritionBasis.amountLabel(grams: entry.grams, isLiquid: entry.isLiquid ?? false),
+            macros: entry.cachedMacros
+        )
     }
 
     static func entryMacros(_ entry: DiaryEntry) -> CachedMacros? {
@@ -99,15 +115,18 @@ struct FoodPreviewCard: View {
             } else {
                 textBlock
             }
-            if let displayedMacros, displayedMacros.p + displayedMacros.f + displayedMacros.c > 0 {
+            if let displayedMacros, displayedMacros != .zero {
                 HairlineSeparator(color: AppColor.separator)
-                macrosRow(displayedMacros)
+                MacroColumns(macros: displayedMacros)
             }
         }
     }
 
     private var textBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if isEstimate {
+                GeminiEstimateLabel()
+            }
             Text(name)
                 .font(AppFont.rowTitle)
                 .kerning(-0.24)
@@ -119,32 +138,6 @@ struct FoodPreviewCard: View {
                 .contentTransition(.opacity)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func macrosRow(_ macros: CachedMacros) -> some View {
-        HStack(spacing: 0) {
-            macroColumn(tint: AppColor.accentProtein, label: "Protein", value: macros.p)
-            macroColumn(tint: AppColor.accentFat, label: "Fat", value: macros.f)
-            macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: macros.c)
-        }
-    }
-
-    private func macroColumn(tint: Color, label: String, value: Double) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 8, height: 8)
-                Text(label)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            Text("\(MacroFormat.grams(value)) g")
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .contentTransition(.numericText())
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private var fallbackFill: some View {
@@ -170,7 +163,7 @@ struct FoodPreviewCard: View {
     private var subtitle: String {
         let head = displayedServing.withBrandPrefix(brand)
         guard let displayedKcal else { return head }
-        return "\(head) · \(KcalFormat.plain(displayedKcal)) kcal"
+        return "\(head) · \(Quantity.kcal(displayedKcal))"
     }
 
     private var switchablePortion: Double? {
@@ -178,18 +171,32 @@ struct FoodPreviewCard: View {
     }
 
     private var effectiveBasis: NutritionBasis {
-        switchablePortion == nil ? .per100 : storedBasis
-    }
-
-    private var displayedServing: String {
-        guard effectiveBasis == .perPortion, let switchablePortion else {
-            return NutritionBasis.amountLabel(grams: 100, isLiquid: isLiquid)
+        let basis = chosenBasis ?? storedBasis
+        let isAvailable = switch basis {
+        case .eaten: eaten != nil
+        case .per100: true
+        case .perPortion: switchablePortion != nil
         }
-        return "Portion \(NutritionBasis.amountLabel(grams: switchablePortion, isLiquid: isLiquid))"
+        guard !isAvailable else { return basis }
+        return eaten == nil ? .per100 : .eaten
     }
 
-    private var displayedKcal: Double? {
+    var displayedServing: String {
         switch effectiveBasis {
+        case .eaten:
+            return eaten?.label ?? ""
+        case .per100:
+            return NutritionBasis.amountLabel(grams: 100, isLiquid: isLiquid)
+        case .perPortion:
+            let amount = NutritionBasis.amountLabel(grams: switchablePortion ?? 0, isLiquid: isLiquid)
+            return String(localized: "Serving \(amount)")
+        }
+    }
+
+    var displayedKcal: Double? {
+        switch effectiveBasis {
+        case .eaten:
+            eaten?.macros.kcal
         case .per100:
             kcal
         case .perPortion:
@@ -199,6 +206,8 @@ struct FoodPreviewCard: View {
 
     private var displayedMacros: CachedMacros? {
         switch effectiveBasis {
+        case .eaten:
+            eaten?.macros
         case .per100:
             macros
         case .perPortion:

@@ -9,8 +9,8 @@ final nonisolated class EditEntryViewModel {
 
         var errorDescription: String? {
             switch self {
-            case let .failed(message):
-                "Couldn't save the changes. \(message)"
+            case .failed:
+                String(localized: "Nothing was lost. Please try again.")
             }
         }
     }
@@ -28,11 +28,14 @@ final nonisolated class EditEntryViewModel {
 
     let entryId: String
     let foodId: String?
-    let originalName: String
-    let originalBrand: String?
-    let per100g: CachedMacros
-    let isLiquid: Bool
+    let originalMeal: Meal
+    private(set) var originalName: String
+    private(set) var originalBrand: String?
+    private(set) var per100g: CachedMacros
+    private(set) var isLiquid: Bool
+    private(set) var product: Food?
 
+    var meal: Meal
     var grams: Double
     var name: String
     var brand: String
@@ -42,10 +45,13 @@ final nonisolated class EditEntryViewModel {
     var showsSoftCapToast: Bool = false
     private(set) var portionLoad: PortionLoad
     private(set) var committedPortion: Double?
+    private(set) var packageGrams: Double?
     private(set) var portionPersistTask: Task<Void, Never>?
 
     private let diaryRepository: DiaryRepositoryProtocol
     private let foodRepository: FoodRepositoryProtocol
+    private let originalGrams: Double
+    private var originalMacros: CachedMacros
     private var originalPortion: Double?
     private var portionEdited = false
 
@@ -58,7 +64,11 @@ final nonisolated class EditEntryViewModel {
         foodId = entry.foodId
         originalName = entry.name ?? ""
         originalBrand = entry.brand
-        grams = PortionClamp.portion.clamp(entry.grams)
+        originalMeal = entry.meal
+        originalGrams = entry.grams
+        originalMacros = entry.cachedMacros
+        meal = entry.meal
+        grams = entry.grams
         name = entry.name ?? ""
         brand = entry.brand ?? ""
         per100g = Self.recoverPer100g(from: entry)
@@ -69,11 +79,39 @@ final nonisolated class EditEntryViewModel {
     }
 
     var canSave: Bool {
-        grams >= Self.minGrams && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        hasAmount && hasName
+    }
+
+    var hasAmount: Bool {
+        grams >= Self.minGrams || grams == originalGrams
+    }
+
+    var hasName: Bool {
+        name.trimmedNonEmpty != nil
+    }
+
+    var problem: String? {
+        if !hasAmount {
+            guard grams > 0 else { return String(localized: "Enter an amount") }
+            return isLiquid ? String(localized: "The smallest amount is 1 ml") : String(localized: "The smallest amount is 1 g")
+        }
+        return hasName ? nil : String(localized: "Enter a name")
+    }
+
+    var hasUnsavedWork: Bool {
+        grams != originalGrams
+            || meal != originalMeal
+            || name != originalName
+            || brand != originalBrand ?? ""
+            || portionChanged
+    }
+
+    var isProduct: Bool {
+        foodId?.isEmpty == false
     }
 
     var computedMacros: CachedMacros {
-        per100g.scaled(by: grams / 100.0)
+        grams == originalGrams ? originalMacros : per100g.scaled(by: grams / 100.0)
     }
 
     var showsPortionControls: Bool {
@@ -89,8 +127,8 @@ final nonisolated class EditEntryViewModel {
         portionEdited && portionLoad == .ready && !PortionClamp.sameGrams(resolvedPortion, originalPortion)
     }
 
-    func adjustGrams(by delta: Double) {
-        setGrams(max(Self.minGrams, grams) + delta)
+    func step(_ step: AmountStep) {
+        setGrams(step.next(from: grams))
     }
 
     func setGrams(_ value: Double) {
@@ -140,6 +178,8 @@ final nonisolated class EditEntryViewModel {
             }
             let serving = food.defaultServingG.flatMap { $0 > 0 ? $0 : nil }
             originalPortion = serving
+            packageGrams = food.packageG.flatMap { $0 > 0 ? $0 : nil }
+            product = food
             if !portionEdited, let serving {
                 let clamped = PortionClamp.portion.clamp(serving)
                 portionText = MacroFormat.oneDecimal(clamped)
@@ -157,6 +197,24 @@ final nonisolated class EditEntryViewModel {
         }
     }
 
+    func adopt(_ saved: SavedProduct) {
+        let food = saved.food
+        product = food
+        if name == originalName { name = food.name }
+        if brand == originalBrand ?? "" { brand = food.brand ?? "" }
+        originalName = food.name
+        originalBrand = food.brand
+        if saved.updatedPastEntries {
+            per100g = food.per100g
+            originalMacros = food.per100g.scaled(by: originalGrams / 100)
+            isLiquid = food.isLiquid ?? false
+        }
+        guard !portionEdited else { return }
+        originalPortion = food.defaultServingG.flatMap { $0 > 0 ? $0 : nil }
+        committedPortion = seededPortion
+        portionText = committedPortion.map { MacroFormat.oneDecimal($0) } ?? ""
+    }
+
     @MainActor
     func commit(uid: String) async -> Bool {
         guard !saving, canSave, !entryId.isEmpty else { return false }
@@ -172,6 +230,7 @@ final nonisolated class EditEntryViewModel {
         do {
             try await diaryRepository.updateEntry(
                 id: entryId,
+                meal: meal,
                 grams: grams,
                 cachedMacros: macros,
                 name: trimmedName,

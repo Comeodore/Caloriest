@@ -45,20 +45,9 @@ final nonisolated class CaloriesDayViewModel {
         }
         defer { timeout.cancel() }
 
-        var hasRevealedNonEmpty = false
-
         for await snapshot in observe(uid, day) {
-            let isEmptyFromCache = snapshot.isFromCache && snapshot.entries.isEmpty
-            if isEmptyFromCache, hasRevealedNonEmpty {
-                continue
-            }
-
             entries = snapshot.entries
             loadedDay = day
-            if !snapshot.entries.isEmpty {
-                hasRevealedNonEmpty = true
-            }
-
             if phase == .loading {
                 phase = .loaded
                 timeout.cancel()

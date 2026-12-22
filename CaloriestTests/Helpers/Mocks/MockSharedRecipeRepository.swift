@@ -25,7 +25,7 @@ final nonisolated class MockSharedRecipeRepository: SharedRecipeRepositoryProtoc
         }
         let token = "mock-token-\(publishCallCount)"
         guard let url = URL(string: "https://caloriest-api.comeodore.services/r/\(token)") else {
-            throw SharedRecipeError.malformed
+            throw SharedRecipeError.request(.malformed)
         }
         return url
     }
@@ -39,11 +39,11 @@ final nonisolated class MockSharedRecipeRepository: SharedRecipeRepositoryProtoc
         return []
     }
 
-    func deleteOwned(uid: String) async {
+    func deleteOwned(uid: String) async throws {
         deleteOwnedCallCount += 1
         deleteOwnedLastUid = uid
         if let handler = deleteOwnedHandler {
-            try? await handler(uid)
+            try await handler(uid)
         }
     }
 }

@@ -2,181 +2,26 @@ import SwiftUI
 
 struct GoalStepView: View {
 
-    private static let rows: [GoalRowSpec] = [
-        GoalRowSpec(
-            goal: .lose,
-            name: "Lose weight",
-            example: "A small daily deficit. We'll show pace next",
-            icon: .lose
-        ),
-        GoalRowSpec(
-            goal: .maintain,
-            name: "Maintain",
-            example: "Eat to your baseline. Skip the pace step",
-            icon: .maintain
-        ),
-        GoalRowSpec(
-            goal: .gain,
-            name: "Gain weight",
-            example: "A small daily surplus. We'll show pace next",
-            icon: .gain
-        )
-    ]
-
-    let draft: OnboardingDraftViewModel
+    @Bindable var draft: OnboardingDraftViewModel
     let onNext: () -> Void
-
-    private var canContinue: Bool {
-        draft.goal != nil
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             OnbContent {
                 OnbHead(
                     title: "What are you here for?",
-                    sub: "Pick the direction —",
-                    subBold: "we'll keep it gentle"
+                    sub: "Choose the direction. The pace comes later"
                 )
 
-                goalList
+                OnbGoalList(selection: $draft.goal)
                     .padding(.top, 14)
 
                 Spacer(minLength: 0)
 
-                OnbWhy(
-                    "Maintain skips the next step and goes straight to your target"
-                )
+                OnbWhy("You can change your goal later in your profile")
             }
 
-            OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
+            OnbCta("Continue", missing: draft.goal == nil ? "Choose a goal" : nil, onTap: onNext)
         }
-    }
-
-    private var goalList: some View {
-        VStack(spacing: 10) {
-            ForEach(Self.rows, id: \.goal) { spec in
-                GoalCard(
-                    spec: spec,
-                    isOn: draft.goal == spec.goal
-                ) {
-                    select(spec.goal)
-                }
-            }
-        }
-    }
-
-    private func select(_ goal: Goal) {
-        guard draft.goal != goal else { return }
-        draft.goal = goal
-    }
-
-    private func handleContinue() {
-        onNext()
-    }
-}
-
-private struct GoalRowSpec {
-
-    let goal: Goal
-    let name: String
-    let example: String
-    let icon: GoalIconKind
-}
-
-private enum GoalIconKind {
-    case lose
-    case maintain
-    case gain
-}
-
-private struct GoalCard: View {
-
-    let spec: GoalRowSpec
-    let isOn: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        Button(action: onTap) {
-            OnbBento {
-                HStack(spacing: 14) {
-                    iconTile
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(spec.name)
-                            .font(AppFont.headline)
-                            .tracking(-0.43)
-                            .foregroundStyle(isOn ? AppColor.Onb.accent : AppColor.Onb.text)
-                            .animation(AppMotion.ease(duration: 0.22), value: isOn)
-
-                        Text(spec.example)
-                            .font(.system(size: 13, weight: .regular))
-                            .tracking(-0.08)
-                            .foregroundStyle(AppColor.Onb.textSec)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(AppColor.Onb.textTer)
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var iconTile: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isOn ? AppColor.Onb.accent : AppColor.Onb.tint)
-
-            iconShape
-                .stroke(
-                    isOn ? Color.white : AppColor.Onb.textSec,
-                    style: .viewBox24Round(size: 20)
-                )
-                .frame(width: 20, height: 20)
-        }
-        .frame(width: 40, height: 40)
-        .animation(AppMotion.ease(duration: 0.22), value: isOn)
-    }
-
-    private var iconShape: AnyShape {
-        switch spec.icon {
-        case .lose: AnyShape(GoalArrowDownShape())
-        case .maintain: AnyShape(MinusShape())
-        case .gain: AnyShape(GoalArrowUpShape())
-        }
-    }
-}
-
-private struct GoalArrowDownShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let g = ViewBox24(rect)
-        path.move(to: g.point(12, 5))
-        path.addLine(to: g.point(12, 19))
-        path.move(to: g.point(19, 12))
-        path.addLine(to: g.point(12, 19))
-        path.addLine(to: g.point(5, 12))
-        return path
-    }
-}
-
-private struct GoalArrowUpShape: Shape {
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let g = ViewBox24(rect)
-        path.move(to: g.point(12, 19))
-        path.addLine(to: g.point(12, 5))
-        path.move(to: g.point(5, 12))
-        path.addLine(to: g.point(12, 5))
-        path.addLine(to: g.point(19, 12))
-        return path
     }
 }

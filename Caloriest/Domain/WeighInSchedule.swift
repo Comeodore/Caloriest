@@ -71,7 +71,16 @@ nonisolated enum WeighInSchedule {
         }
     }
 
-    static func nextFireDate(of reminder: WeighInReminder, after date: Date = Date()) -> Date? {
+    static func start(loggedToday: Bool, now: Date = AppClock.now()) -> Date {
+        let calendar = AppCalendar.shared
+        guard loggedToday,
+              let midnight = CalendarDay.today(at: now).adding(days: 1).date(in: calendar),
+              let tomorrow = calendar.date(bySettingHour: CalendarDay.startHour, minute: 0, second: 0, of: midnight)
+        else { return now }
+        return tomorrow.addingTimeInterval(-1)
+    }
+
+    static func nextFireDate(of reminder: WeighInReminder, after date: Date = AppClock.now()) -> Date? {
         nextOccurrences(of: reminder, after: date, limit: 1).first
     }
 

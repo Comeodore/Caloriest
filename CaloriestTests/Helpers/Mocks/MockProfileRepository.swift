@@ -18,9 +18,8 @@ final nonisolated class MockProfileRepository: ProfileRepositoryProtocol {
     private(set) var updateDailyTargetLastMacrosG: MacroTargetsG?
     private(set) var updateDailyTargetLastMacroSplit: MacroSplit?
 
-    var purgeUserDataError: Error?
-    private(set) var purgeUserDataCallCount = 0
-    private(set) var purgeUserDataLastUid: String?
+    private(set) var resetDailyTargetUids: [String] = []
+    private(set) var updatedPlans: [(uid: String, plan: UserPlan, resetsDailyTarget: Bool)] = []
 
     func commitOnboarding(
         uid: String,
@@ -56,11 +55,11 @@ final nonisolated class MockProfileRepository: ProfileRepositoryProtocol {
         }
     }
 
-    func purgeUserData(uid: String) async throws {
-        purgeUserDataCallCount += 1
-        purgeUserDataLastUid = uid
-        if let purgeUserDataError {
-            throw purgeUserDataError
-        }
+    func resetDailyTarget(uid: String) async throws {
+        resetDailyTargetUids.append(uid)
+    }
+
+    func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool) {
+        updatedPlans.append((uid, plan, resetsDailyTarget))
     }
 }

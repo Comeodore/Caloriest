@@ -23,7 +23,12 @@ final nonisolated class DailyTargetEditorViewModel {
 
     let maintenanceKcal: Int?
     let sex: Sex
+    private let isManual: Bool
+    private let initial: DayTarget
+    private let calculated: DayTarget?
+    private var returnedToCalculated: Bool = false
     var floorClamped: Bool = false
+    private(set) var raisedToFloor: Bool = false
     var saving: Bool = false
     var saveFailed: Bool = false
 
@@ -33,6 +38,8 @@ final nonisolated class DailyTargetEditorViewModel {
         initialKcal: Int,
         initialMacrosG: MacroTargetsG?,
         maintenanceKcal: Int?,
+        calculatedKcal: Int? = nil,
+        isManual: Bool = false,
         repository: ProfileRepositoryProtocol = ProfileRepository()
     ) {
         let clampedKcal = min(max(initialKcal, 0), Self.maxKcal)
@@ -41,11 +48,19 @@ final nonisolated class DailyTargetEditorViewModel {
         self.maintenanceKcal = maintenanceKcal
         self.targetKcal = clampedKcal
 
+        let macros = initialMacrosG
+            .map { MacroGrams(protein: $0.protein, fat: $0.fat, carbs: $0.carbs) }
+            ?? MacroGrams.from(dailyKcal: Double(clampedKcal), split: macroSplit)
+        self.protein = macros.protein
+        self.fat = macros.fat
+        self.carbs = macros.carbs
+        let initial = DayTarget(kcal: clampedKcal, macros: macros)
+        self.initial = initial
+        self.isManual = isManual
+        self.calculated = isManual ? calculatedKcal.map(DayTarget.calculated) : initial
+
         if let initialMacrosG {
             self.mode = .custom
-            self.protein = initialMacrosG.protein
-            self.fat = initialMacrosG.fat
-            self.carbs = initialMacrosG.carbs
             self.macroSplit = MacroMath.split(
                 fromGramsProtein: initialMacrosG.protein,
                 fat: initialMacrosG.fat,
@@ -54,11 +69,28 @@ final nonisolated class DailyTargetEditorViewModel {
         } else {
             self.mode = .auto
             self.macroSplit = macroSplit
-            let grams = MacroGrams.from(dailyKcal: Double(clampedKcal), split: macroSplit)
-            self.protein = grams.protein
-            self.fat = grams.fat
-            self.carbs = grams.carbs
         }
+    }
+
+    private var current: DayTarget {
+        DayTarget(kcal: targetKcal, macros: MacroGrams(protein: protein, fat: fat, carbs: carbs))
+    }
+
+    var isCalculated: Bool {
+        guard !isManual || returnedToCalculated, let calculated else { return false }
+        return current.isSame(as: calculated)
+    }
+
+    var calculatedKcalOnOffer: Int? {
+        isCalculated ? nil : calculated?.kcal
+    }
+
+    var isTooLarge: Bool {
+        targetKcal > Self.maxKcal || macrosAreTooLarge
+    }
+
+    var macrosAreTooLarge: Bool {
+        max(protein, fat, carbs) > NutritionLimits.customMacroGrams
     }
 
     var floorKcal: Int {
@@ -123,7 +155,9 @@ final nonisolated class DailyTargetEditorViewModel {
     }
 
     func setTargetKcal(_ value: Int) {
-        targetKcal = min(max(value, 0), Self.maxKcal)
+        guard value != targetKcal else { return }
+        targetKcal = max(value, 0)
+        raisedToFloor = false
         if mode == .auto {
             rebalanceFromSplit()
         }
@@ -131,24 +165,37 @@ final nonisolated class DailyTargetEditorViewModel {
 
     func commitFloor() {
         let floor = floorKcal
-        guard targetKcal > 0, targetKcal < floor else { return }
+        guard targetKcal < floor, !isCalculated, !current.isSame(as: initial) else { return }
         targetKcal = floor
         floorClamped = true
+        raisedToFloor = true
         if mode == .auto {
             rebalanceFromSplit()
         }
     }
 
+    func useCalculated() {
+        guard let calculated else { return }
+        mode = .auto
+        macroSplit = isManual ? .default : macroSplit
+        targetKcal = calculated.kcal
+        protein = calculated.protein
+        fat = calculated.fat
+        carbs = calculated.carbs
+        raisedToFloor = false
+        returnedToCalculated = true
+    }
+
     func setProtein(_ value: Double) {
-        protein = clampGrams(value)
+        protein = max(value, 0)
     }
 
     func setFat(_ value: Double) {
-        fat = clampGrams(value)
+        fat = max(value, 0)
     }
 
     func setCarbs(_ value: Double) {
-        carbs = clampGrams(value)
+        carbs = max(value, 0)
     }
 
     func switchMode(to newMode: Mode) {
@@ -167,27 +214,35 @@ final nonisolated class DailyTargetEditorViewModel {
         commitFloor()
     }
 
+    var hasChanges: Bool {
+        isCalculated ? isManual : !current.isSame(as: initial)
+    }
+
     func save(uid: String) async -> Bool {
-        guard !saving else { return false }
-        let floor = floorKcal
-        if targetKcal <= 0 || targetKcal < floor {
-            targetKcal = floor
-            floorClamped = true
-            if mode == .auto {
-                rebalanceFromSplit()
-            }
+        guard !saving, !isTooLarge else { return false }
+        if isCalculated {
+            guard isManual else { return true }
+            return await write { try await repository.resetDailyTarget(uid: uid) }
         }
-        saving = true
-        saveFailed = false
+        guard !current.isSame(as: initial) else { return true }
+        commitFloor()
         let macrosG = MacroTargetsG(protein: protein, fat: fat, carbs: carbs)
         let split = MacroMath.split(fromGramsProtein: protein, fat: fat, carbs: carbs) ?? macroSplit
-        do {
+        return await write {
             try await repository.updateDailyTarget(
                 uid: uid,
                 dailyKcal: targetKcal,
                 macrosG: macrosG,
                 macroSplit: split
             )
+        }
+    }
+
+    private func write(_ operation: () async throws -> Void) async -> Bool {
+        saving = true
+        saveFailed = false
+        do {
+            try await operation()
             saving = false
             return true
         } catch {
@@ -210,9 +265,5 @@ final nonisolated class DailyTargetEditorViewModel {
         let total = totalMacroKcal
         guard total > 0 else { return 0 }
         return macroKcal / total
-    }
-
-    private func clampGrams(_ value: Double) -> Double {
-        min(max(value, 0), NutritionLimits.customMacroGrams)
     }
 }

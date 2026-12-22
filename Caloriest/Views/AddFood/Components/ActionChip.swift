@@ -38,7 +38,7 @@ struct ActionChip<Icon: View>: View {
                         .minimumScaleFactor(0.8)
                     if let sub {
                         Text(sub)
-                            .font(.system(size: 11, weight: .regular, design: .default))
+                            .font(.system(size: 11))
                             .foregroundStyle(AppColor.textTertiary)
                     }
                 }

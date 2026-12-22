@@ -11,7 +11,7 @@ struct PortionEditRow: View {
         CaloriesCardSurface(padding: 0) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("One portion")
+                    Text("One serving")
                         .font(AppFont.subhead)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
@@ -23,11 +23,11 @@ struct PortionEditRow: View {
                 NumericChipField(
                     text: $text,
                     isFocused: $isFocused,
-                    maxIntDigits: 3,
+                    maxIntDigits: NutritionLimits.portionTypedDigits,
                     precision: 1,
                     font: AppUIFont.amountField,
                     unit: MacroFormat.unitShort(isLiquid: isLiquid),
-                    unitFont: .systemFont(ofSize: 13, weight: .regular),
+                    unitFont: UIFont.systemFont(ofSize: 13),
                     placeholder: "\u{2014}",
                     cornerRadius: 9,
                     horizontalPadding: 10,

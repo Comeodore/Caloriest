@@ -6,6 +6,14 @@ nonisolated enum RelativeDayLabel: Equatable {
     case yesterday
     case tomorrow
 
+    var title: String {
+        switch self {
+        case .today: String(localized: "Today")
+        case .yesterday: String(localized: "Yesterday")
+        case .tomorrow: String(localized: "Tomorrow")
+        }
+    }
+
     static func of(_ day: CalendarDay, relativeTo reference: CalendarDay) -> RelativeDayLabel? {
         guard let offset = dayOffset(from: reference, to: day) else { return nil }
         switch offset {
@@ -23,5 +31,12 @@ nonisolated enum RelativeDayLabel: Equatable {
         guard let referenceDate = calendar.date(from: referenceComponents),
               let dayDate = calendar.date(from: dayComponents) else { return nil }
         return calendar.dateComponents([.day], from: referenceDate, to: dayDate).day
+    }
+}
+
+nonisolated extension CalendarDay {
+
+    func title(relativeTo today: CalendarDay, format: String = "EEE, d MMMM") -> String {
+        RelativeDayLabel.of(self, relativeTo: today)?.title ?? AppCalendar.formatted(self, format: format)
     }
 }

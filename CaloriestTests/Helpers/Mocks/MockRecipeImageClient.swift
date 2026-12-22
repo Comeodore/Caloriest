@@ -27,6 +27,10 @@ final nonisolated class MockRecipeImageClient: RecipeImageClientProtocol {
         return UploadedRecipeImage(id: "mock-id", url: "https://caloriest-api.comeodore.services/v1/recipe-image/mock-id")
     }
 
+    func copy(id: String, bearer: String) async throws -> UploadedRecipeImage {
+        UploadedRecipeImage(id: "copy", url: "https://caloriest-api.comeodore.services/v1/recipe-image/copy")
+    }
+
     func delete(id: String, bearer: String) async throws -> Bool {
         deleteCallCount += 1
         deleteLastId = id

@@ -2,15 +2,16 @@ import SwiftUI
 
 struct WeekNav: View {
 
-    private static let dowLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private static let prevNextSize: CGFloat = 32
     private static let chevronGlyphSize: CGFloat = 15
     private static let dayChipDateSize: CGFloat = 22
-    private static let todayDotSize: CGFloat = 4
+    private static let loggedDotSize: CGFloat = 5
+    private static let selectionSize: CGFloat = 38
 
     let weekDays: [CalendarDay]
     let selected: CalendarDay
     let today: CalendarDay
+    let loggedDays: Set<CalendarDay>
     let onSelect: (CalendarDay) -> Void
     let onPrev: () -> Void
     let onNext: () -> Void
@@ -101,8 +102,8 @@ struct WeekNav: View {
 
     private var dowHeader: some View {
         HStack(spacing: 0) {
-            ForEach(Self.dowLabels, id: \.self) { label in
-                Text(label)
+            ForEach(weekDays, id: \.iso) { day in
+                Text(AppCalendar.formatted(day, format: "ccc"))
                     .font(AppFont.eyebrow)
                     .kerning(0.4)
                     .foregroundStyle(AppColor.textSecondary)
@@ -125,29 +126,41 @@ struct WeekNav: View {
         return Button {
             onSelect(day)
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Text("\(day.day)")
                     .font(
                         .system(
                             size: Self.dayChipDateSize,
-                            weight: isSelected ? .bold : .medium,
+                            weight: isSelected || isToday ? .bold : .medium,
                             design: .rounded
                         )
                         .monospacedDigit()
                     )
                     .kerning(-0.4)
-                    .foregroundStyle(isSelected ? AppColor.accentSystem : AppColor.textPrimary)
-                    .animation(AppMotion.ease(duration: 0.2), value: isSelected)
+                    .foregroundStyle(numberColor(for: day))
+                    .frame(maxWidth: Self.selectionSize)
+                    .frame(height: Self.selectionSize)
+                    .background(Circle().fill(isSelected ? AppColor.accentCta : Color.clear))
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isSelected)
                 Circle()
-                    .fill(isToday ? AppColor.accentSystem : Color.clear)
-                    .frame(width: Self.todayDotSize, height: Self.todayDotSize)
+                    .fill(loggedDays.contains(day) ? AppColor.accentSystem : Color.clear)
+                    .frame(width: Self.loggedDotSize, height: Self.loggedDotSize)
+                    .animation(
+                        AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
+                        value: loggedDays.contains(day)
+                    )
             }
-            .padding(.top, 4)
-            .padding(.bottom, 6)
+            .padding(.bottom, 4)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private func numberColor(for day: CalendarDay) -> Color {
+        if day == selected { return AppColor.textOnAccent }
+        if day == today { return AppColor.accentSystem }
+        return day > today ? AppColor.textTertiary : AppColor.textPrimary
     }
 
     private var stripTransition: AnyTransition {

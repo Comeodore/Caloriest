@@ -1,12 +1,58 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
+import OSLog
+
+nonisolated extension Firestore {
+
+    var isClosed: Bool {
+        Firestore.firestore(app: app) !== self
+    }
+}
 
 nonisolated extension Query {
 
     func firstDoc<T: Decodable>(as type: T.Type) async throws -> T? {
-        let snapshot = try await limit(to: 1).getDocuments()
-        guard let document = snapshot.documents.first else { return nil }
-        return try document.data(as: type)
+        if let cached = await cachedDocuments().readable(as: type).first {
+            return cached
+        }
+        return try await getDocuments().documents.readable(as: type).first
+    }
+
+    func cachedDocuments() async -> [QueryDocumentSnapshot] {
+        await (try? getDocuments(source: .cache))?.documents ?? []
+    }
+}
+
+nonisolated extension Sequence where Element: DocumentSnapshot {
+
+    func readable<T: Decodable>(as type: T.Type) -> [T] {
+        compactMap { document in
+            do {
+                return try document.data(as: type)
+            } catch {
+                Logger.caloriest(.repositoryReads)
+                    .error(
+                        "[Read] unreadable document skipped in \(document.reference.parent.collectionID, privacy: .public): \(String(describing: error), privacy: .private)"
+                    )
+                return nil
+            }
+        }
+    }
+
+    func logUnreadable(as type: (some Decodable).Type) {
+        _ = readable(as: type)
+    }
+}
+
+nonisolated extension DocumentReference {
+
+    func cachedDocument() async -> DocumentSnapshot? {
+        guard let snapshot = try? await getDocument(source: .cache), snapshot.exists else { return nil }
+        return snapshot
+    }
+
+    func awaitLocalWrite() async {
+        _ = await cachedDocument()
     }
 }
 

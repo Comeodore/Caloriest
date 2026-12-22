@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated enum NutritionBasis: String {
 
+    case eaten
     case per100
     case perPortion
 
@@ -10,6 +11,14 @@ nonisolated enum NutritionBasis: String {
     static func switchablePortion(_ grams: Double?) -> Double? {
         guard let grams, grams > 0, !PortionClamp.sameGrams(grams, 100) else { return nil }
         return grams
+    }
+
+    static func entryChoices(eatenGrams: Double, portionGrams: Double?) -> [NutritionBasis] {
+        guard eatenGrams > 0 else { return [.per100] }
+        var choices: [NutritionBasis] = [.eaten]
+        if !PortionClamp.sameGrams(eatenGrams, 100) { choices.append(.per100) }
+        if let portion = switchablePortion(portionGrams), !PortionClamp.sameGrams(eatenGrams, portion) { choices.append(.perPortion) }
+        return choices
     }
 
     static func perPortionMacros(per100: CachedMacros?, portionGrams: Double?) -> CachedMacros? {
@@ -23,6 +32,6 @@ nonisolated enum NutritionBasis: String {
     }
 
     static func amountLabel(grams: Double, isLiquid: Bool) -> String {
-        "\(MacroFormat.oneDecimal(grams)) \(MacroFormat.unitShort(isLiquid: isLiquid))"
+        Quantity.amount(grams, isLiquid: isLiquid)
     }
 }

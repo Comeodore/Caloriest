@@ -13,16 +13,16 @@ struct GeminiSuggestionSection: View {
         .animation(AppMotion.geminiHeaderIn)
 
     let state: AISuggestionState
-    var showsServing: Bool = true
     let onSelect: (SelectedFood) -> Void
     let onAsk: () -> Void
+    let onCancel: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let headerText {
-                header(headerText)
+            if case .loaded = state {
+                GeminiEstimateLabel()
                     .padding(.horizontal, 4)
                     .padding(.bottom, 7)
                     .transition(reduceMotion ? Self.fadeSwap : Self.headerIn)
@@ -38,36 +38,14 @@ struct GeminiSuggestionSection: View {
         state == .loading
     }
 
-    private var headerText: String? {
-        switch state {
-        case .loaded, .notFound:
-            "Searched by Gemini"
-        case .idle, .gated, .loading, .rateLimited, .failed:
-            nil
-        }
-    }
-
     private var messageText: String? {
         switch state {
         case .notFound:
-            "Gemini couldn't find this."
-        case .failed:
-            "Gemini is unavailable right now."
-        case .rateLimited:
-            "AI suggestions paused — try again later."
+            String(localized: "Gemini has no estimate for this. Try other words.")
+        case let .failed(error):
+            error.message
         case .idle, .gated, .loading, .loaded:
             nil
-        }
-    }
-
-    private func header(_ text: String) -> some View {
-        HStack(spacing: 6) {
-            GeminiSparkle(size: 13)
-            Text(text)
-                .font(AppFont.eyebrow)
-                .kerning(0.3)
-                .textCase(.uppercase)
-                .foregroundStyle(AppColor.textSecondary)
         }
     }
 
@@ -93,12 +71,15 @@ struct GeminiSuggestionSection: View {
             ctaButton
                 .transition(Self.fadeSwap)
         case .loading:
-            skeletonRow
-                .transition(Self.fadeSwap)
+            VStack(spacing: 0) {
+                skeletonRow
+                waitRow
+            }
+            .transition(Self.fadeSwap)
         case let .loaded(food):
             resultRow(food)
                 .transition(Self.fadeSwap)
-        case .notFound, .rateLimited, .failed:
+        case .notFound, .failed:
             messageRow
                 .transition(Self.fadeSwap)
         }
@@ -122,7 +103,7 @@ struct GeminiSuggestionSection: View {
         Button(action: onAsk) {
             HStack(spacing: 7) {
                 GeminiSparkle(size: 15)
-                Text("Search with Gemini")
+                Text("Estimate with Gemini")
                     .font(.system(size: 14.5, weight: .semibold))
                     .kerning(-0.15)
                     .foregroundStyle(AppColor.textPrimary)
@@ -152,6 +133,15 @@ struct GeminiSuggestionSection: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
+    }
+
+    private var waitRow: some View {
+        HStack(spacing: 10) {
+            note(Text("Usually takes about 15 seconds"))
+            textButton("Cancel", action: onCancel)
+        }
+        .padding(.horizontal, 14)
+        .overlay(alignment: .top) { HairlineSeparator() }
     }
 
     private var skeletonAvatar: some View {
@@ -198,9 +188,12 @@ struct GeminiSuggestionSection: View {
     private func resultRow(_ food: SelectedFood) -> some View {
         FoodRowDisplay(
             name: food.name,
-            brand: food.brand,
-            kcalPer100g: kcalToShow(for: food),
-            servingText: servingText(for: food),
+            details: ProductFacts.joined(
+                food.brand,
+                ProductFacts.serving(food.defaultServingG, kcalPer100: food.per100g.kcal, isLiquid: food.isLiquid)
+            ),
+            kcalPer100g: food.per100g.kcal,
+            isLiquid: food.isLiquid,
             imageURL: food.imageURL,
             emoji: food.emoji
         ) {
@@ -211,39 +204,36 @@ struct GeminiSuggestionSection: View {
     @ViewBuilder
     private var messageRow: some View {
         if let messageText {
-            Text(messageText)
-                .font(.system(size: 13.5, weight: .regular))
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .id(messageText)
+            HStack(spacing: 10) {
+                note(Text(messageText))
+                if case .failed = state {
+                    textButton("Try again", action: onAsk)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+            .frame(minHeight: 44)
+            .id(messageText)
         }
     }
 
-    private func kcalToShow(for food: SelectedFood) -> Double {
-        guard showsServing, let serving = food.defaultServingG, serving > 0 else {
-            return food.per100g.kcal
-        }
-        return food.per100g.kcal * serving / 100.0
+    private func note(_ text: Text) -> some View {
+        text
+            .font(.system(size: 13.5))
+            .kerning(-0.08)
+            .foregroundStyle(AppColor.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func servingText(for food: SelectedFood) -> String {
-        let unit = MacroFormat.unitShort(isLiquid: food.isLiquid)
-        let weight = if showsServing, let serving = food.defaultServingG, serving > 0 {
-            "\(MacroFormat.grams(serving)) \(unit)"
-        } else {
-            "100 \(unit)"
+    private func textButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AppFont.chipLabel)
+                .foregroundStyle(AppColor.accentSystem)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        guard showsServing, let servingName = trimmed(food.servingName) else { return weight }
-        return "\(servingName) · \(weight)"
-    }
-
-    private func trimmed(_ value: String?) -> String? {
-        guard let value else { return nil }
-        let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? nil : cleaned
+        .buttonStyle(.plain)
     }
 }
 

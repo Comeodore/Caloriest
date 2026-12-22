@@ -3,10 +3,6 @@ import UIKit
 
 struct OnbNumericRow<Accessory: View>: View {
 
-    private static var invalidPulseDuration: Double {
-        0.55
-    }
-
     let label: String
     let unit: String
     let minimum: Double
@@ -23,7 +19,6 @@ struct OnbNumericRow<Accessory: View>: View {
     @State private var draft: String = ""
     @State private var isInvalid: Bool = false
     @State private var invalidPulseCount: Int = 0
-    @State private var pulseTask: Task<Void, Never>?
 
     init(
         label: String,
@@ -104,15 +99,11 @@ extension OnbNumericRow {
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onTapGesture { focused = true }
         .onAppear {
-            draft = value.map { MacroFormat.decimal($0, precision: precision, trimTrailingZeros: false) } ?? ""
-        }
-        .onDisappear {
-            pulseTask?.cancel()
-            pulseTask = nil
+            draft = value.map { MacroFormat.decimal($0, precision: precision) } ?? ""
         }
         .onChange(of: value) { _, newValue in
             if !focused {
-                draft = newValue.map { MacroFormat.decimal($0, precision: precision, trimTrailingZeros: false) } ?? ""
+                draft = newValue.map { MacroFormat.decimal($0, precision: precision) } ?? ""
             }
         }
     }
@@ -161,12 +152,12 @@ extension OnbNumericRow {
 
     private var hintTextView: some View {
         Text(hintText)
-            .font(.system(size: 11.5, weight: .regular))
+            .font(.system(size: 11.5))
             .tracking(-0.05)
             .foregroundStyle(hintColor)
-            .animation(AppMotion.ease(duration: 0.22), value: isInvalid)
-            .animation(AppMotion.ease(duration: 0.22), value: hintIsError)
-            .lineLimit(1)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isInvalid)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: hintIsError)
+            .lineLimit(2)
     }
 
     private var chromedPill: some View {
@@ -179,9 +170,9 @@ extension OnbNumericRow {
                 RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
                     .strokeBorder(borderColor, lineWidth: 1)
             )
-            .animation(AppMotion.ease(duration: 0.32), value: isInvalid)
-            .animation(AppMotion.ease(duration: 0.32), value: hintIsError)
-            .animation(AppMotion.ease(duration: 0.22), value: focused)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isInvalid)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: hintIsError)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: focused)
     }
 
     private var backgroundFill: Color {
@@ -204,7 +195,7 @@ extension OnbNumericRow {
 
     private var hintText: String {
         if let customHint { return customHint }
-        return "Enter \(Int(minimum))\u{2013}\(Int(maximum)) \(unit)"
+        return String(localized: "Enter \(Int(minimum))\u{2013}\(Int(maximum)) \(unit)")
     }
 
     private var focusBinding: Binding<Bool> {
@@ -233,35 +224,36 @@ extension OnbNumericRow {
             )
             .frame(width: fieldWidth)
 
-            Text(unit)
-                .font(AppFont.unitLabel)
-                .tracking(-0.08)
-                .foregroundStyle(AppColor.Onb.textSec)
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(width: unitLabelWidth, alignment: .leading)
+            ZStack(alignment: .leadingLastTextBaseline) {
+                ForEach([String(localized: "cm"), String(localized: "kg")], id: \.self) { other in
+                    Text(other).hidden()
+                }
+                Text(unit)
+            }
+            .font(AppFont.unitLabel)
+            .tracking(-0.08)
+            .foregroundStyle(AppColor.Onb.textSec)
+            .fixedSize()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
     }
 
-    private var unitLabelWidth: CGFloat {
-        let font = UIFont.systemFont(ofSize: 14, weight: .medium)
-        let widest = ["cm", "kg"]
-            .map { ($0 as NSString).size(withAttributes: [.font: font, .kern: -0.08]).width }
-            .max() ?? 0
-        return ceil(widest)
+    private var limitDigits: Int {
+        String(Int(maximum)).count
     }
 
     private var maxIntDigits: Int {
-        max(1, String(Int(maximum)).count)
+        limitDigits + 1
     }
 
     private var widthPlaceholder: String {
+        let typedDigits = draft.prefix { $0 != "." }.count
+        let digits = String(repeating: "8", count: max(limitDigits, typedDigits))
         if precision == 0 {
-            return String(repeating: "8", count: maxIntDigits)
+            return digits
         }
-        return String(repeating: "8", count: maxIntDigits) + "."
-            + String(repeating: "8", count: precision)
+        return digits + "." + String(repeating: "8", count: precision)
     }
 
     private var fieldWidth: CGFloat {
@@ -271,50 +263,32 @@ extension OnbNumericRow {
         return ceil(measured) + 2
     }
 
+    private var range: ClosedRange<Double> {
+        minimum...maximum
+    }
+
     private func evaluateValue(_ sanitized: String) {
-        if sanitized.isEmpty {
-            value = nil
-            if isInvalid { isInvalid = false }
-            return
-        }
-        guard let parsed = Double(sanitized) else {
-            value = nil
-            if isInvalid { isInvalid = false }
-            return
-        }
-        if parsed >= minimum, parsed <= maximum {
-            value = parsed
-            if isInvalid { isInvalid = false }
-        } else {
-            value = nil
-            if !isInvalid { isInvalid = true }
-        }
+        let parsed = Double(sanitized)
+        value = parsed.flatMap { range.contains($0) ? $0 : nil }
+        isInvalid = parsed.map { NumericEntry.isWrong($0, in: range, finished: false) } ?? false
     }
 
     private func commit() {
-        if draft.isEmpty {
+        guard let parsed = Double(draft) else {
+            draft = ""
             value = nil
-            if isInvalid { isInvalid = false }
+            isInvalid = false
             return
         }
-        if let parsed = Double(draft), parsed >= minimum, parsed <= maximum {
-            let factor = pow(10.0, Double(precision))
-            let rounded = (parsed * factor).rounded() / factor
-            value = rounded
-            draft = MacroFormat.decimal(rounded, precision: precision, trimTrailingZeros: false)
-            if isInvalid { isInvalid = false }
+        guard range.contains(parsed) else {
+            isInvalid = true
+            invalidPulseCount &+= 1
             return
         }
-        invalidPulseCount &+= 1
-        pulseTask?.cancel()
-        pulseTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.invalidPulseDuration))
-            if Task.isCancelled { return }
-            if !focused {
-                draft = ""
-                isInvalid = false
-            }
-        }
+        let factor = pow(10.0, Double(precision))
+        let rounded = (parsed * factor).rounded() / factor
+        value = rounded
+        draft = MacroFormat.decimal(rounded, precision: precision)
+        isInvalid = false
     }
-
 }

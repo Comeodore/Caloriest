@@ -14,8 +14,8 @@ final nonisolated class CartCommitViewModel {
 
         var errorDescription: String? {
             switch self {
-            case let .failed(message):
-                "Couldn't add to the diary. \(message)"
+            case .failed:
+                String(localized: "Nothing was lost. Please try again.")
             }
         }
     }
@@ -32,6 +32,7 @@ final nonisolated class CartCommitViewModel {
     var gramsText: [String: String] = [:]
     var portionText: [String: String] = [:]
     var saving: Bool = false
+    private(set) var committed: Bool = false
     var commitError: CommitError?
     var showsSoftCapToast: Bool = false
     private(set) var committedPortionGrams: [String: Double] = [:]
@@ -51,7 +52,7 @@ final nonisolated class CartCommitViewModel {
         self.day = day
         self.foodRepository = foodRepository
         for item in items where !item.isFixedRecipe {
-            gramsText[item.id] = MacroFormat.oneDecimal(PortionClamp.portion.clamp(Double(item.defaultGrams)))
+            gramsText[item.id] = MacroFormat.oneDecimal(PortionClamp.portion.clamp(item.defaultGrams))
         }
         for item in items {
             guard let seeded = Self.seededPortion(for: item) else { continue }
@@ -84,22 +85,11 @@ final nonisolated class CartCommitViewModel {
     }
 
     func currentGrams(for item: CartItem) -> Double {
-        grams(for: item) ?? Double(item.defaultGrams)
+        grams(for: item) ?? item.defaultGrams
     }
 
-    func hasCommonServings(for item: CartItem) -> Bool {
-        commonServingGrams(for: item) != nil
-    }
-
-    func commonServingGrams(for item: CartItem) -> [Double]? {
-        guard !item.isFixedRecipe else { return nil }
-        let base = Double(item.defaultGrams)
-        guard base > 0 else { return nil }
-        return [0.5, 1.0, 2.0].map { PortionClamp.portion.clamp((base * $0).rounded()) }
-    }
-
-    func adjustGrams(_ item: CartItem, by delta: Double) {
-        setGrams(item, max(Self.minGrams, currentGrams(for: item)) + delta)
+    func step(_ step: AmountStep, _ item: CartItem) {
+        setGrams(item, step.next(from: currentGrams(for: item)))
     }
 
     func setGrams(_ item: CartItem, _ value: Double) {
@@ -184,12 +174,26 @@ final nonisolated class CartCommitViewModel {
     }
 
     var canCommit: Bool {
-        !items.isEmpty && items.allSatisfy { isValid($0) }
+        !items.isEmpty && blockedItem == nil
+    }
+
+    var blockedItem: CartItem? {
+        items.first { !isValid($0) }
+    }
+
+    var problem: String? {
+        guard let item = blockedItem else { return nil }
+        if let typed = grams(for: item), typed > 0 {
+            return item.isLiquid ? String(localized: "The smallest amount is 1 ml") : String(localized: "The smallest amount is 1 g")
+        }
+        return items.count == 1
+            ? String(localized: "Enter an amount")
+            : String(localized: "Enter an amount for \(item.displayName)")
     }
 
     func buildCommitItems() -> [CartCommitItem] {
         items.map { item in
-            let grams = item.isFixedRecipe ? Double(item.defaultGrams) : (grams(for: item) ?? Double(item.defaultGrams))
+            let grams = item.isFixedRecipe ? item.defaultGrams : (grams(for: item) ?? item.defaultGrams)
             let macros = scaledMacros(for: item)
             return CartCommitItem(
                 kind: kind(for: item),
@@ -204,14 +208,14 @@ final nonisolated class CartCommitViewModel {
                 emoji: item.emoji,
                 imageURL: item.imageURL,
                 defaultServingG: defaultServingG(for: item),
-                portionEdited: portionEdited(item)
+                packageG: item.packageGrams
             )
         }
     }
 
     @MainActor
     func commit(uid: String) async -> Bool {
-        guard !saving else { return false }
+        guard !saving, !committed else { return false }
         guard canCommit else {
             return false
         }
@@ -222,6 +226,7 @@ final nonisolated class CartCommitViewModel {
             let outcome = try await foodRepository.commitCart(items: commitItems, uid: uid)
             startPortionPersist(reusedFoodIdPaths: outcome.reusedFoodIdPaths, uid: uid)
             saving = false
+            committed = true
             return true
         } catch {
             saving = false
@@ -269,7 +274,6 @@ final nonisolated class CartCommitViewModel {
             switch food.provenance {
             case let .ownLibrary(foodId): .ownLibraryFood(foodId: foodId)
             case let .remote(slug, barcode): .remoteFood(slug: slug, barcode: barcode, source: food.source)
-            case .custom: .customFood
             }
         case let .recipe(dish, _):
             .dish(dishId: dish.id ?? "")

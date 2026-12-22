@@ -22,7 +22,7 @@ struct RecipeShareOptionsSheet: View {
         .presentationDetents([.height(296)])
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $qrPresented, onDismiss: handleQRDismiss) {
-            RecipeQRView(viewModel: viewModel)
+            RecipeQRView(viewModel: viewModel, onRetry: handleRetry)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
@@ -36,10 +36,8 @@ struct RecipeShareOptionsSheet: View {
         switch viewModel.phase {
         case .publishing, .ready:
             readyState
-        case .offline:
-            offlineState
-        case .failed:
-            failedState
+        case let .failed(error):
+            RecipeShareFailureView(error: error, onRetry: handleRetry)
         }
     }
 
@@ -52,7 +50,7 @@ struct RecipeShareOptionsSheet: View {
     }
 
     private var header: some View {
-        Text(viewModel.recipeCount == 1 ? "Share recipe" : "Share \(viewModel.recipeCount) recipes")
+        Text("Share \(viewModel.recipeCount) recipes")
             .font(AppFont.headline)
             .kerning(-0.43)
             .foregroundStyle(AppColor.textPrimary)
@@ -67,22 +65,6 @@ struct RecipeShareOptionsSheet: View {
             .foregroundStyle(AppColor.textTertiary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-    }
-
-    private var offlineState: some View {
-        ContentUnavailableView(
-            "You're offline",
-            systemImage: "wifi.slash",
-            description: Text("Connect to the internet to create a share link.")
-        )
-    }
-
-    private var failedState: some View {
-        ContentUnavailableView(
-            "Couldn't share",
-            systemImage: "exclamationmark.triangle",
-            description: Text("Something went wrong. Close and try again.")
-        )
     }
 
     private var optionsCard: some View {
@@ -100,8 +82,8 @@ struct RecipeShareOptionsSheet: View {
         Button(action: handleQRTap) {
             optionRow(
                 icon: AnyView(QRGlyph(size: 22, color: AppColor.accentSystem)),
-                title: "QR code",
-                subtitle: "Scan with Camera to import"
+                title: String(localized: "QR code"),
+                subtitle: String(localized: "Scan with Camera to import")
             )
         }
         .buttonStyle(.plain)
@@ -126,9 +108,13 @@ struct RecipeShareOptionsSheet: View {
                     .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(AppColor.accentSystem)
             ),
-            title: "Share link",
-            subtitle: "Send a link to import"
+            title: String(localized: "Share link"),
+            subtitle: viewModel.shareURL == nil
+                ? String(localized: "Creating the link…")
+                : String(localized: "Send a link to import")
         )
+        .opacity(viewModel.shareURL == nil ? 0.5 : 1)
+        .animation(AppMotion.ease, value: viewModel.shareURL == nil)
     }
 
     private func optionRow(icon: AnyView, title: String, subtitle: String) -> some View {
@@ -157,6 +143,10 @@ struct RecipeShareOptionsSheet: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 13)
         .contentShape(Rectangle())
+    }
+
+    private func handleRetry() {
+        Task { await viewModel.publish(uid: uid) }
     }
 
     private func handleQRTap() {

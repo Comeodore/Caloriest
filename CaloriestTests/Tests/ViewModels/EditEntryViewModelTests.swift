@@ -208,18 +208,18 @@ final class EditEntryViewModelTests: BaseTestCase {
     }
 
     func test_setGrams_clampsAtMaximum_perSkillContract() {
-        XCTContext.runActivity(named: "setGrams(2001) → grams = maxGrams(999)") { _ in }
+        XCTContext.runActivity(named: "setGrams(100001) → grams = maxGrams(99999)") { _ in }
         let vm = EditEntryViewModel(
             entry: makeEntry(grams: 100),
             diaryRepository: MockDiaryRepository(),
             foodRepository: MockFoodRepository()
         )
 
-        vm.setGrams(2001)
+        vm.setGrams(100001)
 
         XCTAssertEqual(vm.grams, EditEntryViewModel.maxGrams,
-                       "Plan §B: EditEntryViewModel.maxGrams changed from 2000 to 999; values above are clamped. " +
-                           "Mutant: no upper clamp → grams could be 2001 and push kcal wildly high.")
+                       "Plan §B: EditEntryViewModel.maxGrams changed from 2000 to 99999; values above are clamped. " +
+                           "Mutant: no upper clamp → grams could be 100001 and push kcal wildly high.")
     }
 
     func test_setGrams_clampsAtMinimum_perSkillContract() {
@@ -340,14 +340,14 @@ final class EditEntryViewModelTests: BaseTestCase {
         foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 250) }
         let entry = makeEntry(id: "e1", foodId: "foods/food-1")
         let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
-        vm.setPortionText("999")
+        vm.setPortionText("99999")
 
         await vm.loadPortion(uid: "u1")
 
-        XCTAssertEqual(vm.portionText, "999",
+        XCTAssertEqual(vm.portionText, "99999",
                        "Portion feature spec: 'the async fill is suppressed when the user already edited the " +
                            "portion field (portionEdited)' — the fetched 250 must NOT overwrite the user's typed " +
-                           "999. Catches: the portionEdited guard being ignored, clobbering in-flight user input.")
+                           "99999. Catches: the portionEdited guard being ignored, clobbering in-flight user input.")
         XCTAssertEqual(vm.portionLoad, .ready,
                        "Even when the text-fill is suppressed, portionLoad still transitions to .ready — the fetch " +
                            "itself succeeded. Catches: the portionEdited guard being applied too broadly and " +
@@ -358,21 +358,21 @@ final class EditEntryViewModelTests: BaseTestCase {
                          "despite the suppression.")
     }
 
-    func test_commitPortionText_1500_clampsTo999_returnsTrue() {
+    func test_commitPortionText_150000_clampsTo99999_returnsTrue() {
         let vm = EditEntryViewModel(
             entry: makeEntry(grams: 100),
             diaryRepository: MockDiaryRepository(),
             foodRepository: MockFoodRepository()
         )
-        vm.setPortionText("1500")
+        vm.setPortionText("150000")
 
         let wasClamped = vm.commitPortionText()
 
         XCTAssertTrue(wasClamped,
-                      "Portion feature spec: commitPortionText(\"1500\") clamps to 999 and reports true. " +
+                      "Portion feature spec: commitPortionText(\"150000\") clamps to 99999 and reports true. " +
                           "Catches: the clamped-vs-raw comparison being dropped, always returning false.")
-        XCTAssertEqual(vm.committedPortion, 999,
-                       "commitPortionText commits the clamped 999, not the raw 1500.")
+        XCTAssertEqual(vm.committedPortion, 99999,
+                       "commitPortionText commits the clamped 99999, not the raw 150000.")
     }
 
     func test_commitPortionText_100_noClamp_returnsFalse() {
@@ -386,7 +386,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         let wasClamped = vm.commitPortionText()
 
         XCTAssertFalse(wasClamped,
-                       "commitPortionText(\"100\") is within [1, 999] → not clamped, returns false.")
+                       "commitPortionText(\"100\") is within [1, 99999] → not clamped, returns false.")
         XCTAssertEqual(vm.committedPortion, 100,
                        "commitPortionText(\"100\") commits exactly 100.")
     }
@@ -541,7 +541,7 @@ final class EditEntryViewModelTests: BaseTestCase {
         let entry = makeEntry(id: "e1", foodId: "foods/food-1")
         let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
         await vm.loadPortion(uid: "u1")
-        vm.setPortionText("1500")
+        vm.setPortionText("150000")
 
         let committed = await vm.commit(uid: "u1")
         await vm.portionPersistTask?.value
@@ -549,16 +549,16 @@ final class EditEntryViewModelTests: BaseTestCase {
         XCTAssertTrue(committed, "Commit succeeds on the happy path.")
         XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 1,
                        "A ready, changed portion must trigger exactly one updateDefaultServing call.")
-        XCTAssertEqual(foodRepo.updateDefaultServingLastGrams ?? -1, 999, accuracy: 0.001,
-                       "updateDefaultServing receives the clamped live value (PortionClamp.portion.clamp(1500)=999), " +
-                           "not the raw 1500. Catches: the unclamped value leaking into the Firestore write.")
+        XCTAssertEqual(foodRepo.updateDefaultServingLastGrams ?? -1, 99999, accuracy: 0.001,
+                       "updateDefaultServing receives the clamped live value (PortionClamp.portion.clamp(150000)=99999), " +
+                           "not the raw 150000. Catches: the unclamped value leaking into the Firestore write.")
         XCTAssertEqual(foodRepo.updateDefaultServingLastFoodIdPath, "foods/food-1",
                        "updateDefaultServing receives the entry's foodId untouched.")
     }
 
     func test_portionChanged_falseWhenReadyButNeverEdited_evenWhenDisplayTextDiffersFromStoredServing() async {
         let foodRepo = MockFoodRepository()
-        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 1500) }
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 150000) }
         let entry = makeEntry(id: "e1", foodId: "foods/food-1")
         let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
 
@@ -566,8 +566,8 @@ final class EditEntryViewModelTests: BaseTestCase {
 
         XCTAssertFalse(vm.portionChanged,
                        "NEW GATE (post-review): portionChanged now requires 'portionEdited' FIRST. loadPortion " +
-                           "seeded the CLAMPED display text (\"999\") from the true stored serving (1500), so the " +
-                           "live resolvedPortion (999) differs from originalPortion (1500) — under the OLD contract " +
+                           "seeded the CLAMPED display text (\"99999\") from the true stored serving (150000), so the " +
+                           "live resolvedPortion (99999) differs from originalPortion (150000) — under the OLD contract " +
                            "(portionLoad == .ready && !sameGrams(...), no edited gate) this would have reported " +
                            "changed=true purely from clamp-vs-stored drift, with no user action at all. " +
                            "Catches: portionChanged reverting to the old two-term expression without the " +
@@ -576,7 +576,7 @@ final class EditEntryViewModelTests: BaseTestCase {
 
     func test_commit_portionNeverEdited_afterReadyWithStoredServingAboveCap_doesNotPersistTruncatedValue() async {
         let foodRepo = MockFoodRepository()
-        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 1500) }
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 150000) }
         let entry = makeEntry(id: "e1", foodId: "foods/food-1")
         let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
         await vm.loadPortion(uid: "u1")
@@ -588,10 +588,10 @@ final class EditEntryViewModelTests: BaseTestCase {
                       "Saving unrelated fields (name/grams unchanged here) must still succeed via updateEntry.")
         XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
                        "NEW GATE (post-review): 'an untouched portion field never persists.' Opening the screen for " +
-                           "a food with defaultServingG=1500 seeds the display text clamped to 999; saving WITHOUT " +
+                           "a food with defaultServingG=150000 seeds the display text clamped to 99999; saving WITHOUT " +
                            "ever touching the portion field must never call updateDefaultServing — otherwise every " +
                            "unrelated save (e.g. just fixing a typo in the name) would silently truncate the user's " +
-                           "1500 g serving down to 999 in Firestore. Catches: persistPortionEdit firing off " +
+                           "150000 g serving down to 99999 in Firestore. Catches: persistPortionEdit firing off " +
                            "portionLoad == .ready && !sameGrams(...) alone, without requiring portionEdited.")
     }
 
@@ -851,31 +851,31 @@ final class EditEntryViewModelTests: BaseTestCase {
 
     func test_revertPortion_fromSeedAboveCap_unmarksEdited_neverTruncatesStoredServing() async {
         let foodRepo = MockFoodRepository()
-        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 1500) }
+        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 150000) }
         let entry = makeEntry(id: "e1", foodId: "foods/food-1")
         let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
         await vm.loadPortion(uid: "u1")
-        XCTAssertEqual(vm.committedPortion, 999,
-                       "Sanity precondition: loadPortion seeds the CLAMPED 999, even though the true stored " +
-                           "serving is 1500 — this is the exact situation the MAJOR-3 gate exists to protect.")
+        XCTAssertEqual(vm.committedPortion, 99999,
+                       "Sanity precondition: loadPortion seeds the CLAMPED 99999, even though the true stored " +
+                           "serving is 150000 — this is the exact situation the MAJOR-3 gate exists to protect.")
 
         vm.setPortionText("0")
         _ = vm.commitPortionText()
 
-        XCTAssertEqual(vm.portionText, "999",
-                       "Post-review bullet 2: 'stored 1500 (seed clamps to 999), type \"0\" → reverts to 999.' The " +
-                           "revert target is the seeded/committed 999, never the raw 1500 or the old clamp floor 1.")
+        XCTAssertEqual(vm.portionText, "99999",
+                       "Post-review bullet 2: 'stored 150000 (seed clamps to 99999), type \"0\" → reverts to 99999.' The " +
+                           "revert target is the seeded/committed 99999, never the raw 150000 or the old clamp floor 1.")
         XCTAssertFalse(vm.portionChanged,
-                       "sameGrams(999, seededPortion=clamp(1500)=999) is true — the revert un-marks the edit.")
+                       "sameGrams(99999, seededPortion=clamp(150000)=99999) is true — the revert un-marks the edit.")
 
         let committed = await vm.commit(uid: "u1")
         await vm.portionPersistTask?.value
 
         XCTAssertTrue(committed, "Commit succeeds via updateEntry.")
         XCTAssertEqual(foodRepo.updateDefaultServingCallCount, 0,
-                       "Post-review bullet 2: 'NO write (the 1500 doc survives — this guards the old MAJOR-3 " +
+                       "Post-review bullet 2: 'NO write (the 150000 doc survives — this guards the old MAJOR-3 " +
                            "hole).' A rejected '0' round-trip through an above-cap seeded field must never truncate " +
-                           "the user's original 1500 g serving down to 999 in Firestore. " +
+                           "the user's original 150000 g serving down to 99999 in Firestore. " +
                            "Catches: the un-mark logic not covering the above-cap seed case, silently reintroducing " +
                            "the MAJOR-3 hole this whole gate exists to close.")
     }

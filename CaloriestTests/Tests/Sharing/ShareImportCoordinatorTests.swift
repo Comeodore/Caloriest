@@ -171,81 +171,7 @@ final class ShareImportCoordinatorTests: BaseTestCase {
         )
     }
 
-    func test_handleIncomingURL_onOfflineError_stateIsFailed_notFound_retryable_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.offline }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL(token: "offline-token")
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            coordinator.state,
-            .failed(.notFound),
-            "Spec §7.8 + plan constraint 4 (offline race): SharedRecipeError.offline maps to Reason.notFound " +
-                "(retryable). Hand-derived: reason(for:) case .notFound, .offline → .notFound. " +
-                "Mutant: offline maps to .malformed → no retry offered even though reconnecting would succeed."
-        )
-        XCTAssertTrue(
-            coordinator.isRetryable,
-            "Spec §7.8: .failed(.notFound) must be retryable (isRetryable == true). " +
-                "Mutant: isRetryable returns false for .notFound → retry button never shown for offline case."
-        )
-    }
-
-    func test_handleIncomingURL_onUnauthenticatedError_stateIsFailed_notFound_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.unauthenticated }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL(token: "unauth-token")
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            coordinator.state,
-            .failed(.notFound),
-            "Spec §7.8 v2.1: SharedRecipeError.unauthenticated (new in v2.1, proxy-backed repo) maps to " +
-                "Reason.notFound — same bucket as .offline, both retryable. " +
-                "Hand-derived: ShareImportCoordinator.reason(for:) case .notFound, .offline, .unauthenticated → .notFound. " +
-                "Mutant: unauthenticated falls to default .malformed → retry button hidden, user cannot re-authenticate."
-        )
-        XCTAssertTrue(
-            coordinator.isRetryable,
-            "Spec §7.8: .failed(.notFound) must be retryable. " +
-                ".unauthenticated maps to .notFound → isRetryable must be true. " +
-                "Mutant: isRetryable ignores .notFound → retry never offered after auth expiry."
-        )
-    }
-
-    func test_handleIncomingURL_onMalformedError_stateIsFailed_malformed_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.malformed }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL(token: "malformed-token")
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            coordinator.state,
-            .failed(.malformed),
-            "Spec §7.8: SharedRecipeError.malformed maps to Reason.malformed. " +
-                "Mutant: malformed maps to .notFound → retry offered for a corrupt payload."
-        )
-    }
-
-    func test_handleIncomingURL_onInvalidPayloadError_stateIsFailed_malformed_expectedFromSpec() async throws {
+    func test_handleIncomingURL_onInvalidPayloadError_stateIsFailed_invalidPayload_expectedFromSpec() async throws {
         let mock = MockSharedRecipeRepository()
         mock.fetchHandler = { _ in throw SharedRecipeError.invalidPayload }
         let coordinator = ShareImportCoordinator(repository: mock)
@@ -259,7 +185,7 @@ final class ShareImportCoordinatorTests: BaseTestCase {
 
         XCTAssertEqual(
             coordinator.state,
-            .failed(.malformed),
+            .failed(.invalidPayload),
             "Spec §7.8: SharedRecipeError.invalidPayload maps to Reason.malformed. " +
                 "Hand-derived: reason(for:) case .malformed, .invalidPayload → .malformed. " +
                 "Mutant: invalidPayload falls to generic catch → also .malformed, but explicit coverage confirms the map."
@@ -360,6 +286,26 @@ final class ShareImportCoordinatorTests: BaseTestCase {
         )
     }
 
+    func test_closedImport_doesNotReopen_whenTheAnswerArrivesLate() async throws {
+        let gate = AsyncGate()
+        let answered = expectation(description: "answered")
+        let mock = MockSharedRecipeRepository()
+        mock.fetchHandler = { _ in
+            await gate.wait()
+            defer { answered.fulfill() }
+            return [.makeMock()]
+        }
+        let coordinator = ShareImportCoordinator(repository: mock)
+        XCTAssertTrue(try coordinator.handleIncoming(url: makeValidImportURL()))
+
+        coordinator.clear()
+        await gate.open()
+        await fulfillment(of: [answered], timeout: 1)
+        for _ in 0..<5 { await Task.yield() }
+
+        XCTAssertEqual(coordinator.state, .idle)
+    }
+
     func test_hasPendingImport_idle_isFalse_expectedFromSpec() {
         let coordinator = ShareImportCoordinator(repository: MockSharedRecipeRepository())
 
@@ -453,5 +399,22 @@ final class ShareImportCoordinatorTests: BaseTestCase {
             "Spec §7.8: clear() must nil out pendingToken so a subsequent retry() is correctly a no-op. " +
                 "Mutant: clear() only resets state → stale token can trigger an unexpected re-fetch."
         )
+    }
+
+    func test_finish_clearsTheImportAndCountsIt() {
+        let coordinator = ShareImportCoordinator(repository: MockSharedRecipeRepository())
+
+        coordinator.finish()
+
+        XCTAssertEqual(coordinator.state, .idle)
+        XCTAssertEqual(coordinator.finishedImports, 1)
+    }
+
+    func test_clear_isNotAFinishedImport() {
+        let coordinator = ShareImportCoordinator(repository: MockSharedRecipeRepository())
+
+        coordinator.clear()
+
+        XCTAssertEqual(coordinator.finishedImports, 0)
     }
 }

@@ -21,6 +21,7 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
+        .overlay(alignment: .top) { WriteFailureBanner() }
         .animation(AppMotion.Launch.overlayFade, value: launch.overlayDismissed)
         .preferredColorScheme(preferredColorScheme)
         .sheet(isPresented: importSheetPresented, onDismiss: handleImportDismiss) {
@@ -32,7 +33,7 @@ struct RootView: View {
         .task { await warmQRPipeline() }
         .task { await syncWeighInReminders() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
-        .onChange(of: auth.state) { _, _ in discardUnconsumableWeighInRequest() }
+        .onChange(of: auth.state) { _, _ in handleAuthChange() }
         .onChange(of: notifications.weighInRequested) { _, _ in discardUnconsumableWeighInRequest() }
     }
 
@@ -45,6 +46,7 @@ struct RootView: View {
                 WelcomeView()
             case let .signedIn(uid):
                 SignedInGate(uid: uid)
+                    .id(uid)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -74,7 +76,7 @@ struct RootView: View {
             RecipeImportLoadingSheet()
         case let .pending(dishes):
             if let uid = signedInUid {
-                RecipeImportSheet(uid: uid, dishes: dishes, onDismiss: dismissImport)
+                RecipeImportSheet(uid: uid, dishes: dishes, onAdded: shareImport.finish, onDismiss: dismissImport)
             }
         case let .failed(reason):
             RecipeImportFailureSheet(
@@ -116,8 +118,18 @@ struct RootView: View {
         notifications.clearWeighIn()
     }
 
+    private func handleAuthChange() {
+        discardUnconsumableWeighInRequest()
+        Task { await syncWeighInReminders() }
+    }
+
     private func syncWeighInReminders() async {
-        await weighInScheduler.sync(WeighInReminder.stored())
+        guard let uid = signedInUid else {
+            await weighInScheduler.sync(.default)
+            return
+        }
+        let loggedToday = await RepositoryFactory.weightRepository().hasWeight(uid: uid, day: .today())
+        await weighInScheduler.sync(.stored(), loggedToday: loggedToday)
     }
 
     private func warmQRPipeline() async {

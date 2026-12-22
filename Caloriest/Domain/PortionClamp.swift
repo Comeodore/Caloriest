@@ -11,6 +11,10 @@ nonisolated struct PortionClamp {
         min(max(minGrams, value), cap)
     }
 
+    func scaled(_ grams: Double, by factor: Double) -> Double {
+        clamp((grams * factor * 10).rounded() / 10)
+    }
+
     func willSoftCap(_ value: Double) -> Bool {
         value > cap
     }

@@ -4,14 +4,13 @@ import SwiftUI
 
 struct ProfileView: View {
 
-    static let fallbackDailyKcal: Int = 2000
-
     private static let logger: Logger = .caloriest(.profile)
 
     let uid: String
     let user: AppUser?
 
     @Environment(AuthCoordinator.self) private var auth
+    @Environment(DayClock.self) private var dayClock
     @AppStorage("appearance") private var appearance: String = "system"
 
     @FirestoreQuery private var profiles: [PrivateProfile]
@@ -20,27 +19,31 @@ struct ProfileView: View {
     @State private var phase: SignOutPhase = .idle
     @State private var signOutTapCount: Int = 0
     @State private var showSignOutConfirm: Bool = false
+    @State private var showUnsentChanges: Bool = false
     @State private var deletePhase: DeleteAccountPhase = .idle
     @State private var showDeleteConfirm: Bool = false
     @State private var deleteAccountTapCount: Int = 0
     @State private var editingDailyTarget: Bool = false
+    @State private var editedSection: PlanEditorSheet.Section?
 
     init(uid: String, user: AppUser?) {
         self.uid = uid
         self.user = user
-        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private")
+        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private", decodingFailureStrategy: .ignore)
         self._latestWeights = FirestoreQuery(
             collectionPath: "users/\(uid)/weights",
             predicates: [
                 .order(by: "updatedAt", descending: true),
                 .limit(to: 1)
-            ]
+            ],
+            decodingFailureStrategy: .ignore
         )
     }
 
     var body: some View {
         scrollContent
             .scrollIndicators(.hidden)
+            .tabHeader("Profile")
             .sensoryFeedback(.impact(weight: .medium), trigger: signOutTapCount)
             .sensoryFeedback(.impact(weight: .medium), trigger: deleteAccountTapCount)
             .modifier(profileAlerts)
@@ -48,76 +51,68 @@ struct ProfileView: View {
                 DailyTargetEditorView(uid: uid, viewModel: makeDailyTargetViewModel())
                     .presentationDetents([.large])
             }
+            .sheet(item: $editedSection) { section in
+                if let profile {
+                    PlanEditorSheet(
+                        uid: uid,
+                        section: section,
+                        viewModel: PlanEditorViewModel(profile: profile, weightKg: latestWeightKg)
+                    )
+                }
+            }
     }
 
     private var scrollContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                titleRow
+            VStack(alignment: .leading, spacing: 20) {
+                accountCard
 
-                identityCard
-                    .redacted(reason: identityPending ? .placeholder : [])
-                    .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: identityPending)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 16)
+                section("APPEARANCE") { appearanceCard }
 
-                dailyTargetGroup
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                if let profile, let latestWeightKg {
+                    TargetReachedCard(uid: uid, profile: profile, weightKg: latestWeightKg)
+                }
 
-                appearanceGroup
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                section("MY PLAN") {
+                    PlanCard(
+                        profile: profile,
+                        weightKg: latestWeightKg,
+                        today: dayClock.today,
+                        onEdit: { editedSection = $0 },
+                        onEditDailyTarget: { editingDailyTarget = true }
+                    )
+                }
 
-                signOutGroup
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
-
-                deleteAccountGroup
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                aboutCard
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
             .padding(.bottom, 46)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid), value: profile?.goal)
         }
     }
 
     private var profileAlerts: ProfileAlertsModifier {
         ProfileAlertsModifier(
             showSignOutConfirm: $showSignOutConfirm,
+            showUnsentChanges: $showUnsentChanges,
             showDeleteConfirm: $showDeleteConfirm,
             phase: $phase,
             deletePhase: $deletePhase,
-            confirmSignOut: confirmSignOut,
+            confirmSignOut: { confirmSignOut() },
+            signOutAnyway: { confirmSignOut(losingUnsentChanges: true) },
             confirmDeleteAccount: confirmDeleteAccount
         )
     }
 
-    private var titleRow: some View {
-        HStack {
-            Text("Profile")
-                .font(AppFont.dateTitle)
-                .kerning(0.36)
-                .foregroundStyle(AppColor.textPrimary)
-            Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
-    }
-
-    private var identityCard: some View {
-        glassCard(padding: 20, radius: 20) {
-            VStack(alignment: .center, spacing: 14) {
-                avatarCircle
-                Text(displayName)
-                    .font(.system(size: 20, weight: .bold, design: .default))
-                    .kerning(-0.3)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
+    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(AppFont.footnote)
+                .kerning(0.5)
+                .foregroundStyle(AppColor.textSecondary)
+                .padding(.horizontal, 16)
+            content()
         }
     }
 
@@ -135,105 +130,100 @@ struct ProfileView: View {
                     )
                 )
             Text(initials)
-                .font(AppFont.title2)
-                .kerning(-0.4)
+                .font(AppFont.headline)
                 .foregroundStyle(AppColor.textPrimary)
         }
-        .frame(width: 64, height: 64)
+        .frame(width: 40, height: 40)
     }
 
-    private var dailyTargetGroup: some View {
-        glassCard(padding: 0, radius: Radius.listGroupCard) {
-            Button(action: handleDailyTargetTap) {
-                HStack(spacing: 8) {
-                    Text("Daily target")
-                        .font(AppFont.headline)
-                        .kerning(-0.43)
-                        .foregroundStyle(AppColor.textPrimary)
-                    Spacer()
-                    Text("\(effectiveTargetKcal.formatted(.number.grouping(.automatic))) kcal")
-                        .font(AppFont.callout)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .redacted(reason: targetPending ? .placeholder : [])
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppColor.textTertiary)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(SignOutRowPressStyle())
-        }
-    }
-
-    private var appearanceGroup: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            sectionHeader("APPEARANCE")
-            glassCard(padding: 0, radius: Radius.listGroupCard) {
-                SegmentedControl(
-                    [("system", "Automatic"), ("light", "Light"), ("dark", "Dark")],
-                    selection: $appearance,
-                    labelKerning: -0.08,
-                    showsDividers: true
-                )
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-        }
-    }
-
-    private var signOutGroup: some View {
-        glassCard(padding: 0, radius: Radius.listGroupCard) {
-            Button(action: handleSignOutTap) {
-                Text("Sign out")
-                    .font(AppFont.headline)
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.destructive)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 16)
-                    .contentShape(Rectangle())
-                    .opacity(buttonsDisabled ? 0.5 : 1.0)
-            }
-            .buttonStyle(SignOutRowPressStyle())
-            .disabled(buttonsDisabled)
-        }
-    }
-
-    private var deleteAccountGroup: some View {
-        glassCard(padding: 0, radius: Radius.listGroupCard) {
-            Button(action: handleDeleteAccountTap) {
-                Text("Delete account")
-                    .font(AppFont.headline)
-                    .kerning(-0.43)
-                    .foregroundStyle(AppColor.destructive)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 16)
-                    .contentShape(Rectangle())
-                    .opacity(buttonsDisabled ? 0.5 : 1.0)
-            }
-            .buttonStyle(SignOutRowPressStyle())
-            .disabled(buttonsDisabled)
-        }
-    }
-
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.footnote)
-            .kerning(0.5)
-            .foregroundStyle(AppColor.textSecondary)
+    private var appearanceCard: some View {
+        GlassSurface(radius: Radius.listGroupCard) {
+            SegmentedControl(
+                [
+                    ("system", String(localized: "Automatic")),
+                    ("light", String(localized: "Light")),
+                    ("dark", String(localized: "Dark"))
+                ],
+                selection: $appearance,
+                labelKerning: -0.08,
+                showsDividers: true
+            )
             .padding(.horizontal, 16)
-            .padding(.bottom, 0)
+            .padding(.vertical, 12)
+        }
     }
 
-    private func glassCard(
-        padding: CGFloat,
-        radius: CGFloat,
-        @ViewBuilder content: @escaping () -> some View
-    ) -> some View {
-        GlassSurface(radius: radius, padding: padding, content: content)
+    private var accountCard: some View {
+        GlassSurface(radius: Radius.listGroupCard) {
+            HStack(spacing: 12) {
+                avatarCircle
+                Text(displayName)
+                    .font(AppFont.headline)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .redacted(reason: identityPending ? .placeholder : [])
+            .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: identityPending)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+
+            HairlineSeparator()
+                .padding(.leading, 16)
+
+            Button(action: handleSignOutTap) {
+                Text(phase == .signingOut ? "Signing out…" : "Sign out")
+                    .font(AppFont.subhead)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .contentShape(Rectangle())
+                    .opacity(buttonsDisabled ? 0.5 : 1.0)
+            }
+            .buttonStyle(ListRowPressStyle())
+            .disabled(buttonsDisabled)
+        }
+    }
+
+    private var aboutCard: some View {
+        GlassSurface(radius: Radius.listGroupCard) {
+            LabeledContent {
+                Text(appVersion)
+                    .foregroundStyle(AppColor.textSecondary)
+            } label: {
+                Text("Version")
+                    .foregroundStyle(AppColor.textPrimary)
+            }
+            .font(AppFont.subhead)
+            .monospacedDigit()
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+
+            HairlineSeparator()
+                .padding(.leading, 16)
+
+            deleteAccountButton
+        }
+    }
+
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "–"
+        let build = info?["CFBundleVersion"] as? String ?? "–"
+        return "\(version) (\(build))"
+    }
+
+    private var deleteAccountButton: some View {
+        Button(action: handleDeleteAccountTap) {
+            Text(deletePhase == .deleting ? "Deleting your account…" : "Delete account")
+                .font(AppFont.subhead)
+                .foregroundStyle(AppColor.destructive)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .padding(.horizontal, 16)
+                .contentShape(Rectangle())
+                .opacity(buttonsDisabled ? 0.5 : 1.0)
+        }
+        .buttonStyle(ListRowPressStyle())
+        .disabled(buttonsDisabled)
     }
 
     private var profile: PrivateProfile? {
@@ -246,49 +236,19 @@ struct ProfileView: View {
 
     private var dailyTargetInputs: DailyTarget.Inputs? {
         guard let profile, let latestWeightKg else { return nil }
-        let dob = profile.dateOfBirth.dateValue()
-        guard let age = AppCalendar.shared.dateComponents([.year], from: dob, to: Date()).year else {
-            return nil
-        }
-        return DailyTarget.Inputs(
-            sex: profile.sex,
-            weightKg: latestWeightKg,
-            heightCm: profile.heightCm,
-            age: age,
-            activity: profile.activity,
-            goal: profile.goal,
-            deficitPct: profile.deficitPct
-        )
-    }
-
-    private var computedTargetKcal: Int? {
-        dailyTargetInputs.map(DailyTarget.kcal)
-    }
-
-    private var maintenanceKcal: Int? {
-        dailyTargetInputs.map(DailyTarget.maintenanceKcal)
-    }
-
-    private var effectiveTargetKcal: Int {
-        profile?.manualDailyKcal ?? computedTargetKcal ?? ProfileView.fallbackDailyKcal
-    }
-
-    private var targetPending: Bool {
-        profile?.manualDailyKcal == nil && computedTargetKcal == nil
+        return DailyTarget.Inputs(profile: profile, weightKg: latestWeightKg, today: dayClock.today)
     }
 
     private func makeDailyTargetViewModel() -> DailyTargetEditorViewModel {
         DailyTargetEditorViewModel(
             sex: profile?.sex ?? .preferNotToSay,
             macroSplit: profile?.macroSplit ?? MacroSplit.default,
-            initialKcal: effectiveTargetKcal,
+            initialKcal: profile?.target(weightKg: latestWeightKg, on: dayClock.today)?.kcal ?? CaloriesView.fallbackDailyKcal,
             initialMacrosG: profile?.manualMacrosG,
-            maintenanceKcal: maintenanceKcal
+            maintenanceKcal: dailyTargetInputs.map(DailyTarget.maintenanceKcal),
+            calculatedKcal: dailyTargetInputs.map(DailyTarget.kcal),
+            isManual: profile?.manualDailyKcal != nil
         )
-    }
-
-    private func handleDailyTargetTap() {
-        editingDailyTarget = true
     }
 
     private var buttonsDisabled: Bool {
@@ -305,7 +265,7 @@ struct ProfileView: View {
         if let candidate, !candidate.isEmpty {
             return candidate
         }
-        return "You"
+        return String(localized: "You")
     }
 
     private var initials: String {
@@ -323,17 +283,20 @@ struct ProfileView: View {
         showSignOutConfirm = true
     }
 
-    private func confirmSignOut() {
+    private func confirmSignOut(losingUnsentChanges: Bool = false) {
         phase = .signingOut
         Task {
             do {
-                try await auth.signOut()
+                try await auth.signOut(losingUnsentChanges: losingUnsentChanges)
+            } catch AuthError.unsentChanges {
+                phase = .idle
+                showUnsentChanges = true
             } catch {
                 Self.logger
                     .error(
                         "[Profile] signOut failed: \(error.localizedDescription, privacy: .public)"
                     )
-                phase = .failed(message: friendlyMessage(for: error))
+                phase = .failed(message: String(localized: "Something went wrong. Try again."))
             }
         }
     }
@@ -348,24 +311,11 @@ struct ProfileView: View {
         deletePhase = .deleting
         Task {
             do {
-                try await auth.deleteAccount()
-            } catch AuthError.cancelled {
-                deletePhase = .idle
+                try await auth.deleteAccount(uid: uid)
             } catch {
-                Self.logger
-                    .error(
-                        "[Profile] deleteAccount failed: \(error.localizedDescription, privacy: .public)"
-                    )
-                deletePhase = .failed(message: friendlyMessage(for: error))
+                deletePhase = .failed(message: (error as? AccountDeletionError ?? .unfinished).message)
             }
         }
-    }
-
-    private func friendlyMessage(for error: Error) -> String {
-        if case let AuthError.underlying(underlying) = error {
-            return underlying.localizedDescription
-        }
-        return error.localizedDescription
     }
 }
 
@@ -393,7 +343,7 @@ private enum DeleteAccountPhase: Equatable {
     }
 }
 
-private struct SignOutRowPressStyle: ButtonStyle {
+struct ListRowPressStyle: ButtonStyle {
 
     private static let pressDuration: Double = 0.14
     private static let pressedOpacity: Double = 0.6
@@ -413,11 +363,13 @@ private struct SignOutRowPressStyle: ButtonStyle {
 private struct ProfileAlertsModifier: ViewModifier {
 
     @Binding var showSignOutConfirm: Bool
+    @Binding var showUnsentChanges: Bool
     @Binding var showDeleteConfirm: Bool
     @Binding var phase: SignOutPhase
     @Binding var deletePhase: DeleteAccountPhase
 
     let confirmSignOut: () -> Void
+    let signOutAnyway: () -> Void
     let confirmDeleteAccount: () -> Void
 
     func body(content: Content) -> some View {
@@ -429,6 +381,7 @@ private struct ProfileAlertsModifier: ViewModifier {
                 Button("Sign out", role: .destructive, action: confirmSignOut)
                 Button("Cancel", role: .cancel) {}
             }
+            .unsentChangesAlert(isPresented: $showUnsentChanges, signOutAnyway: signOutAnyway)
             .alert(
                 "Delete account?",
                 isPresented: $showDeleteConfirm
@@ -436,7 +389,7 @@ private struct ProfileAlertsModifier: ViewModifier {
                 Button("Delete account", role: .destructive, action: confirmDeleteAccount)
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This permanently deletes your account and all your data. This action cannot be undone.")
+                Text("This permanently deletes your account and all your data. Google will ask you to sign in first.")
             }
             .alert(
                 "Couldn't sign out",
@@ -451,7 +404,7 @@ private struct ProfileAlertsModifier: ViewModifier {
                 Text(message)
             }
             .alert(
-                "Couldn't delete account",
+                "Account not deleted",
                 isPresented: Binding(
                     get: { if case .failed = deletePhase { true } else { false } },
                     set: { if !$0 { deletePhase = .idle } }

@@ -5,11 +5,12 @@ import VisionKit
 
 struct BarcodeScannerView: UIViewControllerRepresentable {
 
+    let isScanning: Bool
     let onBarcode: @MainActor @Sendable (String) -> Void
-    let onScannerError: @MainActor @Sendable (String) -> Void
+    let onScannerFailure: @MainActor @Sendable () -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onBarcode: onBarcode, onScannerError: onScannerError)
+        Coordinator(onBarcode: onBarcode, onScannerFailure: onScannerFailure)
     }
 
     func makeUIViewController(context: Context) -> ScannerHostViewController {
@@ -20,6 +21,7 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ host: ScannerHostViewController, context: Context) {
         host.coordinator = context.coordinator
+        context.coordinator.setScanning(isScanning)
     }
 
     static func dismantleUIViewController(_ host: ScannerHostViewController, coordinator: Coordinator) {
@@ -31,14 +33,26 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
         private static let logger: Logger = .caloriest(.scan)
 
         let onBarcode: @MainActor @Sendable (String) -> Void
-        let onScannerError: @MainActor @Sendable (String) -> Void
+        let onScannerFailure: @MainActor @Sendable () -> Void
+
+        private var isScanning = true
+        private var barcodeInView: String?
+        private var reportedBarcode: String?
 
         init(
             onBarcode: @escaping @MainActor @Sendable (String) -> Void,
-            onScannerError: @escaping @MainActor @Sendable (String) -> Void
+            onScannerFailure: @escaping @MainActor @Sendable () -> Void
         ) {
             self.onBarcode = onBarcode
-            self.onScannerError = onScannerError
+            self.onScannerFailure = onScannerFailure
+        }
+
+        func setScanning(_ scanning: Bool) {
+            guard scanning != isScanning else { return }
+            isScanning = scanning
+            if let barcodeInView, barcodeInView != reportedBarcode {
+                report(barcodeInView)
+            }
         }
 
         func dataScanner(
@@ -46,14 +60,17 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             didAdd addedItems: [RecognizedItem],
             allItems: [RecognizedItem]
         ) {
-            for item in addedItems {
-                guard case let .barcode(barcode) = item else { continue }
-                guard let payload = barcode.payloadStringValue else { continue }
-                Task { @MainActor in
-                    self.onBarcode(payload)
-                }
-                return
-            }
+            guard let payload = Self.payload(in: addedItems) else { return }
+            barcodeInView = payload
+            report(payload)
+        }
+
+        func dataScanner(
+            _ dataScanner: DataScannerViewController,
+            didRemove removedItems: [RecognizedItem],
+            allItems: [RecognizedItem]
+        ) {
+            barcodeInView = Self.payload(in: allItems)
         }
 
         func dataScanner(
@@ -61,9 +78,22 @@ struct BarcodeScannerView: UIViewControllerRepresentable {
             becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
         ) {
             Self.logger.error("[Scan] coordinator.becameUnavailable: \(String(describing: error), privacy: .public)")
+            onScannerFailure()
+        }
+
+        private func report(_ payload: String) {
+            guard isScanning else { return }
+            reportedBarcode = payload
             Task { @MainActor in
-                self.onScannerError(String(describing: error))
+                self.onBarcode(payload)
             }
+        }
+
+        private static func payload(in items: [RecognizedItem]) -> String? {
+            for item in items {
+                if case let .barcode(barcode) = item, let payload = barcode.payloadStringValue { return payload }
+            }
+            return nil
         }
     }
 }
@@ -94,6 +124,9 @@ final class ScannerHostViewController: UIViewController {
     private func attachScanner() {
         guard DataScannerViewController.isSupported, DataScannerViewController.isAvailable else {
             Self.logger.warning("[Scan] DataScannerViewController unsupported/unavailable on this device")
+            #if DEBUG
+            reportDemoBarcode()
+            #endif
             return
         }
         let controller = DataScannerViewController(
@@ -118,9 +151,19 @@ final class ScannerHostViewController: UIViewController {
             try controller.startScanning()
         } catch {
             Self.logger.error("[Scan] startScanning failed: \(error.localizedDescription, privacy: .public)")
-            coordinator?.onScannerError(error.localizedDescription)
+            coordinator?.onScannerFailure()
         }
     }
+
+    #if DEBUG
+    private func reportDemoBarcode() {
+        guard let barcode = DemoMode.barcode else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            self?.coordinator?.onBarcode(barcode)
+        }
+    }
+    #endif
 
     func tearDown() {
         guard let controller = scannerController else { return }

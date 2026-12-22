@@ -12,9 +12,9 @@ final class DishTests: BaseTestCase {
             per100g: CachedMacros(kcal: 999, p: 1, f: 1, c: 1)
         )
         XCTAssertEqual(
-            dish.summaryLine, "269 kcal · whole portion",
+            dish.summaryLine, "Whole recipe · 269 kcal",
             "recipes.md §4 Раф fixture (Espresso 40g@5=2, Cream 100g@207=207, Vanilla sugar 15g@400=60): a FIXED " +
-                "recipe (cookedWeightG nil) reads 'totals.kcal kcal · whole portion' using totals (269), never " +
+                "recipe (cookedWeightG nil) reads 'Whole recipe · totals.kcal kcal' using totals (269), never " +
                 "per100g (999). Catches: totals/per100g swapped in the isFixed branch."
         )
     }
@@ -76,7 +76,7 @@ final class DishTests: BaseTestCase {
             isLiquid: true
         )
         XCTAssertEqual(
-            dish.summaryLine, "150 kcal · whole portion",
+            dish.summaryLine, "Whole recipe · 150 kcal",
             "recipes.md §4: a FIXED recipe's summary never carries a '/ 100 g|ml' suffix, regardless of " +
                 "isLiquid. Catches: a mutant that always appends the unit suffix even when isFixed is true."
         )

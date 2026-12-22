@@ -13,30 +13,25 @@ nonisolated enum DailyTarget {
     }
 
     static func kcal(_ inputs: Inputs) -> Int {
-        let bmr = BMR.mifflinStJeor(
-            sex: inputs.sex,
-            kg: inputs.weightKg,
-            cm: inputs.heightCm,
-            age: inputs.age
-        )
-        let tdee = TDEE.tdee(bmr: bmr, activity: inputs.activity)
-        let paceFraction = abs(inputs.deficitPct ?? 0)
-        return PaceKcal.dailyTargetKcal(
-            tdee: tdee,
+        PaceKcal.dailyTargetKcal(
+            tdee: tdee(inputs),
             goal: inputs.goal,
-            paceFraction: paceFraction,
+            paceFraction: abs(inputs.deficitPct ?? 0),
             sex: inputs.sex
         )
     }
 
     static func maintenanceKcal(_ inputs: Inputs) -> Int {
+        Int((tdee(inputs) / 10.0).rounded()) * 10
+    }
+
+    static func tdee(_ inputs: Inputs) -> Double {
         let bmr = BMR.mifflinStJeor(
             sex: inputs.sex,
             kg: inputs.weightKg,
             cm: inputs.heightCm,
             age: inputs.age
         )
-        let tdee = TDEE.tdee(bmr: bmr, activity: inputs.activity)
-        return Int((tdee / 10.0).rounded()) * 10
+        return TDEE.tdee(bmr: bmr, activity: inputs.activity)
     }
 }

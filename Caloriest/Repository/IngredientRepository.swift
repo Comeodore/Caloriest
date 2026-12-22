@@ -15,9 +15,11 @@ struct IngredientRepository: IngredientRepositoryProtocol {
     nonisolated static let logger: Logger = .caloriest(.repositoryIngredient)
 
     nonisolated(unsafe) let db: Firestore
+    let outbox: WriteOutbox
 
-    nonisolated init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore(), outbox: WriteOutbox = .live) {
         self.db = db
+        self.outbox = outbox
     }
 
     func recentsQuery(uid: String, limit: Int = 50) -> Query {
@@ -30,7 +32,7 @@ struct IngredientRepository: IngredientRepositoryProtocol {
     func upsert(_ ingredient: Ingredient, matching existing: [Ingredient], uid: String) async throws -> Ingredient {
         var match = existing.first { $0.identity.matches(ingredient.identity) }
         if match == nil {
-            match = try? await findAcrossFullHistory(ingredient.identity, uid: uid)
+            match = await findAcrossFullHistory(ingredient.identity, uid: uid)
         }
         if let match, let matchId = match.id {
             var payload: [String: Any] = [
@@ -50,14 +52,8 @@ struct IngredientRepository: IngredientRepositoryProtocol {
             if match.barcode == nil, let barcode = ingredient.barcode?.trimmedNonEmpty {
                 payload["barcode"] = barcode
             }
-            FirestorePaths.ingredients(db, uid).document(matchId).updateData(payload) { error in
-                if let error {
-                    Self.logger
-                        .error(
-                            "[Ingredient] upsert touch rejected ingredientId=\(matchId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                }
-            }
+            FirestorePaths.ingredients(db, uid).document(matchId)
+                .updateData(payload, completion: outbox.receipt(.recipe, "upsertIngredient", ignoring: .notFound))
             var merged = match
             merged.per100g = ingredient.per100g
             merged.emoji = ingredient.emoji ?? match.emoji
@@ -69,14 +65,13 @@ struct IngredientRepository: IngredientRepositoryProtocol {
         let ref = FirestorePaths.ingredients(db, uid).document()
         var created = ingredient
         created.id = ref.documentID
-        try ref.setData(from: created)
+        try ref.setData(from: created, completion: outbox.receipt(.recipe, "createIngredient"))
         return created
     }
 
-    private func findAcrossFullHistory(_ identity: IngredientIdentity, uid: String) async throws -> Ingredient? {
-        let snap = try await FirestorePaths.ingredients(db, uid).getDocuments()
-        return snap.documents
-            .compactMap { try? $0.data(as: Ingredient.self) }
+    private func findAcrossFullHistory(_ identity: IngredientIdentity, uid: String) async -> Ingredient? {
+        await FirestorePaths.ingredients(db, uid).cachedDocuments()
+            .readable(as: Ingredient.self)
             .first { $0.identity.matches(identity) }
     }
 
@@ -88,7 +83,7 @@ struct IngredientRepository: IngredientRepositoryProtocol {
         } catch {
             Self.logger
                 .error(
-                    "[Ingredient] findByBarcode failed barcode=\(barcode, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                    "[Ingredient] findByBarcode failed barcode=\(barcode, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
                 )
             throw error
         }

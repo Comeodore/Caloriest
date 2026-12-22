@@ -3,11 +3,12 @@ import SwiftUI
 struct RecipeQRView: View {
 
     let viewModel: RecipeShareViewModel
+    let onRetry: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            if viewModel.phase == .failed || viewModel.phase == .offline {
-                failureState
+            if case let .failed(error) = viewModel.phase {
+                RecipeShareFailureView(error: error, onRetry: onRetry)
             } else {
                 qrCard
             }
@@ -38,7 +39,7 @@ struct RecipeQRView: View {
             .frame(width: 280, height: 280)
             .animation(AppMotion.ease(duration: 0.28), value: qrReady)
             VStack(spacing: 6) {
-                Text(viewModel.recipeCount == 1 ? "1 recipe" : "\(viewModel.recipeCount) recipes")
+                Text("\(viewModel.recipeCount) recipes")
                     .font(AppFont.headline)
                     .kerning(-0.43)
                     .foregroundStyle(AppColor.textPrimary)
@@ -54,13 +55,5 @@ struct RecipeQRView: View {
 
     private var qrReady: Bool {
         viewModel.qrImage != nil
-    }
-
-    private var failureState: some View {
-        ContentUnavailableView(
-            "Couldn't create a code",
-            systemImage: "qrcode",
-            description: Text("Use Share link instead.")
-        )
     }
 }

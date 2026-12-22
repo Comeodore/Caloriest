@@ -6,11 +6,13 @@ struct NumericChipField: View {
     @Binding var text: String
     var isFocused: Binding<Bool>?
     let maxIntDigits: Int
+    var restingIntDigits: Int = 3
     let precision: Int
     let font: UIFont
     let unit: String
     let unitFont: UIFont
     var isInvalid: Bool = false
+    var selectsTextOnFocus: Bool = false
     var placeholder: String = "0"
     var cornerRadius: CGFloat = Radius.recipeGramsChip
     var horizontalPadding: CGFloat = 8
@@ -32,6 +34,7 @@ struct NumericChipField: View {
             Text(unit)
                 .font(Font(unitFont))
                 .foregroundStyle(unitColor)
+                .lineLimit(1)
                 .frame(width: unitWidth, alignment: .leading)
                 .allowsHitTesting(false)
         }
@@ -55,6 +58,7 @@ struct NumericChipField: View {
                 bottom: verticalPadding,
                 right: horizontalPadding
             ),
+            selectsTextOnFocus: selectsTextOnFocus,
             onChange: onChange,
             onCommit: onCommit
         )
@@ -90,7 +94,7 @@ struct NumericChipField: View {
     }
 
     private var unitWidth: CGFloat {
-        let widest = ["ml", "g"]
+        let widest = [unit, MacroFormat.unitShort(isLiquid: true), MacroFormat.unitShort(isLiquid: false)]
             .map { ($0 as NSString).size(withAttributes: [.font: unitFont]).width }
             .max() ?? 0
         return ceil(widest)
@@ -101,7 +105,8 @@ struct NumericChipField: View {
     }
 
     private var digitTemplate: String {
-        let intPart = String(repeating: "8", count: max(1, maxIntDigits))
+        let typedDigits = text.prefix { $0 != "." }.count
+        let intPart = String(repeating: "8", count: min(maxIntDigits, max(restingIntDigits, typedDigits)))
         if precision <= 0 {
             return intPart
         }

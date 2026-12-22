@@ -20,12 +20,44 @@ struct Dish: Codable, Identifiable, Equatable {
 
 extension Dish {
 
+    nonisolated struct Content: Hashable {
+        let name: String
+        let descriptionText: String?
+        let isLiquid: Bool
+        let cookedWeightG: Double?
+        let ingredients: [DishIngredient]
+    }
+
+    var content: Content {
+        Content(
+            name: IngredientIdentity.normalized(name),
+            descriptionText: descriptionText?.trimmedNonEmpty,
+            isLiquid: isLiquid ?? false,
+            cookedWeightG: cookedWeightG,
+            ingredients: ingredients.map { ingredient in
+                DishIngredient(
+                    ingredientId: nil,
+                    name: IngredientIdentity.normalized(ingredient.name),
+                    brand: ingredient.brand?.trimmedNonEmpty.map(IngredientIdentity.normalized),
+                    grams: ingredient.grams,
+                    per100g: ingredient.per100g,
+                    isLiquid: ingredient.isLiquid ?? false,
+                    emoji: nil,
+                    imageURL: nil,
+                    source: nil
+                )
+            }
+        )
+    }
+}
+
+extension Dish {
+
     var summaryLine: String {
         if RecipeMath.isFixed(cookedWeightG: cookedWeightG) {
-            return "\(KcalFormat.plain(totals.kcal)) kcal · whole portion"
+            return String(localized: "Whole recipe · \(KcalFormat.plain(totals.kcal)) kcal")
         }
-        let unit = MacroFormat.unitShort(isLiquid: isLiquid ?? false)
-        return "\(KcalFormat.plain(per100g.kcal)) kcal / 100 \(unit)"
+        return Quantity.kcalPer100(per100g.kcal, isLiquid: isLiquid)
     }
 }
 

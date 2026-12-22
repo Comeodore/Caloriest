@@ -40,17 +40,11 @@ struct OnbHeader: View {
     }
 
     private var stepCounter: some View {
-        HStack(spacing: 0) {
-            Text("STEP ")
-                .foregroundStyle(AppColor.Onb.textSec)
-            Text("\(step)")
-                .foregroundStyle(AppColor.Onb.text)
-                .fontWeight(.semibold)
-            Text(" OF \(Self.totalCountedSteps)")
-                .foregroundStyle(AppColor.Onb.textSec)
-        }
-        .font(AppFont.stepCounter)
-        .tracking(1.32)
+        Text("STEP **\(step)** OF \(Self.totalCountedSteps)")
+            .foregroundStyle(AppColor.Onb.textSec)
+            .font(AppFont.stepCounter)
+            .tracking(1.32)
+            .accessibilityLabel("Step \(step) of \(Self.totalCountedSteps)")
     }
 
     private func handleBack() {

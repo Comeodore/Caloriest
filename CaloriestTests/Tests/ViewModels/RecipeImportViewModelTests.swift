@@ -10,11 +10,11 @@ final class RecipeImportViewModelTests: BaseTestCase {
 
     func test_recipeImportVM_happyPath_stateIsDoneWithCorrectAddedAndTotal_expectedFromSpec() async {
         let mock = MockDishRepository()
-        mock.importDishesHandler = { _, _, _ in 1 }
+        mock.importDishesHandler = { _, _ in 1 }
         let vm = RecipeImportViewModel(repository: mock)
         let incoming = [makeDish(name: "Borscht"), makeDish(name: "Varenyky")]
 
-        await vm.importDishes(incoming, existing: [], uid: "uid-test")
+        await vm.importDishes(incoming, uid: "uid-test")
 
         if case let .done(added, total) = vm.state {
             XCTAssertEqual(
@@ -38,11 +38,11 @@ final class RecipeImportViewModelTests: BaseTestCase {
 
     func test_recipeImportVM_happyPath_allAdded_stateIsDoneAddedEqualsTotal_expectedFromSpec() async {
         let mock = MockDishRepository()
-        mock.importDishesHandler = { dishes, _, _ in dishes.count }
+        mock.importDishesHandler = { dishes, _ in dishes.count }
         let vm = RecipeImportViewModel(repository: mock)
         let incoming = [makeDish(name: "A"), makeDish(name: "B"), makeDish(name: "C")]
 
-        await vm.importDishes(incoming, existing: [], uid: "uid-test")
+        await vm.importDishes(incoming, uid: "uid-test")
 
         if case let .done(added, total) = vm.state {
             XCTAssertEqual(
@@ -64,11 +64,11 @@ final class RecipeImportViewModelTests: BaseTestCase {
 
     func test_recipeImportVM_allAlreadyInLibrary_stateIsDoneAddedZero_expectedFromSpec() async {
         let mock = MockDishRepository()
-        mock.importDishesHandler = { _, _, _ in 0 }
+        mock.importDishesHandler = { _, _ in 0 }
         let vm = RecipeImportViewModel(repository: mock)
         let incoming = [makeDish(name: "Existing Dish")]
 
-        await vm.importDishes(incoming, existing: [makeDish(name: "Existing Dish")], uid: "uid-test")
+        await vm.importDishes(incoming, uid: "uid-test")
 
         if case let .done(added, total) = vm.state {
             XCTAssertEqual(
@@ -92,10 +92,10 @@ final class RecipeImportViewModelTests: BaseTestCase {
     func test_recipeImportVM_repositoryThrows_stateIsFailed_expectedFromSpec() async {
         struct FakeImportError: Error {}
         let mock = MockDishRepository()
-        mock.importDishesHandler = { _, _, _ in throw FakeImportError() }
+        mock.importDishesHandler = { _, _ in throw FakeImportError() }
         let vm = RecipeImportViewModel(repository: mock)
 
-        await vm.importDishes([makeDish()], existing: [], uid: "uid-test")
+        await vm.importDishes([makeDish()], uid: "uid-test")
 
         XCTAssertEqual(
             vm.state,
@@ -110,7 +110,7 @@ final class RecipeImportViewModelTests: BaseTestCase {
         let mock = MockDishRepository()
         let vm = RecipeImportViewModel(repository: mock)
 
-        await vm.importDishes([], existing: [], uid: "uid-test")
+        await vm.importDishes([], uid: "uid-test")
 
         XCTAssertEqual(
             vm.state,
@@ -142,10 +142,10 @@ final class RecipeImportViewModelTests: BaseTestCase {
 
     func test_recipeImportVM_repositoryCalledOnce_expectedFromSpec() async {
         let mock = MockDishRepository()
-        mock.importDishesHandler = { _, _, _ in 1 }
+        mock.importDishesHandler = { _, _ in 1 }
         let vm = RecipeImportViewModel(repository: mock)
 
-        await vm.importDishes([makeDish()], existing: [], uid: "uid-test")
+        await vm.importDishes([makeDish()], uid: "uid-test")
 
         XCTAssertEqual(
             mock.importDishesCallCount,
@@ -157,10 +157,10 @@ final class RecipeImportViewModelTests: BaseTestCase {
 
     func test_recipeImportVM_repositoryReceivesCorrectUID_expectedFromSpec() async {
         let mock = MockDishRepository()
-        mock.importDishesHandler = { _, _, _ in 0 }
+        mock.importDishesHandler = { _, _ in 0 }
         let vm = RecipeImportViewModel(repository: mock)
 
-        await vm.importDishes([makeDish()], existing: [], uid: "uid-abc")
+        await vm.importDishes([makeDish()], uid: "uid-abc")
 
         XCTAssertEqual(
             mock.importDishesLastUid,
@@ -172,11 +172,11 @@ final class RecipeImportViewModelTests: BaseTestCase {
 
     func test_recipeImportVM_addedIsLessThanTotal_skippedMathIsCorrect_expectedFromSpec() async {
         let mock = MockDishRepository()
-        mock.importDishesHandler = { _, _, _ in 2 }
+        mock.importDishesHandler = { _, _ in 2 }
         let vm = RecipeImportViewModel(repository: mock)
         let incoming = [makeDish(name: "A"), makeDish(name: "B"), makeDish(name: "C"), makeDish(name: "D"), makeDish(name: "E")]
 
-        await vm.importDishes(incoming, existing: [], uid: "uid-test")
+        await vm.importDishes(incoming, uid: "uid-test")
 
         if case let .done(added, total) = vm.state {
             let skipped = total - added

@@ -14,6 +14,7 @@ struct RecipeFieldLabel: View {
             .kerning(0.55)
             .textCase(.uppercase)
             .foregroundStyle(AppColor.textSecondary)
+            .lineLimit(2)
             .padding(.horizontal, 4)
             .padding(.bottom, 7)
     }

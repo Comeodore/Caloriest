@@ -9,22 +9,8 @@ struct KeyboardDismissButton: View {
         HStack {
             Spacer(minLength: 0)
             if visible {
-                Button(action: onTap) {
-                    ZStack {
-                        Circle()
-                            .fill(.ultraThinMaterial)
-                        Circle()
-                            .strokeBorder(AppColor.borderGlass, lineWidth: 1)
-                        Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(AppColor.textSecondary)
-                    }
-                    .frame(width: 48, height: 48)
-                    .shadow(color: Color.black.opacity(0.12), radius: 12, x: 0, y: 5)
-                    .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                HideKeyboardButton(onTap: onTap)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
         .padding(.trailing, 16)

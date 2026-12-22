@@ -1,39 +1,35 @@
 @preconcurrency import FirebaseFirestore
 import Foundation
-import OSLog
 
 protocol WeightRepositoryProtocol {
 
     func upsert(uid: String, day: CalendarDay, kg: Double) async throws
+
+    func hasWeight(uid: String, day: CalendarDay) async -> Bool
 }
 
 struct WeightRepository: WeightRepositoryProtocol {
 
-    nonisolated static let logger: Logger = .caloriest(.repositoryWeight)
-
     nonisolated(unsafe) let db: Firestore
+    let outbox: WriteOutbox
 
-    nonisolated init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore(), outbox: WriteOutbox = .live) {
         self.db = db
+        self.outbox = outbox
+    }
+
+    func hasWeight(uid: String, day: CalendarDay) async -> Bool {
+        await FirestorePaths.weights(db, uid).document(day.iso).cachedDocument() != nil
     }
 
     func upsert(uid: String, day: CalendarDay, kg: Double) async throws {
-        let ref = FirestorePaths.weights(db, uid).document(day.iso)
-        do {
-            try await ref.setData(
-                [
-                    "kg": kg,
-                    "updatedAt": FieldValue.serverTimestamp()
-                ],
-                merge: true
-            )
-            Self.logger.notice("[Repository.Weight] upsert success: day=\(day.iso, privacy: .private)")
-        } catch {
-            Self.logger
-                .error(
-                    "[Repository.Weight] upsert failed: day=\(day.iso, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw error
-        }
+        FirestorePaths.weights(db, uid).document(day.iso).setData(
+            [
+                "kg": kg,
+                "updatedAt": FieldValue.serverTimestamp()
+            ],
+            merge: true,
+            completion: outbox.receipt(.weight, "upsertWeight")
+        )
     }
 }

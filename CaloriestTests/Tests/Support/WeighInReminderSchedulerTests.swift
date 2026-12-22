@@ -200,6 +200,31 @@ final class WeighInReminderSchedulerTests: BaseTestCase {
         )
     }
 
+    func test_dayWithAWeight_isNotReminded_butTheNextDaysAre() async {
+        let center = MockWeighInNotificationCenter()
+        let scheduler = WeighInReminderScheduler(center: center)
+        let daily = reminder(cadence: .daily, hour: 23, minute: 59)
+        await scheduler.sync(daily)
+        XCTAssertEqual(center.pendingStore, ["weighin.repeating"])
+
+        await scheduler.sync(daily, loggedToday: true)
+
+        let today = CalendarDay.today().iso
+        XCTAssertEqual(center.pendingStore.count, 30)
+        XCTAssertFalse(center.pendingStore.contains("weighin.repeating"))
+        XCTAssertFalse(center.pendingStore.contains("weighin.\(today).2359"))
+    }
+
+    func test_dayWithoutAWeight_goesBackToTheEndlessReminder() async {
+        let center = MockWeighInNotificationCenter()
+        let scheduler = WeighInReminderScheduler(center: center)
+        await scheduler.sync(reminder(cadence: .daily), loggedToday: true)
+
+        await scheduler.sync(reminder(cadence: .daily), loggedToday: false)
+
+        XCTAssertEqual(center.pendingStore, ["weighin.repeating"])
+    }
+
     func test_cancelAll_removesOnlyWeighinPrefixedIdentifiers_foreignIdentifierSurvives_expectedFromSpec() async {
         let center = MockWeighInNotificationCenter()
         center.seedPending(["weighin.repeating", "some.other.app.notification"])

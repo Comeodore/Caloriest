@@ -8,24 +8,17 @@ struct CommitBar: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(Color.white.opacity(0.22))
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: 21, height: 21)
-                Text("Add \(count) \(count == 1 ? "item" : "items")")
-                    .font(.system(size: 15.5, weight: .semibold, design: .default))
+                Text("Next · \(count) items")
+                    .font(.system(size: 15.5, weight: .semibold))
                     .kerning(-0.4)
                     .contentTransition(.numericText(value: Double(count)))
                     .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: count)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
             }
             .foregroundStyle(AppColor.textOnAccent)
             .frame(height: 46)
-            .padding(.leading, 14)
-            .padding(.trailing, 18)
+            .padding(.horizontal, 20)
             .background(
                 Capsule(style: .continuous)
                     .fill(AppColor.accentCta)

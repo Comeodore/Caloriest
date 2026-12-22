@@ -4,25 +4,9 @@ import XCTest
 @MainActor
 final class NutritionLimitsTests: BaseTestCase {
 
-    func test_portionGrams_matches999_perCLAUDEmdCapsTable() {
-        XCTAssertEqual(
-            NutritionLimits.portionGrams,
-            999,
-            accuracy: 0.0001,
-            "CLAUDE.md Numeric input caps table: 'portion g ≤999'. Catches: a digit typo (e.g. 9999) or the " +
-                "constant swapped with a different field's cap."
-        )
-    }
-
-    func test_customKcal_matches9999point9_asDecimalInclusiveFieldCap() {
-        XCTAssertEqual(
-            NutritionLimits.customKcal,
-            9999.9,
-            accuracy: 0.0001,
-            "CLAUDE.md caps table digit cap 'custom kcal ≤9999' expressed as the decimal-inclusive precision-1 " +
-                "field cap (9999.9), per the one-decimal NumericTextField entry rule. Catches: truncating to the " +
-                "bare integer 9999.0, or a digit typo (e.g. 999.9)."
-        )
+    func test_portionGrams_allowsWhatTheAppItselfLogs() {
+        XCTAssertEqual(NutritionLimits.portionGrams, 99_999, accuracy: 0.0001)
+        XCTAssertGreaterThan(NutritionLimits.portionTypedDigits, String(Int(NutritionLimits.portionGrams)).count)
     }
 
     func test_dailyTargetKcal_matches9999_asWholeNumberCap() {
@@ -43,21 +27,6 @@ final class NutritionLimitsTests: BaseTestCase {
             "CLAUDE.md caps table digit cap 'custom macro ≤999' expressed as the decimal-inclusive precision-1 " +
                 "field cap (999.9). Catches: truncating to the bare integer 999.0, or being swapped with " +
                 "portionGrams (also 999-rooted but NOT decimal-inclusive)."
-        )
-    }
-
-    func test_customKcal_andCustomMacroGrams_areBothStrictlyGreaterThanTheirWholeNumberCounterparts() {
-        XCTAssertGreaterThan(
-            NutritionLimits.customKcal,
-            9999,
-            "The decimal-inclusive field caps must exceed their CLAUDE.md digit-cap counterparts by design " +
-                "(they admit one more tenth of a unit before rejecting input). Catches: the .9 suffix being " +
-                "dropped from either constant, collapsing the deliberate integer-vs-decimal-cap distinction."
-        )
-        XCTAssertGreaterThan(
-            NutritionLimits.customMacroGrams,
-            999,
-            "Same invariant for customMacroGrams vs the CLAUDE.md 'custom macro ≤999' digit cap."
         )
     }
 }

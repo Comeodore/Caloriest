@@ -2,16 +2,16 @@ import SwiftUI
 
 struct OnbWhy: View {
 
-    let text: String
+    let text: LocalizedStringKey
 
-    init(_ text: String) {
+    init(_ text: LocalizedStringKey) {
         self.text = text
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Text("i")
-                .font(.system(size: 10, weight: .semibold, design: .default))
+                .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(AppColor.Onb.textTer)
                 .frame(width: 14, height: 14)
                 .overlay(

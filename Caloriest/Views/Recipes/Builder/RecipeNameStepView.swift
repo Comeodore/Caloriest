@@ -6,7 +6,7 @@ import UIKit
 struct RecipeNameStepView: View {
 
     private static let autoFocusAfterPushMs = 420
-    private static let descriptionPrompt = "Steps, tips, anything worth keeping"
+    private static let descriptionPrompt = String(localized: "Steps, tips, anything worth keeping")
     private static let logger: Logger = .caloriest(.recipe)
 
     @Bindable var draft: RecipeDraftViewModel
@@ -19,28 +19,31 @@ struct RecipeNameStepView: View {
     @State private var showLibrary = false
     @State private var libraryItem: PhotosPickerItem?
     @State private var nameFocused = false
+    @State private var hint: FormHint?
     @FocusState private var descriptionFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
-                title: draft.isEditing ? "Edit recipe" : "New recipe",
+                title: draft.isEditing ? String(localized: "Edit recipe") : String(localized: "New recipe"),
                 leading: .cancel(onTap: handleCancel),
-                ctaTitle: "Next",
+                ctaTitle: String(localized: "Next"),
                 ctaEnabled: draft.canProceedFromName,
                 animatesCtaColor: true,
                 topPadding: 6,
-                onCta: handleNext
+                onCta: handleNext,
+                onBlockedCta: handleMissingName
             )
             RecipeStepProgress(step: 1)
+            FormHintLine(hint: hint)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipeFieldLabel("Recipe name")
+                    RecipeFieldLabel(String(localized: "Recipe name"))
                     nameCard
-                    RecipeFieldLabel("Description · optional")
+                    RecipeFieldLabel(String(localized: "Description · optional"))
                         .padding(.top, 22)
                     descriptionCard
-                    RecipeFieldLabel("Photo · optional")
+                    RecipeFieldLabel(String(localized: "Photo · optional"))
                         .padding(.top, 22)
                     photoCard
                     liquidSection
@@ -48,7 +51,7 @@ struct RecipeNameStepView: View {
                     liquidFooter
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, RecipeStepProgress.gapBelow)
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -58,6 +61,7 @@ struct RecipeNameStepView: View {
                 KeyboardDismissButton(visible: nameFocused || descriptionFocused, onTap: dismissKeyboard)
             }
         }
+        .movesWithHint(hint)
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
         .photosPicker(isPresented: $showLibrary, selection: $libraryItem, matching: .images)
@@ -65,16 +69,19 @@ struct RecipeNameStepView: View {
             CameraPhotoPicker(onCapture: handleCapture, onDismiss: dismissCamera)
                 .ignoresSafeArea()
         }
+        .onChange(of: draft.canProceedFromName) { _, _ in
+            hint = nil
+        }
         .onChange(of: libraryItem) { _, item in
             handleLibraryPick(item)
         }
-        .alert(draft.isEditing ? "Discard changes?" : "Discard new recipe?", isPresented: $showDiscardAlert) {
-            Button(draft.isEditing ? "Keep editing" : "Keep creating", role: .cancel) {}
+        .alert(draft.isEditing ? "Discard your changes?" : "Discard this recipe?", isPresented: $showDiscardAlert) {
+            Button("Keep editing", role: .cancel) {}
             Button("Discard", role: .destructive) {
                 handleDiscard()
             }
         } message: {
-            Text("Your changes won't be saved.")
+            Text(draft.isEditing ? "The recipe stays as it was." : "What you entered will be lost.")
         }
     }
 
@@ -83,7 +90,7 @@ struct RecipeNameStepView: View {
             HStack(spacing: 11) {
                 QuickAddNameField(
                     text: $draft.name,
-                    placeholder: "e.g. Flat white",
+                    placeholder: String(localized: "e.g. Flat white"),
                     isFocused: $nameFocused,
                     maxLength: RecipeDraftViewModel.nameMaxLength,
                     focusOnAppear: true,
@@ -92,7 +99,7 @@ struct RecipeNameStepView: View {
                 )
                 .frame(maxWidth: .infinity)
                 Text("\(draft.name.count)/\(RecipeDraftViewModel.nameMaxLength)")
-                    .font(.system(size: 11.5, weight: .regular).monospacedDigit())
+                    .font(.system(size: 11.5).monospacedDigit())
                     .foregroundStyle(AppColor.textTertiary)
             }
             .padding(.horizontal, 14)
@@ -187,7 +194,7 @@ struct RecipeNameStepView: View {
 
     private var liquidFooter: some View {
         Text("A liquid recipe — like a latte or a soup — shows ml wherever its quantity appears.")
-            .font(.system(size: 12.5, weight: .regular))
+            .font(.system(size: 12.5))
             .kerning(-0.05)
             .foregroundStyle(AppColor.textTertiary)
             .lineSpacing(3)
@@ -232,6 +239,11 @@ struct RecipeNameStepView: View {
         onNext()
     }
 
+    private func handleMissingName() {
+        hint = .problem(String(localized: "Give the recipe a name"))
+        nameFocused = true
+    }
+
     private func handlePhotoTap() {
         dismissKeyboard()
         showPhotoDialog = true
@@ -270,7 +282,7 @@ struct RecipeNameStepView: View {
     }
 
     private func handleDiscard() {
-        draft.discardPhotoUploads()
+        draft.discard()
         onClose()
     }
 

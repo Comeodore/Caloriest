@@ -21,7 +21,7 @@ final nonisolated class RecipeImportViewModel {
         self.repository = repository
     }
 
-    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async {
+    func importDishes(_ dishes: [Dish], uid: String) async {
         guard !dishes.isEmpty else {
             Self.logger.error("[Sharing] ImportVM.import called with empty dishes")
             state = .failed
@@ -29,7 +29,7 @@ final nonisolated class RecipeImportViewModel {
         }
         state = .importing
         do {
-            let added = try await repository.importDishes(dishes, existing: existing, uid: uid)
+            let added = try await repository.importDishes(dishes, uid: uid)
             state = .done(added: added, total: dishes.count)
         } catch {
             Self.logger.error("[Sharing] ImportVM.import failed reason=\(error.localizedDescription, privacy: .public)")

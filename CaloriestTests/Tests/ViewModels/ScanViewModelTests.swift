@@ -9,25 +9,33 @@ final class ScanViewModelTests: BaseTestCase {
         client: MockFoodSearchClient = MockFoodSearchClient(),
         warmer: MockFoodImageWarmer = MockFoodImageWarmer()
     ) -> ScanViewModel {
-        ScanViewModel(uid: "uid-scan", foodRepository: repo, client: client, imageWarmer: warmer)
+        let vm = ScanViewModel(
+            uid: "uid-scan",
+            foodRepository: repo,
+            client: client,
+            imageWarmer: warmer,
+            camera: MockScannerCamera()
+        )
+        vm.engine.stage = .scanning
+        return vm
     }
 
-    private func detectedFood(_ stage: ScanViewModel.Stage) -> SelectedFood? {
+    private func detectedFood(_ stage: BarcodeScanEngine<SelectedFood>.Stage) -> SelectedFood? {
         if case let .detected(food) = stage { return food }
         return nil
     }
 
-    private func notFoundBarcode(_ stage: ScanViewModel.Stage) -> String? {
+    private func notFoundBarcode(_ stage: BarcodeScanEngine<SelectedFood>.Stage) -> String? {
         if case let .notFound(barcode) = stage { return barcode }
         return nil
     }
 
-    private func isError(_ stage: ScanViewModel.Stage) -> Bool {
+    private func isError(_ stage: BarcodeScanEngine<SelectedFood>.Stage) -> Bool {
         if case .error = stage { return true }
         return false
     }
 
-    private func isLooking(_ stage: ScanViewModel.Stage) -> Bool {
+    private func isLooking(_ stage: BarcodeScanEngine<SelectedFood>.Stage) -> Bool {
         if case .looking = stage { return true }
         return false
     }
@@ -40,10 +48,10 @@ final class ScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("8410123456789")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("8410123456789")
+        await vm.engine.lookupTask?.value
 
-        let selected = detectedFood(vm.stage)
+        let selected = detectedFood(vm.engine.stage)
         XCTAssertEqual(selected?.name, "Greek Yogurt",
                        "CLAUDE.md §7.2.2 step 5: a local foods doc is reused before hitting the proxy")
         if case let .ownLibrary(foodId) = selected?.provenance {
@@ -76,10 +84,10 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("0009800895007")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("0009800895007")
+        await vm.engine.lookupTask?.value
 
-        let selected = detectedFood(vm.stage)
+        let selected = detectedFood(vm.engine.stage)
         XCTAssertEqual(selected?.name, "Mock Bar",
                        "CLAUDE.md §7.2.2 step 5: a proxy hit produces a detected SelectedFood")
         XCTAssertEqual(selected?.source, .zakaz,
@@ -104,35 +112,6 @@ final class ScanViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.2 step 5: the local lookup is always attempted first before the proxy")
     }
 
-    func test_handleBarcode_proxyHit_unparseableSource_transitionsToNotFound_perStrictAttributionSpec() async {
-        let repo = MockFoodRepository()
-        let client = MockFoodSearchClient()
-        client.barcodeHandler = { ean in
-            MockFoodSearchClient.makeProduct(
-                source: "tk",
-                barcode: ean,
-                slug: "legacy-slug",
-                name: "Legacy Bar",
-                kcal: 250
-            )
-        }
-        let vm = makeVM(repo: repo, client: client)
-
-        vm.handleBarcode("4820000000098")
-        await vm.lookupTask?.value
-
-        XCTAssertEqual(notFoundBarcode(vm.stage), "04820000000098",
-                       "docs/decisions/food-data-source.md rev 2.3: an unparseable proxy source string (e.g. the " +
-                           "historical 'tk') must fail the pick into the EXISTING miss path — makeSelectedFood " +
-                           "returns nil and handleBarcode transitions to .notFound, never a fabricated FoodSource. " +
-                           "Catches the source falling back to a default case instead of failing the pick. " +
-                           "Spec (Domain/BarcodeFormat.gtin14): .notFound carries the canonicalized 14-digit GTIN " +
-                           "'04820000000098', since handleBarcode canonicalizes the scanned '4820000000098' before " +
-                           "it ever reaches runLookup/notFound.")
-        XCTAssertNil(detectedFood(vm.stage),
-                     "An unparseable source must never produce a .detected SelectedFood.")
-    }
-
     func test_handleBarcode_proxyHit_mapsMacros_correctlyFromProxyMacros() async throws {
         let repo = MockFoodRepository()
         let client = MockFoodSearchClient()
@@ -150,10 +129,10 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("2999300112866")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("2999300112866")
+        await vm.engine.lookupTask?.value
 
-        let selected = try XCTUnwrap(detectedFood(vm.stage), "Stage must be .detected after a proxy hit")
+        let selected = try XCTUnwrap(detectedFood(vm.engine.stage), "Stage must be .detected after a proxy hit")
         XCTAssertEqual(selected.per100g.kcal, 421.0, accuracy: 0.001,
                        "docs/decisions/food-data-source.md §Contract: per100g.kcal maps from ProxyMacros.kcal. " +
                            "Real TK product from ADR UA-specific barcode example.")
@@ -246,10 +225,10 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("0000000000000")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("0000000000000")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "00000000000000",
+        XCTAssertEqual(notFoundBarcode(vm.engine.stage), "00000000000000",
                        "CLAUDE.md §7.2.2: proxy found:false maps to .notFound carrying the scanned barcode. " +
                            "This is the state that offers 'Add Manually' (food-data-source.md §Consequences: honesty rule). " +
                            "Spec (Domain/BarcodeFormat.gtin14): the 13-digit scan is zero-padded to the 14-digit " +
@@ -262,10 +241,10 @@ final class ScanViewModelTests: BaseTestCase {
         client.barcodeHandler = { _ in nil }
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("0001112223334")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("0001112223334")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "00001112223334",
+        XCTAssertEqual(notFoundBarcode(vm.engine.stage), "00001112223334",
                        "CLAUDE.md §7.2.2: HTTP 404 (client returns nil) maps to .notFound. " +
                            "Spec source: 'guard let product, product.found else { transition(to: .notFound(barcode:)) }'. " +
                            "Spec (Domain/BarcodeFormat.gtin14): the scanned 13-digit code is canonicalized to the " +
@@ -277,10 +256,10 @@ final class ScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("0123456789012")
-        await vm.lookupTask?.value
-        vm.handleBarcode("0123456789012")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("0123456789012")
+        await vm.engine.lookupTask?.value
+        vm.engine.handleBarcode("0123456789012")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(repo.findByBarcodeCallCount, 1,
                        "CLAUDE.md §7.2.2 step 4: 'dedup via lastHandled — same barcode looked up only once'. " +
@@ -292,15 +271,16 @@ final class ScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("1111111111111")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("1111111111111")
+        await vm.engine.lookupTask?.value
+        await vm.engine.resumeScanning()
 
-        vm.handleBarcode("2222222222222")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("2222222222222")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(repo.findByBarcodeCallCount, 2,
                        "CLAUDE.md §7.2.2: each distinct barcode triggers a new lookup. " +
-                           "lastHandled only blocks the identical-barcode re-fire, not sequential different barcodes.")
+                           "A second one is looked up only after the user asked to scan again.")
     }
 
     func test_handleBarcode_proxyHit_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
@@ -317,10 +297,10 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000300")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000300")
+        await vm.engine.lookupTask?.value
 
-        let selected = try XCTUnwrap(detectedFood(vm.stage))
+        let selected = try XCTUnwrap(detectedFood(vm.engine.stage))
         XCTAssertEqual(
             selected.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/imaged-product",
@@ -339,10 +319,10 @@ final class ScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("8410999999999")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("8410999999999")
+        await vm.engine.lookupTask?.value
 
-        let selected = try XCTUnwrap(detectedFood(vm.stage))
+        let selected = try XCTUnwrap(detectedFood(vm.engine.stage))
         XCTAssertEqual(
             selected.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/library-food",
@@ -360,10 +340,10 @@ final class ScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeVM(repo: repo, client: client)
 
-        vm.handleBarcode("9999999999999")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("9999999999999")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertTrue(isError(vm.stage),
+        XCTAssertTrue(isError(vm.engine.stage),
                       "CLAUDE.md §7.2.2: a local food doc returned without @DocumentID populated must transition to .error — " +
                           "a nil foodId cannot be used to build a SelectedFood provenance. " +
                           "Spec source: 'guard let foodId = existing.id else { transition(to: .error) }'")
@@ -384,8 +364,8 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000400")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000400")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 1,
                        "Task spec (scan image prewarm) point 1: a remote /v1/barcode hit with a valid imageURL " +
@@ -398,7 +378,7 @@ final class ScanViewModelTests: BaseTestCase {
                        "Owner decision 2026-08-19: the scan detected-card warm deadline is a fixed 1.0s " +
                            "(FoodImageWarmup.detectedCardDeadline, raised from 0.6s). " +
                            "Catches a wrong literal or a dropped deadline parameter.")
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "The remote path must still reach .detected after the warm call completes.")
     }
 
@@ -412,8 +392,8 @@ final class ScanViewModelTests: BaseTestCase {
         let warmer = MockFoodImageWarmer()
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("8410111111111")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("8410111111111")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 1,
                        "Task spec (scan image prewarm) point 1: an own-library findByBarcode hit with a valid " +
@@ -426,7 +406,7 @@ final class ScanViewModelTests: BaseTestCase {
         XCTAssertEqual(warmer.lastDeadline, 1.0,
                        "Owner decision 2026-08-19: the scan detected-card warm deadline is a fixed 1.0s on the " +
                            "own-library path too (FoodImageWarmup.detectedCardDeadline, raised from 0.6s).")
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "The own-library path must still reach .detected after the warm call completes.")
     }
 
@@ -441,13 +421,13 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000500")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000500")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 0,
                        "Task spec (scan image prewarm) point 2: a nil imageURL must NOT trigger a warm call. " +
                            "Catches warm being called unconditionally regardless of imageURL presence.")
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "Task spec (scan image prewarm) point 2: the VM must still transition to .detected when " +
                             "there is no image to warm.")
     }
@@ -463,14 +443,14 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000600")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000600")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 0,
                        "Task spec (scan image prewarm) point 2: a whitespace-only imageURL must NOT trigger a " +
                            "warm call after trimming. Catches a missing trimmingCharacters(in: .whitespacesAndNewlines) " +
                            "before the emptiness check.")
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "Task spec (scan image prewarm) point 2: whitespace-only imageURL must still reach .detected.")
     }
 
@@ -483,14 +463,14 @@ final class ScanViewModelTests: BaseTestCase {
         let warmer = MockFoodImageWarmer()
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("8410222222222")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("8410222222222")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 0,
                        "Task spec (scan image prewarm) point 2: an empty-string imageURL on the own-library path " +
                            "must NOT trigger a warm call. Catches the own-library branch treating an empty string " +
                            "as a truthy URL.")
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "Task spec (scan image prewarm) point 2: empty imageURL on the own-library path must still " +
                             "reach .detected.")
     }
@@ -513,19 +493,19 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000700")
+        vm.engine.handleBarcode("4820000000700")
         await entryGate.wait()
 
-        XCTAssertTrue(isLooking(vm.stage),
+        XCTAssertTrue(isLooking(vm.engine.stage),
                       "Task spec (scan image prewarm) point 3: while warm(...) is still pending, the stage must " +
                           "stay .looking — NOT .detected. Catches transitioning to .detected before awaiting warm.")
-        XCTAssertNil(detectedFood(vm.stage),
+        XCTAssertNil(detectedFood(vm.engine.stage),
                      "Task spec (scan image prewarm) point 3: no SelectedFood is exposed before warm resolves.")
 
         await releaseGate.open()
-        await vm.lookupTask?.value
+        await vm.engine.lookupTask?.value
 
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "Task spec (scan image prewarm) point 3: once warm(...) resolves, the stage DOES advance " +
                             "to .detected.")
     }
@@ -546,18 +526,18 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("8410333333333")
+        vm.engine.handleBarcode("8410333333333")
         await entryGate.wait()
 
-        XCTAssertTrue(isLooking(vm.stage),
+        XCTAssertTrue(isLooking(vm.engine.stage),
                       "Task spec (scan image prewarm) point 3: the own-library path must ALSO stay .looking while " +
                           "warm(...) is pending — the ordering guarantee is not remote-only. Catches the " +
                           "own-library branch calling transition(to: .detected) before/without awaiting warm.")
 
         await releaseGate.open()
-        await vm.lookupTask?.value
+        await vm.engine.lookupTask?.value
 
-        XCTAssertNotNil(detectedFood(vm.stage),
+        XCTAssertNotNil(detectedFood(vm.engine.stage),
                         "Task spec (scan image prewarm) point 3: once warm(...) resolves, the own-library path " +
                             "advances to .detected too.")
     }
@@ -580,14 +560,14 @@ final class ScanViewModelTests: BaseTestCase {
         }
         let vm = makeVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000800")
+        vm.engine.handleBarcode("4820000000800")
         await entryGate.wait()
 
-        await vm.tearDown()
+        await vm.engine.tearDown()
         await releaseGate.open()
         try? await Task.sleep(for: .milliseconds(150))
 
-        XCTAssertNil(detectedFood(vm.stage),
+        XCTAssertNil(detectedFood(vm.engine.stage),
                      "Task spec (scan image prewarm) point 4: cancelling the lookup task via tearDown() while " +
                          "warm(...) is still in flight must prevent the .detected transition once warm resolves. " +
                          "Catches a missing Task.isCancelled guard after the warm await.")

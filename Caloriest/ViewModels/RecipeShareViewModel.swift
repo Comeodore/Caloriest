@@ -11,8 +11,7 @@ final nonisolated class RecipeShareViewModel: Identifiable {
     nonisolated enum Phase: Equatable {
         case publishing
         case ready
-        case offline
-        case failed
+        case failed(SharedRecipeError)
     }
 
     private static let logger: Logger = .caloriest(.sharing)
@@ -51,12 +50,11 @@ final nonisolated class RecipeShareViewModel: Identifiable {
                 Self.renderQR(from: absoluteString)
             }.value
             phase = .ready
-        } catch SharedRecipeError.offline {
-            Self.logger.error("[Sharing] ShareVM.publish offline")
-            phase = .offline
+        } catch is CancellationError {
         } catch {
-            Self.logger.error("[Sharing] ShareVM.publish failed error=\(String(describing: error), privacy: .public)")
-            phase = .failed
+            let failure = (error as? SharedRecipeError) ?? .request(ProxyError(error))
+            Self.logger.error("[Sharing] ShareVM.publish failed: \(String(describing: failure), privacy: .public)")
+            phase = .failed(failure)
         }
     }
 

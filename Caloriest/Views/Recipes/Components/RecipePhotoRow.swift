@@ -20,7 +20,8 @@ struct RecipePhotoRow: View {
                         .font(AppFont.caption1)
                         .kerning(-0.05)
                         .foregroundStyle(photo.isFailed ? AppColor.destructive : AppColor.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 accessory
@@ -33,15 +34,15 @@ struct RecipePhotoRow: View {
     }
 
     private var title: String {
-        photo.hasPhoto ? "Photo" : "Add photo"
+        photo.hasPhoto ? String(localized: "Photo") : String(localized: "Add photo")
     }
 
     private var subtitle: String {
         switch photo {
-        case .none: "A shot of the finished dish"
-        case .uploading: "Uploading…"
-        case .uploaded: "Tap to replace or remove"
-        case .failed: "Didn't upload — tap for options"
+        case .none: String(localized: "A shot of the finished dish")
+        case .uploading: String(localized: "Uploading…")
+        case .uploaded: String(localized: "Tap to replace or remove")
+        case .failed: String(localized: "Didn't upload — tap for options")
         }
     }
 

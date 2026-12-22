@@ -1,436 +1,77 @@
 import SwiftUI
-import UIKit
 
 struct IngredientSearchView: View {
 
     let uid: String
     let draft: RecipeDraftViewModel
-    let seed: String
+    let ownProducts: OwnProducts
     let onBack: () -> Void
-    let onScan: () -> Void
+    let onCreateProduct: (ProductPrefill) -> Void
     let onPick: (Ingredient) -> Void
 
-    @State private var vm = NewIngredientSearchViewModel()
+    @State private var vm: NewIngredientSearchViewModel
     @State private var client: FoodSearchClientProtocol = RepositoryFactory.foodSearchClient()
-    @State private var prefetcher = FoodImagePrefetcher()
-    @State private var resolvingSlug: String?
-    @State private var spinnerSlug: String?
-    @State private var resolveErrorVisible = false
-    @State private var measuredViewportHeight: CGFloat = 0
-    @State private var didSeed = false
-    @FocusState private var searchFocused: Bool
+    @State private var picker = RemotePicker<Ingredient>()
 
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
 
+    init(
+        uid: String,
+        draft: RecipeDraftViewModel,
+        seed: String,
+        ownProducts: OwnProducts,
+        onBack: @escaping () -> Void,
+        onCreateProduct: @escaping (ProductPrefill) -> Void,
+        onPick: @escaping (Ingredient) -> Void
+    ) {
+        self.uid = uid
+        self.draft = draft
+        self.ownProducts = ownProducts
+        self.onBack = onBack
+        self.onCreateProduct = onCreateProduct
+        self.onPick = onPick
+        self._vm = State(initialValue: NewIngredientSearchViewModel(seed: seed))
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            SheetHeader(
-                title: "Search online",
-                leading: .back(onTap: handleBack),
-                topPadding: 6
-            )
-            searchField
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
-            ScrollView {
-                content
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            .scrollIndicators(.hidden)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-            } action: { newValue in
-                handleViewportHeightChange(newValue)
-            }
-            .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: searchFocused, onTap: dismissKeyboard)
-            }
-        }
-        .background(tapOutsideDismissLayer)
-        .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
-            guard !didSeed else { return }
-            didSeed = true
-            let trimmed = seed.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-            vm.typed = trimmed
-            searchFocused = false
-            resolveErrorVisible = false
-            vm.runSearch(client: client)
-        }
-        .onChange(of: vm.dbResults) { _, hits in
-            prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
-        }
-        .onDisappear {
-            prefetcher.stop()
-        }
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.textSecondary)
-            TextField("Search ingredients", text: $vm.typed)
-                .font(AppFont.body)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
-                .submitLabel(.search)
-                .focused($searchFocused)
-                .onSubmit { handleSearchSubmit() }
-            if !vm.typed.isEmpty {
-                Button {
-                    handleClearTap()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(AppColor.textTertiary)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 11)
-        .frame(height: 40)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.searchRow, style: .continuous)
-                .fill(AppColor.bgTint)
+        OnlineSearchScreen(
+            engine: vm.engine,
+            client: client,
+            resolvingSlug: picker.resolvingSlug,
+            pickFailure: picker.failure,
+            isOwnProduct: { ownProducts.match(barcode: $0.barcode, slug: $0.slug) != nil },
+            onBack: leave,
+            onCreateProduct: onCreateProduct,
+            onPick: pick,
+            onPickEstimate: { onPick(Ingredient(from: $0)) }
         )
+        .onDisappear(perform: picker.cancel)
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if !vm.searched {
-            emptyState(
-                title: "Search online",
-                sub: "Type a name and hit Search. Online results and a Gemini suggestion fill in the rest.",
-                tint: AppColor.accentSystem
-            ) {
-                Image(systemName: "plus.magnifyingglass")
-                    .font(.system(size: 30, weight: .medium))
-                    .foregroundStyle(AppColor.accentSystem)
-            }
-        } else if vm.showsMiss {
-            AddEmptyStateView(
-                title: "Couldn't find that",
-                message: "Try different words, or scan the barcode.",
-                topAnchored: true
-            ) {
-                ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(AppColor.accentSystem)
-                }
-                .frame(width: 116)
-            }
-            .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
-            .transition(.opacity)
-        } else {
-            sections
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 24)
-        }
-    }
-
-    private var sections: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if resolveErrorVisible {
-                resolveErrorCaption
-                    .transition(.opacity)
-            }
-            if showsAISection {
-                GeminiSuggestionSection(
-                    state: vm.aiState,
-                    showsServing: false,
-                    onSelect: handleGeminiSelect,
-                    onAsk: handleAskGemini
-                )
-                .transition(.opacity)
-            }
-            databaseContent
-        }
-        .padding(.top, 12)
-        .animation(AppMotion.ease(duration: 0.2), value: vm.dbLoading)
-        .animation(AppMotion.ease(duration: 0.2), value: vm.dbResults)
-        .animation(AppMotion.ease(duration: 0.2), value: vm.aiState)
-        .animation(AppMotion.ease(duration: 0.2), value: resolveErrorVisible)
-    }
-
-    private var showsAISection: Bool {
-        switch vm.aiState {
-        case .gated, .loading, .loaded, .rateLimited, .notFound, .failed: true
-        case .idle: false
-        }
-    }
-
-    @ViewBuilder
-    private var databaseContent: some View {
-        if vm.dbLoading {
-            databaseSkeleton
-                .transition(.opacity)
-        } else if !vm.dbResults.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                databaseResultsHeader
-                GlassSurface(radius: Radius.card, padding: 0) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(vm.dbResults.enumerated()), id: \.element) { index, hit in
-                            databaseRow(hit, index: index)
-                                .hairlineBelow(index < vm.dbResults.count - 1)
-                        }
-                    }
-                }
-            }
-            .transition(.opacity)
-        } else if !vm.dbLoading {
-            VStack(alignment: .leading, spacing: 8) {
-                databaseResultsHeader
-                GlassSurface(radius: Radius.card, padding: 0) {
-                    sectionCaption(dbEmptyCaptionText)
-                }
-            }
-            .transition(.opacity)
-        }
-    }
-
-    private func databaseRow(_ hit: FoodSearchHit, index: Int) -> some View {
-        FoodRowDisplay(
-            name: hit.name,
-            brand: hit.brand,
-            kcalPer100g: hit.kcal100,
-            servingText: "100 \(MacroFormat.unitShort(isLiquid: hit.isLiquid ?? false))",
-            imageURL: hit.imageURL
-        ) {
-            handleDBTap(hit)
-        }
-        .opacity(spinnerSlug == hit.slug ? 0.55 : 1)
-        .overlay(alignment: .trailing) {
-            if spinnerSlug == hit.slug {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .tint(AppColor.textSecondary)
-                    .padding(.trailing, 12)
-                    .background(AppColor.bgElevated.opacity(0.01))
-            }
-        }
-    }
-
-    private var databaseResultsHeader: some View {
-        Text("Food database results")
-            .font(AppFont.eyebrow)
-            .kerning(0.3)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
-    }
-
-    private var databaseSkeleton: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            databaseResultsHeader
-            GlassSurface(radius: Radius.card, padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(Self.skeletonRowSpecs.enumerated()), id: \.offset) { index, spec in
-                        skeletonRow(titleWidth: spec.title, subWidth: spec.sub)
-                            .hairlineBelow(index < Self.skeletonRowSpecs.count - 1)
-                    }
-                }
-            }
-            .shimmering()
-        }
-    }
-
-    private static let skeletonRowSpecs: [(title: CGFloat, sub: CGFloat)] = [
-        (150, 90),
-        (120, 70),
-        (170, 100)
-    ]
-
-    private func skeletonRow(titleWidth: CGFloat, subWidth: CGFloat) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(AppColor.bgTint)
-                .frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 6) {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(AppColor.bgTint)
-                    .frame(width: titleWidth, height: 12)
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(AppColor.bgTint)
-                    .frame(width: subWidth, height: 10)
-            }
-            Spacer(minLength: 0)
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(AppColor.bgTint)
-                .frame(width: 40, height: 14)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
-
-    private var dbEmptyCaptionText: String {
-        if let message = vm.dbError?.message {
-            return message
-        }
-        return "Nothing found in food database"
-    }
-
-    private func sectionCaption(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 13.5, weight: .regular))
-            .kerning(-0.08)
-            .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-    }
-
-    private var resolveErrorCaption: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 15))
-                .foregroundStyle(AppColor.accentWarn)
-            Text("Couldn't load that ingredient. Try again.")
-                .font(.system(size: 13.5, weight: .regular))
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.recipeListCard, style: .continuous)
-                .fill(AppColor.bgTint)
-        )
-    }
-
-    private func emptyState(
-        title: String,
-        sub: String,
-        tint: Color,
-        @ViewBuilder glyph: () -> some View
-    ) -> some View {
-        VStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(tint.opacity(0.14))
-                .frame(width: 60, height: 60)
-                .overlay(glyph())
-                .padding(.bottom, 12)
-            Text(title)
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
-                .multilineTextAlignment(.center)
-            Text(sub)
-                .font(AppFont.secondaryNote)
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 240)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 32)
-        .padding(.top, 40)
-        .frame(height: measuredViewportHeight > 0 ? measuredViewportHeight : nil, alignment: .top)
-    }
-
-    private func handleViewportHeightChange(_ newValue: CGFloat) {
-        guard measuredViewportHeight != newValue else { return }
-        guard measuredViewportHeight > 0 else {
-            measuredViewportHeight = newValue
-            return
-        }
-        withAnimation(AppMotion.ease(duration: 0.25)) {
-            measuredViewportHeight = newValue
-        }
-    }
-
-    private var tapOutsideDismissLayer: some View {
-        OnbBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture {
-                dismissKeyboard()
-            }
-    }
-
-    private func handleSearchSubmit() {
-        let trimmed = vm.typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        searchFocused = false
-        resolveErrorVisible = false
-        vm.runSearch(client: client)
-    }
-
-    private func handleClearTap() {
-        resolveErrorVisible = false
-        vm.clear()
-    }
-
-    private func handleScanTap() {
-        dismissKeyboard()
-        onScan()
-    }
-
-    private func handleDBTap(_ hit: FoodSearchHit) {
-        guard resolvingSlug == nil else { return }
-        resolvingSlug = hit.slug
-        resolveErrorVisible = false
-        Task {
-            try? await Task.sleep(for: .seconds(AppMotion.Duration.searchDebounce))
-            if resolvingSlug == hit.slug { spinnerSlug = hit.slug }
-        }
-        Task {
-            let resolved = await vm.selectDB(hit: hit, client: client)
-            resolvingSlug = nil
-            spinnerSlug = nil
-            if let resolved {
-                FoodImagePipeline.bridgeCache(from: hit.imageURL, to: resolved.imageURL)
-                dismissKeyboard()
-                await deliverPick(resolved)
-            } else {
-                resolveErrorVisible = true
-            }
-        }
-    }
-
-    private func handleAskGemini() {
-        vm.runAILookup(client: client)
-    }
-
-    private func handleGeminiSelect(_ selected: SelectedFood) {
-        guard resolvingSlug == nil else { return }
-        let resolved = NewIngredientSearchViewModel.makeIngredient(selected: selected)
-        resolveErrorVisible = false
-        dismissKeyboard()
-        Task { await deliverPick(resolved) }
-    }
-
-    private func deliverPick(_ resolved: Ingredient) async {
-        if draft.row(matching: resolved.identity) != nil {
-            onPick(resolved)
-            return
-        }
-        let ingredient = await preferHistoryDoc(over: resolved)
-        onPick(ingredient)
-    }
-
-    private func preferHistoryDoc(over resolved: Ingredient) async -> Ingredient {
-        guard resolved.id == nil, let barcode = resolved.barcode?.trimmedNonEmpty else { return resolved }
-        guard let historyHit = try? await ingredientRepository.findByBarcode(barcode, uid: uid) else { return resolved }
-        return historyHit
-    }
-
-    private func handleBack() {
-        dismissKeyboard()
+    private func leave() {
+        picker.cancel()
         onBack()
     }
 
-    private func dismissKeyboard() {
-        searchFocused = false
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
+    private func pick(_ hit: FoodSearchHit) {
+        picker.resolve(hit, with: { await lookUp(hit) }, onPicked: onPick, onIncomplete: onCreateProduct)
+    }
+
+    private func lookUp(_ hit: FoodSearchHit) async -> RemotePick<Ingredient> {
+        if let own = ownProducts.match(barcode: hit.barcode, slug: hit.slug) {
+            return await .picked(preferHistoryDoc(over: Ingredient(food: own)))
+        }
+        let pick = await vm.selectDB(hit: hit, client: client)
+        guard case let .picked(ingredient) = pick else { return pick }
+        FoodImagePipeline.bridgeCache(from: hit.imageURL, to: ingredient.imageURL)
+        return await .picked(preferHistoryDoc(over: ingredient))
+    }
+
+    private func preferHistoryDoc(over resolved: Ingredient) async -> Ingredient {
+        guard
+            resolved.id == nil,
+            draft.row(matching: resolved.identity) == nil,
+            let barcode = resolved.barcode?.trimmedNonEmpty else { return resolved }
+        return await (try? ingredientRepository.findByBarcode(barcode, uid: uid)) ?? resolved
     }
 }

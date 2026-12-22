@@ -60,69 +60,6 @@ final class FoodSourceTests: FirestoreTestCase {
                        "docs/decisions/food-data-source.md rev 2.3: a document with source:'off' must decode to FoodSource.off.")
     }
 
-    func test_foodSource_decode_legacySystemRawValue_throwsDecodingError_expectedFromSpec() {
-        let dict: [String: Any] = [
-            "name": "Legacy System Product",
-            "per100g": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 15.0],
-            "source": "system",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        XCTAssertThrowsError(
-            try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/legacy-system"),
-            "docs/decisions/food-data-source.md rev 2.3: '.system removed' — decoding is now strict synthesized " +
-                "raw-value Codable, so the old catch-all raw value 'system' has nothing to map to and MUST throw " +
-                "rather than silently resolving. Catches a lenient init(from:) shim being reintroduced."
-        ) { error in
-            guard case DecodingError.dataCorrupted = error else {
-                XCTFail("Expected DecodingError.dataCorrupted for an unrecognised FoodSource raw value, got \(error)")
-                return
-            }
-        }
-    }
-
-    func test_foodSource_decode_legacyTkRawValue_throwsDecodingError_expectedFromSpec() {
-        let dict: [String: Any] = [
-            "name": "Legacy tk Product",
-            "per100g": ["kcal": 90.0, "p": 3.0, "f": 1.0, "c": 14.0],
-            "source": "tk",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        XCTAssertThrowsError(
-            try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/legacy-tk"),
-            "docs/decisions/food-data-source.md rev 2.3: 'tk' was removed from FoodSource in rev 2.0 and has no " +
-                "case to map to under strict decoding — a stored 'tk' string must throw, never resurrect the " +
-                "removed case and never fall back to a default."
-        ) { error in
-            guard case DecodingError.dataCorrupted = error else {
-                XCTFail("Expected DecodingError.dataCorrupted for a historical 'tk' raw value, got \(error)")
-                return
-            }
-        }
-    }
-
-    func test_foodSource_decode_completelyUnknownRawValue_throwsDecodingError_expectedFromSpec() {
-        let dict: [String: Any] = [
-            "name": "Future Source Product",
-            "per100g": ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 15.0],
-            "source": "futureSource",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        XCTAssertThrowsError(
-            try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/future-source"),
-            "docs/decisions/food-data-source.md rev 2.3: 'when the proxy adds a source, the client enum gains the " +
-                "case in the same release — no defensive mislabeling.' An entirely unrecognised raw value must " +
-                "throw so a schema drift surfaces immediately instead of silently mislabeling the food."
-        ) { error in
-            guard case DecodingError.dataCorrupted = error else {
-                XCTFail("Expected DecodingError.dataCorrupted for an unrecognised FoodSource raw value, got \(error)")
-                return
-            }
-        }
-    }
-
     func test_foodSource_decode_zakaz_fromWireDict_returnsZakaz_expectedFromSpec() throws {
         let dict: [String: Any] = [
             "name": "Zakaz Product",

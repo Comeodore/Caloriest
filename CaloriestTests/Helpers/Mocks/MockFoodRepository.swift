@@ -7,12 +7,6 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
     private(set) var findByBarcodeCallCount = 0
     private(set) var findByBarcodeLastArgs: (barcode: String, uid: String)?
 
-    var materializeAndLogError: Error?
-    private(set) var materializeAndLogCallCount = 0
-    private(set) var materializeAndLogLastFood: Food?
-    private(set) var materializeAndLogLastDiaryEntry: DiaryEntry?
-    private(set) var materializeAndLogLastUid: String?
-
     var applyIdentityEditHandler: ((String, String, String?, String) async throws -> Void)?
     private(set) var applyIdentityEditCallCount = 0
     private(set) var applyIdentityEditLastFoodIdPath: String?
@@ -28,20 +22,15 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
         return nil
     }
 
-    @discardableResult
-    func materializeAndLog(
-        food: Food,
-        diaryEntry: DiaryEntry,
-        uid: String
-    ) async throws -> (foodId: String, entryId: String) {
-        materializeAndLogCallCount += 1
-        materializeAndLogLastFood = food
-        materializeAndLogLastDiaryEntry = diaryEntry
-        materializeAndLogLastUid = uid
-        if let materializeAndLogError {
-            throw materializeAndLogError
+    var saveCustomFoodError: Error?
+    private(set) var saveCustomFoodCallCount = 0
+
+    func saveCustomFood(_ food: Food, uid: String) async throws -> String {
+        saveCustomFoodCallCount += 1
+        if let saveCustomFoodError {
+            throw saveCustomFoodError
         }
-        return (foodId: "mock-food-id", entryId: "mock-entry-id")
+        return "mock-custom-food-id"
     }
 
     func applyIdentityEdit(
@@ -56,6 +45,16 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
         applyIdentityEditLastBrand = brand
         if let handler = applyIdentityEditHandler {
             try await handler(foodIdPath, name, brand, uid)
+        }
+    }
+
+    var updateProductError: Error?
+    private(set) var updateProductCalls: [(foodIdPath: String, edit: ProductEdit, updatesPastEntries: Bool)] = []
+
+    func updateProduct(foodIdPath: String, to edit: ProductEdit, updatesPastEntries: Bool, uid: String) async throws {
+        updateProductCalls.append((foodIdPath, edit, updatesPastEntries))
+        if let updateProductError {
+            throw updateProductError
         }
     }
 

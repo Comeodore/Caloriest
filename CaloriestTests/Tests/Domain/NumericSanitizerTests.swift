@@ -260,4 +260,16 @@ final class NumericSanitizerTests: BaseTestCase {
                 "Mutant: empty head check missing → crash or '5' (dot dropped)."
         )
     }
+
+    func test_sanitize_zerosInFrontTakeNoRoomFromTheNumber() {
+        XCTAssertEqual(NumericSanitizer.sanitize("015000", maxIntDigits: 5, precision: 0), "15000")
+        XCTAssertEqual(NumericSanitizer.sanitize("0250", maxIntDigits: 3, precision: 1), "250")
+        XCTAssertEqual(NumericSanitizer.sanitize("072.5", maxIntDigits: 3, precision: 1), "72.5")
+    }
+
+    func test_sanitize_aLoneZeroStays() {
+        XCTAssertEqual(NumericSanitizer.sanitize("0", maxIntDigits: 3, precision: 1), "0")
+        XCTAssertEqual(NumericSanitizer.sanitize("00", maxIntDigits: 3, precision: 1), "0")
+        XCTAssertEqual(NumericSanitizer.sanitize("0.5", maxIntDigits: 3, precision: 1), "0.5")
+    }
 }

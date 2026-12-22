@@ -216,7 +216,7 @@ final class NutritionBasisTests: BaseTestCase {
     func test_amountLabel_99point9_notLiquid_returns99point9g() {
         XCTAssertEqual(
             NutritionBasis.amountLabel(grams: 99.9, isLiquid: false),
-            "99.9 g",
+            "\(DecimalText.shown("99.9")) g",
             "Spec: one decimal place is preserved when the value isn't a whole number. Catches: a mutant that " +
                 "rounds to the nearest whole gram before labelling, which would read \"100 g\" here."
         )

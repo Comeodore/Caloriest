@@ -2,12 +2,14 @@ import SwiftUI
 
 struct RecipeDetailView: View {
 
-    private static let heroHeight: CGFloat = 260
-    private static let heroTitleRevealOffset: CGFloat = 190
-    private static let plainTitleRevealOffset: CGFloat = 40
+    private static let photoHeight: CGFloat = 240
+    private static let photoTopPadding: CGFloat = 8
+    private static let titleRevealOffset: CGFloat = 40
 
     let dish: Dish?
+    let uid: String
     let onEdit: () -> Void
+    let onShare: () -> Void
     let onMissing: () -> Void
 
     @State private var lastKnownDish: Dish?
@@ -17,12 +19,9 @@ struct RecipeDetailView: View {
         dish ?? lastKnownDish
     }
 
-    private var heroBleedEdges: Edge.Set {
-        heroURL(resolvedDish) == nil ? [] : .top
-    }
-
     private var titleRevealOffset: CGFloat {
-        heroURL(resolvedDish) == nil ? Self.plainTitleRevealOffset : Self.heroTitleRevealOffset
+        guard photoURL(resolvedDish) != nil else { return Self.titleRevealOffset }
+        return Self.photoTopPadding + Self.photoHeight + Self.titleRevealOffset
     }
 
     private var navigationTitleText: String {
@@ -35,13 +34,13 @@ struct RecipeDetailView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
-        .ignoresSafeArea(edges: heroBleedEdges)
-        .modifier(SoftTopScrollEdgeEffect())
+        .softTopEdge()
         .modifier(ScrolledPastOffset(threshold: titleRevealOffset, onChange: setTitleRevealed))
         .background(OnbBackground().ignoresSafeArea())
         .navigationTitle(navigationTitleText)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { editToolbarItem }
+        .toolbar { toolbarItems }
+        .safeAreaInset(edge: .bottom) { diaryButton }
         .onAppear(perform: adoptDish)
         .onChange(of: dish) { _, _ in adoptDish() }
     }
@@ -50,23 +49,40 @@ struct RecipeDetailView: View {
     private var content: some View {
         if let resolvedDish {
             VStack(alignment: .leading, spacing: 0) {
-                heroPhoto(resolvedDish)
+                photo(resolvedDish)
                 headerBlock(resolvedDish)
+                RecipeNutritionCard(dish: resolvedDish)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                descriptionBlock(resolvedDish)
                 ingredientsBlock(resolvedDish)
             }
             .padding(.bottom, 28)
         }
     }
 
-    private var editToolbarItem: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Share", systemImage: "square.and.arrow.up", action: onShare)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             Button("Edit", action: onEdit)
         }
     }
 
     @ViewBuilder
-    private func heroPhoto(_ dish: Dish) -> some View {
-        if let url = heroURL(dish) {
+    private var diaryButton: some View {
+        if let resolvedDish {
+            RecipeDiaryButton(dish: resolvedDish, uid: uid)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+        }
+    }
+
+    @ViewBuilder
+    private func photo(_ dish: Dish) -> some View {
+        if let url = photoURL(dish) {
             FoodImageView(
                 url: url,
                 inset: 0,
@@ -74,15 +90,17 @@ struct RecipeDetailView: View {
                 variant: .hero,
                 loadingFill: AppColor.bgTint
             ) {
-                heroFallback(dish)
+                photoFallback(dish)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: Self.heroHeight)
-            .clipped()
+            .frame(height: Self.photoHeight)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.recipeListCard, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.top, Self.photoTopPadding)
         }
     }
 
-    private func heroFallback(_ dish: Dish) -> some View {
+    private func photoFallback(_ dish: Dish) -> some View {
         ZStack {
             AppColor.bgTint
             if let glyph = dish.emoji?.trimmedNonEmpty {
@@ -97,21 +115,14 @@ struct RecipeDetailView: View {
     }
 
     private func headerBlock(_ dish: Dish) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(dish.name)
-                .font(AppFont.dateTitle)
-                .kerning(0.36)
-                .foregroundStyle(AppColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(dish.summaryLine)
-                .font(AppFont.footnote.monospacedDigit())
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textSecondary)
-            descriptionBlock(dish)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.top, 18)
+        Text(dish.name)
+            .font(AppFont.dateTitle)
+            .kerning(0.36)
+            .foregroundStyle(AppColor.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 18)
     }
 
     @ViewBuilder
@@ -121,13 +132,15 @@ struct RecipeDetailView: View {
                 .font(AppFont.body)
                 .foregroundStyle(AppColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 20)
         }
     }
 
     private func ingredientsBlock(_ dish: Dish) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            RecipeFieldLabel("Ingredients")
+            RecipeFieldLabel(String(localized: "Ingredients"))
             GlassSurface(radius: Radius.recipeListCard, padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(dish.ingredients.enumerated()), id: \.offset) { index, ingredient in
@@ -155,20 +168,9 @@ struct RecipeDetailView: View {
         }
     }
 
-    private func heroURL(_ dish: Dish?) -> URL? {
+    private func photoURL(_ dish: Dish?) -> URL? {
         guard let cleaned = dish?.imageURL?.trimmedNonEmpty else { return nil }
         return URL(string: cleaned)
-    }
-}
-
-private struct SoftTopScrollEdgeEffect: ViewModifier {
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.scrollEdgeEffectStyle(.soft, for: .top)
-        } else {
-            content
-        }
     }
 }
 
@@ -225,8 +227,7 @@ private struct RecipeDetailIngredientRow: View {
     }
 
     private var subtitle: String {
-        let unit = MacroFormat.unitShort(isLiquid: ingredient.isLiquid ?? false)
-        return "\(MacroFormat.oneDecimal(ingredient.grams)) \(unit)".withBrandPrefix(ingredient.brand)
+        Quantity.amount(ingredient.grams, isLiquid: ingredient.isLiquid).withBrandPrefix(ingredient.brand)
     }
 
     private var kcal: Double {

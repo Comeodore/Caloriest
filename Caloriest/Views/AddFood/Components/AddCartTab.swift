@@ -11,8 +11,8 @@ enum AddCartTab: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .products: "Products"
-        case .recipes: "Recipes"
+        case .products: String(localized: "Products")
+        case .recipes: String(localized: "Recipes")
         }
     }
 }

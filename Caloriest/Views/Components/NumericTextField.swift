@@ -17,6 +17,7 @@ struct NumericTextField: UIViewRepresentable {
     var placeholderColor: UIColor = .init(AppColor.textTertiary)
     var kerning: CGFloat = 0
     var contentInsets: UIEdgeInsets = .zero
+    var selectsTextOnFocus: Bool = false
     let onChange: (String) -> Void
     var onCommit: (() -> Void)?
 
@@ -24,6 +25,7 @@ struct NumericTextField: UIViewRepresentable {
         let field = CaretEndTextField()
         field.delegate = context.coordinator
         field.contentInsets = contentInsets
+        field.selectsTextOnFocus = selectsTextOnFocus
         field.keyboardType = precision <= 0 ? .numberPad : .decimalPad
         field.borderStyle = .none
         field.clearButtonMode = .never
@@ -39,7 +41,7 @@ struct NumericTextField: UIViewRepresentable {
             field.inlinePredictionType = .no
         }
         applyTypography(to: field)
-        field.text = text
+        field.text = DecimalText.shown(text)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         field.addTarget(
@@ -59,8 +61,9 @@ struct NumericTextField: UIViewRepresentable {
         if uiView.contentInsets != contentInsets {
             uiView.contentInsets = contentInsets
         }
-        if uiView.text != text {
-            uiView.text = text
+        let shown = DecimalText.shown(text)
+        if uiView.text != shown {
+            uiView.text = shown
         }
         if uiView.textColor != textColor {
             applyTypography(to: uiView)
@@ -141,13 +144,18 @@ struct NumericTextField: UIViewRepresentable {
                 }
                 field.becomeFirstResponder()
             } else if !desired, field.isFirstResponder {
-                field.resignFirstResponder()
+                Task { @MainActor in self.resignUnlessTakenOver() }
             }
+        }
+
+        private func resignUnlessTakenOver() {
+            guard let field, field.isFirstResponder, parent.isFocused?.wrappedValue == false else { return }
+            field.resignFirstResponder()
         }
 
         @objc
         func editingChanged(_ field: UITextField) {
-            let value = field.text ?? ""
+            let value = DecimalText.canonical(field.text ?? "")
             parent.text = value
             parent.onChange(value)
         }
@@ -165,10 +173,11 @@ struct NumericTextField: UIViewRepresentable {
                 maxIntDigits: parent.maxIntDigits,
                 precision: parent.precision
             )
-            if sanitized == candidate {
+            let shown = DecimalText.shown(sanitized)
+            if shown == candidate {
                 return true
             }
-            textField.text = sanitized
+            textField.text = shown
             let end = textField.endOfDocument
             textField.selectedTextRange = textField.textRange(from: end, to: end)
             parent.text = sanitized
@@ -208,6 +217,7 @@ struct NumericTextField: UIViewRepresentable {
 final class CaretEndTextField: UITextField {
 
     var contentInsets: UIEdgeInsets = .zero
+    var selectsTextOnFocus = false
     var onWindowAttach: (() -> Void)?
 
     var idlePlaceholder: NSAttributedString? {
@@ -236,6 +246,10 @@ final class CaretEndTextField: UITextField {
             syncPlaceholder()
             Task { @MainActor in
                 self.acquiringFocus = false
+                if self.selectsTextOnFocus, self.isFirstResponder {
+                    self.selectAll(nil)
+                    self.keepSelectionHandlesWhole()
+                }
             }
         }
         return became
@@ -247,6 +261,16 @@ final class CaretEndTextField: UITextField {
             syncPlaceholder()
         }
         return resigned
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        keepSelectionHandlesWhole()
+    }
+
+    private func keepSelectionHandlesWhole() {
+        guard selectsTextOnFocus, let editor = subviews.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+        editor.clipsToBounds = editor.contentSize.width > editor.bounds.width
     }
 
     private func syncPlaceholder() {

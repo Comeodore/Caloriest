@@ -2,6 +2,8 @@ import Foundation
 
 nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable {
 
+    static let startHour = 4
+
     let year: Int
     let month: Int
     let day: Int
@@ -39,8 +41,21 @@ nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable {
         self.day = day
     }
 
-    static func today(in timeZone: TimeZone = .current) -> CalendarDay {
-        CalendarDay(date: Date(), timeZone: timeZone)
+    static func today(at now: Date = AppClock.now(), in timeZone: TimeZone = .current) -> CalendarDay {
+        let onTheWall = CalendarDay(date: now, timeZone: timeZone)
+        let hour = AppCalendar.calendar(in: timeZone).component(.hour, from: now)
+        return hour < startHour ? onTheWall.adding(days: -1) : onTheWall
+    }
+
+    func date(in calendar: Calendar = AppCalendar.shared) -> Date? {
+        calendar.date(from: DateComponents(year: year, month: month, day: day))
+    }
+
+    func adding(days: Int) -> CalendarDay {
+        let calendar = AppCalendar.calendar(in: .gmt)
+        guard let start = date(in: calendar),
+              let shifted = calendar.date(byAdding: .day, value: days, to: start) else { return self }
+        return CalendarDay(date: shifted, timeZone: .gmt)
     }
 
     static func < (lhs: CalendarDay, rhs: CalendarDay) -> Bool {

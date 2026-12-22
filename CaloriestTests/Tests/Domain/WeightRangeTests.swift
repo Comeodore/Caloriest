@@ -27,19 +27,9 @@ final class WeightRangeTests: BaseTestCase {
         XCTAssertEqual(WeightRange.all.title, "All")
     }
 
-    func test_usesMonthAxis_weekAndMonth_areFalse_expectedFromSpec() {
-        XCTAssertFalse(WeightRange.week.usesMonthAxis,
-                       "Spec: short ranges use a day/month axis label, not a bare-month one. Catches: the " +
-                           "boolean flipped for the two short ranges.")
-        XCTAssertFalse(WeightRange.month.usesMonthAxis)
-    }
-
-    func test_usesMonthAxis_sixMonthsYearAndAll_areTrue_expectedFromSpec() {
-        XCTAssertTrue(WeightRange.sixMonths.usesMonthAxis,
-                      "Spec: longer ranges use a month-only axis label. Catches: the boolean flipped for the " +
-                          "three long ranges.")
-        XCTAssertTrue(WeightRange.year.usesMonthAxis)
-        XCTAssertTrue(WeightRange.all.usesMonthAxis)
+    func test_theChangeOfWeight_isOneWholePhrase() {
+        XCTAssertEqual(WeightRange.month.changeText("−1.6 kg"), "−1.6 kg past month")
+        XCTAssertEqual(WeightRange.sixMonths.noChangeText, "No change past 6 months")
     }
 
     func test_start_week_isTodayMinus6Days_expectedFromSpec() throws {

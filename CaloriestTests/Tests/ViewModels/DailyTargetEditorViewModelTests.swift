@@ -70,12 +70,14 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
                        "Spec: 'clamps 0…maxKcal'. Catches a one-sided clamp that only enforces the upper bound.")
     }
 
-    func test_setTargetKcal_above9999_clampsTo9999_expectedFromSpec() {
+    func test_setTargetKcal_above9999_staysAsTyped_andCannotBeSaved() async {
         let vm = makeVM()
         vm.setTargetKcal(15_000)
-        XCTAssertEqual(vm.targetKcal, 9999,
-                       "Spec: maxKcal = 9999. Catches the cap being written as 9998/10000 (off-by-one) " +
-                           "or omitted entirely.")
+
+        XCTAssertEqual(vm.targetKcal, 15_000)
+        XCTAssertTrue(vm.isTooLarge)
+        let saved = await vm.save(uid: "user")
+        XCTAssertFalse(saved)
     }
 
     func test_setTargetKcal_atExactly9999_isNotClamped_boundaryJustInside_expectedFromSpec() {
@@ -108,7 +110,8 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
     }
 
     func test_commitFloor_maleNoMaintenance_belowNhlbiFloor_clampsUpTo1500_expectedFromSpec() {
-        let vm = makeVM(sex: .male, initialKcal: 1400, maintenanceKcal: nil)
+        let vm = makeVM(sex: .male, initialKcal: 2000, maintenanceKcal: nil)
+        vm.setTargetKcal(1400)
         vm.commitFloor()
         XCTAssertEqual(vm.targetKcal, 1500,
                        "Spec: floor = KcalFloor.nhlbi(.male) = 1500 (caloriest-bmr-math §4) when no " +
@@ -119,7 +122,8 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
     }
 
     func test_commitFloor_maleWithMaintenance2759_usesEffectiveTdeeRelativeFloor1655_expectedFromSpec() {
-        let vm = makeVM(sex: .male, initialKcal: 1600, maintenanceKcal: 2759)
+        let vm = makeVM(sex: .male, initialKcal: 2000, maintenanceKcal: 2759)
+        vm.setTargetKcal(1600)
         vm.commitFloor()
         XCTAssertEqual(vm.targetKcal, 1655,
                        "Spec: KcalFloor.effective(.male, tdee: 2759) = max(1500, round(2759×0.6)) = " +
@@ -150,7 +154,8 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
     }
 
     func test_commitFloor_femaleNoMaintenance_usesNhlbiFloor1200_expectedFromSpec() {
-        let vm = makeVM(sex: .female, initialKcal: 1000, maintenanceKcal: nil)
+        let vm = makeVM(sex: .female, initialKcal: 2000, maintenanceKcal: nil)
+        vm.setTargetKcal(1000)
         vm.commitFloor()
         XCTAssertEqual(vm.targetKcal, 1200,
                        "Spec: KcalFloor.nhlbi(.female) = 1200 (caloriest-bmr-math §4). " +
@@ -159,7 +164,8 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
     }
 
     func test_commitFloor_inAutoMode_rebalancesGramsToClampedKcal_expectedFromSpec() {
-        let vm = makeVM(sex: .male, macroSplit: .default, initialKcal: 1400, initialMacrosG: nil, maintenanceKcal: nil)
+        let vm = makeVM(sex: .male, macroSplit: .default, initialKcal: 2000, initialMacrosG: nil, maintenanceKcal: nil)
+        vm.setTargetKcal(1400)
         vm.commitFloor()
         XCTAssertEqual(vm.targetKcal, 1500)
         XCTAssertEqual(vm.protein, 1500.0 * 0.30 / 4.0, accuracy: 0.01,
@@ -257,12 +263,12 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
                            "Catches a missing lower clamp letting a negative gram value through.")
     }
 
-    func test_setFat_clampsToCapOf999_9_upperBound_expectedFromSpec() {
+    func test_setFat_above999_9_staysAsTyped_andCannotBeSaved() {
         let vm = makeVM(initialMacrosG: MacroTargetsG(protein: 100, fat: 50, carbs: 150))
         vm.setFat(5000)
-        XCTAssertEqual(vm.fat, 999.9, accuracy: 0.0001,
-                       "Spec: CLAUDE.md §6 'custom macro ≤ 999(.9)' numeric cap convention. " +
-                           "Catches the cap using a different ceiling (e.g. 999 flat, dropping the .9) or none at all.")
+
+        XCTAssertEqual(vm.fat, 5000, accuracy: 0.0001)
+        XCTAssertTrue(vm.macrosAreTooLarge)
     }
 
     func test_floorKcal_withoutMaintenance_returnsFlatNhlbiValue_expectedFromSpec() {
@@ -325,11 +331,12 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
         let vm = DailyTargetEditorViewModel(
             sex: .male,
             macroSplit: .default,
-            initialKcal: 1800,
+            initialKcal: 1900,
             initialMacrosG: MacroTargetsG(protein: 150, fat: 70, carbs: 150),
             maintenanceKcal: nil,
             repository: repository
         )
+        vm.setTargetKcal(1800)
         XCTAssertEqual(vm.mode, .custom,
                        "Precondition: a non-nil initialMacrosG starts the editor in custom mode, so the " +
                            "150/70/150 grams are preserved verbatim rather than derived from .default.")
@@ -377,11 +384,12 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
         let vm = DailyTargetEditorViewModel(
             sex: .male,
             macroSplit: .default,
-            initialKcal: 1800,
+            initialKcal: 1900,
             initialMacrosG: nil,
             maintenanceKcal: nil,
             repository: repository
         )
+        vm.setTargetKcal(1800)
 
         let result = await vm.save(uid: "user-2")
 
@@ -429,11 +437,12 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
         let vm = DailyTargetEditorViewModel(
             sex: .male,
             macroSplit: .default,
-            initialKcal: 1400,
+            initialKcal: 1900,
             initialMacrosG: nil,
             maintenanceKcal: nil,
             repository: repository
         )
+        vm.setTargetKcal(1400)
 
         let result = await vm.save(uid: "user-4")
 
@@ -466,5 +475,23 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
                            "repository call reads protein/fat/carbs.")
         XCTAssertEqual(actualMacrosG.fat, expectedMacrosG.fat, accuracy: 0.01)
         XCTAssertEqual(actualMacrosG.carbs, expectedMacrosG.carbs, accuracy: 0.01)
+    }
+
+    func test_hasChanges_onlyAfterTheTargetIsChanged() {
+        let vm = makeVM(initialKcal: 2000)
+        XCTAssertFalse(vm.hasChanges)
+
+        vm.setTargetKcal(2300)
+
+        XCTAssertTrue(vm.hasChanges)
+    }
+
+    func test_hasChanges_isFalseAgain_whenTheOldTargetIsTypedBack() {
+        let vm = makeVM(initialKcal: 2000, initialMacrosG: MacroTargetsG(protein: 150, fat: 67, carbs: 200))
+        vm.setTargetKcal(2300)
+
+        vm.setTargetKcal(2000)
+
+        XCTAssertFalse(vm.hasChanges)
     }
 }

@@ -117,14 +117,14 @@ final class RecipeShareViewModelTests: BaseTestCase {
 
     func test_recipeShareVM_publish_offlineError_phaseBecomesOffline_expectedFromSpec() async {
         let mock = MockSharedRecipeRepository()
-        mock.publishHandler = { _, _ in throw SharedRecipeError.offline }
+        mock.publishHandler = { _, _ in throw SharedRecipeError.request(.offline) }
         let vm = RecipeShareViewModel(dishes: [singleIngredientDish()], repository: mock)
 
         await vm.publish(uid: "uid-alice")
 
         XCTAssertEqual(
             vm.phase,
-            .offline,
+            .failed(.request(.offline)),
             "Spec §7.8 plan constraint 4: offline publish throws SharedRecipeError.offline; " +
                 "phase must become .offline so the UI can show an offline warning. " +
                 "Mutant: offline mapped to .failed → offline warning never shown, user offered a generic retry."
@@ -133,7 +133,7 @@ final class RecipeShareViewModelTests: BaseTestCase {
 
     func test_recipeShareVM_publish_offlineError_shareURLRemainsNil_expectedFromSpec() async {
         let mock = MockSharedRecipeRepository()
-        mock.publishHandler = { _, _ in throw SharedRecipeError.offline }
+        mock.publishHandler = { _, _ in throw SharedRecipeError.request(.offline) }
         let vm = RecipeShareViewModel(dishes: [singleIngredientDish()], repository: mock)
 
         await vm.publish(uid: "uid-alice")
@@ -147,14 +147,14 @@ final class RecipeShareViewModelTests: BaseTestCase {
 
     func test_recipeShareVM_publish_genericError_phaseBecomesFailedExpectedFromSpec() async {
         let mock = MockSharedRecipeRepository()
-        mock.publishHandler = { _, _ in throw SharedRecipeError.malformed }
+        mock.publishHandler = { _, _ in throw SharedRecipeError.invalidPayload }
         let vm = RecipeShareViewModel(dishes: [singleIngredientDish()], repository: mock)
 
         await vm.publish(uid: "uid-alice")
 
         XCTAssertEqual(
             vm.phase,
-            .failed,
+            .failed(.invalidPayload),
             "Spec §7.8 plan §Layer 6: non-offline errors must set phase to .failed. " +
                 "Mutant: catch block missing or maps all errors to .offline → .failed state unreachable."
         )

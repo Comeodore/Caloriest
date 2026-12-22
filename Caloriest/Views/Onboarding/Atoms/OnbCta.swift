@@ -2,24 +2,38 @@ import SwiftUI
 
 struct OnbCta: View {
 
-    let title: String
-    let disabled: Bool
+    let title: LocalizedStringKey
+    let missing: LocalizedStringKey?
+    let isBusy: Bool
     let onTap: () -> Void
 
-    init(_ title: String, disabled: Bool = false, onTap: @escaping () -> Void) {
+    init(
+        _ title: LocalizedStringKey,
+        missing: LocalizedStringKey? = nil,
+        isBusy: Bool = false,
+        onTap: @escaping () -> Void
+    ) {
         self.title = title
-        self.disabled = disabled
+        self.missing = missing
+        self.isBusy = isBusy
         self.onTap = onTap
+    }
+
+    private var disabled: Bool {
+        isBusy || missing != nil
     }
 
     var body: some View {
         Button(action: handleTap) {
-            Text(title)
+            Text(missing ?? title)
                 .font(AppFont.headline)
                 .tracking(-0.43)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 52)
         }
         .buttonStyle(OnbCtaButtonStyle(disabled: disabled))
         .disabled(disabled)
@@ -39,7 +53,8 @@ private struct OnbCtaButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(AppColor.Onb.cta, in: Capsule())
+            .foregroundStyle(disabled ? AppColor.Onb.text : .white)
+            .background(disabled ? AppColor.Onb.tintStrong : AppColor.Onb.cta, in: Capsule())
             .shadow(
                 color: disabled ? .clear : AppColor.Onb.ctaShadow,
                 radius: 20,
@@ -48,8 +63,8 @@ private struct OnbCtaButtonStyle: ButtonStyle {
             )
             .pressTransform(
                 isPressed: configuration.isPressed,
-                restingOpacity: disabled ? 0.45 : 1.0,
-                pressedOpacity: disabled ? 0.45 : 0.85,
+                restingOpacity: 1.0,
+                pressedOpacity: disabled ? 1.0 : 0.85,
                 pressedScale: disabled ? 1.0 : 0.98,
                 duration: 0.14
             )

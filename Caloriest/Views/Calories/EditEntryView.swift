@@ -10,9 +10,13 @@ struct EditEntryView: View {
     @State private var invalidPulseCount: Int = 0
     @State private var nameFocused = false
     @State private var brandFocused = false
-    @State private var gramsFocused = false
+    @State private var gramsFocused = true
     @State private var portionFocused = false
+    @State private var asksBeforeDiscard = false
+    @State private var saysWhatIsMissing = false
+    @State private var editedProduct: Food?
     @Environment(\.dismiss) private var dismiss
+    @Environment(DiaryDeletionCoordinator.self) private var deletions
 
     init(entry: DiaryEntry, uid: String) {
         self.entry = entry
@@ -25,31 +29,38 @@ struct EditEntryView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
-                title: "Edit",
+                title: vm.originalName.trimmedNonEmpty ?? String(localized: "Edit"),
                 leading: .cancel(onTap: handleCancel),
-                ctaTitle: "Save",
+                ctaTitle: String(localized: "Save"),
                 ctaEnabled: vm.canSave && !vm.saving,
-                onCta: handleCommit
+                onCta: handleCommit,
+                onBlockedCta: handleBlockedSave
             )
+            FormHintLine(hint: hint)
             ScrollView {
                 VStack(spacing: 0) {
-                    sectionEyebrow("Name")
-                    nameCard
-                    sectionEyebrow("Brand")
-                    brandCard
-                    sectionEyebrow("Amount")
-                    gramsCard
-                    servingChipsRow
-                    sectionEyebrow("This serving")
-                    nutritionCard
+                    SectionHeading("Amount")
+                    amountCard
+                    amountChoices
+                    SectionHeading("In this amount")
+                    AmountNutritionCard(macros: vm.computedMacros)
+                    SectionHeading("Meal")
+                    mealCard
+                    SectionHeading("Name and brand")
+                    detailsCard
                     if vm.showsPortionControls {
-                        sectionEyebrow("Portion size")
+                        SectionHeading("Serving")
                         portionRow
                     }
+                    if let product = vm.product {
+                        editProductButton(product)
+                    }
+                    deleteButton
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
                 .padding(.top, 8)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeRowInsert), value: vm.portionLoad)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
@@ -57,6 +68,7 @@ struct EditEntryView: View {
                 KeyboardDismissButton(visible: anyFieldFocused, onTap: dismissKeyboard)
             }
         }
+        .movesWithHint(hint)
         .background(tapOutsideDismissLayer)
         .task { await vm.loadPortion(uid: uid) }
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
@@ -65,68 +77,131 @@ struct EditEntryView: View {
                 gramsText = newValue == 0 ? "" : MacroFormat.oneDecimal(newValue)
             }
         }
-        .alert("That's a large portion", isPresented: softCapBinding) {
+        .largestAmountAlert(isPresented: softCapBinding, isLiquid: vm.isLiquid) {}
+        .asksBeforeClosing(vm.hasUnsavedWork, onAttempt: askBeforeDiscard)
+        .editsProduct($editedProduct, uid: uid, onSaved: vm.adopt)
+        .alert("Discard your changes?", isPresented: $asksBeforeDiscard) {
+            Button("Keep editing", role: .cancel) {}
+            Button("Discard", role: .destructive) { dismiss() }
+        } message: {
+            Text("This entry will stay as it was.")
+        }
+        .alert("Couldn't save the changes", isPresented: saveErrorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Capped at \(MacroFormat.oneDecimal(EditEntryViewModel.maxGrams)) g.")
+            Text("Nothing was lost. Please try again.")
         }
     }
 
-    private var nameCard: some View {
-        CaloriesCardSurface(padding: 16) {
-            QuickAddNameField(text: $vm.name, placeholder: "Food name", isFocused: $nameFocused)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 24)
-        }
-    }
-
-    private var brandCard: some View {
-        CaloriesCardSurface(padding: 16) {
-            QuickAddNameField(text: $vm.brand, placeholder: "Brand (optional)", isFocused: $brandFocused)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 24)
-        }
-    }
-
-    private var gramsCard: some View {
-        CaloriesCardSurface(padding: 20) {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    stepperButton(decrement: true) {
-                        vm.adjustGrams(by: -10)
-                    }
-                    NumericTextField(
-                        text: $gramsText,
-                        isFocused: $gramsFocused,
-                        maxIntDigits: 3,
-                        precision: 1,
-                        font: AppUIFont.numericInput,
-                        textColor: UIColor(AppColor.textPrimary),
-                        tintColor: UIColor(AppColor.accentSystem),
-                        alignment: .center,
-                        placeholder: "100",
-                        kerning: -1.2
-                    ) { vm.setGramsFromText(Double($0) ?? 0) }
-                        .frame(maxWidth: .infinity)
-                    stepperButton(decrement: false) {
-                        vm.adjustGrams(by: 10)
+    private var mealCard: some View {
+        CaloriesCardSurface(padding: 0) {
+            Menu {
+                Picker("Meal", selection: $vm.meal) {
+                    ForEach(Meal.allCases) { meal in
+                        Text(meal.displayName).tag(meal)
                     }
                 }
-                Text(MacroFormat.unitLong(isLiquid: vm.isLiquid))
-                    .font(AppFont.caption1)
-                    .kerning(0.4)
-                    .foregroundStyle(AppColor.textTertiary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
+            } label: {
+                HStack(spacing: 8) {
+                    Text(vm.meal.displayName)
+                        .font(AppFont.body)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(AppColor.textSecondary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var detailsCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            CaloriesCardSurface(padding: 0) {
+                VStack(spacing: 0) {
+                    QuickAddNameField(text: $vm.name, placeholder: String(localized: "Product name"), isFocused: $nameFocused)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .padding(.horizontal, 16)
+                    HairlineSeparator()
+                    QuickAddNameField(text: $vm.brand, placeholder: String(localized: "Brand (optional)"), isFocused: $brandFocused)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .padding(.horizontal, 16)
+                }
+            }
+            if vm.isProduct {
+                Text("A new name or brand changes past entries too.")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .padding(.horizontal, 4)
             }
         }
     }
 
+    private func editProductButton(_ product: Food) -> some View {
+        CaloriesCardSurface(padding: 0) {
+            Button {
+                dismissKeyboard()
+                editedProduct = product
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Edit product")
+                            .font(AppFont.body)
+                            .foregroundStyle(AppColor.textPrimary)
+                        Text("Calories, protein, fat and carbs")
+                            .font(AppFont.footnote)
+                            .foregroundStyle(AppColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppColor.textTertiary)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 16)
+    }
+
+    private var deleteButton: some View {
+        CaloriesCardSurface(padding: 0) {
+            Button(action: handleDelete) {
+                Text("Delete")
+                    .font(AppFont.body)
+                    .foregroundStyle(AppColor.destructive)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.top, 28)
+    }
+
+    private var amountCard: some View {
+        AmountCard(
+            text: $gramsText,
+            isFocused: $gramsFocused,
+            isLiquid: vm.isLiquid,
+            onChange: { vm.setGramsFromText(Double($0) ?? 0) },
+            onStep: vm.step
+        )
+    }
+
     @ViewBuilder
-    private var servingChipsRow: some View {
-        if let committed = vm.committedPortion {
+    private var amountChoices: some View {
+        if vm.committedPortion != nil || vm.packageGrams != nil {
             PortionChipsRow(
-                portion: vm.resolvedPortion ?? committed,
+                serving: vm.committedPortion.map { vm.resolvedPortion ?? $0 },
+                packageGrams: vm.packageGrams,
                 isLiquid: vm.isLiquid,
                 onSelect: vm.setGrams
             )
@@ -141,55 +216,6 @@ struct EditEntryView: View {
             isLiquid: vm.isLiquid,
             onCommit: handlePortionCommit
         )
-    }
-
-    private var nutritionCard: some View {
-        CaloriesCardSurface(padding: 16) {
-            VStack(spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("Calories")
-                        .font(AppFont.subhead)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: 0)
-                    Text(KcalFormat.plain(vm.computedMacros.kcal))
-                        .font(AppFont.mealKcal)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .contentTransition(.numericText(value: Double(KcalFormat.rounded(vm.computedMacros.kcal))))
-                        .animation(
-                            AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
-                            value: KcalFormat.rounded(vm.computedMacros.kcal)
-                        )
-                    Text("kcal")
-                        .font(AppFont.kcalUnitSmall)
-                        .foregroundStyle(AppColor.textTertiary)
-                }
-                HairlineSeparator()
-                HStack(spacing: 0) {
-                    macroColumn(tint: AppColor.accentProtein, label: "Protein", value: vm.computedMacros.p)
-                    macroColumn(tint: AppColor.accentFat, label: "Fat", value: vm.computedMacros.f)
-                    macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: vm.computedMacros.c)
-                }
-            }
-        }
-    }
-
-    private func macroColumn(tint: Color, label: String, value: Double) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 8, height: 8)
-                Text(label)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            Text("\(MacroFormat.grams(value)) g")
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .contentTransition(.numericText(value: Double(MacroFormat.grams(value))))
-                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: MacroFormat.grams(value))
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private var anyFieldFocused: Bool {
@@ -212,38 +238,22 @@ struct EditEntryView: View {
             }
     }
 
+    private var hint: FormHint? {
+        vm.problem.map { FormHint(text: $0, isProblem: saysWhatIsMissing) }
+    }
+
+    private var saveErrorBinding: Binding<Bool> {
+        Binding(
+            get: { vm.saveError != nil },
+            set: { if !$0 { vm.saveError = nil } }
+        )
+    }
+
     private var softCapBinding: Binding<Bool> {
         Binding(
             get: { vm.showsSoftCapToast },
             set: { vm.showsSoftCapToast = $0 }
         )
-    }
-
-    private func sectionEyebrow(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.eyebrow)
-            .kerning(0.6)
-            .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
-    }
-
-    private func stepperButton(
-        decrement: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(AppColor.bgTint)
-                Image(systemName: decrement ? "minus" : "plus")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.textPrimary)
-            }
-            .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
     }
 
     private func handlePortionCommit() {
@@ -265,7 +275,39 @@ struct EditEntryView: View {
     }
 
     private func handleCancel() {
+        guard vm.hasUnsavedWork else {
+            dismissKeyboard()
+            dismiss()
+            return
+        }
+        askBeforeDiscard()
+    }
+
+    private func askBeforeDiscard() {
         dismissKeyboard()
+        asksBeforeDiscard = true
+    }
+
+    private func handleBlockedSave() {
+        guard !vm.saving else { return }
+        saysWhatIsMissing = true
+        if vm.hasAmount {
+            nameFocused = true
+        } else {
+            gramsFocused = true
+        }
+    }
+
+    private func handleDelete() {
+        dismissKeyboard()
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            deletions.scheduleDeletion(
+                of: entry,
+                foodName: entry.name ?? "",
+                repo: RepositoryFactory.diaryRepository(),
+                uid: uid
+            )
+        }
         dismiss()
     }
 

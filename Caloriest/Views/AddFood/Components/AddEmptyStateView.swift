@@ -2,24 +2,23 @@ import SwiftUI
 
 struct AddEmptyStateView<Actions: View>: View {
 
-    private static var crossMark: String {
-        "\u{274C}"
-    }
-
     let title: String
     let message: String?
     let topAnchored: Bool
+    let systemImage: String?
     @ViewBuilder let actions: () -> Actions
 
     init(
         title: String,
         message: String? = nil,
         topAnchored: Bool = false,
+        systemImage: String? = "magnifyingglass",
         @ViewBuilder actions: @escaping () -> Actions
     ) {
         self.title = title
         self.message = message
         self.topAnchored = topAnchored
+        self.systemImage = systemImage
         self.actions = actions
     }
 
@@ -27,7 +26,7 @@ struct AddEmptyStateView<Actions: View>: View {
         VStack(spacing: 0) {
             if topAnchored {
                 stackedGroup
-                    .padding(.top, 40)
+                    .padding(.top, systemImage == nil ? 24 : 40)
                 Spacer(minLength: 0)
             } else {
                 Spacer(minLength: 0)
@@ -40,10 +39,12 @@ struct AddEmptyStateView<Actions: View>: View {
 
     private var stackedGroup: some View {
         VStack(spacing: 0) {
-            medallion
+            if let systemImage {
+                medallion(systemImage)
+                    .padding(.bottom, 18)
+            }
             titleText
                 .multilineTextAlignment(.center)
-                .padding(.top, 18)
             if message != nil {
                 messageText
                     .multilineTextAlignment(.center)
@@ -52,10 +53,9 @@ struct AddEmptyStateView<Actions: View>: View {
             }
             if hasActions {
                 actionRow
-                    .padding(.top, 26)
+                    .padding(.top, systemImage == nil ? 18 : 26)
             }
         }
-        .padding(.horizontal, 4)
     }
 
     private var hasActions: Bool {
@@ -64,7 +64,7 @@ struct AddEmptyStateView<Actions: View>: View {
 
     private var titleText: some View {
         Text(title)
-            .font(.system(size: 19, weight: .semibold, design: .default))
+            .font(.system(size: 19, weight: .semibold))
             .kerning(-0.4)
             .foregroundStyle(AppColor.textPrimary)
     }
@@ -83,10 +83,12 @@ struct AddEmptyStateView<Actions: View>: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var medallion: some View {
-        Text(Self.crossMark)
-            .font(.system(size: 52))
-            .frame(height: 64)
+    private func medallion(_ systemImage: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 26, weight: .medium))
+            .foregroundStyle(AppColor.textSecondary)
+            .frame(width: 60, height: 60)
+            .background(AppColor.bgTint, in: Circle())
     }
 }
 

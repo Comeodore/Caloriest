@@ -68,30 +68,67 @@ final nonisolated class IngredientSelectionViewModel {
         query = ""
     }
 
-    func available(history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) -> [Ingredient] {
-        var seen = Set<String>()
-        var ordered: [Ingredient] = []
-        for ingredient in sessionFound + history {
-            guard !draftRows.contains(where: { $0.identity.matches(ingredient.identity) }) else { continue }
-            let key = ingredient.identity.normalizedNameBrandKey
-            guard !seen.contains(key) else { continue }
-            seen.insert(key)
-            ordered.append(ingredient)
-        }
-        return ordered
+    func listing(history: [Ingredient], foods: [Food], draftRows: [RecipeDraftViewModel.Row]) -> Listing {
+        let everything = everythingAvailable(history: history, foods: foods, draftRows: draftRows)
+        let words = SearchQuery(query)
+        guard !words.isEmpty else { return everything }
+        return Listing(
+            recent: everything.recent.filter { words.matches($0.name, $0.brand) },
+            products: everything.products.filter { words.matches($0.name, $0.brand) },
+            inRecipe: draftRows.filter { words.matches($0.name, $0.brand) }
+        )
     }
 
-    func filtered(history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) -> [Ingredient] {
-        let visible = available(history: history, draftRows: draftRows)
-        let normalizedQuery = IngredientIdentity.normalized(query)
-        guard !normalizedQuery.isEmpty else { return visible }
-        return visible.filter { ingredient in
-            IngredientIdentity.normalized(ingredient.name).contains(normalizedQuery)
-                || IngredientIdentity.normalized(ingredient.brand ?? "").contains(normalizedQuery)
+    func selectedIngredients(
+        history: [Ingredient],
+        foods: [Food],
+        draftRows: [RecipeDraftViewModel.Row]
+    ) -> [Ingredient] {
+        let everything = everythingAvailable(history: history, foods: foods, draftRows: draftRows)
+        return (everything.recent + everything.products).filter { isSelected($0) }
+    }
+
+    private func everythingAvailable(
+        history: [Ingredient],
+        foods: [Food],
+        draftRows: [RecipeDraftViewModel.Row]
+    ) -> Listing {
+        var known = KnownIdentities()
+        for row in draftRows {
+            known.insert(row.identity)
+        }
+        return Listing(
+            recent: (sessionFound + history).filter { known.insert($0.identity) },
+            products: foods.map(Ingredient.init(food:)).filter { known.insert($0.identity) },
+            inRecipe: []
+        )
+    }
+}
+
+extension IngredientSelectionViewModel {
+
+    nonisolated struct Listing: Equatable {
+
+        let recent: [Ingredient]
+        let products: [Ingredient]
+        let inRecipe: [RecipeDraftViewModel.Row]
+
+        var isEmpty: Bool {
+            recent.isEmpty && products.isEmpty && inRecipe.isEmpty
         }
     }
 
-    func selectedIngredients(history: [Ingredient], draftRows: [RecipeDraftViewModel.Row]) -> [Ingredient] {
-        available(history: history, draftRows: draftRows).filter { isSelected($0) }
+    private nonisolated struct KnownIdentities {
+
+        private var barcodes: Set<String> = []
+        private var names: Set<String> = []
+
+        @discardableResult
+        mutating func insert(_ identity: IngredientIdentity) -> Bool {
+            let isNewName = names.insert(identity.normalizedNameBrandKey).inserted
+            guard let barcode = identity.barcode?.trimmedNonEmpty else { return isNewName }
+            let isNewBarcode = barcodes.insert(barcode).inserted
+            return isNewName && isNewBarcode
+        }
     }
 }

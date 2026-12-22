@@ -4,33 +4,28 @@ import OSLog
 @Observable
 final nonisolated class FoodSearchEngine {
 
-    var typed: String = ""
-    var committedQuery: String = ""
-    var searched: Bool = false
-    var loading: Bool = false
-    var results: [FoodSearchHit] = []
-    var searchError: SearchError?
-    var aiState: AISuggestionState = .idle
+    private static let logger: Logger = .caloriest(.addFood)
 
-    private let logger: Logger
-    private let searchScope: String
-    private let aiScope: String
-    private let aiRequiresFound: Bool
+    var typed: String
+    private(set) var committedQuery: String
+    private(set) var searched: Bool
+    private(set) var loading: Bool
+    private(set) var results: [FoodSearchHit] = []
+    private(set) var partial = false
+    private(set) var searchError: ProxyError?
+    private(set) var aiState: AISuggestionState
+
     private let imageWarmer: FoodImageWarming
-    private var searchTask: Task<Void, Never>?
-    private var aiTask: Task<Void, Never>?
+    private(set) var searchTask: Task<Void, Never>?
+    private(set) var aiTask: Task<Void, Never>?
 
-    init(
-        logger: Logger,
-        searchScope: String,
-        aiScope: String,
-        aiRequiresFound: Bool,
-        imageWarmer: FoodImageWarming
-    ) {
-        self.logger = logger
-        self.searchScope = searchScope
-        self.aiScope = aiScope
-        self.aiRequiresFound = aiRequiresFound
+    init(seed: String = "", imageWarmer: FoodImageWarming = FoodImageWarmer()) {
+        let query = seed.trimmed
+        typed = query
+        committedQuery = query
+        searched = !query.isEmpty
+        loading = !query.isEmpty
+        aiState = query.isEmpty ? .idle : .gated
         self.imageWarmer = imageWarmer
     }
 
@@ -43,30 +38,29 @@ final nonisolated class FoodSearchEngine {
         searched = false
         loading = false
         results = []
+        partial = false
         searchError = nil
         aiState = .idle
     }
 
+    func runSeededSearch(client: FoodSearchClientProtocol) {
+        guard loading, searchTask == nil else { return }
+        search(committedQuery, client: client)
+    }
+
     func runSearch(client: FoodSearchClientProtocol) {
-        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        search(typed.trimmed, client: client)
+    }
 
-        searchTask?.cancel()
-        aiTask?.cancel()
-        committedQuery = trimmed
-        searched = true
-        loading = true
-        results = []
-        searchError = nil
-        aiState = .gated
-
-        searchTask = Task { [weak self] in
-            await self?.executeSearch(client: client, query: trimmed)
-        }
+    func retrySearch(client: FoodSearchClientProtocol) {
+        search(committedQuery, keepingEstimate: true, client: client)
     }
 
     func runAILookup(client: FoodSearchClientProtocol) {
-        guard aiState == .gated else { return }
+        switch aiState {
+        case .gated, .failed: break
+        case .idle, .loading, .loaded, .notFound: return
+        }
         let query = committedQuery
         guard !query.isEmpty else { return }
         aiTask?.cancel()
@@ -76,25 +70,46 @@ final nonisolated class FoodSearchEngine {
         }
     }
 
+    func cancelAILookup() {
+        guard aiState == .loading else { return }
+        aiTask?.cancel()
+        aiTask = nil
+        aiState = .gated
+    }
+
+    private func search(_ query: String, keepingEstimate: Bool = false, client: FoodSearchClientProtocol) {
+        guard !query.isEmpty else { return }
+        searchTask?.cancel()
+        committedQuery = query
+        searched = true
+        loading = true
+        results = []
+        partial = false
+        searchError = nil
+        if !keepingEstimate {
+            aiTask?.cancel()
+            aiState = .gated
+        }
+        searchTask = Task { [weak self] in
+            await self?.executeSearch(client: client, query: query)
+        }
+    }
+
     private func executeSearch(client: FoodSearchClientProtocol, query: String) async {
         do {
-            let hits = try await client.search(query: query, page: 0)
+            let page = try await client.search(query: query, page: 0)
             try Task.checkCancellation()
-            await imageWarmer.warm(urls: FoodImagePrefetcher.imageURLs(from: hits, limit: 8), deadline: 0.6)
+            await imageWarmer.warm(urls: FoodImagePrefetcher.imageURLs(from: page.items, limit: 8), deadline: 0.6)
             try Task.checkCancellation()
-            results = hits
+            results = page.items
+            partial = page.partial
             loading = false
         } catch is CancellationError {
-        } catch let food as FoodSearchError {
-            searchError = SearchError(food)
-            results = []
-            loading = false
-            logger.warning("\(self.searchScope, privacy: .public) FoodSearchError: \(String(describing: food), privacy: .public)")
         } catch {
-            searchError = .generic
-            results = []
+            let failure = ProxyError(error)
+            searchError = failure
             loading = false
-            logger.error("\(self.searchScope, privacy: .public) error: \(error.localizedDescription, privacy: .public)")
+            Self.logger.warning("[Search] run failed: \(String(describing: failure), privacy: .public)")
         }
     }
 
@@ -102,22 +117,20 @@ final nonisolated class FoodSearchEngine {
         do {
             let product = try await client.aiLookup(query: query)
             try Task.checkCancellation()
-            guard let product, !aiRequiresFound || product.found else {
+            guard let product, product.found else {
                 aiState = .notFound
                 return
             }
             guard let selected = SearchViewModel.makeAISelectedFood(query: query, product: product) else {
-                aiState = .failed
+                aiState = .failed(.malformed)
                 return
             }
             aiState = .loaded(selected)
         } catch is CancellationError {
-        } catch FoodSearchError.rateLimited {
-            aiState = .rateLimited
-            logger.warning("\(self.aiScope, privacy: .public) rateLimited")
         } catch {
-            aiState = .failed
-            logger.warning("\(self.aiScope, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            let failure = ProxyError(error)
+            aiState = .failed(failure)
+            Self.logger.warning("[Search] estimate failed: \(String(describing: failure), privacy: .public)")
         }
     }
 }

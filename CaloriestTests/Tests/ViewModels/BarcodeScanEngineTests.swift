@@ -5,7 +5,7 @@ import XCTest
 final class BarcodeScanEngineTests: BaseTestCase {
 
     private func makeEngine() -> BarcodeScanEngine<String> {
-        let engine = BarcodeScanEngine<String>(gate: .notWhileLooking)
+        let engine = BarcodeScanEngine<String>(camera: MockScannerCamera())
         engine.stage = .scanning
         return engine
     }

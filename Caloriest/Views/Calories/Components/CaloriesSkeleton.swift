@@ -2,14 +2,12 @@ import SwiftUI
 
 struct CaloriesSkeleton: View {
 
-    private static let mealTitles = ["Breakfast", "Lunch", "Dinner", "Snacks/Other"]
-
     var body: some View {
         VStack(spacing: 0) {
             heroBlock
                 .padding(.top, 4)
-            ForEach(Self.mealTitles, id: \.self) { title in
-                mealHeaderBlock(title: title)
+            ForEach(Meal.allCases) { meal in
+                mealHeaderBlock(title: meal.displayName)
             }
         }
         .redacted(reason: .placeholder)
@@ -22,17 +20,21 @@ struct CaloriesSkeleton: View {
                     .stroke(AppColor.bgTint, lineWidth: 12)
                     .frame(width: 128, height: 128)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("REMAINING")
+                    Text("Remaining")
                         .font(AppFont.chipLabel)
                         .foregroundStyle(AppColor.textSecondary)
-                    Text("0000")
-                        .font(AppFont.heroRemaining)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .padding(.top, 4)
-                    Text("0 eaten of 0000 goal")
-                        .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
+                        .frame(height: HeroCard.headlineHeight)
+                    KcalValueLabel(
+                        value: "0 000",
+                        spacing: 6,
+                        valueFont: AppFont.heroRemaining,
+                        unitFont: .system(size: 16, weight: .medium)
+                    )
+                    .padding(.top, 2)
+                    Text(verbatim: "Eaten 000 of 0 000")
+                        .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
-                        .padding(.top, 6)
+                        .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -50,11 +52,11 @@ struct CaloriesSkeleton: View {
             CaloriesCardSurface(padding: 0) {
                 HStack(alignment: .center, spacing: 0) {
                     Text("No food logged.")
-                        .font(.system(size: 15, weight: .regular, design: .default).monospacedDigit())
+                        .font(.system(size: 15).monospacedDigit())
                         .foregroundStyle(AppColor.textSecondary)
                     Spacer(minLength: 0)
                     Text("Add")
-                        .font(.system(size: 15, weight: .medium, design: .default))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(AppColor.textLink)
                 }
                 .padding(.horizontal, 16)

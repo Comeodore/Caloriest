@@ -28,25 +28,6 @@ final class CartItemTests: BaseTestCase {
                            "remote source (the proxy source string only affects the committed Food.source, not the cart key).")
     }
 
-    func test_id_customFood_prefixedFoodCustom() {
-        let food = SelectedFood(
-            name: "Custom",
-            brand: nil,
-            per100g: CachedMacros(kcal: 100, p: 5, f: 2, c: 10),
-            defaultServingG: nil,
-            servingName: nil,
-            emoji: nil,
-            imageURL: nil,
-            isLiquid: false,
-            source: .userCreated,
-            provenance: .custom(localId: "local-xyz")
-        )
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.id, "food.custom.local-xyz",
-                       "CartItem.id for custom provenance: 'food.custom.{localId}'. " +
-                           "Catches the custom case falling into the remote branch.")
-    }
-
     func test_id_dish_prefixedDish() {
         let dish = Dish.makeMock(id: "dish-42", name: "Borscht")
         let item = CartItem.recipe(dish)
@@ -80,21 +61,9 @@ final class CartItemTests: BaseTestCase {
                            "Catches a nil-crash or 0 being returned.")
     }
 
-    func test_defaultGrams_food_fractionalServingG_rounds() {
-        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 87.6)
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.defaultGrams, 88,
-                       "CartItem.defaultGrams: Int(87.6.rounded()) = 88. " +
-                           "Catches Int truncating (→ 87) instead of rounding.")
-    }
-
-    func test_defaultGrams_fixedRecipe_returnsRawWeightG_rounded() {
-        let dish = Dish.makeMock(id: "d1", rawWeightG: 300.6, cookedWeightG: nil)
-        let item = CartItem.recipe(dish)
-        XCTAssertEqual(item.defaultGrams, 301,
-                       "CartItem.defaultGrams for FIXED recipe (cookedWeightG==nil): Int(rawWeightG.rounded()). " +
-                           "300.6 rounded = 301. Spec §7.7 FIXED: 'grams = rawWeightG, macros = dish.totals'. " +
-                           "Catches: returning cookedWeightG or 100 for FIXED dish.")
+    func test_defaultGrams_keepsFractions() {
+        XCTAssertEqual(CartItem.food(.makeMockOwnLibrary(defaultServingG: 87.6)).defaultGrams, 87.6)
+        XCTAssertEqual(CartItem.recipe(.makeMock(id: "d1", rawWeightG: 300.6, cookedWeightG: nil)).defaultGrams, 300.6)
     }
 
     func test_defaultGrams_rescaledRecipe_noLastUsed_returnsCookedWeightG() {
@@ -301,7 +270,7 @@ final class CartItemTests: BaseTestCase {
             imageURL: nil,
             isLiquid: false,
             source: .userCreated,
-            provenance: .custom(localId: "c")
+            provenance: .ownLibrary(foodId: "c")
         ))
         let items = [itemA, itemB, itemC]
         let replacement = CartItem.food(SelectedFood.makeMockRemote(slug: "b", barcode: nil, name: "Food B Replaced"))
@@ -373,5 +342,21 @@ final class CartItemTests: BaseTestCase {
         XCTAssertEqual(result[1].displayName, "Food B Replaced",
                        "CartItem.replacing: a match at the last index replaces the last index — the other boundary " +
                            "of the array. Catches an off-by-one that stops scanning before the final element.")
+    }
+
+    func test_twoEstimatesWithoutASlug_areTwoItems() {
+        var soup = SelectedFood.makeMockRemote(slug: "", barcode: nil, source: .gemini)
+        soup.name = "Borscht"
+        var pie = SelectedFood.makeMockRemote(slug: "", barcode: nil, source: .gemini)
+        pie.name = "Cherry pie"
+
+        XCTAssertNotEqual(CartItem.food(soup).id, CartItem.food(pie).id)
+    }
+
+    func test_twoScansWithoutASlug_areTwoItems() {
+        let first = SelectedFood.makeMockRemote(slug: "", barcode: "04820000000017", source: .gemini)
+        let second = SelectedFood.makeMockRemote(slug: "", barcode: "04820000000024", source: .gemini)
+
+        XCTAssertNotEqual(CartItem.food(first).id, CartItem.food(second).id)
     }
 }

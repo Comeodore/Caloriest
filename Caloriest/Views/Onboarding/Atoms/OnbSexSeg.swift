@@ -4,7 +4,6 @@ struct OnbSexSeg: View {
 
     private struct Option {
         let sex: Sex
-        let label: String
         let weight: CGFloat
     }
 
@@ -16,9 +15,9 @@ struct OnbSexSeg: View {
     @Binding var value: Sex?
 
     private let options: [Option] = [
-        Option(sex: .male, label: "Male", weight: 1.0),
-        Option(sex: .female, label: "Female", weight: 1.1),
-        Option(sex: .preferNotToSay, label: "Prefer not to say", weight: 1.55)
+        Option(sex: .male, weight: 1.0),
+        Option(sex: .female, weight: 1.1),
+        Option(sex: .preferNotToSay, weight: 1.55)
     ]
 
     var body: some View {
@@ -42,7 +41,7 @@ struct OnbSexSeg: View {
                 HStack(spacing: 0) {
                     ForEach(Array(options.enumerated()), id: \.element.sex) { idx, option in
                         OnbSexSegButton(
-                            label: option.label,
+                            label: option.sex.title,
                             isSelected: value == option.sex
                         ) {
                             value = option.sex
@@ -99,7 +98,7 @@ struct OnbSexSeg: View {
 
     private func thumb(width: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: Radius.onbSexSegThumb, style: .continuous)
-            .fill(AppColor.Onb.elevated)
+            .fill(AppColor.segmentThumb)
             .frame(width: width, height: Self.segmentHeight)
             .padding(.vertical, Self.innerPadding)
             .directionalBevel(
@@ -120,7 +119,7 @@ private struct OnbSexSegButton: View {
     var body: some View {
         Button(action: onTap) {
             Text(label)
-                .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium, design: .default))
+                .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
                 .tracking(-0.08)
                 .foregroundStyle(isSelected ? AppColor.Onb.text : AppColor.Onb.textSec)
                 .lineLimit(1)

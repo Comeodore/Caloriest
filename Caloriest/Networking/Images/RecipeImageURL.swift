@@ -24,7 +24,7 @@ nonisolated enum RecipeImageURL {
         validatedId(in: url) != nil
     }
 
-    private static func canonical(id: String) -> String {
+    static func canonical(id: String) -> String {
         "https://\(FoodImageCachePolicy.proxyHost)\(pathPrefix)\(id)"
     }
 

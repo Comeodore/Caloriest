@@ -11,10 +11,11 @@ struct MainTabView: View {
     @Environment(AuthCoordinator.self) private var auth
     @Environment(LaunchCoordinator.self) private var launch
     @Environment(NotificationRouter.self) private var notifications
+    @Environment(ShareImportCoordinator.self) private var shareImport
     @FirestoreQuery private var dishes: [Dish]
     @State private var selected: MainTab = .calories
-    @State private var topInset: CGFloat = 0
-    @State private var recipeDetailPresented = false
+    @State private var calendarOpen = false
+    @State private var dayClock = DayClock()
 
     init(
         uid: String,
@@ -28,7 +29,8 @@ struct MainTabView: View {
         self.onDiaryReady = onDiaryReady
         self._dishes = FirestoreQuery(
             collectionPath: "users/\(uid)/dishes",
-            predicates: [.order(by: "name", descending: false)]
+            predicates: [.order(by: "name", descending: false)],
+            decodingFailureStrategy: .ignore
         )
     }
 
@@ -45,16 +47,12 @@ struct MainTabView: View {
                     .transition(.opacity)
             }
         }
-        .background {
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { topInset = geo.safeAreaInsets.top }
-                    .onChange(of: geo.safeAreaInsets.top) { _, newValue in topInset = newValue }
-            }
-        }
         .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: auth.isDeletingAccount)
+        .environment(dayClock)
+        .task { await dayClock.run() }
         .onAppear { routeWeighInRequestIfNeeded() }
         .onChange(of: notifications.weighInRequested) { _, _ in routeWeighInRequestIfNeeded() }
+        .onChange(of: shareImport.finishedImports) { _, _ in selected = .recipes }
     }
 
     @ViewBuilder
@@ -62,23 +60,23 @@ struct MainTabView: View {
         if #available(iOS 18.0, *) {
             TabView(selection: $selected) {
                 Tab(MainTab.calories.label, systemImage: caloriesSymbol, value: MainTab.calories) {
-                    tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
+                    caloriesTab
                 }
                 Tab(MainTab.weight.label, systemImage: weightSymbol, value: MainTab.weight) {
                     tabContent(WeightView(uid: uid))
                 }
                 Tab(MainTab.recipes.label, systemImage: recipesSymbol, value: MainTab.recipes) {
-                    recipesTab
+                    RecipesTabView(uid: uid, dishes: dishes)
                 }
                 Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
                     tabContent(ProfileView(uid: uid, user: user))
                 }
             }
             .tint(AppColor.accentSystem)
-            .modifier(TabBarMinimizeOnScroll())
+            .modifier(TabBarMinimizeOnScroll(isOn: !(calendarOpen && selected == .calories)))
         } else {
             TabView(selection: $selected) {
-                tabContent(CaloriesView(uid: uid, freshlyOnboarded: freshlyOnboarded, onDiaryReady: onDiaryReady))
+                caloriesTab
                     .tag(MainTab.calories)
                     .tabItem {
                         Label(MainTab.calories.label, systemImage: caloriesSymbol)
@@ -88,7 +86,7 @@ struct MainTabView: View {
                     .tabItem {
                         Label(MainTab.weight.label, systemImage: weightSymbol)
                     }
-                recipesTab
+                RecipesTabView(uid: uid, dishes: dishes)
                     .tag(MainTab.recipes)
                     .tabItem {
                         Label(MainTab.recipes.label, systemImage: recipesSymbol)
@@ -106,7 +104,7 @@ struct MainTabView: View {
     private var prewarmLayer: some View {
         ZStack {
             tabContent(WeightView(uid: uid, prewarm: true))
-            tabContent(RecipesTabView(uid: uid, dishes: dishes, prewarm: true))
+            RecipesTabView(uid: uid, dishes: dishes, prewarm: true)
             tabContent(ProfileView(uid: uid, user: user))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -114,17 +112,19 @@ struct MainTabView: View {
         .allowsHitTesting(false)
     }
 
-    private func tabContent(_ screen: some View, topScrim: Bool = true) -> some View {
-        screen
-            .background(OnbBackground().ignoresSafeArea())
-            .modifier(TopEdgeBlur(topInset: topInset, active: topScrim))
+    private var caloriesTab: some View {
+        tabContent(
+            CaloriesView(
+                uid: uid,
+                freshlyOnboarded: freshlyOnboarded,
+                calendarOpen: $calendarOpen,
+                onDiaryReady: onDiaryReady
+            )
+        )
     }
 
-    private var recipesTab: some View {
-        tabContent(
-            RecipesTabView(uid: uid, dishes: dishes, onDetailPresented: handleRecipeDetailPresented),
-            topScrim: !recipeDetailPresented
-        )
+    private func tabContent(_ screen: some View) -> some View {
+        NavigationStack { screen }
     }
 
     private var caloriesSymbol: String {
@@ -165,35 +165,17 @@ struct MainTabView: View {
         guard notifications.weighInRequested else { return }
         selected = .weight
     }
-
-    private func handleRecipeDetailPresented(_ presented: Bool) {
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.backdropFade)) {
-            recipeDetailPresented = presented
-        }
-    }
 }
 
 private struct TabBarMinimizeOnScroll: ViewModifier {
 
+    let isOn: Bool
+
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.tabBarMinimizeBehavior(.onScrollDown)
+            content.tabBarMinimizeBehavior(isOn ? .onScrollDown : .never)
         } else {
             content
-        }
-    }
-}
-
-private struct TopEdgeBlur: ViewModifier {
-
-    let topInset: CGFloat
-    var active: Bool = true
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            if active {
-                TopBarScrim(topInset: topInset)
-            }
         }
     }
 }

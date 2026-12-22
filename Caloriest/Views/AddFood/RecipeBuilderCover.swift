@@ -17,23 +17,30 @@ private struct RecipeBuilderCoverBody: View {
     let seedName: String
 
     @FirestoreQuery private var ingredientHistory: [Ingredient]
+    @FirestoreQuery private var foods: [Food]
 
     @State private var path: [RecipeRoute] = []
-    @State private var sessionFound: [Ingredient] = []
-    @State private var ingredientFilterResetToken = 0
+    @State private var picks = IngredientPicks()
+    @State private var draftKeeper: RecipeDraftKeeper
+    @State private var waitingDraft: RecipeDraftViewModel?
     @Environment(\.dismiss) private var dismiss
-
-    private let ingredientRepository = RepositoryFactory.ingredientRepository()
 
     init(uid: String, seedName: String) {
         self.uid = uid
         self.seedName = seedName
+        self._draftKeeper = State(initialValue: RecipeDraftKeeper(store: RecipeDraftStore(uid: uid)))
         self._ingredientHistory = FirestoreQuery(
             collectionPath: "users/\(uid)/ingredients",
             predicates: [
                 .order(by: "lastUsedAt", descending: true),
                 .limit(to: 50)
-            ]
+            ],
+            decodingFailureStrategy: .ignore
+        )
+        self._foods = FirestoreQuery(
+            collectionPath: "users/\(uid)/foods",
+            predicates: [.order(by: "name")],
+            decodingFailureStrategy: .ignore
         )
     }
 
@@ -42,143 +49,51 @@ private struct RecipeBuilderCoverBody: View {
             Color.clear
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: RecipeRoute.self) { route in
-                    destination(for: route)
+                    RecipeBuilderDestination(
+                        route: route,
+                        uid: uid,
+                        history: ingredientHistory,
+                        foods: foods,
+                        path: $path,
+                        picks: $picks,
+                        onClose: handleClose,
+                        onSave: handleSave
+                    )
                 }
         }
         .background(OnbBackground().ignoresSafeArea())
-        .onAppear {
-            guard path.isEmpty else { return }
-            let draft = RecipeDraftViewModel()
-            draft.name = seedName
-            path = [.nameStep(draft)]
+        .keepsRecipeDraft(path.lazy.compactMap(\.startedDraft).first, in: draftKeeper)
+        .unfinishedRecipeAlert(
+            keeper: draftKeeper,
+            waiting: $waitingDraft,
+            onOpen: openBuilder,
+            onCancel: handleClose
+        )
+        .onAppear(perform: start)
+    }
+
+    private func start() {
+        guard path.isEmpty else { return }
+        let draft = RecipeDraftViewModel(suggestedName: seedName)
+        draftKeeper.reload()
+        guard draftKeeper.unfinished == nil else {
+            waitingDraft = draft
+            return
         }
+        openBuilder(draft)
     }
 
-    @ViewBuilder
-    private func destination(for route: RecipeRoute) -> some View {
-        switch route {
-        case .detail:
-            EmptyView()
-        case let .nameStep(draft):
-            RecipeNameStepView(
-                draft: draft,
-                onClose: handleClose
-            ) {
-                push(.ingredientsStep(draft))
-            }
-        case let .ingredientsStep(draft):
-            RecipeIngredientsStepView(
-                draft: draft,
-                onBack: pop,
-                onNext: { push(.reviewStep(draft)) },
-                onAddIngredient: { push(.ingredientSelect(draft)) }
-            )
-        case let .reviewStep(draft):
-            RecipeReviewStepView(
-                draft: draft,
-                onBack: pop
-            ) {
-                handleSave(draft: draft)
-            }
-        case let .ingredientSelect(draft):
-            IngredientSelectionView(
-                draft: draft,
-                history: ingredientHistory,
-                sessionFound: sessionFound,
-                filterResetToken: ingredientFilterResetToken,
-                onBack: handleSelectionBack,
-                onAdd: { handleSelectionAdd($0, draft: draft) },
-                onFindNew: { seed in push(.ingredientSearch(draft, seed: seed)) },
-                onScan: { push(.scan(draft)) }
-            )
-        case let .ingredientSearch(draft, seed):
-            IngredientSearchView(
-                uid: uid,
-                draft: draft,
-                seed: seed,
-                onBack: pop,
-                onScan: { push(.scan(draft)) },
-                onPick: { handleIngredientPick($0, draft: draft) }
-            )
-        case let .scan(draft):
-            IngredientScanView(
-                uid: uid,
-                onBack: pop,
-                onSearchOnline: { handleScanSearchOnline(draft: draft) },
-                onPick: { handleIngredientPick($0, draft: draft) }
-            )
-        }
-    }
-
-    private func handleScanSearchOnline(draft: RecipeDraftViewModel) {
-        path.removeAll(where: \.isScan)
-        guard !path.contains(where: \.isIngredientSearch) else { return }
-        push(.ingredientSearch(draft, seed: ""))
-    }
-
-    private func push(_ route: RecipeRoute) {
-        path.append(route)
-    }
-
-    private func pop() {
-        guard !path.isEmpty else { return }
-        path.removeLast()
+    private func openBuilder(_ draft: RecipeDraftViewModel) {
+        path = [.nameStep(draft)]
     }
 
     private func handleClose() {
         dismiss()
     }
 
-    private func handleSelectionAdd(_ ingredients: [Ingredient], draft: RecipeDraftViewModel) {
-        draft.appendIngredients(ingredients)
-        sessionFound.removeAll()
-        pop()
-    }
-
-    private func handleSelectionBack() {
-        sessionFound.removeAll()
-        pop()
-    }
-
-    private func handleIngredientPick(_ ingredient: Ingredient, draft: RecipeDraftViewModel) {
-        if !sessionFound.contains(where: { $0.identity.matches(ingredient.identity) }) {
-            sessionFound.insert(ingredient, at: 0)
-        }
-        unwindToSelection()
-        ingredientFilterResetToken += 1
-        guard ingredient.id == nil else { return }
-        Task { @MainActor in
-            guard let stored = try? await ingredientRepository.upsert(
-                ingredient,
-                matching: ingredientHistory,
-                uid: uid
-            ) else { return }
-            adoptStoredIngredientID(stored, replacing: ingredient.identity)
-        }
-    }
-
-    private func adoptStoredIngredientID(_ stored: Ingredient, replacing identity: IngredientIdentity) {
-        guard stored.id?.trimmedNonEmpty != nil else { return }
-        guard let index = sessionFound.firstIndex(where: { $0.id == nil && $0.identity.matches(identity) }) else { return }
-        sessionFound[index] = stored
-    }
-
-    private func unwindToSelection() {
-        path.removeAll(where: isAboveSelectionRoute)
-    }
-
-    private func isAboveSelectionRoute(_ route: RecipeRoute) -> Bool {
-        switch route {
-        case .ingredientSearch, .scan:
-            true
-        case .detail, .ingredientSelect, .nameStep, .ingredientsStep, .reviewStep:
-            false
-        }
-    }
-
     private func handleSave(draft: RecipeDraftViewModel) {
         Task {
-            let saved = await draft.save(uid: uid, history: ingredientHistory)
+            let saved = await draftKeeper.save(draft, history: ingredientHistory)
             if saved {
                 dismiss()
             }

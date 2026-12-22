@@ -6,29 +6,6 @@ import XCTest
 @MainActor
 final class ProfileRepositoryCommitTests: FirestoreTestCase {
 
-    private var repo: ProfileRepository {
-        ProfileRepository(db: testFirestore)
-    }
-
-    func test_commitError_networkFailure_equalityMatchesDomainAndCode_perSchema5_4() {
-        let err1 = NSError(domain: "FIRFirestoreErrorDomain", code: 14, userInfo: nil)
-        let err2 = NSError(domain: "FIRFirestoreErrorDomain", code: 14, userInfo: nil)
-        let lhs = ProfileRepository.CommitError.networkFailure(err1)
-        let rhs = ProfileRepository.CommitError.networkFailure(err2)
-        XCTAssertEqual(lhs, rhs,
-                       "CLAUDE.md §5.4: CommitError.networkFailure equality uses domain+code only; " +
-                           "catches: using identity comparison (err1 !== err2 fails) or comparing userInfo")
-    }
-
-    func test_commitError_networkFailure_inequalityOnDifferentCode_perSchema5_4() {
-        let err1 = NSError(domain: "FIRFirestoreErrorDomain", code: 14, userInfo: nil)
-        let err2 = NSError(domain: "FIRFirestoreErrorDomain", code: 7, userInfo: nil)
-        let lhs = ProfileRepository.CommitError.networkFailure(err1)
-        let rhs = ProfileRepository.CommitError.networkFailure(err2)
-        XCTAssertNotEqual(lhs, rhs,
-                          "CLAUDE.md §5.4: different error codes must NOT compare equal; catches: ignoring code in ==")
-    }
-
     func test_batchUserDocPath_matchesSpec5_4() {
         let uid = "test-uid-abc"
         let userRef = FirestorePaths.userDoc(testFirestore, uid)
@@ -61,13 +38,5 @@ final class ProfileRepositoryCommitTests: FirestoreTestCase {
                        "CLAUDE.md §5.4: private profile document is named 'profile'")
         XCTAssertEqual(FirestorePaths.weightsCollection, "weights",
                        "CLAUDE.md §5.4: weights subcollection is named 'weights'")
-    }
-
-    func test_commitError_isErrorProtocolConformant_perSchema5_4() {
-        let nsErr = NSError(domain: "FIRFirestoreErrorDomain", code: 14, userInfo: nil)
-        let commitErr = ProfileRepository.CommitError.networkFailure(nsErr)
-        let asError: Error = commitErr
-        XCTAssertNotNil(asError as? ProfileRepository.CommitError,
-                        "CLAUDE.md §5.4: CommitError must conform to Error so it can be caught at call sites")
     }
 }

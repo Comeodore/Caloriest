@@ -144,7 +144,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
         XCTAssertTrue(vm.isValid(item),
-                      "CartCommitViewModel.isValid: food with default grams (100) in [1, 999] is valid.")
+                      "CartCommitViewModel.isValid: food with default grams (100) in [1, 99999] is valid.")
     }
 
     func test_isValid_food_minGrams1_isTrue() {
@@ -152,37 +152,37 @@ final class CartCommitViewModelTests: BaseTestCase {
         let vm = makeVM(items: [item])
         vm.setGramsFromText(item, 1)
         XCTAssertTrue(vm.isValid(item),
-                      "isValid at minGrams=1 boundary: grams >= 1 && grams <= 999 → true. " +
+                      "isValid at minGrams=1 boundary: grams >= 1 && grams <= 99999 → true. " +
                           "Catches off-by-one where minGrams guard uses > instead of >=.")
     }
 
     func test_isValid_food_maxGrams999_isTrue() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.gramsText[item.id] = "999"
+        vm.gramsText[item.id] = "99999"
         XCTAssertTrue(vm.isValid(item),
-                      "isValid at maxGrams=999 boundary: grams <= softCapGrams(999) → true. " +
-                          "Spec §task-1: product portion cap is 999. " +
-                          "Catches cap at 2000 or 5000 — would both pass 999 but cannot catch 1000 as invalid.")
+                      "isValid at maxGrams=99999 boundary: grams <= softCapGrams(99999) → true. " +
+                          "Spec §task-1: product portion cap is 99999. " +
+                          "Catches cap at 2000 or 5000 — would both pass 99999 but cannot catch 1000 as invalid.")
     }
 
-    func test_isValid_food_999point1_isFalse() {
+    func test_isValid_food_99999point1_isFalse() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.gramsText[item.id] = "999.1"
+        vm.gramsText[item.id] = "99999.1"
         XCTAssertFalse(vm.isValid(item),
-                       "isValid: 999.1 > softCapGrams(999.0) → false. " +
-                           "Spec §task-1: softCapGrams = 999; any Double above 999 is out-of-range. " +
-                           "Catches cap at 999.9 or 2000 — would incorrectly pass 999.1.")
+                       "isValid: 99999.1 > softCapGrams(99999.0) → false. " +
+                           "Spec §task-1: softCapGrams = 99999; any Double above 99999 is out-of-range. " +
+                           "Catches cap at 99999.9 or 2000 — would incorrectly pass 99999.1.")
     }
 
-    func test_isValid_food_1000_isFalse() {
+    func test_isValid_food_100000_isFalse() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.gramsText[item.id] = "1000"
+        vm.gramsText[item.id] = "100000"
         XCTAssertFalse(vm.isValid(item),
-                       "isValid: 1000 > softCapGrams(999) → false. " +
-                           "Spec §task-1: max valid = 999; 1000 is above the cap. " +
+                       "isValid: 100000 > softCapGrams(99999) → false. " +
+                           "Spec §task-1: max valid = 99999; 100000 is above the cap. " +
                            "Catches cap at 2000 — would pass 1000 as valid.")
     }
 
@@ -225,7 +225,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let items = [makeFoodItem(foodId: "f1"), makeFoodItem(foodId: "f2")]
         let vm = makeVM(items: items)
         XCTAssertTrue(vm.canCommit,
-                      "canCommit: all valid items (default grams in [1, 999]) → true.")
+                      "canCommit: all valid items (default grams in [1, 99999]) → true.")
     }
 
     func test_canCommit_oneInvalidItem_isFalse() {
@@ -238,61 +238,76 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches allSatisfy short-circuiting incorrectly.")
     }
 
-    func test_adjustGrams_increments_gramsText() {
-        let item = makeFoodItem(defaultServingG: 100)
+    func test_plusAndMinus_goToRoundTens() {
+        let item = makeFoodItem(defaultServingG: 237)
         let vm = makeVM(items: [item])
-        vm.adjustGrams(item, by: 50)
-        XCTAssertEqual(vm.currentGrams(for: item), 150,
-                       "adjustGrams(+50): currentGrams goes from 100 to 150. " +
-                           "Spec source: setGrams(currentGrams + delta). " +
-                           "Catches delta being subtracted or ignored.")
+        vm.step(.more, item)
+        XCTAssertEqual(vm.gramsText[item.id], "240")
+        vm.step(.less, item)
+        XCTAssertEqual(vm.gramsText[item.id], "230")
     }
 
-    func test_adjustGrams_negativeDecrement_doesNotGoBelowMin() {
-        let item = makeFoodItem(defaultServingG: 100)
+    func test_minus_stopsAtTheSmallestAmount() {
+        let item = makeFoodItem(defaultServingG: 1)
         let vm = makeVM(items: [item])
-        vm.adjustGrams(item, by: -200)
-        XCTAssertEqual(vm.currentGrams(for: item), 1,
-                       "adjustGrams(-200): floors at minGrams=1 (100-200 = -100 clamped to 1). " +
-                           "Spec source: max(Self.minGrams, current) + delta → clamped. " +
-                           "Catches negative grams being allowed.")
+        vm.step(.less, item)
+        XCTAssertEqual(vm.gramsText[item.id], "1")
     }
 
-    func test_setGrams_above999_showsSoftCapToast_andClampsTo999() {
+    func test_greyedButton_saysWhatIsMissing() {
+        let item = makeFoodItem(foodId: "f1")
+        let vm = makeVM(items: [item])
+        XCTAssertNil(vm.problem)
+        vm.setGramsText(item, raw: "")
+        XCTAssertEqual(vm.problem, "Enter an amount")
+        vm.setGramsText(item, raw: "0.5")
+        XCTAssertEqual(vm.problem, "The smallest amount is 1 g")
+    }
+
+    func test_greyedButton_namesTheProductThatNeedsAnAmount() {
+        let milk = CartItem.food(.makeMockOwnLibrary(foodId: "f1", name: "Milk"))
+        let bread = CartItem.food(.makeMockOwnLibrary(foodId: "f2", name: "Rye bread"))
+        let vm = makeVM(items: [milk, bread])
+        vm.setGramsText(bread, raw: "")
+        XCTAssertEqual(vm.blockedItem, bread)
+        XCTAssertEqual(vm.problem, "Enter an amount for Rye bread")
+    }
+
+    func test_setGrams_above999_showsSoftCapToast_andClampsTo99999() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGrams(item, 1500)
+        vm.setGrams(item, 150000)
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGrams(1500 > softCapGrams=999): showsSoftCapToast=true. " +
-                          "Spec §task-1: product portion grams cap is 999. " +
-                          "Catches toast not firing; catches cap still at 2000 (1500 ≤ 2000 would NOT clamp).")
-        XCTAssertEqual(vm.currentGrams(for: item), 999,
-                       "setGrams(1500): grams clamped to softCapGrams=999. " +
-                           "Catches clamp returning 1500 because cap is still 2000.")
+                      "setGrams(150000 > softCapGrams=99999): showsSoftCapToast=true. " +
+                          "Spec §task-1: product portion grams cap is 99999. " +
+                          "Catches toast not firing; catches cap still at 2000 (150000 ≤ 2000 would NOT clamp).")
+        XCTAssertEqual(vm.currentGrams(for: item), 99999,
+                       "setGrams(150000): grams clamped to softCapGrams=99999. " +
+                           "Catches clamp returning 150000 because cap is still 2000.")
     }
 
-    func test_setGrams_exactly999_noToast_gramsIs999() {
+    func test_setGrams_exactly999_noToast_gramsIs99999() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGrams(item, 999)
+        vm.setGrams(item, 99999)
         XCTAssertFalse(vm.showsSoftCapToast,
-                       "setGrams(999 == softCapGrams): exactly at cap triggers no toast (> not >=). " +
-                           "Spec §task-1: 999 is the inclusive maximum. " +
+                       "setGrams(99999 == softCapGrams): exactly at cap triggers no toast (> not >=). " +
+                           "Spec §task-1: 99999 is the inclusive maximum. " +
                            "Catches off-by-one triggering toast at the exact boundary.")
-        XCTAssertEqual(vm.currentGrams(for: item), 999,
-                       "setGrams(999): grams stays at 999, not clamped further.")
+        XCTAssertEqual(vm.currentGrams(for: item), 99999,
+                       "setGrams(99999): grams stays at 99999, not clamped further.")
     }
 
-    func test_setGramsFromText_above999_clampsTo999AndShowsToast() {
+    func test_setGramsFromText_above999_clampsTo99999AndShowsToast() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGramsFromText(item, 1500)
+        vm.setGramsFromText(item, 150000)
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGramsFromText(1500): soft cap toast fires at > softCapGrams(999). " +
-                          "Spec §task-1. Catches cap at 2000 — 1500 ≤ 2000 would not fire toast.")
-        XCTAssertEqual(vm.currentGrams(for: item), 999,
-                       "setGramsFromText(1500): clamped to softCapGrams=999. " +
-                           "Catches old cap 2000 returning 1500.")
+                      "setGramsFromText(150000): soft cap toast fires at > softCapGrams(99999). " +
+                          "Spec §task-1. Catches cap at 2000 — 150000 ≤ 2000 would not fire toast.")
+        XCTAssertEqual(vm.currentGrams(for: item), 99999,
+                       "setGramsFromText(150000): clamped to softCapGrams=99999. " +
+                           "Catches old cap 2000 returning 150000.")
     }
 
     func test_setGramsFromText_zero_gramsBecomesZero() {
@@ -304,36 +319,10 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches minGrams floor being applied on the text path (→ 1 instead of 0).")
     }
 
-    func test_commonServingGrams_food_returnsHalfOneAndDouble() {
-        let item = makeFoodItem(defaultServingG: 100)
-        let vm = makeVM(items: [item])
-        let servings = vm.commonServingGrams(for: item)
-        XCTAssertEqual(servings, [50, 100, 200],
-                       "commonServingGrams: [0.5×, 1×, 2×] of defaultGrams=100 → [50, 100, 200]. " +
-                           "Spec source: '[0.5, 1.0, 2.0].map { clampGrams(Int((Double(base) × mult).rounded())) }'. " +
-                           "Catches: reversed order, wrong multipliers, or failure to round.")
-    }
-
-    func test_commonServingGrams_fixedRecipe_returnsNil() {
-        let item = makeFixedDish()
-        let vm = makeVM(items: [item])
-        XCTAssertNil(vm.commonServingGrams(for: item),
-                     "commonServingGrams for FIXED recipe returns nil (no partial serving chips on fixed dishes). " +
-                         "Spec source: 'guard !item.isFixedRecipe else { return nil }'.")
-    }
-
-    func test_hasCommonServings_food_isTrue() {
-        let item = makeFoodItem(defaultServingG: 100)
-        let vm = makeVM(items: [item])
-        XCTAssertTrue(vm.hasCommonServings(for: item),
-                      "hasCommonServings: food with valid base returns true.")
-    }
-
-    func test_hasCommonServings_fixedRecipe_isFalse() {
-        let item = makeFixedDish()
-        let vm = makeVM(items: [item])
-        XCTAssertFalse(vm.hasCommonServings(for: item),
-                       "hasCommonServings for FIXED recipe: false (chips hidden).")
+    func test_packSize_goesWithTheProduct() {
+        var food = SelectedFood.makeMockOwnLibrary(foodId: "f1")
+        food.packageG = 350
+        XCTAssertEqual(makeVM(items: [.food(food)]).buildCommitItems().first?.packageG, 350)
     }
 
     func test_buildCommitItems_ownLibraryFood_kindIsOwnLibraryFood() {
@@ -495,8 +484,7 @@ final class CartCommitViewModelTests: BaseTestCase {
                       "commit: happy path returns true.")
         XCTAssertEqual(repo.commitCartCallCount, 1,
                        "commit: calls foodRepository.commitCart exactly once. " +
-                           "Spec §7.2.6: commitCart is the single primitive for cart commits. " +
-                           "Catches calling materializeAndLog or addEntry directly.")
+                           "Spec §7.2.6: commitCart is the single primitive for cart commits.")
         XCTAssertEqual(repo.commitCartLastUid, "test-uid",
                        "commit: uid is forwarded to commitCart.")
         XCTAssertFalse(vm.saving,
@@ -557,6 +545,26 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "double-submit guard prevents duplicate diary entries.")
     }
 
+    func test_commit_again_afterSuccess_doesNotLogTwice() async {
+        let repo = MockFoodRepository()
+        let vm = makeVM(items: [makeFixedDish()], repo: repo)
+
+        let first = await vm.commit(uid: "uid")
+        let second = await vm.commit(uid: "uid")
+
+        XCTAssertTrue(first)
+        XCTAssertFalse(second, "The screen is still closing after the first tap")
+        XCTAssertEqual(repo.commitCartCallCount, 1)
+    }
+
+    func test_lastAmountOfTwoAndAHalfGrams_comesBackUnrounded() {
+        let item = CartItem.food(.makeMockOwnLibrary(defaultServingG: nil, lastLoggedGrams: 2.5))
+        let vm = makeVM(items: [item])
+
+        XCTAssertEqual(vm.gramsText[item.id], "2.5")
+        XCTAssertEqual(vm.buildCommitItems().first?.grams, 2.5)
+    }
+
     func test_init_gramsTextPrefilledForFoodItems() {
         let item = makeFoodItem(defaultServingG: 120)
         let vm = makeVM(items: [item])
@@ -604,17 +612,17 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches meal being hardcoded to .breakfast.")
     }
 
-    func test_setGramsText_rawString1500_clampsTo999AndSetsToast() {
+    func test_setGramsText_rawString150000_clampsTo99999AndSetsToast() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGramsText(item, raw: "1500")
+        vm.setGramsText(item, raw: "150000")
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGramsText(raw:'1500'): 1500 > softCapGrams(999) → showsSoftCapToast=true. " +
-                          "Spec §task-1: setGramsText sets the toast when Double(raw) > softCapGrams(999). " +
-                          "Catches: the String path bypassing the soft-cap guard; catches cap still at 2000 (1500 ≤ 2000).")
-        XCTAssertEqual(vm.gramsText[item.id], "999",
-                       "setGramsText(raw:'1500'): gramsText stored as '999' (oneDecimal(softCapGrams)). " +
-                           "Catches: raw '1500' stored verbatim, or clamped to 2000.")
+                      "setGramsText(raw:'150000'): 150000 > softCapGrams(99999) → showsSoftCapToast=true. " +
+                          "Spec §task-1: setGramsText sets the toast when Double(raw) > softCapGrams(99999). " +
+                          "Catches: the String path bypassing the soft-cap guard; catches cap still at 2000 (150000 ≤ 2000).")
+        XCTAssertEqual(vm.gramsText[item.id], "99999",
+                       "setGramsText(raw:'150000'): gramsText stored as '99999' (oneDecimal(softCapGrams)). " +
+                           "Catches: raw '150000' stored verbatim, or clamped to 2000.")
     }
 
     func test_setGramsText_decimalRaw12_5_preservedVerbatimNoToast() {
@@ -622,24 +630,24 @@ final class CartCommitViewModelTests: BaseTestCase {
         let vm = makeVM(items: [item])
         vm.setGramsText(item, raw: "12.5")
         XCTAssertFalse(vm.showsSoftCapToast,
-                       "setGramsText(raw:'12.5'): 12.5 ≤ softCapGrams(999) → showsSoftCapToast stays false. " +
-                           "Catches: toast firing for any non-integer or any value below 999.")
+                       "setGramsText(raw:'12.5'): 12.5 ≤ softCapGrams(99999) → showsSoftCapToast stays false. " +
+                           "Catches: toast firing for any non-integer or any value below 99999.")
         XCTAssertEqual(vm.gramsText[item.id], "12.5",
                        "setGramsText(raw:'12.5'): raw string preserved verbatim (else branch: 'gramsText[item.id] = raw'). " +
                            "Catches: decimal truncated to '12' via Int conversion, or '12.5' rounded to '13'.")
     }
 
-    func test_setGramsText_decimalRaw999point9_clampsTo999AndSetsToast() {
+    func test_setGramsText_decimalRaw99999point9_clampsTo99999AndSetsToast() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setGramsText(item, raw: "999.9")
+        vm.setGramsText(item, raw: "99999.9")
         XCTAssertTrue(vm.showsSoftCapToast,
-                      "setGramsText(raw:'999.9'): 999.9 > softCapGrams(999.0) → showsSoftCapToast=true. " +
-                          "Spec §task-1: softCapGrams = 999; 999.9 exceeds it. " +
-                          "Catches: toast NOT firing because cap was incorrectly set to 999.9 or 2000.")
-        XCTAssertEqual(vm.gramsText[item.id], "999",
-                       "setGramsText(raw:'999.9'): clamped to '999' (oneDecimal(softCapGrams)). " +
-                           "Catches: raw '999.9' stored verbatim instead of being clamped.")
+                      "setGramsText(raw:'99999.9'): 99999.9 > softCapGrams(99999.0) → showsSoftCapToast=true. " +
+                          "Spec §task-1: softCapGrams = 99999; 99999.9 exceeds it. " +
+                          "Catches: toast NOT firing because cap was incorrectly set to 99999.9 or 2000.")
+        XCTAssertEqual(vm.gramsText[item.id], "99999",
+                       "setGramsText(raw:'99999.9'): clamped to '99999' (oneDecimal(softCapGrams)). " +
+                           "Catches: raw '99999.9' stored verbatim instead of being clamped.")
     }
 
     func test_setGrams_decimalGrams100point5_roundTrip() {
@@ -677,11 +685,11 @@ final class CartCommitViewModelTests: BaseTestCase {
     }
 
     func test_init_committedPortion_seededClamped_whenServingAboveCap() {
-        let item = makeFoodItem(defaultServingG: 1500)
+        let item = makeFoodItem(defaultServingG: 150000)
         let vm = makeVM(items: [item])
-        XCTAssertEqual(vm.committedPortion(for: item), 999,
-                       "Portion feature spec: 'Portion fields reuse PortionClamp.portion (min 1, cap 999)' — even " +
-                           "the init seed is clamped. defaultServingG=1500 → committedPortion=999, not 1500. " +
+        XCTAssertEqual(vm.committedPortion(for: item), 99999,
+                       "Portion feature spec: 'Portion fields reuse PortionClamp.portion (min 1, cap 99999)' — even " +
+                           "the init seed is clamped. defaultServingG=150000 → committedPortion=99999, not 150000. " +
                            "Catches: init seeding the raw unclamped defaultServingG value.")
     }
 
@@ -722,18 +730,18 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches: a shared-state bug where the portion commit path also writes gramsText.")
     }
 
-    func test_commitPortionText_1500_clampsTo999_returnsTrue() {
+    func test_commitPortionText_150000_clampsTo99999_returnsTrue() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
-        vm.setPortionText(item, raw: "1500")
+        vm.setPortionText(item, raw: "150000")
 
         let wasClamped = vm.commitPortionText(item)
 
         XCTAssertTrue(wasClamped,
-                      "Portion feature spec: commitPortionText(\"1500\") → clamps to 999 and returns true (the value " +
+                      "Portion feature spec: commitPortionText(\"150000\") → clamps to 99999 and returns true (the value " +
                           "WAS clamped). Catches: the clamped-vs-original comparison being inverted or omitted.")
-        XCTAssertEqual(vm.committedPortion(for: item), 999,
-                       "commitPortionText(\"1500\") commits the clamped value 999, not the raw 1500. " +
+        XCTAssertEqual(vm.committedPortion(for: item), 99999,
+                       "commitPortionText(\"150000\") commits the clamped value 99999, not the raw 150000. " +
                            "Catches: committedPortionGrams storing the unclamped input.")
     }
 
@@ -745,7 +753,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let wasClamped = vm.commitPortionText(item)
 
         XCTAssertFalse(wasClamped,
-                       "Portion feature spec: commitPortionText(\"100\") is within [1, 999] → not clamped, returns " +
+                       "Portion feature spec: commitPortionText(\"100\") is within [1, 99999] → not clamped, returns " +
                            "false. Catches: commitPortionText always returning true regardless of whether clamping " +
                            "actually occurred.")
         XCTAssertEqual(vm.committedPortion(for: item), 100,
@@ -845,7 +853,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let item = CartItem.food(food)
         let repo = MockFoodRepository()
         let vm = makeVM(items: [item], repo: repo)
-        vm.setPortionText(item, raw: "1500")
+        vm.setPortionText(item, raw: "150000")
 
         let result = await vm.commit(uid: "uid-portion")
         await vm.portionPersistTask?.value
@@ -860,9 +868,9 @@ final class CartCommitViewModelTests: BaseTestCase {
         XCTAssertEqual(repo.updateDefaultServingLastFoodIdPath, "foods/lib-portion-1",
                        "updateDefaultServing receives 'foods/{foodId}' built from the ownLibrary provenance. " +
                            "Catches: the path missing the 'foods/' prefix or using the wrong id.")
-        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 999, accuracy: 0.001,
-                       "updateDefaultServing receives the LIVE clamped portion (PortionClamp.portion.clamp(1500)=999), " +
-                           "not the raw 1500. Catches: the unclamped value being persisted to Firestore.")
+        XCTAssertEqual(repo.updateDefaultServingLastGrams ?? -1, 99999, accuracy: 0.001,
+                       "updateDefaultServing receives the LIVE clamped portion (PortionClamp.portion.clamp(150000)=99999), " +
+                           "not the raw 150000. Catches: the unclamped value being persisted to Firestore.")
         XCTAssertEqual(repo.updateDefaultServingLastUid, "uid-portion",
                        "updateDefaultServing forwards the uid passed to commit(uid:).")
     }
@@ -962,13 +970,13 @@ final class CartCommitViewModelTests: BaseTestCase {
     }
 
     func test_commit_ownLibraryPortion_neverTouched_storedServingAboveCap_neverCallsUpdateDefaultServing() async {
-        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-untouched-1500", defaultServingG: 1500)
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-untouched-150000", defaultServingG: 150000)
         let item = CartItem.food(food)
         let repo = MockFoodRepository()
         let vm = makeVM(items: [item], repo: repo)
-        XCTAssertEqual(vm.committedPortion(for: item), 999,
-                       "Sanity precondition: init still seeds the CLAMPED display text (999) even though the true " +
-                           "stored serving (1500) exceeds the cap — this is exactly the situation the new gate must " +
+        XCTAssertEqual(vm.committedPortion(for: item), 99999,
+                       "Sanity precondition: init still seeds the CLAMPED display text (99999) even though the true " +
+                           "stored serving (150000) exceeds the cap — this is exactly the situation the new gate must " +
                            "survive without misfiring.")
 
         let result = await vm.commit(uid: "uid-untouched")
@@ -978,9 +986,9 @@ final class CartCommitViewModelTests: BaseTestCase {
                       "Commit succeeds via commitCart regardless of the portion metadata gate.")
         XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
                        "NEW GATE (post-review): 'an untouched portion field never persists.' Before this gate, " +
-                           "portionChanged(for:) compared the clamped display text (999) against the TRUE stored " +
-                           "serving (1500) via sameGrams and found them different, so a completely untouched item " +
-                           "would have silently overwritten the user's 1500 g serving down to 999 on every unrelated " +
+                           "portionChanged(for:) compared the clamped display text (99999) against the TRUE stored " +
+                           "serving (150000) via sameGrams and found them different, so a completely untouched item " +
+                           "would have silently overwritten the user's 150000 g serving down to 99999 on every unrelated " +
                            "commit. Now portionChanged(for:) requires portionEdited(item) first, and setPortionText " +
                            "was never called here. Catches: portionChanged(for:) reverting to " +
                            "'!sameGrams(portion(for:), item.portionGrams)' without the portionEdited(item) && guard.")
@@ -1001,7 +1009,7 @@ final class CartCommitViewModelTests: BaseTestCase {
                           "the wrong backing set, or setPortionText never flipping it.")
     }
 
-    func test_buildCommitItems_portionEdited_clearedText_setsPortionEditedTrue_andDefaultServingGNil() {
+    func test_buildCommitItems_clearedPortion_leavesNoServing() {
         let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-cleared", defaultServingG: 150)
         let item = CartItem.food(food)
         let vm = makeVM(items: [item])
@@ -1009,11 +1017,6 @@ final class CartCommitViewModelTests: BaseTestCase {
 
         let commits = vm.buildCommitItems()
 
-        XCTAssertTrue(commits[0].portionEdited,
-                      "Delta-3 spec: portionEdited must be true once setPortionText was called, even when the user " +
-                          "cleared the field to empty — this is the flag FoodRepository.materializedServing " +
-                          "branches on. Catches: portionEdited being derived from a non-empty text check instead of " +
-                          "the portionEditedIds set.")
         XCTAssertNil(commits[0].defaultServingG,
                      "Delta-3 three-way matrix: 'portionEdited && defaultServingG nil ⇒ the Firestore doc has NO " +
                          "defaultServingG key at all.' An empty portionText resolves through portion(for:) to nil, " +
@@ -1022,7 +1025,7 @@ final class CartCommitViewModelTests: BaseTestCase {
                          "grams.")
     }
 
-    func test_buildCommitItems_portionEdited_withValue_setsPortionEditedTrue_andDefaultServingGEqualsLiveValue() {
+    func test_buildCommitItems_editedPortion_isTheServing() {
         let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-edited-value", defaultServingG: 100)
         let item = CartItem.food(food)
         let vm = makeVM(items: [item])
@@ -1030,46 +1033,17 @@ final class CartCommitViewModelTests: BaseTestCase {
 
         let commits = vm.buildCommitItems()
 
-        XCTAssertTrue(commits[0].portionEdited,
-                      "portionEdited must be true after an explicit setPortionText edit.")
         XCTAssertEqual(commits[0].defaultServingG ?? -1, 300, accuracy: 0.001,
                        "Delta-3 three-way matrix: 'portionEdited && value ⇒ that value.' The materialized serving " +
                            "must be exactly the live-edited 300, not the original 100. Catches: defaultServingG " +
                            "being sourced from the pre-edit value instead of the live portion(for:) getter.")
     }
 
-    func test_buildCommitItems_portionUntouched_setsPortionEditedFalse() {
-        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-untouched-2", defaultServingG: 100)
-        let item = CartItem.food(food)
+    func test_buildCommitItems_unknownPortion_staysUnknown() {
+        let item = CartItem.food(.makeMockOwnLibrary(foodId: "lib-no-serving", defaultServingG: nil))
         let vm = makeVM(items: [item])
 
-        let commits = vm.buildCommitItems()
-
-        XCTAssertFalse(commits[0].portionEdited,
-                       "Delta-3 three-way matrix: '!portionEdited ⇒ defaultServingG ?? grams (legacy fallback " +
-                           "preserved).' An untouched item must carry portionEdited=false into the commit item so " +
-                           "FoodRepository takes the legacy-fallback branch instead of the explicit-edit branch. " +
-                           "Catches: portionEdited defaulting to true, which would make every unedited food doc " +
-                           "skip the legacy fallback.")
-    }
-
-    func test_buildCommitItems_portionUntouched_noStoredServing_defaultServingGIsNil_portionEditedFalse() {
-        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-no-serving", defaultServingG: nil)
-        let item = CartItem.food(food)
-        let vm = makeVM(items: [item])
-
-        let commits = vm.buildCommitItems()
-
-        XCTAssertFalse(commits[0].portionEdited,
-                       "An untouched food with no stored serving must still carry portionEdited=false.")
-        XCTAssertNil(commits[0].defaultServingG,
-                     "With no portionGrams to seed and no edit, portion(for:) has no portionText entry and returns " +
-                         "nil, so CartCommitItem.defaultServingG is nil. NOTE: the Firestore-level fallback to " +
-                         "item.grams ('defaultServingG ?? grams') lives in FoodRepository's private " +
-                         "materializedServing/makeFoodDoc, which requires a live Firestore instance and is reachable " +
-                         "only via integration testing — out of scope for this unit lane. This test proves the " +
-                         "VM-level contract that feeds that private function; the Codable half of the contract " +
-                         "(absent key vs explicit null) is proven separately in FoodCodableTests.")
+        XCTAssertNil(vm.buildCommitItems().first?.defaultServingG)
     }
 
     func test_commit_updateDefaultServingThrows_isSwallowed_commitStillSucceeds() async {
@@ -1288,30 +1262,30 @@ final class CartCommitViewModelTests: BaseTestCase {
     }
 
     func test_revertPortion_fromSeedAboveCap_unmarksEdited_neverTruncatesStoredServing() async {
-        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-revert-1500", defaultServingG: 1500)
+        let food = SelectedFood.makeMockOwnLibrary(foodId: "lib-revert-150000", defaultServingG: 150000)
         let item = CartItem.food(food)
         let repo = MockFoodRepository()
         let vm = makeVM(items: [item], repo: repo)
-        XCTAssertEqual(vm.committedPortion(for: item), 999,
-                       "Sanity precondition: init seeds the CLAMPED 999, even though the true stored serving is " +
-                           "1500 — this is the exact situation the MAJOR-3 gate exists to protect.")
+        XCTAssertEqual(vm.committedPortion(for: item), 99999,
+                       "Sanity precondition: init seeds the CLAMPED 99999, even though the true stored serving is " +
+                           "150000 — this is the exact situation the MAJOR-3 gate exists to protect.")
 
         vm.setPortionText(item, raw: "0")
         _ = vm.commitPortionText(item)
 
-        XCTAssertEqual(vm.portionText[item.id], "999",
-                       "Post-review bullet 2: 'stored 1500 (seed clamps to 999), type \"0\" → reverts to 999.' The " +
-                           "revert target is the seeded/committed 999, never the raw 1500 or the old clamp floor 1.")
+        XCTAssertEqual(vm.portionText[item.id], "99999",
+                       "Post-review bullet 2: 'stored 150000 (seed clamps to 99999), type \"0\" → reverts to 99999.' The " +
+                           "revert target is the seeded/committed 99999, never the raw 150000 or the old clamp floor 1.")
         XCTAssertFalse(vm.portionChanged(for: item),
-                       "sameGrams(999, seededPortion=clamp(1500)=999) is true — the revert un-marks the edit.")
+                       "sameGrams(99999, seededPortion=clamp(150000)=99999) is true — the revert un-marks the edit.")
 
-        _ = await vm.commit(uid: "uid-revert-1500")
+        _ = await vm.commit(uid: "uid-revert-150000")
         await vm.portionPersistTask?.value
 
         XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
-                       "Post-review bullet 2: 'NO write (the 1500 doc survives — this guards the old MAJOR-3 " +
+                       "Post-review bullet 2: 'NO write (the 150000 doc survives — this guards the old MAJOR-3 " +
                            "hole).' A rejected '0' round-trip through an above-cap seeded field must never truncate " +
-                           "the user's original 1500 g serving down to 999 in Firestore. " +
+                           "the user's original 150000 g serving down to 99999 in Firestore. " +
                            "Catches: the un-mark logic not covering the above-cap seed case, silently reintroducing " +
                            "the MAJOR-3 hole this whole gate exists to close.")
     }

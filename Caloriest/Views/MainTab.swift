@@ -13,10 +13,10 @@ nonisolated enum MainTab: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .calories: "Calories"
-        case .weight: "Weight"
-        case .recipes: "Recipes"
-        case .profile: "Profile"
+        case .calories: String(localized: "Calories")
+        case .weight: String(localized: "Weight")
+        case .recipes: String(localized: "Recipes")
+        case .profile: String(localized: "Profile")
         }
     }
 }

@@ -2,17 +2,15 @@ import SwiftUI
 
 struct BodyStepView: View {
 
-    private static let heightMinCm: Double = 120
-    private static let heightMaxCm: Double = 220
-
-    let draft: OnboardingDraftViewModel
+    @Bindable var draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
     @State private var heightFocused: Bool = false
     @State private var weightFocused: Bool = false
 
-    private var canContinue: Bool {
-        draft.heightCm != nil && draft.currentKg != nil
+    private var missing: LocalizedStringKey? {
+        if draft.heightCm == nil { return "Enter your height" }
+        return draft.currentKg == nil ? "Enter your weight" : nil
     }
 
     var body: some View {
@@ -20,8 +18,7 @@ struct BodyStepView: View {
             OnbContent {
                 OnbHead(
                     title: "Height and current weight",
-                    sub: "Both feed your baseline —",
-                    subBold: "today's weight is your first log"
+                    sub: "They show how much your body burns. Today's weight is also your first entry"
                 )
 
                 bodyBento
@@ -29,12 +26,13 @@ struct BodyStepView: View {
 
                 Spacer(minLength: 0)
 
-                OnbWhy(
-                    "Used to calculate your baseline. You can update either any time from your profile"
-                )
+                OnbWhy("You can correct your height later in your profile and log your weight any time")
             }
 
-            OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
+            OnbCta("Continue", missing: missing, onTap: handleContinue)
+        }
+        .onAppear {
+            heightFocused = draft.heightCm == nil
         }
     }
 
@@ -60,12 +58,12 @@ struct BodyStepView: View {
 
     private var heightRow: some View {
         OnbNumericRow(
-            label: "Height",
-            value: heightCmBinding,
+            label: String(localized: "Height"),
+            value: $draft.heightCm,
             focused: $heightFocused,
-            unit: "cm",
-            minimum: Self.heightMinCm,
-            maximum: Self.heightMaxCm,
+            unit: String(localized: "cm"),
+            minimum: HeightLimits.minCm,
+            maximum: HeightLimits.maxCm,
             step: 0.1,
             precision: 1,
             hintAsSubtitle: true
@@ -74,33 +72,15 @@ struct BodyStepView: View {
 
     private var weightRow: some View {
         OnbNumericRow(
-            label: "Weight today",
-            value: currentKgBinding,
+            label: String(localized: "Weight today"),
+            value: $draft.currentKg,
             focused: $weightFocused,
-            unit: "kg",
+            unit: String(localized: "kg"),
             minimum: WeightLimits.minKg,
             maximum: WeightLimits.maxKg,
             step: 0.1,
             precision: WeightLimits.precision,
             hintAsSubtitle: true
-        )
-    }
-
-    private var heightCmBinding: Binding<Double?> {
-        Binding(
-            get: { draft.heightCm },
-            set: { newValue in
-                draft.heightCm = newValue
-            }
-        )
-    }
-
-    private var currentKgBinding: Binding<Double?> {
-        Binding(
-            get: { draft.currentKg },
-            set: { newValue in
-                draft.currentKg = newValue
-            }
         )
     }
 

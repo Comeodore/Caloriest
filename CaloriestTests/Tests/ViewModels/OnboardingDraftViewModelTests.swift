@@ -55,52 +55,6 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.4: dailyKcalRaw = round(1942.5 × 0.85 / 10) × 10 = 1650")
     }
 
-    func test_derivedPacePerWeekKg_male80kg175cm56yo_sedentary_lose015_returnsWishnofsky() throws {
-        let vm = OnboardingDraftViewModel()
-        vm.sex = .male
-        vm.dateOfBirth = TestDates.dob1970
-        vm.heightCm = 175
-        vm.currentKg = 80
-        vm.activity = .sedentary
-        vm.goal = .lose
-        vm.paceFraction = 0.15
-
-        XCTAssertEqual(vm.ageYears, 56,
-                       "Worked-example pre-condition: DOB 1970-01-01 resolves to age 56 in 2026.")
-        let pacePerWeekKg = try XCTUnwrap(vm.pacePerWeekKgDerived,
-                                          "CLAUDE.md §5.3: pacePerWeekKgDerived must be non-nil for goal != .maintain")
-        XCTAssertEqual(pacePerWeekKg, 0.2649, accuracy: 0.0001,
-                       "caloriest-bmr-math §3 (Wishnofsky-7700): pacePerWeekKg = 0.15 × 1942.5 × 7 / 7700 = 0.2649")
-    }
-
-    func test_pacePerWeekKgDerived_isNil_forMaintainGoal_perSchema5_3() {
-        let vm = OnboardingDraftViewModel()
-        vm.sex = .male
-        vm.dateOfBirth = TestDates.dob1942
-        vm.heightCm = 175
-        vm.currentKg = 80
-        vm.activity = .moderate
-        vm.goal = .maintain
-        vm.paceFraction = 0.10
-
-        XCTAssertNil(vm.pacePerWeekKgDerived,
-                     "CLAUDE.md §5.3: pacePerWeekKgDerived nil for maintain; Wishnofsky only applies when goal != .maintain")
-    }
-
-    func test_pacePerWeekKgDerived_isNonNil_forLoseGoal_perSchema5_3() {
-        let vm = OnboardingDraftViewModel()
-        vm.sex = .male
-        vm.dateOfBirth = TestDates.dob1942
-        vm.heightCm = 175
-        vm.currentKg = 80
-        vm.activity = .moderate
-        vm.goal = .lose
-        vm.paceFraction = 0.15
-
-        XCTAssertNotNil(vm.pacePerWeekKgDerived,
-                        "CLAUDE.md §5.3: pacePerWeekKgDerived non-nil for goal == .lose when all profile fields are set")
-    }
-
     func test_deficitPct_negativeForLose_perSchema6() throws {
         let vm = OnboardingDraftViewModel()
         vm.goal = .lose
@@ -138,7 +92,7 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.4: floorEngaged requires sex + tdee + dailyKcalRaw; false when any are missing")
     }
 
-    func test_floorEngaged_male55kg160cm84yo_sedentary_lose020_engagesFloor_perWorkedExample() {
+    func test_floorEngaged_male55kg160cm84yo_sedentary_onlyTheGentlestPaceIsLeft_andTheFloorApplies() {
         let vm = OnboardingDraftViewModel()
         vm.sex = .male
         vm.dateOfBirth = TestDates.dob1942
@@ -154,13 +108,15 @@ final class OnboardingDraftViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.4 / caloriest-bmr-math §1: Mifflin male = 10×55 + 6.25×160 − 5×84 + 5 = 1135")
         XCTAssertEqual(vm.tdee ?? .nan, 1362.0, accuracy: 0.01,
                        "CLAUDE.md §7.4 / caloriest-bmr-math §2: TDEE = 1135 × 1.2 = 1362")
-        XCTAssertEqual(vm.dailyKcalRaw, 1090,
-                       "CLAUDE.md §7.4: dailyKcalRaw = round(1362 × 0.80 / 10) × 10 = 1090")
+        XCTAssertEqual(vm.paceFraction, 0.10, accuracy: 0.0001,
+                       "Lose stops are filtered by the safe minimum; no stop reaches 1500, so the gentlest one is left")
+        XCTAssertEqual(vm.dailyKcalRaw, 1230,
+                       "dailyKcalRaw = round(1362 × 0.90 / 10) × 10 = round(122.58) × 10 = 1230")
         let floor = KcalFloor.effective(for: .male, tdee: 1362.0)
         XCTAssertEqual(floor, 1500,
                        "CLAUDE.md §7.4 / caloriest-bmr-math §4: effective floor = max(1500, 0.6×1362=817) = 1500")
         XCTAssertTrue(vm.floorEngaged,
-                      "CLAUDE.md §7.4: floorEngaged true when dailyKcalRaw (1090) < effective floor (1500)")
+                      "CLAUDE.md §7.4: floorEngaged true when dailyKcalRaw (1230) < effective floor (1500)")
     }
 
     func test_macroSplit_isDefault_perSchema7_4() {

@@ -63,50 +63,44 @@ final class WeightLogViewModelTests: BaseTestCase {
         )
     }
 
-    func test_commitClamp_aboveMax_clampsTextTo220_bumpsClampCount_expectedFromSpec() {
-        let vm = makeVM(initialKg: 70)
-        vm.setText("250")
-        vm.commitClamp()
-        XCTAssertEqual(
-            vm.text, "220",
-            "Spec (docs/features/weight.md Logging): 'Range 30-220 kg ... Out-of-range commits clamp'. " +
-                "WeightLimits.clamp(250) == 220. Catches: the clamp using a stale/different ceiling."
-        )
-        XCTAssertEqual(vm.clampCount, 1, "Clamping an out-of-range value must bump the haptic-trigger counter.")
+    func test_impossibleWeight_isKeptAsTyped_saidToBeWrong_andNotSaved() async {
+        let repository = MockWeightRepository()
+        let vm = makeVM(initialKg: 72.4, repository: repository)
+        vm.setText("725")
+
+        let result = await vm.save(uid: "user-1")
+
+        XCTAssertFalse(result)
+        XCTAssertEqual(vm.text, "725")
+        XCTAssertTrue(vm.showsRangeError)
+        XCTAssertEqual(repository.upsertCallCount, 0)
     }
 
-    func test_commitClamp_belowMin_clampsTextTo30_bumpsClampCount_expectedFromSpec() {
-        let vm = makeVM(initialKg: 70)
-        vm.setText("29.9")
-        vm.commitClamp()
-        XCTAssertEqual(vm.text, "30", "WeightLimits.clamp(29.9) == 30.")
-        XCTAssertEqual(vm.clampCount, 1)
+    func test_weightFarFromThePrevious_isAskedAbout_thenSavedAsTyped() async {
+        let repository = MockWeightRepository()
+        let vm = makeVM(initialKg: 72.4, repository: repository)
+        vm.setText("220")
+
+        let result = await vm.save(uid: "user-1")
+
+        XCTAssertFalse(result)
+        XCTAssertEqual(vm.kgToConfirm, 220)
+        XCTAssertEqual(repository.upsertCallCount, 0)
+
+        let confirmed = await vm.saveConfirmed(uid: "user-1")
+
+        XCTAssertTrue(confirmed)
+        XCTAssertEqual(repository.upsertLastKg, 220)
     }
 
-    func test_commitClamp_inRangeValue_leavesTextUnchanged_noClampCountBump_expectedFromSpec() {
-        let vm = makeVM(initialKg: 70)
-        vm.setText("71.2")
-        vm.commitClamp()
-        XCTAssertEqual(
-            vm.text, "71.2",
-            "Spec (handoff): 'no bump in range'. An already-valid value must not be rewritten or reformatted. " +
-                "Catches: commitClamp unconditionally reformatting text even when clamped == kg."
-        )
-        XCTAssertEqual(
-            vm.clampCount, 0,
-            "Catches: clampCount incrementing unconditionally regardless of whether a clamp actually occurred."
-        )
-    }
-
-    func test_commitClamp_emptyText_doesNothing_noCrash_expectedFromSpec() {
-        let vm = makeVM(initialKg: nil)
-        vm.commitClamp()
-        XCTAssertEqual(
-            vm.text, "",
-            "Spec: an unparseable field has nothing to clamp — the guard on parsedKg must exit harmlessly. " +
-                "Catches: a force-unwrap of parsedKg crashing on empty text."
-        )
-        XCTAssertEqual(vm.clampCount, 0)
+    func test_rangeError_waitsUntilTypingIsFinished() {
+        let vm = makeVM(initialKg: 72.4)
+        vm.setText("7")
+        XCTAssertFalse(vm.showsRangeError)
+        vm.finishTyping()
+        XCTAssertTrue(vm.showsRangeError)
+        vm.setText("73")
+        XCTAssertFalse(vm.showsRangeError)
     }
 
     func test_setText_clearsSaveFailed_afterAFailedSave_expectedFromSpec() async {
@@ -145,32 +139,16 @@ final class WeightLogViewModelTests: BaseTestCase {
         )
     }
 
-    func test_save_outOfRangeText_clampsBeforeWriting_repositoryReceivesClampedValue_expectedFromSpec() async {
+    func test_save_writesTheInjectedDayAndUser() async {
         let repository = MockWeightRepository()
         let day = CalendarDay(year: 2026, month: 3, day: 15)
         let vm = makeVM(initialKg: 70, day: day, repository: repository)
-        vm.setText("250")
+        vm.setText("71")
 
-        let result = await vm.save(uid: "user-1")
+        _ = await vm.save(uid: "user-1")
 
-        XCTAssertTrue(result, "The repository call still succeeds after the pre-write clamp.")
-        XCTAssertEqual(
-            vm.text, "220",
-            "Spec (handoff): 'save(uid:) clamps BEFORE writing'. commitClamp() must run and rewrite the " +
-                "display text before the network call fires."
-        )
-        XCTAssertEqual(
-            repository.upsertLastKg, 220,
-            "Spec (handoff): 'mock receives (uid, injected day, clamped kg)'. The repository must receive the " +
-                "CLAMPED 220, never the raw pre-clamp 250. Catches: save() clamping the VM's own text but " +
-                "forwarding the stale unclamped kg to the repository call."
-        )
-        XCTAssertEqual(repository.upsertLastUid, "user-1", "Catches: the uid argument dropped or hardcoded.")
-        XCTAssertEqual(
-            repository.upsertLastDay, day,
-            "Catches: save() using CalendarDay.today() internally instead of the VM's injected 'day', which " +
-                "would silently break the deliberate today-only v1 scope if a caller ever injects a non-today day."
-        )
+        XCTAssertEqual(repository.upsertLastUid, "user-1")
+        XCTAssertEqual(repository.upsertLastDay, day)
     }
 
     func test_save_inRangeText_doesNotAlterValue_expectedFromSpec() async throws {

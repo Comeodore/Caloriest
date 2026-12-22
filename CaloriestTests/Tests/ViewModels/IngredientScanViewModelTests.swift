@@ -5,31 +5,38 @@ import XCTest
 final class IngredientScanViewModelTests: BaseTestCase {
 
     private func makeScanningVM(
+        ownProducts: [Food] = [],
         repo: MockIngredientRepository = MockIngredientRepository(),
         client: MockFoodSearchClient = MockFoodSearchClient(),
         warmer: MockFoodImageWarmer = MockFoodImageWarmer()
     ) -> IngredientScanViewModel {
-        let vm = IngredientScanViewModel(uid: "uid-scan", ingredientRepository: repo, client: client, imageWarmer: warmer)
-        vm.stage = .scanning
+        let vm = IngredientScanViewModel(
+            uid: "uid-scan",
+            ownProducts: OwnProducts(foods: ownProducts),
+            ingredientRepository: repo,
+            client: client,
+            imageWarmer: warmer
+        )
+        vm.engine.stage = .scanning
         return vm
     }
 
-    private func isLooking(_ stage: IngredientScanViewModel.Stage) -> Bool {
+    private func isLooking(_ stage: BarcodeScanEngine<Ingredient>.Stage) -> Bool {
         if case .looking = stage { return true }
         return false
     }
 
-    private func detectedIngredient(_ stage: IngredientScanViewModel.Stage) -> Ingredient? {
+    private func detectedIngredient(_ stage: BarcodeScanEngine<Ingredient>.Stage) -> Ingredient? {
         if case let .detected(ingredient) = stage { return ingredient }
         return nil
     }
 
-    private func notFoundBarcode(_ stage: IngredientScanViewModel.Stage) -> String? {
+    private func notFoundBarcode(_ stage: BarcodeScanEngine<Ingredient>.Stage) -> String? {
         if case let .notFound(barcode) = stage { return barcode }
         return nil
     }
 
-    private func errorMessage(_ stage: IngredientScanViewModel.Stage) -> String? {
+    private func errorMessage(_ stage: BarcodeScanEngine<Ingredient>.Stage) -> String? {
         if case let .error(message) = stage { return message }
         return nil
     }
@@ -42,10 +49,10 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(detectedIngredient(vm.stage)?.id, "ing-history-1",
+        XCTAssertEqual(detectedIngredient(vm.engine.stage)?.id, "ing-history-1",
                        "IngredientScanViewModel history-first order: the existing history doc is reused with its id intact. " +
                            "Stage is .detected, not .picked (owner: deliverPick transitions to .detected). " +
                            "Catches .scanning or .notFound being set on a history hit.")
@@ -58,6 +65,20 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "The history lookup is scoped to the signed-in uid's ingredients namespace.")
         XCTAssertEqual(client.barcodeCallCount, 0,
                        "History-first order: a history hit must NEVER reach the proxy /v1/barcode.")
+    }
+
+    func test_ownProduct_isFoundBeforeTheHistoryAndTheShops() async {
+        let repo = MockIngredientRepository()
+        repo.findByBarcodeHandler = { _, _ in Ingredient.makeMock(id: "old", name: "Yoghurt as it was", barcode: "04820000000017") }
+        let client = MockFoodSearchClient()
+        let own = Food.makeMock(id: "f1", name: "Yoghurt with my numbers", barcode: "4820000000017")
+        let vm = makeScanningVM(ownProducts: [own], repo: repo, client: client)
+
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
+
+        XCTAssertEqual(detectedIngredient(vm.engine.stage)?.name, "Yoghurt with my numbers")
+        XCTAssertEqual(client.barcodeCallCount, 0)
     }
 
     func test_handleBarcode_historyMiss_callsProxy_andBackfillsBarcode() async {
@@ -76,8 +97,8 @@ final class IngredientScanViewModelTests: BaseTestCase {
         }
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("5900000000011")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("5900000000011")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(repo.findByBarcodeCallCount, 1,
                        "IngredientScanViewModel: the history check always runs first.")
@@ -87,7 +108,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "Spec (Domain/BarcodeFormat.gtin14): the proxy lookup receives the CANONICAL 14-digit GTIN " +
                            "'05900000000011', since handleBarcode canonicalizes the scanned 13-digit " +
                            "'5900000000011' before runLookup ever calls client.barcode.")
-        let detected = detectedIngredient(vm.stage)
+        let detected = detectedIngredient(vm.engine.stage)
         XCTAssertEqual(detected?.name, "Scanned Yoghurt",
                        "The proxy product becomes the detected ingredient.")
         XCTAssertEqual(detected?.barcode, "05900000000011",
@@ -105,36 +126,13 @@ final class IngredientScanViewModelTests: BaseTestCase {
         }
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000099")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000099")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(detectedIngredient(vm.stage)?.source, .silpo,
+        XCTAssertEqual(detectedIngredient(vm.engine.stage)?.source, .silpo,
                        "CLAUDE.md §6 (updated): scan acquisitions resolve FoodSource from the proxy's raw source " +
                            "string ('silpo' here) via FoodSource(rawValue:), not a hardcoded case. " +
                            "Catches the proxy source being ignored in favour of a fixed case.")
-    }
-
-    func test_handleBarcode_historyMiss_proxyHit_unparseableSource_transitionsToNotFound_expectedFromSpec() async {
-        let repo = MockIngredientRepository()
-        let client = MockFoodSearchClient()
-        client.barcodeHandler = { _ in
-            MockFoodSearchClient.makeProduct(source: "tk", slug: "legacy-scanned-slug", name: "Legacy Scanned Product",
-                                             kcal: 100, protein: 5, fat: 3, carbs: 10)
-        }
-        let vm = makeScanningVM(repo: repo, client: client)
-
-        vm.handleBarcode("4820000000098")
-        await vm.lookupTask?.value
-
-        XCTAssertEqual(notFoundBarcode(vm.stage), "04820000000098",
-                       "docs/decisions/food-data-source.md rev 2.3: FoodSource dropped case .tk under strict " +
-                           "decoding — a proxy source string of the historical value 'tk' no longer resolves to " +
-                           "any live case and must fail the pick into the EXISTING miss path (.notFound), never " +
-                           "resurrect the removed case or fabricate a default. " +
-                           "Spec (Domain/BarcodeFormat.gtin14): .notFound carries the canonicalized 14-digit GTIN " +
-                           "'04820000000098'.")
-        XCTAssertNil(detectedIngredient(vm.stage),
-                     "An unparseable source must never produce a .detected Ingredient.")
     }
 
     func test_handleBarcode_historyHit_imageURL_passesThroughFromIngredientDoc_perImageWiringSpec() async throws {
@@ -147,10 +145,10 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000020")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000020")
+        await vm.engine.lookupTask?.value
 
-        let detected = try XCTUnwrap(detectedIngredient(vm.stage))
+        let detected = try XCTUnwrap(detectedIngredient(vm.engine.stage))
         XCTAssertEqual(
             detected.imageURL,
             "https://caloriest-api.comeodore.services/v1/image/imaged-ingredient",
@@ -165,10 +163,10 @@ final class IngredientScanViewModelTests: BaseTestCase {
         client.barcodeHandler = { ean in MockFoodSearchClient.makeNotFoundProduct(barcode: ean) }
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("5901234123457")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("5901234123457")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(notFoundBarcode(vm.stage), "05901234123457",
+        XCTAssertEqual(notFoundBarcode(vm.engine.stage), "05901234123457",
                        "CLAUDE.md §7.2.5: found:false is an honest miss — the stage carries the " +
                            "barcode for the not-found screen, never a 0-kcal ingredient. " +
                            "Spec (Domain/BarcodeFormat.gtin14): the scanned 13-digit code is canonicalized to the " +
@@ -184,25 +182,25 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(errorMessage(vm.stage), "backend unavailable",
+        XCTAssertEqual(errorMessage(vm.engine.stage), "Couldn't read your products. Try again.",
                        "A failed history read surfaces the error stage instead of silently falling through to the proxy.")
         XCTAssertEqual(client.barcodeCallCount, 0,
                        "A history-read failure must not mask itself by continuing to the proxy.")
     }
 
-    func test_handleBarcode_proxyThrowsFoodSearchError_transitionsToErrorWithMessage() async {
+    func test_handleBarcode_proxyThrowsProxyError_transitionsToErrorWithMessage() async {
         let repo = MockIngredientRepository()
         let client = MockFoodSearchClient()
-        client.barcodeHandler = { _ in throw FoodSearchError.proxyUnavailable }
+        client.barcodeHandler = { _ in throw ProxyError.unreachable }
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertEqual(errorMessage(vm.stage), "Couldn't reach the food service. Try again.",
+        XCTAssertEqual(errorMessage(vm.engine.stage), ProxyError.unreachable.message,
                        "CLAUDE.md §7.2.5: a proxy failure surfaces its user-facing description on the error stage.")
     }
 
@@ -213,11 +211,11 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
-        vm.stage = .scanning
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
+        vm.engine.stage = .scanning
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(repo.findByBarcodeCallCount, 1,
                        "CLAUDE.md §7.2.2 (pattern reused): the delegate fires repeatedly for the same code — " +
@@ -227,11 +225,16 @@ final class IngredientScanViewModelTests: BaseTestCase {
     func test_handleBarcode_whileNotScanning_isIgnored() {
         let repo = MockIngredientRepository()
         let client = MockFoodSearchClient()
-        let vm = IngredientScanViewModel(uid: "uid-scan", ingredientRepository: repo, client: client)
+        let vm = IngredientScanViewModel(
+            uid: "uid-scan",
+            ownProducts: OwnProducts(foods: []),
+            ingredientRepository: repo,
+            client: client
+        )
 
-        vm.handleBarcode("4820000000017")
+        vm.engine.handleBarcode("4820000000017")
 
-        XCTAssertNil(vm.lookupTask,
+        XCTAssertNil(vm.engine.lookupTask,
                      "IngredientScanViewModel: a barcode delivered outside the .scanning stage (checkingPermission, denied, etc.) " +
                          "must be ignored — guard case .scanning = stage prevents lookup task creation.")
         XCTAssertEqual(repo.findByBarcodeCallCount, 0,
@@ -245,12 +248,12 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let client = MockFoodSearchClient()
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
-        await vm.tearDown()
-        vm.stage = .scanning
-        vm.handleBarcode("4820000000017")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
+        await vm.engine.tearDown()
+        vm.engine.stage = .scanning
+        vm.engine.handleBarcode("4820000000017")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(repo.findByBarcodeCallCount, 2,
                        "tearDown clears lastHandled — after resuming scanning the user can scan the same barcode again.")
@@ -263,22 +266,22 @@ final class IngredientScanViewModelTests: BaseTestCase {
         client.barcodeHandler = { _ in MockFoodSearchClient.makeProduct(slug: "slug", name: "Product") }
         let vm = makeScanningVM(repo: repo, client: client)
 
-        vm.handleBarcode("1234567890123")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("1234567890123")
+        await vm.engine.lookupTask?.value
 
-        XCTAssertNotNil(detectedIngredient(vm.stage), "Pre-condition: stage is .detected after proxy hit")
+        XCTAssertNotNil(detectedIngredient(vm.engine.stage), "Pre-condition: stage is .detected after proxy hit")
 
-        await vm.resumeScanning()
+        await vm.engine.resumeScanning()
 
-        if case .scanning = vm.stage {
-        } else if case .unsupported = vm.stage {
+        if case .scanning = vm.engine.stage {
+        } else if case .unsupported = vm.engine.stage {
         } else {
-            XCTFail("resumeScanning must transition to .scanning (or .unsupported on Simulator); got \(String(describing: vm.stage))")
+            XCTFail("resumeScanning must transition to .scanning (or .unsupported on Simulator); got \(String(describing: vm.engine.stage))")
         }
 
-        vm.stage = .scanning
-        vm.handleBarcode("1234567890123")
-        await vm.lookupTask?.value
+        vm.engine.stage = .scanning
+        vm.engine.handleBarcode("1234567890123")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(repo.findByBarcodeCallCount, 2,
                        "resumeScanning clears lastHandled so the same barcode can be rescanned after the user dismisses detected. " +
@@ -297,8 +300,8 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let warmer = MockFoodImageWarmer()
         let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000030")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000030")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 1,
                        "Owner decision 2026-08-19 (FoodImageWarmup.detectedCardDeadline): a history hit with a " +
@@ -313,7 +316,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "Owner decision 2026-08-19: the scan detected-card warm deadline is a fixed 1.0s " +
                            "(FoodImageWarmup.detectedCardDeadline, raised from 0.6s) — deliverPick relies on the " +
                            "convenience warm(imageURL:deadline:) default. Catches a wrong literal or a dropped deadline.")
-        XCTAssertNotNil(detectedIngredient(vm.stage),
+        XCTAssertNotNil(detectedIngredient(vm.engine.stage),
                         "The history-hit path must still reach .detected after the warm call completes.")
     }
 
@@ -330,8 +333,8 @@ final class IngredientScanViewModelTests: BaseTestCase {
         }
         let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000031")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000031")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 1,
                        "Owner decision 2026-08-19 (FoodImageWarmup.detectedCardDeadline): a proxy hit with a valid " +
@@ -344,7 +347,7 @@ final class IngredientScanViewModelTests: BaseTestCase {
                        "warm must be called with exactly [thatURL] on the proxy-hit path too.")
         XCTAssertEqual(warmer.lastDeadline, 1.0,
                        "Owner decision 2026-08-19: deadline is a fixed 1.0s on the proxy-hit path too.")
-        XCTAssertNotNil(detectedIngredient(vm.stage),
+        XCTAssertNotNil(detectedIngredient(vm.engine.stage),
                         "The proxy-hit path must still reach .detected after the warm call completes.")
     }
 
@@ -356,14 +359,14 @@ final class IngredientScanViewModelTests: BaseTestCase {
         let warmer = MockFoodImageWarmer()
         let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000032")
-        await vm.lookupTask?.value
+        vm.engine.handleBarcode("4820000000032")
+        await vm.engine.lookupTask?.value
 
         XCTAssertEqual(warmer.callCount, 0,
                        "FoodImageWarming.warm(imageURL:) guards on a nil/empty URL before ever calling " +
                            "warm(urls:deadline:) — a history hit with no imageURL must NOT trigger a warm call. " +
                            "Catches warm being invoked unconditionally regardless of imageURL presence.")
-        XCTAssertNotNil(detectedIngredient(vm.stage),
+        XCTAssertNotNil(detectedIngredient(vm.engine.stage),
                         "The VM must still transition to .detected when there is no image to warm.")
     }
 
@@ -384,19 +387,19 @@ final class IngredientScanViewModelTests: BaseTestCase {
         }
         let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000033")
+        vm.engine.handleBarcode("4820000000033")
         await entryGate.wait()
 
-        XCTAssertTrue(isLooking(vm.stage),
+        XCTAssertTrue(isLooking(vm.engine.stage),
                       "While warm(...) is still pending inside deliverPick, the stage must stay .looking — NOT " +
                           ".detected. Catches transitioning to .detected before awaiting warm.")
-        XCTAssertNil(detectedIngredient(vm.stage),
+        XCTAssertNil(detectedIngredient(vm.engine.stage),
                      "No detected Ingredient is exposed before warm resolves.")
 
         await releaseGate.open()
-        await vm.lookupTask?.value
+        await vm.engine.lookupTask?.value
 
-        XCTAssertNotNil(detectedIngredient(vm.stage),
+        XCTAssertNotNil(detectedIngredient(vm.engine.stage),
                         "Once warm(...) resolves, the stage advances to .detected.")
     }
 
@@ -417,14 +420,14 @@ final class IngredientScanViewModelTests: BaseTestCase {
         }
         let vm = makeScanningVM(repo: repo, client: client, warmer: warmer)
 
-        vm.handleBarcode("4820000000034")
+        vm.engine.handleBarcode("4820000000034")
         await entryGate.wait()
 
-        await vm.tearDown()
+        await vm.engine.tearDown()
         await releaseGate.open()
         try? await Task.sleep(for: .milliseconds(150))
 
-        XCTAssertNil(detectedIngredient(vm.stage),
+        XCTAssertNil(detectedIngredient(vm.engine.stage),
                      "Cancelling the lookup task via tearDown() while warm(...) is still in flight must prevent " +
                          "the .detected transition once warm resolves. Catches a missing Task.isCancelled guard " +
                          "after the warm await in deliverPick.")

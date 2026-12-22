@@ -115,7 +115,7 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
         )
     }
 
-    func test_publish_tokenProviderReturnsNil_throwsUnauthenticated_expectedFromSpec() async {
+    func test_publish_tokenProviderReturnsNil_asksToSignInAgain_expectedFromSpec() async {
         let client = MockRecipeShareClient()
         let repo = makeRepo(client: client, token: nil)
 
@@ -124,7 +124,7 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
             XCTFail("Expected throw .unauthenticated but no error was thrown.")
         } catch let error as SharedRecipeError {
             XCTAssertEqual(
-                error, .unauthenticated,
+                error, .request(.signInAgain),
                 "Spec §7.8 v2.1: tokenProvider() returns nil → .unauthenticated. " +
                     "Hand-derived: idToken() guard let token → throw .unauthenticated. " +
                     "Mutant: nil token used as empty bearer → publish with empty auth header."
@@ -143,72 +143,13 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
             XCTFail("Expected throw .offline but no error was thrown.")
         } catch let error as SharedRecipeError {
             XCTAssertEqual(
-                error, .offline,
+                error, .request(.offline),
                 "Spec §7.8 v2.1: tokenProvider throwing non-SharedRecipeError → .offline. " +
                     "Hand-derived: idToken() catch non-SharedRecipeError → throw .offline. " +
                     "Mutant: URLError rethrown as-is → caller receives non-SharedRecipeError."
             )
         } catch {
             XCTFail("Expected SharedRecipeError.offline; got \(error)")
-        }
-    }
-
-    func test_publish_clientThrowsNotFound_propagatesAsNotFound_expectedFromSpec() async {
-        let client = MockRecipeShareClient()
-        client.publishHandler = { _, _ in throw RecipeShareNetworkError.notFound }
-        let repo = makeRepo(client: client, token: "bearer-token")
-
-        do {
-            _ = try await repo.publish(dishes: [singleIngredientDish()], uid: "uid-alice")
-            XCTFail("Expected throw .notFound but no error was thrown.")
-        } catch let error as SharedRecipeError {
-            XCTAssertEqual(
-                error, .notFound,
-                "Spec §7.8 v2.1: client .notFound → SharedRecipeError.notFound. " +
-                    "Hand-derived: map() case .notFound → .notFound. " +
-                    "Mutant: .notFound case absent in map() → .malformed."
-            )
-        } catch {
-            XCTFail("Expected SharedRecipeError.notFound; got \(error)")
-        }
-    }
-
-    func test_publish_clientThrowsExpired_propagatesAsExpired_expectedFromSpec() async {
-        let client = MockRecipeShareClient()
-        client.publishHandler = { _, _ in throw RecipeShareNetworkError.expired }
-        let repo = makeRepo(client: client, token: "bearer-token")
-
-        do {
-            _ = try await repo.publish(dishes: [singleIngredientDish()], uid: "uid-alice")
-            XCTFail("Expected throw .expired but no error was thrown.")
-        } catch let error as SharedRecipeError {
-            XCTAssertEqual(
-                error, .expired,
-                "Spec §7.8 v2.1: client .expired → .expired. " +
-                    "Mutant: .expired maps to .malformed → coordinator shows corrupt payload error."
-            )
-        } catch {
-            XCTFail("Expected SharedRecipeError.expired; got \(error)")
-        }
-    }
-
-    func test_publish_clientThrowsUnauthorized_propagatesAsUnauthenticated_expectedFromSpec() async {
-        let client = MockRecipeShareClient()
-        client.publishHandler = { _, _ in throw RecipeShareNetworkError.unauthorized }
-        let repo = makeRepo(client: client, token: "bearer-token")
-
-        do {
-            _ = try await repo.publish(dishes: [singleIngredientDish()], uid: "uid-alice")
-            XCTFail("Expected throw .unauthenticated but no error was thrown.")
-        } catch let error as SharedRecipeError {
-            XCTAssertEqual(
-                error, .unauthenticated,
-                "Spec §7.8 v2.1: client .unauthorized → SharedRecipeError.unauthenticated. " +
-                    "Hand-derived: map() case .unauthorized → .unauthenticated. " +
-                    "Mutant: .unauthorized maps to .offline → auth problem surfaces as connectivity error."
-            )
-        } catch {
-            XCTFail("Expected SharedRecipeError.unauthenticated; got \(error)")
         }
     }
 
@@ -261,82 +202,24 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
                        "Hand-derived: per100g.kcal = 530 × 100 / 200 = 265. Mutant: 0 kcal/100g.")
     }
 
-    func test_fetch_clientThrowsNotFound_throwsNotFound_expectedFromSpec() async {
+    func test_deleteOwned_failure_isReported() async {
         let client = MockRecipeShareClient()
-        client.fetchHandler = { _ in throw RecipeShareNetworkError.notFound }
-        let repo = makeRepo(client: client, token: "bearer-token")
+        client.deleteOwnedHandler = { _ in throw ProxyError.unreachable }
 
         do {
-            _ = try await repo.fetch(token: "any-token")
-            XCTFail("Expected throw .notFound but no error was thrown.")
-        } catch let error as SharedRecipeError {
-            XCTAssertEqual(
-                error, .notFound,
-                "Spec §7.8 v2.1: client .notFound during fetch → SharedRecipeError.notFound. " +
-                    "Mutant: notFound swallowed or maps to invalidPayload."
-            )
+            try await makeRepo(client: client, token: "bearer-token").deleteOwned(uid: "uid-alice")
+            XCTFail("The shared recipes are still on the server")
         } catch {
-            XCTFail("Expected SharedRecipeError.notFound; got \(error)")
+            XCTAssertEqual(error as? ProxyError, .unreachable)
         }
     }
 
-    func test_fetch_clientThrowsExpired_throwsExpired_expectedFromSpec() async {
+    func test_deleteOwned_callsTheServerOnce_withTheToken() async throws {
         let client = MockRecipeShareClient()
-        client.fetchHandler = { _ in throw RecipeShareNetworkError.expired }
-        let repo = makeRepo(client: client, token: "bearer-token")
 
-        do {
-            _ = try await repo.fetch(token: "any-token")
-            XCTFail("Expected throw .expired but no error was thrown.")
-        } catch let error as SharedRecipeError {
-            XCTAssertEqual(
-                error, .expired,
-                "Spec §7.8 v2.1: client .expired during fetch → SharedRecipeError.expired. " +
-                    "Mutant: expired maps to notFound → retryable error shown for unretryable link."
-            )
-        } catch {
-            XCTFail("Expected SharedRecipeError.expired; got \(error)")
-        }
-    }
+        try await makeRepo(client: client, token: "bearer-xyz").deleteOwned(uid: "uid-alice")
 
-    func test_deleteOwned_isBestEffort_clientErrorDoesNotThrow_expectedFromSpec() async {
-        let client = MockRecipeShareClient()
-        client.deleteOwnedHandler = { _ in throw RecipeShareNetworkError.server }
-        let repo = makeRepo(client: client, token: "bearer-token")
-
-        await repo.deleteOwned(uid: "uid-alice")
-
-        XCTAssertEqual(
-            client.deleteOwnedCallCount, 1,
-            "Spec §7.8 v2.1: deleteOwned is best-effort — client.deleteOwned must be called. " +
-                "Mutant: early return before client call → server-side recipe never deleted."
-        )
-    }
-
-    func test_deleteOwned_tokenProviderReturnsNil_doesNotThrow_expectedFromSpec() async {
-        let client = MockRecipeShareClient()
-        let repo = makeRepo(client: client, token: nil)
-
-        await repo.deleteOwned(uid: "uid-alice")
-
-        XCTAssertEqual(
-            client.deleteOwnedCallCount, 0,
-            "Spec §7.8 v2.1: deleteOwned best-effort; nil token → client not called, no throw. " +
-                "Mutant: unauthenticated propagated as throw → account-delete flow crashes."
-        )
-    }
-
-    func test_deleteOwned_callsClientWithBearer_expectedFromSpec() async {
-        let client = MockRecipeShareClient()
-        let repo = makeRepo(client: client, token: "bearer-xyz")
-
-        await repo.deleteOwned(uid: "uid-alice")
-
-        XCTAssertEqual(
-            client.deleteOwnedCallCount, 1,
-            "Spec §7.8 v2.1: deleteOwned calls client.deleteOwned once on the happy path. " +
-                "Mutant: deleteOwned is a no-op → shared recipes linger on the proxy."
-        )
+        XCTAssertEqual(client.deleteOwnedCallCount, 1)
     }
 
     func test_publish_emptyDishes_throwsInvalidPayload_expectedFromSpec() async {

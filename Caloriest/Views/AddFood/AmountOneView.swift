@@ -6,21 +6,24 @@ struct AmountOneView: View {
     let meal: Meal
     let uid: String
     let day: CalendarDay
+    let opensTheSheet: Bool
     @Binding var route: [AddSheetRoute]
     let onCommitted: () -> Void
 
     @State private var vm: CartCommitViewModel
     @State private var gramsText: String
     @State private var invalidPulseCount: Int = 0
-    @State private var gramsFocused = false
+    @State private var gramsFocused: Bool
     @State private var portionFocused = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(DayClock.self) private var dayClock
 
     init(
         item: CartItem,
         meal: Meal,
         uid: String,
         day: CalendarDay,
+        opensTheSheet: Bool = false,
         route: Binding<[AddSheetRoute]>,
         onCommitted: @escaping () -> Void
     ) {
@@ -28,31 +31,41 @@ struct AmountOneView: View {
         self.meal = meal
         self.uid = uid
         self.day = day
+        self.opensTheSheet = opensTheSheet
         self._route = route
         self.onCommitted = onCommitted
         let model = CartCommitViewModel(items: [item], meal: meal, day: day)
         self._vm = State(initialValue: model)
         self._gramsText = State(initialValue: MacroFormat.oneDecimal(model.currentGrams(for: item)))
+        self._gramsFocused = State(initialValue: !item.isFixedRecipe)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
                 title: item.displayName,
-                leading: .back { handleBack() },
-                ctaTitle: "Add",
-                ctaEnabled: vm.isValid(item) && !vm.saving,
-                onCta: handleAdd
+                subtitle: dayClock.caption(for: day),
+                leading: opensTheSheet ? .cancel(onTap: handleBack) : .back(onTap: handleBack)
             )
             ScrollView {
                 VStack(spacing: 0) {
-                    eyebrow("How much are you eating this time?")
-                    gramsCard
-                    servingChipsRow
-                    eyebrow("This serving")
-                    servingCard
+                    SectionHeading("Amount")
+                    if item.isFixedRecipe {
+                        wholeRecipeCard
+                    } else {
+                        amountCard
+                        amountChoices
+                    }
+                    SectionHeading("In this amount")
+                    if item.isEstimate {
+                        GeminiEstimateLabel()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 4)
+                            .padding(.bottom, 8)
+                    }
+                    AmountNutritionCard(macros: vm.scaledMacros(for: item))
                     if showsPortionRow {
-                        eyebrow("Portion size")
+                        SectionHeading("Serving")
                         portionRow
                     }
                 }
@@ -62,8 +75,17 @@ struct AmountOneView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: anyFieldFocused, onTap: dismissKeyboard)
+            .formBottomBar {
+                AddToMealBar(
+                    meal: meal,
+                    kcal: vm.totalKcal,
+                    problem: vm.problem,
+                    isSaving: vm.saving,
+                    isTyping: anyFieldFocused,
+                    onHideKeyboard: dismissKeyboard,
+                    onAdd: handleAdd,
+                    onBlockedTap: handleBlockedAdd
+                )
             }
         }
         .background(tapDismissLayer)
@@ -75,11 +97,7 @@ struct AmountOneView: View {
                 gramsText = resolved == 0 ? "" : MacroFormat.oneDecimal(resolved)
             }
         }
-        .alert("That's a large portion", isPresented: softCapBinding) {
-            Button("OK", role: .cancel) { invalidPulseCount += 1 }
-        } message: {
-            Text("Capped at \(MacroFormat.oneDecimal(CartCommitViewModel.softCapGrams)) g.")
-        }
+        .largestAmountAlert(isPresented: softCapBinding, isLiquid: item.isLiquid) { invalidPulseCount += 1 }
         .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -89,53 +107,34 @@ struct AmountOneView: View {
         }
     }
 
-    private var gramsCard: some View {
-        CaloriesCardSurface(padding: 20) {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    stepperButton(decrement: true) {
-                        vm.adjustGrams(item, by: -10)
-                    }
-                    NumericTextField(
-                        text: $gramsText,
-                        isFocused: $gramsFocused,
-                        maxIntDigits: 3,
-                        precision: 1,
-                        font: AppUIFont.numericInput,
-                        textColor: UIColor(AppColor.textPrimary),
-                        tintColor: UIColor(AppColor.accentSystem),
-                        alignment: .center,
-                        placeholder: "100",
-                        kerning: -1.2
-                    ) { vm.setGramsFromText(item, Double($0) ?? 0) }
-                        .frame(maxWidth: .infinity)
-                    stepperButton(decrement: false) {
-                        vm.adjustGrams(item, by: 10)
-                    }
-                }
-                Text(MacroFormat.unitLong(isLiquid: item.isLiquid))
-                    .font(AppFont.caption1)
-                    .kerning(0.4)
-                    .foregroundStyle(AppColor.textTertiary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
-            }
+    private var amountCard: some View {
+        AmountCard(
+            text: $gramsText,
+            isFocused: $gramsFocused,
+            isLiquid: item.isLiquid,
+            onChange: { vm.setGramsFromText(item, Double($0) ?? 0) },
+            onStep: { vm.step($0, item) }
+        )
+    }
+
+    private var wholeRecipeCard: some View {
+        CaloriesCardSurface(padding: 16) {
+            Text("Whole recipe")
+                .font(AppFont.rowTitle)
+                .foregroundStyle(AppColor.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    @ViewBuilder
-    private var servingChipsRow: some View {
-        if let committed = vm.committedPortion(for: item) {
-            PortionChipsRow(
-                portion: vm.portion(for: item) ?? committed,
-                isLiquid: item.isLiquid,
-                onSelect: handleServingTap
-            )
-            .padding(.top, 12)
-        } else if let chips = vm.commonServingGrams(for: item) {
-            commonServingsRow(chips)
-                .padding(.top, 12)
-        }
+    private var amountChoices: some View {
+        PortionChipsRow(
+            serving: vm.committedPortion(for: item).map { vm.portion(for: item) ?? $0 },
+            offered: item.defaultGrams,
+            packageGrams: item.packageGrams,
+            isLiquid: item.isLiquid,
+            onSelect: handleServingTap
+        )
+        .padding(.top, 12)
     }
 
     private var portionRow: some View {
@@ -145,96 +144,6 @@ struct AmountOneView: View {
             isLiquid: item.isLiquid,
             onCommit: handlePortionCommit
         )
-    }
-
-    private func commonServingsRow(_ chips: [Double]) -> some View {
-        HStack(spacing: 10) {
-            ForEach(Array(servingChips(chips).enumerated()), id: \.offset) { _, chip in
-                Button {
-                    handleServingTap(grams: chip.grams)
-                } label: {
-                    Text(chip.label)
-                        .font(AppFont.chipLabel)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(AppColor.bgTint)
-                        )
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private var servingCard: some View {
-        CaloriesCardSurface(padding: 0) {
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Image(systemName: "flame.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(AppColor.accentCalories)
-                    Text("Total calories")
-                        .font(AppFont.subhead)
-                        .kerning(-0.24)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(KcalFormat.plain(vm.scaledKcal(for: item)))
-                        .font(AppFont.mealKcal)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .contentTransition(.numericText(value: Double(KcalFormat.rounded(vm.scaledKcal(for: item)))))
-                        .animation(
-                            AppMotion.ease(duration: AppMotion.Duration.segmentedThumb),
-                            value: KcalFormat.rounded(vm.scaledKcal(for: item))
-                        )
-                    Text("kcal")
-                        .font(AppFont.kcalUnitSmall)
-                        .foregroundStyle(AppColor.textTertiary)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                if hasMacros {
-                    HairlineSeparator()
-                    macroRow
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                }
-            }
-        }
-    }
-
-    private var macroRow: some View {
-        let macros = vm.scaledMacros(for: item)
-        return HStack(spacing: 0) {
-            macroColumn(tint: AppColor.accentProtein, label: "Protein", value: macros.p)
-            macroColumn(tint: AppColor.accentFat, label: "Fat", value: macros.f)
-            macroColumn(tint: AppColor.accentCarbs, label: "Carbs", value: macros.c)
-        }
-    }
-
-    private func macroColumn(tint: Color, label: String, value: Double) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 8, height: 8)
-                Text(label)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            Text("\(MacroFormat.grams(value)) g")
-                .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(AppColor.textPrimary)
-                .contentTransition(.numericText(value: Double(MacroFormat.grams(value))))
-                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: MacroFormat.grams(value))
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var hasMacros: Bool {
-        let per100 = item.per100g
-        return (per100.p + per100.f + per100.c) > 0
     }
 
     private var showsPortionRow: Bool {
@@ -251,15 +160,6 @@ struct AmountOneView: View {
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture { dismissKeyboard() }
-    }
-
-    private struct ServingChip {
-        let label: String
-        let grams: Double
-    }
-
-    private func servingChips(_ grams: [Double]) -> [ServingChip] {
-        zip(["0.5×", "1×", "2×"], grams).map { ServingChip(label: $0.0, grams: $0.1) }
     }
 
     private var portionTextBinding: Binding<String> {
@@ -281,34 +181,6 @@ struct AmountOneView: View {
             get: { vm.commitError != nil },
             set: { if !$0 { vm.commitError = nil } }
         )
-    }
-
-    private func stepperButton(
-        decrement: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(AppColor.bgTint)
-                Image(systemName: decrement ? "minus" : "plus")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.textPrimary)
-            }
-            .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func eyebrow(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.eyebrow)
-            .kerning(0.6)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
     }
 
     private func handleServingTap(grams: Double) {
@@ -342,6 +214,10 @@ struct AmountOneView: View {
                 onCommitted()
             }
         }
+    }
+
+    private func handleBlockedAdd() {
+        gramsFocused = true
     }
 
     private func handleBack() {

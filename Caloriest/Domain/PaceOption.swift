@@ -12,36 +12,36 @@ nonisolated enum PaceOptions {
     static let rawLose: [PaceOption] = [
         PaceOption(
             fraction: 0.10,
-            label: "Gentle",
-            description: "A comfortable pace with minimal restrictions. Preserves muscle well."
+            label: String(localized: "Gentle"),
+            description: String(localized: "A comfortable pace with minimal restrictions. Preserves muscle well.")
         ),
         PaceOption(
             fraction: 0.15,
-            label: "Optimal",
-            description: "The golden standard — steady progress without severe hunger."
+            label: String(localized: "Optimal"),
+            description: String(localized: "The golden standard — steady progress without severe hunger.")
         ),
         PaceOption(
             fraction: 0.20,
-            label: "Intensive",
-            description: "Noticeable restrictions. Best for higher starting weights."
+            label: String(localized: "Intensive"),
+            description: String(localized: "Noticeable restrictions. Best for higher starting weights.")
         )
     ]
 
     static let rawGain: [PaceOption] = [
         PaceOption(
             fraction: 0.05,
-            label: "Lean Bulk",
-            description: "Prioritises muscle growth while minimising fat gain. Best for advanced lifters."
+            label: String(localized: "Lean Bulk"),
+            description: String(localized: "Prioritises muscle growth while minimising fat gain. Best for advanced lifters.")
         ),
         PaceOption(
             fraction: 0.10,
-            label: "Steady",
-            description: "Recommended pace for consistent muscle and weight gain."
+            label: String(localized: "Steady"),
+            description: String(localized: "Recommended pace for consistent muscle and weight gain.")
         ),
         PaceOption(
             fraction: 0.15,
-            label: "Faster — more fat gain",
-            description: "Approaching the ceiling for natural lifters. Expect noticeable fat gain alongside muscle."
+            label: String(localized: "Faster — more fat gain"),
+            description: String(localized: "Approaching the ceiling for natural lifters. Expect noticeable fat gain alongside muscle.")
         )
     ]
 

@@ -8,6 +8,7 @@ final class URLProtocolStub: URLProtocol {
 
     nonisolated(unsafe) static var requestHandler: Handler?
     nonisolated(unsafe) static var capturedRequests: [URLRequest] = []
+    nonisolated(unsafe) static var neverAnswers = false
     static let lock = NSLock()
 
     static func reset() {
@@ -15,6 +16,13 @@ final class URLProtocolStub: URLProtocol {
         defer { lock.unlock() }
         requestHandler = nil
         capturedRequests = []
+        neverAnswers = false
+    }
+
+    static func neverAnswer() {
+        lock.lock()
+        defer { lock.unlock() }
+        neverAnswers = true
     }
 
     static func setHandler(_ handler: @escaping Handler) {
@@ -41,7 +49,9 @@ final class URLProtocolStub: URLProtocol {
         Self.lock.lock()
         Self.capturedRequests.append(request)
         let handler = Self.requestHandler
+        let neverAnswers = Self.neverAnswers
         Self.lock.unlock()
+        guard !neverAnswers else { return }
         guard let handler else {
             client?.urlProtocol(
                 self,
@@ -64,21 +74,25 @@ final class URLProtocolStub: URLProtocol {
 
 extension URLProtocolStub {
 
-    static func makeStubbedSession(monitors: [EventMonitor] = []) -> Session {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [URLProtocolStub.self]
-        return Session(
-            configuration: config,
-            eventMonitors: monitors
-        )
+    static func makeStubbedSession(
+        refreshToken: @escaping @Sendable () async throws -> String? = { nil }
+    ) -> Session {
+        ProxyAPI.makeSession(protocolClasses: [URLProtocolStub.self], refreshToken: refreshToken)
     }
 
-    static func makeResponse(statusCode: Int, url: URL) -> HTTPURLResponse {
+    static func respond(_ statusCode: Int = 200, json: String, headers: [String: String] = [:]) {
+        setHandler { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+            return (makeResponse(statusCode: statusCode, url: url, headers: headers), Data(json.utf8))
+        }
+    }
+
+    static func makeResponse(statusCode: Int, url: URL, headers: [String: String] = [:]) -> HTTPURLResponse {
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: statusCode,
             httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
+            headerFields: ["Content-Type": "application/json"].merging(headers) { _, new in new }
         ) else {
             fatalError("URLProtocolStub.makeResponse: failed to build HTTPURLResponse for \(url) status=\(statusCode)")
         }

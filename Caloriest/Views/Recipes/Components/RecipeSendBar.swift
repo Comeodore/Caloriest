@@ -11,14 +11,14 @@ struct RecipeSendBar: View {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(AppColor.textOnAccent)
-                Text("Send \(count) \(count == 1 ? "recipe" : "recipes")")
-                    .font(.system(size: 15.5, weight: .semibold, design: .default))
+                Text("Send \(count) recipes")
+                    .font(.system(size: 15.5, weight: .semibold))
                     .kerning(-0.4)
                     .contentTransition(.numericText(value: Double(count)))
                     .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: count)
             }
             .foregroundStyle(AppColor.textOnAccent)
-            .frame(height: 46)
+            .frame(minHeight: 46)
             .padding(.leading, 14)
             .padding(.trailing, 18)
             .background(

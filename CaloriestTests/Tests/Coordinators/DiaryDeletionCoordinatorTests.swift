@@ -24,9 +24,6 @@ final class DiaryDeletionCoordinatorTests: BaseTestCase {
         XCTAssertEqual(coordinator.pending["diary-1"]?.foodName, "Greek yogurt",
                        "caloriest-undo-delete: 'foodName is passed in … toast has a label without an extra Firestore read'. " +
                            "Pending.foodName captures the resolved name at schedule time.")
-        XCTAssertEqual(coordinator.pending["diary-1"]?.entrySnapshot.id, "diary-1",
-                       "caloriest-undo-delete: 'Pending carries entrySnapshot' — needed for the undo path to restore the row " +
-                           "even if Firestore listener has re-published in the meantime.")
     }
 
     func test_scheduleDeletion_missingEntryId_isNoOp_perSkillContract() {
@@ -85,33 +82,6 @@ final class DiaryDeletionCoordinatorTests: BaseTestCase {
         XCTAssertNil(coordinator.pending["diary-1"],
                      "caloriest-undo-delete: after commit, pending is cleaned up. Spec source: " +
                          "`self.pending.removeValue(forKey: entryId)` at the end of the Task body.")
-    }
-
-    func test_scheduleDeletion_repoThrowsOnce_retriesAndSucceeds_perSkillContract() async {
-        let repo = MockDiaryRepository()
-        var attempts = 0
-        repo.deleteEntryHandler = { _, _ in
-            attempts += 1
-            if attempts == 1 {
-                throw NSError(domain: "firestore", code: -1)
-            }
-        }
-        let coordinator = DiaryDeletionCoordinator()
-        let entry = makeEntry(id: "diary-1")
-
-        coordinator.scheduleDeletion(of: entry, foodName: "x", repo: repo, uid: "alice", window: .milliseconds(50))
-
-        try? await Task.sleep(for: .milliseconds(400))
-
-        XCTAssertEqual(repo.deleteEntryCallCount, 2,
-                       "caloriest-undo-delete: 'scheduleDeletion failed, retrying once' — first deleteEntry throws, " +
-                           "the coordinator retries exactly once. Spec source: DiaryDeletionCoordinator.scheduleDeletion's " +
-                           "outer-catch nested-do block calls deleteEntry a second time on failure.")
-        XCTAssertNil(coordinator.pending["diary-1"],
-                     "caloriest-undo-delete: pending cleanup runs unconditionally after the do/catch — " +
-                         "Spec source: `self.pending.removeValue(forKey: entryId)` at the end of the Task body in " +
-                         "DiaryDeletionCoordinator.scheduleDeletion; lives outside the try/catch so retry success " +
-                         "also cleans up. A regression that leaks a Pending here would keep the row filtered out forever.")
     }
 
     func test_scheduleDeletion_secondScheduleSameEntryId_cancelsFirst_perSkillContract() async throws {
@@ -173,5 +143,40 @@ final class DiaryDeletionCoordinatorTests: BaseTestCase {
                           "undo on a non-pending id is a no-op. Spec source: DiaryDeletionCoordinator.undo(entryId:) guard.")
         XCTAssertEqual(repo.deleteEntryCallCount, 0,
                        "undo on a non-pending id does not cause any repo side effects.")
+    }
+
+    func test_afterTheWindow_undoIsNoLongerOffered_andTheRowStaysHiddenUntilTheDeleteIsApplied() async {
+        let repo = MockDiaryRepository()
+        let gate = AsyncGate()
+        repo.deleteEntryHandler = { _, _ in await gate.wait() }
+        let coordinator = DiaryDeletionCoordinator()
+
+        coordinator.scheduleDeletion(
+            of: makeEntry(id: "diary-1"), foodName: "Oats", repo: repo, uid: "alice", window: .milliseconds(20)
+        )
+        XCTAssertNotNil(coordinator.visibleToast)
+        await pollUntil { repo.deleteEntryCallCount == 1 }
+
+        XCTAssertNil(coordinator.visibleToast, "The delete is on its way, so Undo would do nothing")
+        coordinator.undo(entryId: "diary-1")
+        XCTAssertNotNil(coordinator.pending["diary-1"], "The row must not come back while it is being deleted")
+
+        await gate.open()
+        await pollUntil { coordinator.pending.isEmpty }
+        XCTAssertEqual(repo.deleteEntryCallCount, 1)
+    }
+
+    func test_deletionIsDropped_whenTheCoordinatorIsGone() async {
+        let repo = MockDiaryRepository()
+        var coordinator: DiaryDeletionCoordinator? = DiaryDeletionCoordinator()
+        coordinator?.scheduleDeletion(
+            of: makeEntry(id: "diary-1"), foodName: "Oats", repo: repo, uid: "alice", window: .milliseconds(50)
+        )
+        let task = coordinator?.pending["diary-1"]?.task
+
+        coordinator = nil
+        await task?.value
+
+        XCTAssertEqual(repo.deleteEntryCallCount, 0, "After a sign-out the old database must not be used any more")
     }
 }

@@ -8,7 +8,7 @@ final class PortionClampTests: BaseTestCase {
         XCTAssertEqual(
             PortionClamp.portion.minGrams,
             1,
-            "CLAUDE.md Numeric input caps: 'portion g ≤999' implies a floor of 1 (grams can't be zero/negative). " +
+            "CLAUDE.md Numeric input caps: 'portion g ≤99999' implies a floor of 1 (grams can't be zero/negative). " +
                 "Catches: a wrong floor constant (e.g. 0) shipped on the static preset."
         )
     }
@@ -18,7 +18,7 @@ final class PortionClampTests: BaseTestCase {
             PortionClamp.portion.cap,
             NutritionLimits.portionGrams,
             "PortionClamp.portion must be wired to NutritionLimits.portionGrams (single source of truth for the " +
-                "999 cap), not a duplicated literal. Catches: the static preset silently drifting from the shared " +
+                "99999 cap), not a duplicated literal. Catches: the static preset silently drifting from the shared " +
                 "constant, or being wired to the wrong constant (e.g. customMacroGrams)."
         )
     }
@@ -28,28 +28,28 @@ final class PortionClampTests: BaseTestCase {
             PortionClamp.portion.clamp(0.5),
             1,
             accuracy: 0.0001,
-            "Spec: clamp = min(max(minGrams, v), cap); v=0.5 < minGrams=1 → max raises it to 1, min(1,999) keeps it. " +
-                "Catches: swapped min/max (would instead push 0.5 toward the cap, e.g. min(0.5,999)=0.5 unclamped)."
+            "Spec: clamp = min(max(minGrams, v), cap); v=0.5 < minGrams=1 → max raises it to 1, min(1,99999) keeps it. " +
+                "Catches: swapped min/max (would instead push 0.5 toward the cap, e.g. min(0.5,99999)=0.5 unclamped)."
         )
     }
 
-    func test_clamp_atExactCap_999_staysAt999() {
+    func test_clamp_atExactCap_999_staysAt99999() {
         XCTAssertEqual(
-            PortionClamp.portion.clamp(999),
-            999,
+            PortionClamp.portion.clamp(99999),
+            99999,
             accuracy: 0.0001,
             "Spec boundary: v == cap must pass through unchanged. Catches: an off-by-one cap (e.g. cap-1) that " +
                 "would clamp the exact boundary value down."
         )
     }
 
-    func test_clamp_above1000_isCappedTo999() {
+    func test_clamp_above100000_isCappedTo99999() {
         XCTAssertEqual(
-            PortionClamp.portion.clamp(1000),
-            999,
+            PortionClamp.portion.clamp(100_000),
+            99999,
             accuracy: 0.0001,
-            "Spec boundary: v=1000 > cap=999 must be capped down to 999. Catches: an inverted min/max nesting " +
-                "that would let 1000 pass through uncapped, or a cap set to 1000."
+            "Spec boundary: v=100000 > cap=99999 must be capped down to 99999. Catches: an inverted min/max nesting " +
+                "that would let 100000 pass through uncapped, or a cap set to 100000."
         )
     }
 
@@ -96,7 +96,7 @@ final class PortionClampTests: BaseTestCase {
             clamp.clamp(250),
             200,
             accuracy: 0.0001,
-            "250 > cap=200 → capped to 200 for a custom instance. Catches: cap hardcoded to 999 instead of the " +
+            "250 > cap=200 → capped to 200 for a custom instance. Catches: cap hardcoded to 99999 instead of the " +
                 "instance's own stored cap."
         )
         XCTAssertEqual(
@@ -109,16 +109,16 @@ final class PortionClampTests: BaseTestCase {
 
     func test_willSoftCap_atExactCap_999_isFalse() {
         XCTAssertFalse(
-            PortionClamp.portion.willSoftCap(999),
-            "Spec: willSoftCap(999) = false — the boundary value itself does not trigger the soft-cap warning. " +
+            PortionClamp.portion.willSoftCap(99999),
+            "Spec: willSoftCap(99999) = false — the boundary value itself does not trigger the soft-cap warning. " +
                 "Catches: '>=' used instead of '>' in the willSoftCap comparison."
         )
     }
 
-    func test_willSoftCap_justAboveCap_999point0001_isTrue() {
+    func test_willSoftCap_justAboveCap_99999point0001_isTrue() {
         XCTAssertTrue(
-            PortionClamp.portion.willSoftCap(999.0001),
-            "Spec: willSoftCap(999.0001) = true — any value strictly above the cap trips the soft-cap warning. " +
+            PortionClamp.portion.willSoftCap(99_999.0001),
+            "Spec: willSoftCap(99_999.0001) = true — any value strictly above the cap trips the soft-cap warning. " +
                 "Catches: '>' accidentally written as '>=' with a rounded/truncated comparison that misses this delta."
         )
     }
@@ -131,9 +131,9 @@ final class PortionClampTests: BaseTestCase {
         )
     }
 
-    func test_willSoftCap_wellAboveCap_1000_isTrue() {
+    func test_willSoftCap_wellAboveCap_100000_isTrue() {
         XCTAssertTrue(
-            PortionClamp.portion.willSoftCap(1000),
+            PortionClamp.portion.willSoftCap(100_000),
             "A value well past the cap must always soft-cap. Catches: an inverted comparison direction that " +
                 "would never flag any value."
         )

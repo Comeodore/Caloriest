@@ -3,26 +3,8 @@ import SwiftUI
 
 struct RevealStepView: View {
 
-    private struct ReclampInput: Hashable {
-        let goal: Goal?
-        let sex: Sex?
-        let currentKg: Double?
-        let heightCm: Double?
-        let activity: ActivityLevel?
-        let dateOfBirth: Date?
-    }
-
-    private struct CommitInputs {
-        let displayName: String?
-        let profile: PrivateProfile
-        let currentKg: Double
-        let today: CalendarDay
-    }
-
     private static let logger: Logger = .caloriest(.onboarding)
-    private static let floorToastDuration: Double = 2.2
-    private static let commitTimeout: Duration = .seconds(10)
-    private static let dotBaseSize: CGFloat = 10
+    private static let retryToastDuration: Double = 2.2
 
     let draft: OnboardingDraftViewModel
     let uid: String
@@ -31,50 +13,22 @@ struct RevealStepView: View {
 
     @Environment(AuthCoordinator.self) private var auth
 
-    @State private var showsFloorToast: Bool = false
-    @State private var floorToastShownThisVisit: Bool = false
+    @State private var announcesFloor: Bool = false
+    @State private var showsMethod: Bool = false
     @State private var startTrackingTaps: Int = 0
-    @State private var retryToastTaps: Int = 0
     @State private var isCommitting: Bool = false
     @State private var showsRetryToast: Bool = false
-    @State private var showsOfflineToast: Bool = false
 
     private var goal: Goal? {
         draft.goal
     }
 
-    private var metrics: RevealMetrics {
-        RevealMetrics(draft: draft)
-    }
-
-    private var stops: [PaceOption] {
-        metrics.stops
-    }
-
-    private var safeIndex: Int {
-        metrics.safeIndex
-    }
-
-    private var activeStop: PaceOption? {
-        metrics.activeStop
-    }
-
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
-                heroBlock
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                OnbContent { heroBlock }
 
-                OnbCta("Start tracking", disabled: isCommitting, onTap: handleStartTracking)
-            }
-
-            if showsFloorToast {
-                floorToast
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 90)
-                    .transition(
-                        .move(edge: .bottom).combined(with: .opacity)
-                    )
+                OnbCta("Start tracking", isBusy: isCommitting, onTap: handleStartTracking)
             }
 
             if showsRetryToast {
@@ -85,38 +39,14 @@ struct RevealStepView: View {
                         .move(edge: .bottom).combined(with: .opacity)
                     )
             }
-
-            if showsOfflineToast {
-                offlineToast
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 90)
-                    .transition(
-                        .move(edge: .bottom).combined(with: .opacity)
-                    )
-            }
         }
-        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsFloorToast)
         .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
-        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsOfflineToast)
-        .sensoryFeedback(.warning, trigger: showsFloorToast)
+        .sensoryFeedback(.warning, trigger: announcesFloor) { _, announces in announces }
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
-        .onAppear(perform: handleAppear)
-        .onDisappear(perform: handleDisappear)
-        .onChange(of: reclampInput) { _, _ in reclampIfNeeded() }
-        .onChange(of: draft.paceFraction) { _, _ in
-            maybeShowFloorToast()
-        }
-    }
-
-    private var reclampInput: ReclampInput {
-        ReclampInput(
-            goal: draft.goal,
-            sex: draft.sex,
-            currentKg: draft.currentKg,
-            heightCm: draft.heightCm,
-            activity: draft.activity,
-            dateOfBirth: draft.dateOfBirth
-        )
+        .onAppear { announcesFloor = draft.floorEngaged }
+        .onChange(of: draft.floorEngaged) { _, engaged in announcesFloor = engaged }
+        .onDisappear { showsRetryToast = false }
+        .sheet(isPresented: $showsMethod) { PlanMethodSheet(draft: draft) }
     }
 
     private var heroBlock: some View {
@@ -133,12 +63,19 @@ struct RevealStepView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 14)
 
-            formulaChip
-                .padding(.top, 12)
+            if draft.floorEngaged, let floorKcal = draft.floorKcal {
+                Text("Raised to \(KcalFormat.plain(floorKcal)) kcal, the safe minimum for you")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.Onb.text)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, 8)
+            }
 
-            if metrics.showsPaceCard {
-                paceCard
-                    .padding(.top, 18)
+            methodButton
+
+            if let goal, goal != .maintain {
+                OnbPaceCard(draft: draft, showsForecast: false)
+                    .padding(.top, 12)
             }
 
             macroLine
@@ -146,20 +83,22 @@ struct RevealStepView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
     }
 
     private var kcalHero: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(KcalFormat.plain(metrics.displayedKcal))
+            Text(KcalFormat.plain(draft.dailyKcal ?? 0))
                 .font(AppFont.revealHero)
                 .tracking(-3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(AppColor.Onb.text)
                 .contentTransition(.numericText())
                 .animation(
-                    .timingCurve(0.32, 0.72, 0, 1, duration: AppMotion.Duration.onbRise),
-                    value: metrics.displayedKcal
+                    AppMotion.standard(duration: AppMotion.Duration.onbRise),
+                    value: draft.dailyKcal
                 )
 
             Text("kcal")
@@ -169,276 +108,48 @@ struct RevealStepView: View {
         }
     }
 
-    private var formulaChip: some View {
-        HStack(spacing: 10) {
-            Text("ƒ")
-                .font(AppFont.ctaBadge)
-                .foregroundStyle(AppColor.Onb.textSec)
-                .frame(width: 26, height: 26)
-                .background(AppColor.Onb.tintStrong, in: Circle())
-
-            Text(metrics.formulaCopy)
-                .font(AppFont.footnote)
-                .tracking(-0.08)
-                .lineSpacing(13 * 0.4)
-                .foregroundStyle(AppColor.Onb.textSec)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+    private var methodButton: some View {
+        Button { showsMethod = true } label: {
+            Label("How is this calculated?", systemImage: "info.circle")
+                .font(AppFont.footnote.weight(.semibold))
+                .foregroundStyle(AppColor.Onb.accent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    private var paceCard: some View {
-        OnbBento {
-            VStack(alignment: .leading, spacing: 0) {
-                paceHeader
-
-                paceSlider
-                    .padding(.top, 14)
-
-                paceDotLabels
-                    .padding(.top, 10)
-
-                activeDescription
-                    .padding(.top, 14)
-
-                summaryRow
-                    .padding(.top, 12)
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 18)
-        }
-    }
-
-    private var paceHeader: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(metrics.paceCardHeader)
-                    .font(AppFont.caption2)
-                    .tracking(0.66)
-                    .textCase(.uppercase)
-                    .foregroundStyle(AppColor.Onb.textSec)
-
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(metrics.paceFractionPercentString)
-                        .font(AppFont.paceBig)
-                        .tracking(-0.5)
-                        .foregroundStyle(AppColor.Onb.text)
-                        .contentTransition(.numericText())
-
-                    Text("of TDEE")
-                        .font(AppFont.chipLabel)
-                        .foregroundStyle(AppColor.Onb.textSec)
-                }
-            }
-
-            Spacer(minLength: 0)
-
-            if let active = activeStop {
-                Text(active.label)
-                    .font(.system(size: 13, weight: .semibold))
-                    .tracking(-0.08)
-                    .foregroundStyle(AppColor.Onb.accent)
-                    .lineLimit(1)
-                    .padding(.bottom, 4)
-                    .contentTransition(.opacity)
-                    .animation(
-                        AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong),
-                        value: active.label
-                    )
-            }
-        }
-    }
-
-    private var paceSlider: some View {
-        paceSliderBody
-    }
-
-    private var paceSliderBody: some View {
-        GeometryReader { geo in
-            let count = max(stops.count, 1)
-            let dotInset: CGFloat = Self.dotBaseSize / 2
-            let usableWidth = max(geo.size.width - dotInset * 2, 0)
-            let fillFraction: CGFloat = count > 1
-                ? CGFloat(safeIndex) / CGFloat(count - 1)
-                : 0
-
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(AppColor.Onb.tint)
-                    .frame(height: 3)
-
-                Capsule()
-                    .fill(AppColor.Onb.accent)
-                    .frame(width: usableWidth * fillFraction, height: 3)
-                    .offset(x: dotInset)
-
-                HStack(spacing: 0) {
-                    ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, _ in
-                        Circle()
-                            .fill(idx <= safeIndex ? AppColor.Onb.accent : AppColor.Onb.tintStrong)
-                            .frame(width: Self.dotBaseSize, height: Self.dotBaseSize)
-
-                        if idx < stops.count - 1 {
-                            Spacer(minLength: 0)
-                        }
-                    }
-                }
-                .frame(width: geo.size.width)
-                .allowsHitTesting(false)
-
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 26, height: 26)
-                    .shadow(color: Color.black.opacity(0.18), radius: 3, x: 0, y: 2)
-                    .offset(x: dotInset + usableWidth * fillFraction - 13)
-                    .allowsHitTesting(false)
-            }
-            .frame(height: 30, alignment: .center)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 4)
-                    .onChanged { value in
-                        snapToNearest(
-                            x: value.location.x,
-                            dotInset: dotInset,
-                            usableWidth: usableWidth
-                        )
-                    }
-            )
-        }
-        .frame(height: 30)
-    }
-
-    private func snapToNearest(x: CGFloat, dotInset: CGFloat, usableWidth: CGFloat) {
-        guard !stops.isEmpty, usableWidth > 0 else { return }
-        if stops.count == 1 {
-            selectStop(at: 0)
-            return
-        }
-        let clamped = min(max(x - dotInset, 0), usableWidth)
-        let fraction = clamped / usableWidth
-        let raw = fraction * CGFloat(stops.count - 1)
-        let idx = Int(raw.rounded())
-        selectStop(at: idx)
-    }
-
-    private var paceDotLabels: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(stops.enumerated()), id: \.element.fraction) { idx, stop in
-                Text("\(Int((stop.fraction * 100).rounded()))%")
-                    .font(.system(size: 11, weight: idx == safeIndex ? .semibold : .regular))
-                    .tracking(0.44)
-                    .foregroundStyle(idx == safeIndex ? AppColor.Onb.text : AppColor.Onb.textSec)
-
-                if idx < stops.count - 1 {
-                    Spacer(minLength: 0)
-                }
-            }
-        }
-    }
-
-    private var activeDescription: some View {
-        Group {
-            if let active = activeStop {
-                Text(active.description)
-                    .font(.system(size: 12.5))
-                    .tracking(-0.08)
-                    .lineSpacing(12.5 * 0.5)
-                    .multilineTextAlignment(.leading)
-                    .foregroundStyle(AppColor.Onb.text)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .contentTransition(.opacity)
-                    .animation(
-                        AppMotion.standard(duration: AppMotion.Duration.onbFadeUpLong),
-                        value: active.fraction
-                    )
-            }
-        }
-    }
-
-    private var maintenanceClarifier: String {
-        switch goal {
-        case .gain:
-            " kcal/day above maintenance"
-        case .lose, .maintain, .none:
-            " kcal/day below maintenance"
-        }
-    }
-
-    private var summaryRow: some View {
-        (
-            Text("\(metrics.directionSign)\(KcalFormat.plain(metrics.summaryDailyKcal))")
-                .fontWeight(.semibold)
-                .monospacedDigit()
-                .foregroundColor(AppColor.Onb.text)
-                + Text(maintenanceClarifier)
-                .foregroundColor(AppColor.Onb.textSec)
-        )
-        .contentTransition(.numericText())
-        .animation(
-            AppMotion.standard(duration: AppMotion.Duration.onbRise),
-            value: metrics.summaryDailyKcal
-        )
-        .multilineTextAlignment(.center)
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, alignment: .center)
-        .font(.system(size: 12.5))
-        .tracking(-0.08)
-        .padding(.horizontal, 2)
+        .buttonStyle(.plain)
     }
 
     private var macroLine: some View {
-        let computed = metrics.macros
-        let proteinG = MacroFormat.grams(computed.protein)
-        let fatG = MacroFormat.grams(computed.fat)
-        let carbsG = MacroFormat.grams(computed.carbs)
+        let computed = MacroGrams.from(dailyKcal: Double(draft.dailyKcal ?? 0), split: draft.macroSplit)
         return HStack(spacing: 6) {
-            Text("Protein ")
-                .foregroundStyle(AppColor.Onb.textSec)
-                + Text("\(proteinG)g")
-                .fontWeight(.semibold)
-                .foregroundStyle(AppColor.Onb.text)
-            Text("·").foregroundStyle(AppColor.Onb.textTer)
-            Text("Fat ")
-                .foregroundStyle(AppColor.Onb.textSec)
-                + Text("\(fatG)g")
-                .fontWeight(.semibold)
-                .foregroundStyle(AppColor.Onb.text)
-            Text("·").foregroundStyle(AppColor.Onb.textTer)
-            Text("Carbs ")
-                .foregroundStyle(AppColor.Onb.textSec)
-                + Text("\(carbsG)g")
-                .fontWeight(.semibold)
-                .foregroundStyle(AppColor.Onb.text)
+            macro("Protein", computed.protein)
+            macroSeparator
+            macro("Fat", computed.fat)
+            macroSeparator
+            macro("Carbs", computed.carbs)
         }
-        .font(.system(size: 13))
+        .font(AppFont.footnote)
         .tracking(-0.08)
         .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
     }
 
-    private var floorToast: some View {
-        onbToast("Your target is at the safe minimum of \(metrics.floorKcal) kcal.")
+    private func macro(_ name: LocalizedStringKey, _ grams: Double) -> some View {
+        Text(name)
+            .foregroundStyle(AppColor.Onb.textSec)
+            + Text(verbatim: " \(Quantity.wholeGrams(grams))")
+            .fontWeight(.semibold)
+            .foregroundStyle(AppColor.Onb.text)
+    }
+
+    private var macroSeparator: some View {
+        Text(verbatim: "·")
+            .foregroundStyle(AppColor.Onb.textTer)
     }
 
     private var retryToast: some View {
-        onbToast("Couldn't save just now. Try again.")
-    }
-
-    private var offlineToast: some View {
-        onbToast("You appear to be offline — try again when connected.")
-    }
-
-    private func onbToast(_ text: String) -> some View {
-        Text(text)
+        Text("Couldn't save just now. Try again.")
             .font(AppFont.subhead)
             .tracking(-0.24)
             .foregroundStyle(AppColor.Onb.text)
@@ -451,55 +162,6 @@ struct RevealStepView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(AppColor.Onb.border, lineWidth: 0.5)
             )
-    }
-
-    private func selectStop(at index: Int) {
-        guard stops.indices.contains(index) else { return }
-        let target = stops[index].fraction
-        guard abs(target - draft.paceFraction) > 0.0001 else { return }
-        withAnimation(AppMotion.standard(duration: 0.32)) {
-            draft.paceFraction = target
-        }
-    }
-
-    private func handleAppear() {
-        floorToastShownThisVisit = false
-        reclampIfNeeded()
-        maybeShowFloorToast()
-    }
-
-    private func handleDisappear() {
-        showsFloorToast = false
-        showsRetryToast = false
-        showsOfflineToast = false
-    }
-
-    private func reclampIfNeeded() {
-        guard let goal, let sex = draft.sex, let tdee = draft.tdee else { return }
-        guard goal != .maintain else { return }
-        draft.paceFraction = PaceOptions.clamp(
-            draft.paceFraction,
-            to: goal,
-            tdee: tdee,
-            sex: sex
-        )
-    }
-
-    private func maybeShowFloorToast() {
-        guard draft.floorEngaged else { return }
-        guard !floorToastShownThisVisit else { return }
-        floorToastShownThisVisit = true
-        showsFloorToast = true
-        scheduleToastDismiss {
-            showsFloorToast = false
-        }
-    }
-
-    private func scheduleToastDismiss(_ dismiss: @escaping @MainActor () -> Void) {
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.floorToastDuration))
-            dismiss()
-        }
     }
 
     private func handleStartTracking() {
@@ -516,79 +178,29 @@ struct RevealStepView: View {
             return
         }
 
-        let inputs = CommitInputs(
-            displayName: auth.displayName,
-            profile: PrivateProfile(from: draft),
-            currentKg: draft.currentKg ?? 0,
-            today: CalendarDay.today()
-        )
-
-        Task { @MainActor in
-            await runCommit(inputs)
-            isCommitting = false
-        }
-    }
-
-    private func runCommit(_ inputs: CommitInputs) async {
-        do {
-            try await commitWithTimeout(inputs)
-            Self.logger.notice("[Onb] Onb.reveal.commit success uid=\(uid, privacy: .private)")
-            onFinished()
-        } catch is CommitTimeout {
-            Self.logger.warning("[Onb] Onb.reveal.commit timeout → offline toast")
-            showOfflineToast()
-        } catch {
-            await retryCommit(inputs)
-        }
-    }
-
-    private func retryCommit(_ inputs: CommitInputs) async {
-        Self.logger.info("[Onb] Onb.reveal.commit retry uid=\(uid, privacy: .private)")
-        do {
-            try await commitWithTimeout(inputs)
-            Self.logger.notice("[Onb] Onb.reveal.commit retry success uid=\(uid, privacy: .private)")
-            onFinished()
-        } catch is CommitTimeout {
-            Self.logger.error("[Onb] Onb.reveal.commit retry timed out → offline toast")
-            showOfflineToast()
-        } catch {
-            Self.logger.error(
-                "[Onb] Onb.reveal.commit retry failed: \(error.localizedDescription, privacy: .public) → retry toast"
-            )
-            showRetryToast()
-        }
-    }
-
-    private func commitWithTimeout(_ inputs: CommitInputs) async throws {
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            group.addTask {
+        Task {
+            do {
                 try await profileRepo.commitOnboarding(
                     uid: uid,
-                    displayName: inputs.displayName,
-                    profile: inputs.profile,
-                    currentWeightKg: inputs.currentKg,
-                    today: inputs.today
+                    displayName: auth.displayName,
+                    profile: PrivateProfile(from: draft),
+                    currentWeightKg: draft.currentKg ?? 0,
+                    today: .today()
                 )
+                onFinished()
+            } catch {
+                Self.logger.error("[Onb] Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public)")
+                showRetryToast()
+                isCommitting = false
             }
-            group.addTask {
-                try await Task.sleep(for: Self.commitTimeout)
-                throw CommitTimeout()
-            }
-            defer { group.cancelAll() }
-            try await group.next()
         }
     }
 
     private func showRetryToast() {
-        retryToastTaps &+= 1
         showsRetryToast = true
-        scheduleToastDismiss { showsRetryToast = false }
-    }
-
-    private func showOfflineToast() {
-        showsOfflineToast = true
-        scheduleToastDismiss { showsOfflineToast = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.retryToastDuration))
+            showsRetryToast = false
+        }
     }
 }
-
-private struct CommitTimeout: Error {}

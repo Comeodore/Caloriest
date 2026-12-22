@@ -8,28 +8,23 @@ struct RecipeReviewStepView: View {
     let onSave: () -> Void
 
     @State private var cookedFocused: Bool = false
+    @State private var confirmsCookedWeight: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
-                title: "Review",
+                title: String(localized: "Review"),
                 leading: .back(onTap: handleBack),
-                ctaTitle: "Save",
-                ctaEnabled: draft.canSave && !draft.saving,
-                animatesCtaColor: true,
-                topPadding: 6,
-                onCta: handleSave
+                topPadding: 6
             )
             RecipeStepProgress(step: 3)
-            if let error = draft.saveError {
-                saveErrorCaption(error)
-            }
+            FormHintLine(hint: saveProblem)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipeFieldLabel("Cooked weight · optional")
+                    RecipeFieldLabel(String(localized: "Weight after cooking · optional"))
                     cookedWeightCard
                     cookedFooterCaption
-                    RecipeFieldLabel("Preview · \(draft.name.trimmedNonEmpty ?? "New recipe")")
+                    RecipeFieldLabel(String(localized: "What will be saved"))
                         .padding(.top, 22)
                     RecipePreviewCard(draft: draft)
                     if draft.isEditing {
@@ -37,24 +32,47 @@ struct RecipeReviewStepView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, RecipeStepProgress.gapBelow)
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: cookedFocused, onTap: dismissKeyboard)
+                VStack(spacing: 0) {
+                    KeyboardDismissButton(visible: cookedFocused, onTap: dismissKeyboard)
+                    saveButton
+                }
             }
         }
+        .movesWithHint(saveProblem)
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
-        .sensoryFeedback(.warning, trigger: draft.cookedRevertPulse)
+        .sensoryFeedback(.warning, trigger: draft.cookedProblemPulse)
         .onChange(of: cookedFocused) { _, isFocused in
             if !isFocused {
-                draft.commitCookedOnBlur()
+                draft.finishCookedWeight()
             }
         }
+        .alert(cookedQuestionTitle, isPresented: $confirmsCookedWeight) {
+            Button("Save") { onSave() }
+            Button("Change", role: .cancel) { cookedFocused = true }
+        } message: {
+            Text("The ingredients weigh \(weightText(draft.rawWeight)) before cooking.")
+        }
+    }
+
+    private var saveButton: some View {
+        Button(action: handleSave) {
+            RecipeMainButtonLabel(
+                title: draft.saving ? String(localized: "Saving…") : String(localized: "Save recipe"),
+                isBusy: draft.saving
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!draft.canSave || draft.saving)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 
     private static let thermoBadgeSize: CGFloat = 44
@@ -93,7 +111,7 @@ struct RecipeReviewStepView: View {
             )
             .animation(
                 AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                value: draft.cookedDraftWarn
+                value: showsCookedProblem
             )
             .animation(
                 AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
@@ -102,14 +120,14 @@ struct RecipeReviewStepView: View {
     }
 
     private var thermometerTint: Color {
-        if draft.cookedDraftWarn {
+        if showsCookedProblem {
             return AppColor.destructive
         }
         return cookedHasValue ? AppColor.accentWarn : AppColor.textTertiary
     }
 
     private var thermometerBadgeFill: Color {
-        if draft.cookedDraftWarn {
+        if showsCookedProblem {
             return AppColor.destructive.opacity(0.14)
         }
         return cookedHasValue ? AppColor.accentWarn.opacity(0.14) : AppColor.bgTint
@@ -152,7 +170,7 @@ struct RecipeReviewStepView: View {
             DeltaTriangle(pointingUp: false)
                 .fill(tint)
                 .frame(width: 8, height: 7)
-            Text("\(MacroFormat.grams(abs(delta))) \(dishUnit)")
+            Text(Quantity.amount(abs(delta).rounded(), isLiquid: draft.isLiquid))
                 .font(AppFont.inlineBadge.monospacedDigit())
         }
         .foregroundStyle(tint)
@@ -168,50 +186,64 @@ struct RecipeReviewStepView: View {
 
     private var cookedFooterCaption: some View {
         Text(cookedCaptionText)
-            .font(.system(size: 12.5, weight: .regular))
+            .font(.system(size: 12.5))
             .kerning(-0.05)
-            .foregroundStyle(draft.cookedDraftWarn ? AppColor.destructive : AppColor.textTertiary)
-            .lineLimit(1)
-            .truncationMode(.tail)
+            .foregroundStyle(showsCookedProblem ? AppColor.destructive : AppColor.textTertiary)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: cookedCaptionHeight, alignment: .center)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .animation(
                 AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                value: draft.cookedDraftWarn
+                value: showsCookedProblem
             )
     }
 
     private var cookedCaptionHeight: CGFloat {
-        ceil(UIFont.systemFont(ofSize: 12.5, weight: .regular).lineHeight)
+        ceil(UIFont.systemFont(ofSize: 12.5).lineHeight * 2)
     }
 
-    private var cookedCaptionText: String {
-        if draft.cookedDraftWarn {
-            return "Far from the \(MacroFormat.grams(draft.rawWeight)) \(dishUnit) of ingredients — check the unit."
+    private var showsCookedProblem: Bool {
+        draft.showsCookedProblem(whileTyping: cookedFocused)
+    }
+
+    private var cookedQuestionTitle: LocalizedStringKey {
+        "Is \(weightText(draft.cookedDraftValue ?? 0)) after cooking right?"
+    }
+
+    private var cookedCaptionText: LocalizedStringKey {
+        if showsCookedProblem {
+            if draft.cookedProblem == .outOfRange {
+                return "The largest weight is \(weightText(RecipeMath.cookedWeightRange.upperBound))."
+            }
+            return "Far from the \(weightText(draft.rawWeight)) of ingredients. Check the number."
         }
-        return "Changed weight after cooking? Enter the final weight."
+        if draft.cookedWeightIsStale {
+            return "The ingredients have changed. Is this weight still right?"
+        }
+        return draft.isLiquid
+            ? "Measure the finished dish to log it by ml.\nThe pot holds \(weightText(1450)), you drink \(weightText(300))."
+            : "Weigh the finished dish to log it by grams.\nThe pot holds \(weightText(1450)), you eat \(weightText(300))."
+    }
+
+    private func weightText(_ grams: Double) -> String {
+        Quantity.amount(grams.rounded(), isLiquid: draft.isLiquid)
     }
 
     private var editModeFooter: some View {
         Text("Past diary entries keep their logged values.")
-            .font(.system(size: 12.5, weight: .regular))
+            .font(.system(size: 12.5))
             .kerning(-0.05)
             .foregroundStyle(AppColor.textTertiary)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 4)
             .padding(.top, 14)
     }
 
-    private func saveErrorCaption(_ error: RecipeDraftViewModel.SaveError) -> some View {
-        Text(error.localizedDescription)
-            .font(AppFont.footnote)
-            .foregroundStyle(AppColor.destructive)
-            .lineLimit(2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.top, 6)
+    private var saveProblem: FormHint? {
+        draft.saveError.map { .problem($0.localizedDescription) }
     }
 
     private var dishUnit: String {
@@ -229,14 +261,18 @@ struct RecipeReviewStepView: View {
 
     private func handleBack() {
         dismissKeyboard()
-        draft.commitCookedOnBlur()
+        draft.finishCookedWeight()
         onBack()
     }
 
     private func handleSave() {
         dismissKeyboard()
-        draft.commitCookedOnBlur()
-        onSave()
+        draft.finishCookedWeight()
+        if draft.needsCookedConfirmation {
+            confirmsCookedWeight = true
+        } else {
+            onSave()
+        }
     }
 
     private func dismissKeyboard() {
@@ -255,6 +291,9 @@ struct RecipePreviewCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            summary
+            HairlineSeparator()
+                .padding(.vertical, 12)
             overlineRow
             heroKcal
                 .padding(.top, 7)
@@ -262,6 +301,8 @@ struct RecipePreviewCard: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
             macroRow
+            loggingNote
+                .padding(.top, 12)
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
@@ -294,40 +335,51 @@ struct RecipePreviewCard: View {
     }
 
     private var overlineRow: some View {
-        HStack(alignment: .center, spacing: 8) {
-            AnimatedCountLabel(
-                text: overlineText,
-                font: AppFont.eyebrow,
-                color: AppColor.textSecondary,
-                kerning: 0.55
-            )
-            Spacer(minLength: 0)
-            modeTag
-        }
+        AnimatedCountLabel(
+            text: overlineText,
+            font: AppFont.eyebrow,
+            color: AppColor.textSecondary,
+            kerning: 0.55
+        )
     }
 
     private var overlineText: String {
-        if draft.isFixed {
-            return "WHOLE PORTION · \(MacroFormat.grams(draft.rawWeight)) \(dishUnit.uppercased())"
-        }
-        return "PER 100 \(dishUnit.uppercased())"
+        draft.isFixed
+            ? String(localized: "Whole recipe").uppercased()
+            : String(localized: "Per \(Quantity.amount(100, isLiquid: draft.isLiquid))").uppercased()
     }
 
-    private var modeTag: some View {
-        Text(draft.isFixed ? "Fixed" : "Cooked")
-            .font(AppFont.caption2.weight(.semibold))
-            .kerning(0.2)
-            .foregroundStyle(draft.isFixed ? AppColor.textSecondary : AppColor.accentWarn)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(
-                Capsule()
-                    .fill(draft.isFixed ? AppColor.bgTint : AppColor.accentWarn.opacity(0.16))
-            )
-            .animation(
-                AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                value: draft.isFixed
-            )
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(draft.name.trimmed)
+                .font(AppFont.headline)
+                .foregroundStyle(AppColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Ingredients: \(draft.rows.count) · \(Quantity.amount(draft.rawWeight.rounded(), isLiquid: draft.isLiquid)) before cooking")
+                .font(AppFont.footnote)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var loggingNote: some View {
+        Text(loggingText)
+            .font(AppFont.footnote)
+            .foregroundStyle(AppColor.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.opacity)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: draft.isFixed)
+    }
+
+    private var loggingText: String {
+        guard let cooked = draft.cookedWeightG else {
+            return String(localized: "In the diary you add the whole recipe at once.")
+        }
+        let weight = Quantity.amount(cooked.rounded(), isLiquid: draft.isLiquid)
+        let kcal = KcalFormat.plain(draft.totals.kcal)
+        return draft.isLiquid
+            ? String(localized: "In the diary you enter the ml you drink. The whole recipe is \(weight), \(kcal) kcal.")
+            : String(localized: "In the diary you enter the grams you eat. The whole recipe is \(weight), \(kcal) kcal.")
     }
 
     private var heroKcal: some View {
@@ -348,13 +400,32 @@ struct RecipePreviewCard: View {
     }
 
     private var macroRow: some View {
-        HStack(spacing: 0) {
-            macroColumn(label: "Protein", tint: AppColor.accentProtein, value: shownMacros.p)
-            Spacer(minLength: 0)
-            macroColumn(label: "Fat", tint: AppColor.accentFat, value: shownMacros.f)
-            Spacer(minLength: 0)
-            macroColumn(label: "Carbs", tint: AppColor.accentCarbs, value: shownMacros.c)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                proteinColumn
+                Spacer(minLength: 8)
+                fatColumn
+                Spacer(minLength: 8)
+                carbsColumn
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                proteinColumn
+                fatColumn
+                carbsColumn
+            }
         }
+    }
+
+    private var proteinColumn: some View {
+        macroColumn(label: String(localized: "Protein"), tint: AppColor.accentProtein, value: shownMacros.p)
+    }
+
+    private var fatColumn: some View {
+        macroColumn(label: String(localized: "Fat"), tint: AppColor.accentFat, value: shownMacros.f)
+    }
+
+    private var carbsColumn: some View {
+        macroColumn(label: String(localized: "Carbs"), tint: AppColor.accentCarbs, value: shownMacros.c)
     }
 
     private func macroColumn(label: String, tint: Color, value: Double) -> some View {
@@ -370,9 +441,9 @@ struct RecipePreviewCard: View {
                 AnimatedNumber(
                     value: value,
                     animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipePreviewTween),
-                    font: .system(size: 15, weight: .bold, design: .rounded)
+                    font: Font.system(size: 15, weight: .bold, design: .rounded)
                 ) { number in
-                    String(MacroFormat.grams(number))
+                    MacroFormat.grams(number).formatted()
                 }
                 Text("g")
                     .font(.system(size: 12, weight: .medium))
@@ -423,7 +494,7 @@ private struct CookedWeightField: View {
                 .frame(width: fieldWidth)
                 .animation(
                     AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                    value: draft.cookedDraftWarn
+                    value: draft.showsCookedProblem(whileTyping: cookedFocused)
                 )
                 .onChange(of: draft.cookedWeightText) { _, newValue in
                     if newValue != text {
@@ -440,12 +511,12 @@ private struct CookedWeightField: View {
     }
 
     private var valueColor: Color {
-        draft.cookedDraftWarn ? AppColor.destructive : AppColor.textPrimary
+        draft.showsCookedProblem(whileTyping: cookedFocused) ? AppColor.destructive : AppColor.textPrimary
     }
 
     private var fieldWidth: CGFloat {
-        let value = String(repeating: "8", count: RecipeDraftViewModel.maxCookedDigits) + ".8"
-        let widest = [value, "—"]
+        let typed = String(text.map { $0.isNumber ? "8" : $0 })
+        let widest = [typed, "888"]
             .map { ($0 as NSString).size(withAttributes: [.font: AppUIFont.cookedWeightHero, .kern: -0.6]).width }
             .max() ?? 0
         return ceil(widest) + 4

@@ -20,7 +20,7 @@ struct AddFoodLandingView: View {
     private static let recentCap = 5
     private static let warmCap = 20
 
-    let meal: Meal
+    @Binding var meal: Meal
     let uid: String
     let day: CalendarDay
     let libraryFoods: [Food]
@@ -31,11 +31,12 @@ struct AddFoodLandingView: View {
     @Binding var extraRecents: [CartItem]
     @Binding var query: String
     let onCancel: () -> Void
-    let onCommitFixedRecipe: (CartItem) -> Void
 
+    @Environment(DayClock.self) private var dayClock
     @State private var tab: AddCartTab = .products
     @State private var recipeBuilderOpen = false
     @State private var recipeBuilderSeed = ""
+    @State private var editedProduct: Food?
     @State private var foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository()
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var cartInteractionToken = 0
@@ -47,8 +48,10 @@ struct AddFoodLandingView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
-                title: "Add to \(meal.displayName)",
-                leading: .cancel(onTap: onCancel)
+                title: meal.addTitle,
+                subtitle: dayClock.caption(for: day),
+                leading: .cancel(onTap: onCancel),
+                mealChoice: $meal
             )
             fixedHeader
             bodyRegion
@@ -62,6 +65,7 @@ struct AddFoodLandingView: View {
         .fullScreenCover(isPresented: $recipeBuilderOpen) {
             RecipeBuilderCover(uid: uid, seedName: recipeBuilderSeed)
         }
+        .editsProduct($editedProduct, uid: uid, onSaved: handleProductEdited)
         .onAppear {
             warmProductImages()
         }
@@ -183,11 +187,11 @@ struct AddFoodLandingView: View {
     }
 
     private var searching: Bool {
-        !normalizedQuery.isEmpty
+        !searchQuery.isEmpty
     }
 
-    private var normalizedQuery: String {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    private var searchQuery: SearchQuery {
+        SearchQuery(query)
     }
 
     private var livePhases: Phases {
@@ -226,22 +230,30 @@ struct AddFoodLandingView: View {
             .padding(.horizontal, 4)
             .padding(.top, 16)
             HStack(spacing: 9) {
-                ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
-                    Image(systemName: "barcode.viewfinder")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(AppColor.accentSystem)
-                }
-                ActionChip(label: "Search online", tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
+                scanChip
+                ActionChip(label: String(localized: "Search online"), tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundStyle(AppColor.accentCarbs)
                 }
-                ActionChip(label: "Custom", tint: AppColor.accentCarbs, onTap: handleCustomTap) {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(AppColor.accentCarbs)
-                }
+                createChip
             }
+        }
+    }
+
+    private var scanChip: some View {
+        ActionChip(label: String(localized: "Scan"), tint: AppColor.accentSystem, onTap: handleScanTap) {
+            Image(systemName: "barcode.viewfinder")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.accentSystem)
+        }
+    }
+
+    private var createChip: some View {
+        ActionChip(label: String(localized: "Create"), tint: AppColor.accentCarbs, onTap: handleCustomTap) {
+            Image(systemName: "pencil")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(AppColor.accentCarbs)
         }
     }
 
@@ -256,9 +268,12 @@ struct AddFoodLandingView: View {
                 .foregroundStyle(AppColor.textPrimary)
                 .focused($searchFocused)
                 .autocorrectionDisabled()
+                .submitLabel(tab == .products ? .search : .done)
+                .onSubmit(handleSearchSubmit)
             if !query.isEmpty {
                 Button {
                     query = ""
+                    searchFocused = true
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 17))
@@ -276,23 +291,28 @@ struct AddFoodLandingView: View {
     }
 
     private var searchPlaceholder: String {
-        tab == .products ? "Search in your products" : "Search in your recipes"
+        tab == .products ? String(localized: "Search in your products") : String(localized: "Search in your recipes")
     }
 
     private var productsResting: some View {
         VStack(alignment: .leading, spacing: 0) {
             let sessionItems = sessionProductItems
-            let recent = recentProducts
-            if !sessionItems.isEmpty || !recent.isEmpty {
-                eyebrow("Recent in \(meal.displayName)")
+            let recent = recentProducts.filter { !isJustPicked($0) }
+            if !sessionItems.isEmpty {
+                SectionHeading("Just picked")
                 listCard {
-                    sessionFoodRows(sessionItems, hasFollowing: !recent.isEmpty)
+                    sessionFoodRows(sessionItems)
+                }
+            }
+            if !recent.isEmpty {
+                SectionHeading(title: meal.recentTitle)
+                listCard {
                     foodRows(recent)
                 }
             }
-            let rest = pickedFirst(restProducts, isPicked: isPickedFood)
+            let rest = pickedFirst(restProducts.filter { !isJustPicked($0) }, isPicked: isPickedFood)
             if !rest.isEmpty {
-                eyebrow("Recently used")
+                SectionHeading("Recently used")
                 listCard {
                     foodRows(rest)
                 }
@@ -312,36 +332,24 @@ struct AddFoodLandingView: View {
         VStack(alignment: .leading, spacing: 0) {
             let hits = displayedProductHits
             if !hits.isEmpty {
-                eyebrow("In your products")
+                SectionHeading("In your products")
                 listCard {
                     foodRows(hits)
                 }
             }
-            DbSearchRow(onTap: handleSearchDbTap)
+            DbSearchRow(query: query, onTap: handleSearchDbTap)
                 .padding(.top, 12)
         }
     }
 
     private var productsEmpty: some View {
-        AddEmptyStateView(
-            title: "Not in your saved products",
-            message: "Choose one of the options below.",
-            topAnchored: true
-        ) {
-            ActionChip(label: "Scan", tint: AppColor.accentSystem, onTap: handleScanTap) {
-                Image(systemName: "barcode.viewfinder")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.accentSystem)
-            }
-            ActionChip(label: "Search online", tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.accentCarbs)
-            }
-            ActionChip(label: "Custom", tint: AppColor.accentCarbs, onTap: handleCustomTap) {
-                Image(systemName: "pencil")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.accentCarbs)
+        AddEmptyStateView(title: String(localized: "Not in your products"), topAnchored: true, systemImage: nil) {
+            VStack(spacing: 9) {
+                DbSearchRow(query: query, onTap: handleSearchDbTap)
+                HStack(spacing: 9) {
+                    scanChip
+                    createChip
+                }
             }
         }
     }
@@ -350,16 +358,23 @@ struct AddFoodLandingView: View {
         VStack(alignment: .leading, spacing: 0) {
             let sessionItems = sessionRecipeItems
             let recent = recentRecipes
-            if !sessionItems.isEmpty || !recent.isEmpty {
-                eyebrow("Recent in \(meal.displayName)")
+            newRecipeButton
+                .padding(.top, 12)
+            if !sessionItems.isEmpty {
+                SectionHeading("Just picked")
                 listCard {
-                    sessionRecipeRows(sessionItems, hasFollowing: !recent.isEmpty)
+                    sessionRecipeRows(sessionItems)
+                }
+            }
+            if !recent.isEmpty {
+                SectionHeading(title: meal.recentTitle)
+                listCard {
                     recipeRows(recent)
                 }
             }
             let rest = pickedFirst(restRecipes, isPicked: isPickedRecipe)
             if !rest.isEmpty {
-                eyebrow("Recently used")
+                SectionHeading("Recently used")
                 listCard {
                     recipeRows(rest)
                 }
@@ -379,22 +394,29 @@ struct AddFoodLandingView: View {
         VStack(alignment: .leading, spacing: 0) {
             let hits = displayedRecipeHits
             if !hits.isEmpty {
-                eyebrow("Your recipes")
+                SectionHeading("Your recipes")
                 listCard {
                     recipeRows(hits)
                 }
             }
+            newRecipeButton
+                .padding(.top, 16)
         }
     }
 
     private var recipesEmpty: some View {
         AddEmptyStateView(
-            title: "No matching recipes",
-            message: "Build it once and reuse it any time.",
-            topAnchored: true
+            title: String(localized: "No matching recipes"),
+            message: String(localized: "Build it once and reuse it any time."),
+            topAnchored: true,
+            systemImage: nil
         ) {
-            NewRecipeButton(tint: AppColor.accentCarbs, onTap: handleCreateRecipe)
+            newRecipeButton
         }
+    }
+
+    private var newRecipeButton: some View {
+        NewRecipeButton(tint: AppColor.accentCarbs, onTap: handleCreateRecipe)
     }
 
     private var commitBarOverlay: some View {
@@ -414,15 +436,17 @@ struct AddFoodLandingView: View {
                 thumb: .food(imageURL: food.imageURL, emoji: food.emoji),
                 name: food.name,
                 brand: food.brand,
-                serving: "100 \(MacroFormat.unitShort(isLiquid: food.isLiquid ?? false))",
+                serving: Quantity.amount(100, isLiquid: food.isLiquid),
                 kcal: food.per100g.kcal,
-                picked: isPickedFood(food)
+                picked: isPickedFood(food),
+                isEstimate: food.source == .gemini
             ) {
                 toggleFood(food)
             }
             .contextMenuLiftShape()
             .contextMenu {
                 NutritionBasisMenuPicker(portionGrams: food.defaultServingG, isLiquid: food.isLiquid ?? false)
+                EditProductMenuItem { editedProduct = food }
                 deleteMenuItem(foodId: food.id)
             } preview: {
                 FoodPreviewCard(food: food)
@@ -455,6 +479,11 @@ struct AddFoodLandingView: View {
         extraRecents.removeAll { $0.id == itemId }
     }
 
+    private func handleProductEdited(_ product: SavedProduct) {
+        cart = product.refreshing(cart)
+        extraRecents = product.refreshing(extraRecents)
+    }
+
     private func deleteFromLibrary(foodId: String) {
         cart.removeAll { $0.id == "food.lib.\(foodId)" }
         extraRecents.removeAll { $0.id == "food.lib.\(foodId)" }
@@ -470,7 +499,7 @@ struct AddFoodLandingView: View {
         return foodId
     }
 
-    private func sessionFoodRows(_ items: [CartItem], hasFollowing: Bool) -> some View {
+    private func sessionFoodRows(_ items: [CartItem]) -> some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             SelectRow(
                 cartItem: item,
@@ -482,6 +511,9 @@ struct AddFoodLandingView: View {
             .contextMenu {
                 sessionBasisPicker(item)
                 if let foodId = libraryFoodId(of: item) {
+                    if let live = sessionLiveFood(item) {
+                        EditProductMenuItem { editedProduct = live }
+                    }
                     deleteMenuItem(foodId: foodId)
                 } else {
                     removeFromListMenuItem(item)
@@ -489,7 +521,7 @@ struct AddFoodLandingView: View {
             } preview: {
                 sessionPreviewCard(item)
             }
-            .hairlineBelow(hasFollowing || index < items.count - 1)
+            .hairlineBelow(index < items.count - 1)
             .transition(.opacity)
         }
     }
@@ -515,7 +547,7 @@ struct AddFoodLandingView: View {
         return NutritionBasisMenuPicker(portionGrams: live.defaultServingG, isLiquid: live.isLiquid ?? false)
     }
 
-    private func sessionRecipeRows(_ items: [CartItem], hasFollowing: Bool) -> some View {
+    private func sessionRecipeRows(_ items: [CartItem]) -> some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             SelectRow(
                 cartItem: item,
@@ -523,7 +555,7 @@ struct AddFoodLandingView: View {
             ) {
                 toggleSessionItem(item)
             }
-            .hairlineBelow(hasFollowing || index < items.count - 1)
+            .hairlineBelow(index < items.count - 1)
             .transition(.opacity)
         }
     }
@@ -550,18 +582,6 @@ struct AddFoodLandingView: View {
                 content()
             }
         }
-    }
-
-    private func eyebrow(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.eyebrow)
-            .kerning(0.55)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
     }
 
     private var sessionProductItems: [CartItem] {
@@ -595,11 +615,8 @@ struct AddFoodLandingView: View {
     }
 
     private var productHits: [Food] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return libraryFoods.filter { food in
-            food.name.lowercased().contains(needle)
-                || (food.brand?.lowercased().contains(needle) ?? false)
-        }
+        let wanted = searchQuery
+        return libraryFoods.filter { wanted.matches($0.name, $0.brand) }
     }
 
     private var recentRecipes: [Dish] {
@@ -625,8 +642,8 @@ struct AddFoodLandingView: View {
     }
 
     private var recipeHits: [Dish] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return dishes.filter { $0.name.lowercased().contains(needle) }
+        let wanted = searchQuery
+        return dishes.filter { wanted.matches($0.name) }
     }
 
     private func recentFoodIds() -> [String] {
@@ -699,27 +716,15 @@ struct AddFoodLandingView: View {
         .map(\.element)
     }
 
-    private func lastUsedGrams(foodId: String) -> Double? {
-        for entry in recentDiary {
-            guard let path = entry.foodId, bareId(path) == foodId else { continue }
-            return entry.grams
-        }
-        return nil
-    }
-
-    private func lastUsedGrams(dishId: String) -> Double? {
-        for entry in recentDiary {
-            guard let path = entry.dishId, bareId(path) == dishId else { continue }
-            return entry.grams
-        }
-        return nil
+    private var history: ProductHistory {
+        ProductHistory(foods: libraryFoods, entries: recentDiary)
     }
 
     private func recipeServing(_ dish: Dish) -> String {
         if RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) {
-            return "whole portion"
+            return String(localized: "Whole recipe")
         }
-        return "100 \(MacroFormat.unitShort(isLiquid: dish.isLiquid ?? false))"
+        return Quantity.amount(100, isLiquid: dish.isLiquid)
     }
 
     private func recipeKcal(_ dish: Dish) -> Double {
@@ -729,6 +734,11 @@ struct AddFoodLandingView: View {
     private func isPickedFood(_ food: Food) -> Bool {
         guard let id = food.id else { return false }
         return cart.contains { $0.id == "food.lib.\(id)" }
+    }
+
+    private func isJustPicked(_ food: Food) -> Bool {
+        guard let id = food.id else { return false }
+        return extraRecents.contains { $0.id == "food.lib.\(id)" }
     }
 
     private func isPickedRecipe(_ dish: Dish) -> Bool {
@@ -741,13 +751,13 @@ struct AddFoodLandingView: View {
             ownLibrary: food,
             foodId: foodId,
             defaultServingG: food.defaultServingG,
-            lastLoggedGrams: lastUsedGrams(foodId: foodId)
+            lastLoggedGrams: history.lastGrams(foodId: foodId)
         )
         toggle(.food(selected))
     }
 
     private func toggleRecipe(_ dish: Dish) {
-        let lastUsed = dish.id.flatMap { lastUsedGrams(dishId: $0) }
+        let lastUsed = dish.id.flatMap { history.lastGrams(dishId: $0) }
         toggle(.recipe(dish, lastUsedGrams: lastUsed))
     }
 
@@ -808,13 +818,17 @@ struct AddFoodLandingView: View {
         pushAfterKeyboardDismiss(.scan)
     }
 
+    private func handleSearchSubmit() {
+        guard tab == .products, searching else { return }
+        route.append(.searchDB(seed: query))
+    }
+
     private func handleSearchDbTap() {
         pushAfterKeyboardDismiss(.searchDB(seed: query))
     }
 
     private func handleCustomTap() {
-        let prefill = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        pushAfterKeyboardDismiss(.custom(prefillName: prefill.isEmpty ? nil : prefill))
+        pushAfterKeyboardDismiss(.custom(ProductPrefill(name: query.trimmedNonEmpty)))
     }
 
     private func pushAfterKeyboardDismiss(_ destination: AddSheetRoute) {
@@ -838,11 +852,7 @@ struct AddFoodLandingView: View {
     private func handleCommitBarTap() {
         searchFocused = false
         if cart.count == 1, let only = cart.first {
-            if only.isFixedRecipe {
-                onCommitFixedRecipe(only)
-            } else {
-                route.append(.amountOne(only))
-            }
+            route.append(.amountOne(only))
         } else {
             route.append(.amounts(cart))
         }

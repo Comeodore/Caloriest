@@ -15,10 +15,10 @@ nonisolated struct WeighInReminder: Codable, Equatable, RawRepresentable {
 
         var title: String {
             switch self {
-            case .daily: "Daily"
-            case .weekly: "Weekly"
-            case .monthly: "Monthly"
-            case .custom: "Custom"
+            case .daily: String(localized: "Daily")
+            case .weekly: String(localized: "Weekly")
+            case .monthly: String(localized: "Monthly")
+            case .custom: String(localized: "Custom")
             }
         }
     }
@@ -33,10 +33,11 @@ nonisolated struct WeighInReminder: Codable, Equatable, RawRepresentable {
         }
 
         func title(count: Int) -> String {
-            switch self {
-            case .days: count == 1 ? "day" : "days"
-            case .weeks: count == 1 ? "week" : "weeks"
+            let phrase = switch self {
+            case .days: String(localized: "\(count) days")
+            case .weeks: String(localized: "\(count) weeks")
             }
+            return phrase.trimmingCharacters(in: .decimalDigits.union(.whitespaces))
         }
     }
 

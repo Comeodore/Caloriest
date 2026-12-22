@@ -11,8 +11,13 @@ struct MorphingRing: View {
         RingSpec(size: size, expanded: expanded)
     }
 
-    private var fillFractions: FillFractions {
-        FillFractions(totals: totals, goal: goal)
+    private var balances: Balances {
+        Balances(
+            kcal: DayBalance(eaten: totals.kcal, goal: goal.kcal),
+            protein: DayBalance(eaten: totals.p, goal: goal.p),
+            fat: DayBalance(eaten: totals.f, goal: goal.f),
+            carbs: DayBalance(eaten: totals.c, goal: goal.c)
+        )
     }
 
     var body: some View {
@@ -22,7 +27,7 @@ struct MorphingRing: View {
                 stroke: ringSpec.kcalStroke,
                 trackColor: AppColor.ringTintCalories,
                 fillColor: AppColor.accentCalories,
-                fillFraction: fillFractions.kcal,
+                balance: balances.kcal,
                 opacity: 1.0
             )
             ringPair(
@@ -30,7 +35,7 @@ struct MorphingRing: View {
                 stroke: ringSpec.macroStroke,
                 trackColor: AppColor.ringTintProtein,
                 fillColor: AppColor.accentProtein,
-                fillFraction: fillFractions.protein,
+                balance: balances.protein,
                 opacity: expanded ? 1.0 : 0.0
             )
             ringPair(
@@ -38,7 +43,7 @@ struct MorphingRing: View {
                 stroke: ringSpec.macroStroke,
                 trackColor: AppColor.ringTintFat,
                 fillColor: AppColor.accentFat,
-                fillFraction: fillFractions.fat,
+                balance: balances.fat,
                 opacity: expanded ? 1.0 : 0.0
             )
             ringPair(
@@ -46,7 +51,7 @@ struct MorphingRing: View {
                 stroke: ringSpec.macroStroke,
                 trackColor: AppColor.ringTintCarbs,
                 fillColor: AppColor.accentCarbs,
-                fillFraction: fillFractions.carbs,
+                balance: balances.carbs,
                 opacity: expanded ? 1.0 : 0.0
             )
         }
@@ -57,7 +62,7 @@ struct MorphingRing: View {
         )
         .animation(
             AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
-            value: fillFractions
+            value: balances
         )
         .animation(
             AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
@@ -70,7 +75,7 @@ struct MorphingRing: View {
         stroke: CGFloat,
         trackColor: Color,
         fillColor: Color,
-        fillFraction: Double,
+        balance: DayBalance,
         opacity: Double
     ) -> some View {
         ZStack {
@@ -79,9 +84,14 @@ struct MorphingRing: View {
                     trackColor,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .butt)
                 )
-            ArcShape(radius: radius, sweepFraction: fillFraction)
+            ArcShape(radius: radius, sweepFraction: balance.fillFraction)
                 .stroke(
                     fillColor,
+                    style: StrokeStyle(lineWidth: stroke, lineCap: .round)
+                )
+            ArcShape(radius: radius, sweepFraction: balance.overflowFraction)
+                .stroke(
+                    AppColor.ringOverflow,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .round)
                 )
         }
@@ -133,24 +143,12 @@ private struct RingSpec: Equatable {
     }
 }
 
-private struct FillFractions: Equatable {
+private struct Balances: Equatable {
 
-    let kcal: Double
-    let protein: Double
-    let fat: Double
-    let carbs: Double
-
-    init(totals: CachedMacros, goal: CachedMacros) {
-        kcal = Self.clampedFraction(consumed: totals.kcal, goal: goal.kcal)
-        protein = Self.clampedFraction(consumed: totals.p, goal: goal.p)
-        fat = Self.clampedFraction(consumed: totals.f, goal: goal.f)
-        carbs = Self.clampedFraction(consumed: totals.c, goal: goal.c)
-    }
-
-    private static func clampedFraction(consumed: Double, goal: Double) -> Double {
-        guard goal > 0 else { return 0 }
-        return min(max(consumed / goal, 0), 1)
-    }
+    let kcal: DayBalance
+    let protein: DayBalance
+    let fat: DayBalance
+    let carbs: DayBalance
 }
 
 private struct ArcShape: Shape {

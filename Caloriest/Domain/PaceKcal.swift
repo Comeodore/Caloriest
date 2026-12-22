@@ -31,8 +31,4 @@ nonisolated enum PaceKcal {
         }
         return Int((raw / 10.0).rounded()) * 10
     }
-
-    static func pacePerWeekKg(fraction: Double, tdee: Double) -> Double {
-        fraction * tdee * 7.0 / kcalPerKg
-    }
 }

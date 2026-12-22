@@ -35,28 +35,6 @@ final class IngredientCodableTests: FirestoreTestCase {
                            "the proxy-threaded source must round-trip exactly, never coerced to a different case.")
     }
 
-    func test_ingredient_decode_unknownRawValueSource_throwsDecodingError_expectedFromSpec() {
-        let dict: [String: Any] = [
-            "name": "Legacy tk Ingredient",
-            "per100g": ["kcal": 40.0, "p": 1.1, "f": 0.1, "c": 9.3],
-            "source": "tk",
-            "lastUsedAt": NSNull(),
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        XCTAssertThrowsError(
-            try firestoreDecodeDict(dict, as: Ingredient.self, documentPath: "users/uid/ingredients/legacy-tk"),
-            "docs/decisions/food-data-source.md rev 2.3: strict FoodSource decoding applies identically to " +
-                "Ingredient.source — a stored legacy 'tk' raw value must throw a DecodingError, not silently " +
-                "resolve to a removed catch-all or any live case."
-        ) { error in
-            guard case DecodingError.dataCorrupted = error else {
-                XCTFail("Expected DecodingError.dataCorrupted for an unrecognised FoodSource raw value, got \(error)")
-                return
-            }
-        }
-    }
-
     func test_ingredient_decode_geminiSource_roundTrips_perOwnerDecision() throws {
         let dict: [String: Any] = [
             "name": "Burger",

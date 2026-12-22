@@ -14,8 +14,8 @@ nonisolated protocol WeighInNotificationCenter {
 nonisolated struct SystemWeighInNotificationCenter: WeighInNotificationCenter {
 
     private static let logger: Logger = .caloriest(.weight)
-    private static let title = "Time to weigh in"
-    private static let body = "Step on the scale — logging takes seconds."
+    private static let title = String(localized: "Time to weigh in")
+    private static let body = String(localized: "Step on the scale — logging takes seconds.")
 
     private var center: UNUserNotificationCenter {
         UNUserNotificationCenter.current()

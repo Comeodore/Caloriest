@@ -2,6 +2,8 @@ import SwiftUI
 
 struct HeroCard: View {
 
+    static let headlineHeight: CGFloat = 28
+
     let totals: CachedMacros
     let macroTotals: DailyMacroTotals
     let goalKcal: Int
@@ -12,8 +14,8 @@ struct HeroCard: View {
     @State private var renderExpanded: Bool = false
     @State private var macroSectionMeasuredHeight: CGFloat = 0
 
-    private var remainingKcal: Int {
-        max(0, goalKcal - Int(totals.kcal.rounded()))
+    private var balance: DayBalance {
+        DayBalance(eaten: totals.kcal, goal: Double(goalKcal))
     }
 
     private var goalMacroBundle: CachedMacros {
@@ -26,24 +28,13 @@ struct HeroCard: View {
         )
     }
 
-    private var goalKcalText: String {
-        KcalFormat.plain(goalKcal)
-    }
-
-    private var remainingKcalText: String {
-        KcalFormat.plain(remainingKcal)
-    }
-
     var body: some View {
         CaloriesCardSurface(padding: 20) {
-            ZStack(alignment: .topTrailing) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ringAndMetricRow
-                    macroDisclosure
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                detailsToggle
+            VStack(alignment: .leading, spacing: 0) {
+                ringAndMetricRow
+                macroDisclosure
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16)
         .onAppear {
@@ -76,13 +67,13 @@ struct HeroCard: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 10)
-            .padding(.vertical, 6)
+            .frame(height: Self.headlineHeight)
             .background(
                 Capsule()
                     .fill(expanded ? AppColor.bgTintStrong : AppColor.bgTint)
                     .animation(AppMotion.ease, value: expanded)
             )
-            .contentShape(Capsule())
+            .contentShape(Capsule().inset(by: -8))
         }
         .buttonStyle(.plain)
     }
@@ -103,51 +94,60 @@ struct HeroCard: View {
 
     private var metricColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("REMAINING")
-                .font(AppFont.chipLabel)
-                .kerning(0.4)
-                .foregroundStyle(AppColor.textSecondary)
+            HStack(spacing: 0) {
+                Text(balance.isOver ? "Over target" : "Remaining")
+                    .font(AppFont.chipLabel)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.opacity)
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: balance.isOver)
+                Spacer(minLength: 8)
+                detailsToggle
+                    .fixedSize()
+            }
             KcalValueLabel(
-                value: remainingKcalText,
+                value: KcalFormat.plain(balance.amount),
                 spacing: 6,
-                unitFont: .system(size: 16, weight: .medium, design: .default),
+                unitFont: .system(size: 16, weight: .medium),
                 unitKerning: -0.43,
                 valueTransition: AnyView(
                     AnimatedNumber(
-                        value: Double(remainingKcal),
+                        value: balance.difference,
                         font: AppFont.heroRemaining,
                         color: AppColor.textPrimary,
                         kerning: -0.6
-                    ) { KcalFormat.plain(Int($0.rounded())) }
+                    ) { KcalFormat.plain(abs($0)) }
                         .lineLimit(1)
                 )
             )
             .redacted(reason: goalPending ? .placeholder : [])
-            .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
-            .padding(.top, 4)
+            .padding(.top, 2)
             eatenOfGoalLine
-                .padding(.top, 6)
+                .padding(.top, 4)
         }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var eatenOfGoalLine: some View {
-        HStack(spacing: 0) {
-            AnimatedNumber(
-                value: totals.kcal,
-                font: .system(size: 13, weight: .regular, design: .default),
-                color: AppColor.textSecondary
-            ) { KcalFormat.plain(Int($0.rounded())) }
-            Text(" eaten of ")
-                .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
-                .foregroundStyle(AppColor.textSecondary)
-            Text("\(goalKcalText) goal")
-                .font(.system(size: 13, weight: .regular, design: .default).monospacedDigit())
-                .foregroundStyle(AppColor.textSecondary)
-                .redacted(reason: goalPending ? .placeholder : [])
-                .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
-        }
-        .lineLimit(1)
+        Color.clear
+            .modifier(
+                CountingNumber(
+                    value: totals.kcal,
+                    format: eatenOfGoal,
+                    font: AppFont.footnote,
+                    color: AppColor.textSecondary,
+                    kerning: 0
+                )
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .animation(AppMotion.countTween, value: totals.kcal)
+            .redacted(reason: goalPending ? .placeholder : [])
+    }
+
+    private func eatenOfGoal(_ eaten: Double) -> String {
+        String(localized: "Eaten \(KcalFormat.plain(eaten)) of \(KcalFormat.plain(goalKcal))")
     }
 
     private var macroDisclosure: some View {
@@ -172,6 +172,7 @@ struct HeroCard: View {
                 )
         }
         .frame(height: macroSectionHeight, alignment: .top)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight), value: macroSectionMeasuredHeight)
         .frame(maxWidth: .infinity, alignment: .top)
         .clipped()
     }
@@ -187,7 +188,7 @@ struct HeroCard: View {
                 .padding(.top, 16)
             HStack(alignment: .top, spacing: 12) {
                 MacroDetail(
-                    label: "Protein",
+                    label: String(localized: "Protein"),
                     color: AppColor.accentProtein,
                     consumed: macroTotals.consumedProtein,
                     goalGrams: goalMacros.protein,
@@ -195,7 +196,7 @@ struct HeroCard: View {
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 MacroDetail(
-                    label: "Fat",
+                    label: String(localized: "Fat"),
                     color: AppColor.accentFat,
                     consumed: macroTotals.consumedFat,
                     goalGrams: goalMacros.fat,
@@ -203,7 +204,7 @@ struct HeroCard: View {
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 MacroDetail(
-                    label: "Carbs",
+                    label: String(localized: "Carbs"),
                     color: AppColor.accentCarbs,
                     consumed: macroTotals.consumedCarbs,
                     goalGrams: goalMacros.carbs,

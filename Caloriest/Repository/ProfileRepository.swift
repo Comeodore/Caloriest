@@ -19,28 +19,27 @@ protocol ProfileRepositoryProtocol {
         macroSplit: MacroSplit
     ) async throws
 
-    func purgeUserData(uid: String) async throws
+    func resetDailyTarget(uid: String) async throws
+
+    func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool)
+}
+
+nonisolated enum UserAnswer: Equatable {
+    case found(AppUser)
+    case missing
+    case unreadable
 }
 
 struct ProfileRepository: ProfileRepositoryProtocol {
 
-    enum CommitError: Error, Equatable {
-        case networkFailure(NSError)
-
-        static func == (lhs: CommitError, rhs: CommitError) -> Bool {
-            switch (lhs, rhs) {
-            case let (.networkFailure(a), .networkFailure(b)):
-                a.matchesDomainAndCode(b)
-            }
-        }
-    }
-
     nonisolated static let logger: Logger = .caloriest(.repositoryProfile)
 
     nonisolated(unsafe) let db: Firestore
+    let outbox: WriteOutbox
 
-    nonisolated init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore(), outbox: WriteOutbox = .live) {
         self.db = db
+        self.outbox = outbox
     }
 
     func commitOnboarding(
@@ -75,16 +74,7 @@ struct ProfileRepository: ProfileRepositoryProtocol {
             forDocument: weightRef
         )
 
-        do {
-            try await batch.commit()
-            Self.logger.notice("[Profile] commitOnboarding.batch.commit success: uid=\(uid, privacy: .private)")
-        } catch let error as NSError {
-            Self.logger
-                .error(
-                    "[Profile] commitOnboarding.batch.commit failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw CommitError.networkFailure(error)
-        }
+        batch.commit(completion: outbox.receipt(.profile, "commitOnboarding"))
     }
 
     func updateDailyTarget(
@@ -100,108 +90,88 @@ struct ProfileRepository: ProfileRepositoryProtocol {
             "macroSplit": ["p": macroSplit.protein, "f": macroSplit.fat, "c": macroSplit.carbs],
             "updatedAt": FieldValue.serverTimestamp()
         ]
-        do {
-            try await profileRef.setData(data, merge: true)
-            Self.logger.notice("[Profile] updateDailyTarget success: uid=\(uid, privacy: .private)")
-        } catch let error as NSError {
-            Self.logger
-                .error(
-                    "[Profile] updateDailyTarget failed: domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw CommitError.networkFailure(error)
+        profileRef.setData(data, merge: true, completion: outbox.receipt(.dailyTarget, "updateDailyTarget"))
+    }
+
+    func resetDailyTarget(uid: String) async throws {
+        FirestorePaths.privateProfile(db, uid).setData(
+            calculatedTargetFields.merging(["updatedAt": FieldValue.serverTimestamp()]) { $1 },
+            merge: true,
+            completion: outbox.receipt(.dailyTarget, "resetDailyTarget")
+        )
+    }
+
+    func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool) {
+        var data = plan.firestoreMap
+        data["updatedAt"] = FieldValue.serverTimestamp()
+        if resetsDailyTarget {
+            data.merge(calculatedTargetFields) { $1 }
+        }
+        FirestorePaths.privateProfile(db, uid).setData(
+            data,
+            merge: true,
+            completion: outbox.receipt(.plan, "updatePlan")
+        )
+    }
+
+    func recordTarget(uid: String, change: TargetHistory.Change) {
+        FirestorePaths.privateProfile(db, uid).updateData(
+            [FieldPath(["targetHistory", change.firstDay.iso]): change.target.firestoreMap]
+        ) { error in
+            guard let error else { return }
+            Self.logger.error("[Profile] recordTarget failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    func purgeUserData(uid: String) async throws {
-        let userRef = FirestorePaths.userDoc(db, uid)
-
-        let subcollections = ["private", "weights", "diary", "foods", "dishes", "ingredients"]
-        for name in subcollections {
-            try await deleteAllDocs(in: userRef.collection(name))
-        }
-
-        await SharedRecipeRepository().deleteOwned(uid: uid)
-        let recipeImagesPurged = await RecipeImageRepository().deleteAllOwned(uid: uid)
-        if !recipeImagesPurged {
-            Self.logger
-                .error(
-                    "[Profile] purgeUserData recipeImagesOrphaned uid=\(uid, privacy: .private) — proxy recipe images survived the purge"
-                )
-        }
-
-        try await userRef.delete()
-        Self.logger.notice("[Profile] purgeUserData users/{uid} deleted uid=\(uid, privacy: .private)")
+    private var calculatedTargetFields: [String: Any] {
+        let split = MacroSplit.default
+        return [
+            "manualDailyKcal": FieldValue.delete(),
+            "manualMacrosG": FieldValue.delete(),
+            "macroSplit": ["p": split.protein, "f": split.fat, "c": split.carbs]
+        ]
     }
 
-    private func deleteAllDocs(in query: Query) async throws {
-        let pageSize = 400
-        var totalDeleted = 0
-        while true {
-            let snap = try await query.limit(to: pageSize).getDocuments()
-            if snap.documents.isEmpty { break }
-            let batch = db.batch()
-            for doc in snap.documents {
-                batch.deleteDocument(doc.reference)
-            }
-            try await batch.commit()
-            totalDeleted += snap.documents.count
-            if snap.documents.count < pageSize { break }
-        }
-    }
-
-    func observeUserReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        observeDocumentReadiness(FirestorePaths.userDoc(db, uid), label: "user")
-    }
-
-    func observePrivateProfileReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        observeDocumentReadiness(FirestorePaths.privateProfile(db, uid), label: "privateProfile")
-    }
-
-    private func observeDocumentReadiness(
-        _ ref: DocumentReference,
-        label: String
-    ) -> AsyncStream<ReadinessSnapshot> {
-        AsyncStream { continuation in
-            let registration = ref.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
-                if let error {
-                    Self.logger
-                        .error(
-                            "[Profile] readiness.error source=\(label, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                    continuation.yield(ReadinessSnapshot(isFromCache: false, isEmpty: true))
-                    return
-                }
-                let isFromCache = snapshot?.metadata.isFromCache ?? true
-                let isEmpty = !(snapshot?.exists ?? false)
-                continuation.yield(ReadinessSnapshot(isFromCache: isFromCache, isEmpty: isEmpty))
-            }
-            continuation.onTermination = { _ in
-                registration.remove()
-            }
-        }
-    }
-
-    func observeUser(uid: String) -> AsyncStream<AppUser?> {
-        let ref = FirestorePaths.userDoc(db, uid)
+    func observeUser(uid: String) -> AsyncStream<UserAnswer> {
+        #if DEBUG
+        if let simulated = DemoMode.profileAnswer { return simulated }
+        #endif
         return AsyncStream { continuation in
-            let registration = ref.addSnapshotListener { snapshot, error in
-                if let error {
-                    Self.logger
-                        .error(
-                            "[Profile] observeUser.fire error uid=\(uid, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                    continuation.yield(nil)
-                    return
-                }
-                if let snapshot, snapshot.exists {
-                    continuation.yield(try? snapshot.data(as: AppUser.self))
-                } else {
-                    continuation.yield(nil)
+            let user = FirestorePaths.userDoc(db, uid)
+            let registration = user.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+                if let answer = Self.answer(snapshot, error) {
+                    continuation.yield(answer)
                 }
             }
             continuation.onTermination = { _ in
                 registration.remove()
             }
         }
+    }
+
+    func reconnect() async {
+        #if DEBUG
+        if DemoMode.isActive { return }
+        #endif
+        try? await db.disableNetwork()
+        try? await db.enableNetwork()
+    }
+
+    private static func answer(_ snapshot: DocumentSnapshot?, _ error: Error?) -> UserAnswer? {
+        guard let snapshot else {
+            logger.error("[Profile] observeUser refused msg=\(error?.localizedDescription ?? "none", privacy: .public)")
+            return .unreadable
+        }
+        guard snapshot.exists else {
+            return isFromServer(snapshot) ? .missing : nil
+        }
+        return [snapshot].readable(as: AppUser.self).first.map(UserAnswer.found) ?? .unreadable
+    }
+
+    private static func isFromServer(_ snapshot: DocumentSnapshot) -> Bool {
+        #if DEBUG
+        if DemoMode.isActive { return true }
+        #endif
+        return !snapshot.metadata.isFromCache
     }
 }

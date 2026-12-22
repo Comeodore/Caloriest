@@ -20,7 +20,7 @@ nonisolated struct WeighInReminderScheduler {
         await center.requestAuthorization()
     }
 
-    func sync(_ reminder: WeighInReminder) async {
+    func sync(_ reminder: WeighInReminder, loggedToday: Bool = false) async {
         guard reminder.enabled else {
             await cancelAll()
             return
@@ -30,10 +30,10 @@ nonisolated struct WeighInReminderScheduler {
             await cancelAll()
             return
         }
-        if let components = WeighInSchedule.repeatingComponents(for: reminder) {
+        if !loggedToday, let components = WeighInSchedule.repeatingComponents(for: reminder) {
             await syncRepeating(components: components)
         } else {
-            await syncPrescheduled(reminder)
+            await syncPrescheduled(reminder, after: WeighInSchedule.start(loggedToday: loggedToday))
         }
     }
 
@@ -69,10 +69,10 @@ nonisolated struct WeighInReminderScheduler {
         Self.logger.debug("[Weight] reminder scheduled as one repeating trigger")
     }
 
-    private func syncPrescheduled(_ reminder: WeighInReminder) async {
+    private func syncPrescheduled(_ reminder: WeighInReminder, after start: Date) async {
         let occurrences = WeighInSchedule.nextOccurrences(
             of: reminder,
-            after: Date(),
+            after: start,
             limit: WeighInSchedule.prescheduleLimit
         )
         let wanted = occurrences.map(WeighInSchedule.identifier(for:))

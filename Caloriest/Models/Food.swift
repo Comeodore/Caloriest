@@ -10,6 +10,7 @@ struct Food: Codable, Identifiable, Equatable {
     var slug: String?
     var per100g: CachedMacros
     var defaultServingG: Double?
+    var packageG: Double?
     var source: FoodSource
     var isLiquid: Bool?
     var emoji: String?
@@ -25,6 +26,7 @@ struct Food: Codable, Identifiable, Equatable {
         slug: String? = nil,
         per100g: CachedMacros,
         defaultServingG: Double?,
+        packageG: Double? = nil,
         source: FoodSource,
         isLiquid: Bool?,
         emoji: String?,
@@ -39,6 +41,7 @@ struct Food: Codable, Identifiable, Equatable {
         self.slug = slug
         self.per100g = per100g
         self.defaultServingG = defaultServingG
+        self.packageG = packageG
         self.source = source
         self.isLiquid = isLiquid
         self.emoji = emoji
@@ -54,4 +57,16 @@ nonisolated enum FoodSource: String, Codable, CaseIterable {
     case silpo
     case off
     case gemini
+
+    init(wire raw: String?) {
+        self = raw.flatMap(FoodSource.init(rawValue:)) ?? .zakaz
+    }
+
+    var isShop: Bool {
+        self == .zakaz || self == .silpo
+    }
+
+    init(from decoder: Decoder) throws {
+        try self.init(wire: decoder.singleValueContainer().decode(String.self))
+    }
 }

@@ -8,20 +8,41 @@ struct OnboardingFlowView: View {
     private static let minYearWheelYear: Int = 1940
 
     let uid: String
-    var onFinished: () -> Void = {}
+    let onFinished: () -> Void
 
     @Environment(AuthCoordinator.self) private var auth
 
-    @State private var draft = OnboardingDraftViewModel()
-    @State private var router = OnboardingRouter()
+    @State private var draft: OnboardingDraftViewModel
+    @State private var router: OnboardingRouter
     @State private var yearWheelOpen: Bool = false
     @State private var yearWheelWorkingYear: Int = OnboardingFlowView.defaultBirthYear()
     @State private var isSigningOut: Bool = false
+    @State private var asksToSignOut: Bool = false
+    @State private var signOutFailed: Bool = false
 
     private let profileRepo = ProfileRepository()
+    private let store: OnboardingProgressStore
+
+    init(uid: String, onFinished: @escaping () -> Void = {}) {
+        self.uid = uid
+        self.onFinished = onFinished
+        let store = OnboardingProgressStore(uid: uid)
+        self.store = store
+        let draft = OnboardingDraftViewModel()
+        let progress = store.load()
+        if let progress {
+            draft.answers = progress.answers
+        }
+        self._draft = State(initialValue: draft)
+        self._router = State(initialValue: OnboardingRouter(path: progress?.steps ?? [.about]))
+    }
+
+    private var progress: OnboardingProgressStore.Progress {
+        OnboardingProgressStore.Progress(answers: draft.answers, steps: router.path)
+    }
 
     private var yearWheelRange: ClosedRange<Int> {
-        let currentYear = AppCalendar.shared.component(.year, from: Date())
+        let currentYear = CalendarDay.today().year
         return Self.minYearWheelYear...(currentYear - 13)
     }
 
@@ -59,6 +80,18 @@ struct OnboardingFlowView: View {
         }
         .ignoresSafeArea(edges: .top)
         .animation(nil, value: yearWheelOpen)
+        .onChange(of: progress) { _, progress in store.save(progress) }
+        .alert("Sign out?", isPresented: $asksToSignOut) {
+            Button("Sign out", role: .destructive, action: signOut)
+            Button("Stay", role: .cancel) {}
+        } message: {
+            Text("Your answers so far will be deleted.")
+        }
+        .alert("Couldn't sign out", isPresented: $signOutFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please try again.")
+        }
     }
 
     private func stepScreen(_ step: OnboardingStep) -> some View {
@@ -94,6 +127,7 @@ struct OnboardingFlowView: View {
                 uid: uid,
                 profileRepo: profileRepo
             ) {
+                store.clear()
                 onFinished()
             }
         }
@@ -110,22 +144,25 @@ struct OnboardingFlowView: View {
 
     private func handleBack() {
         if router.currentStep == .about {
-            guard !isSigningOut else {
-                return
-            }
-            isSigningOut = true
-            Task {
-                defer { isSigningOut = false }
-                do {
-                    try await auth.signOut()
-                } catch {
-                    Self.logger.error("[Onb] About back signOut failed: \(error.localizedDescription, privacy: .public)")
-                }
-            }
+            asksToSignOut = !isSigningOut
             return
         }
         dismissKeyboard()
         _ = router.goBack(currentGoal: draft.goal)
+    }
+
+    private func signOut() {
+        isSigningOut = true
+        Task {
+            defer { isSigningOut = false }
+            do {
+                try await auth.signOut(losingUnsentChanges: true)
+                store.clear()
+            } catch {
+                Self.logger.error("[Onb] About back signOut failed: \(error.localizedDescription, privacy: .public)")
+                signOutFailed = true
+            }
+        }
     }
 
     private func dismissKeyboard() {
@@ -161,7 +198,7 @@ struct OnboardingFlowView: View {
     }
 
     private static func defaultBirthYear() -> Int {
-        let currentYear = AppCalendar.shared.component(.year, from: Date())
+        let currentYear = CalendarDay.today().year
         return currentYear - 30
     }
 }

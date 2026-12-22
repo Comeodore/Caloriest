@@ -60,12 +60,36 @@ enum FoodImagePipeline {
         variant: FoodImageVariant = .chip,
         priority: ImageRequest.Priority = .normal
     ) -> ImageRequest {
-        ImageRequest(
-            url: url,
+        var urlRequest = URLRequest(url: url)
+        if FoodImageCachePolicy.isProxyHosted(url) {
+            urlRequest.allHTTPHeaderFields = ProxyAPI.contractHeaders
+        }
+        return ImageRequest(
+            urlRequest: urlRequest,
             processors: processors(for: url, variant: variant),
             priority: priority,
             options: FoodImageCachePolicy.requestOptions(for: url)
         )
+    }
+
+    static func image(
+        for request: ImageRequest,
+        in pipeline: ImagePipeline = shared,
+        pause: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        onFailure: () -> Void
+    ) async throws -> UIImage {
+        var attempt = 0
+        while true {
+            do {
+                return try await pipeline.image(for: request)
+            } catch {
+                try Task.checkCancellation()
+                onFailure()
+                guard let delay = FoodImageRetry.pause(after: error, attempt: attempt) else { throw error }
+                try await pause(delay)
+                attempt += 1
+            }
+        }
     }
 
     nonisolated static func bridgeCache(from sourceURLString: String?, to targetURLString: String?) {
@@ -123,6 +147,11 @@ enum FoodImagePipeline {
     }
 }
 
+private struct FoodImageAttempt: Hashable {
+    let url: URL
+    let round: Int
+}
+
 struct FoodImageView<Placeholder: View>: View {
 
     let url: URL
@@ -134,18 +163,23 @@ struct FoodImageView<Placeholder: View>: View {
 
     @State private var loadedByURL: [URL: UIImage] = [:]
     @State private var failedURL: URL?
+    @State private var round = 0
 
     var body: some View {
         ZStack {
             base
             phaseContent
         }
-        .task(id: url) { await load() }
+        .task(id: FoodImageAttempt(url: url, round: round)) { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if failedURL == url { round += 1 }
+        }
     }
 
     private var base: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(loadingFill)
+            .fill(phase == Self.failedPhase ? Color.clear : loadingFill)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.foodImageFade), value: phase)
     }
 
     private var phaseContent: some View {
@@ -182,9 +216,11 @@ struct FoodImageView<Placeholder: View>: View {
         return nil
     }
 
+    private static var failedPhase: Int { 1 }
+
     private var phase: Int {
         if displayImage != nil { return 2 }
-        if failedURL == url { return 1 }
+        if failedURL == url { return Self.failedPhase }
         return 0
     }
 
@@ -195,14 +231,8 @@ struct FoodImageView<Placeholder: View>: View {
             return
         }
         let target = url
-        do {
-            let image = try await FoodImagePipeline.shared.image(for: request)
-            loadedByURL = [target: image]
-        } catch is CancellationError {
-            return
-        } catch {
-            failedURL = target
-        }
+        guard let image = try? await FoodImagePipeline.image(for: request, onFailure: { failedURL = target }) else { return }
+        loadedByURL = [target: image]
     }
 
     @ViewBuilder

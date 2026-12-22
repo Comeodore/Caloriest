@@ -3,6 +3,8 @@ import UIKit
 
 struct RecipeIngredientsStepView: View {
 
+    private static let focusAfterPopMs = 420
+
     let draft: RecipeDraftViewModel
     let onBack: () -> Void
     let onNext: () -> Void
@@ -11,6 +13,8 @@ struct RecipeIngredientsStepView: View {
     @State private var focusedRowId: UUID?
     @State private var rowHeights: [UUID: CGFloat] = [:]
     @State private var emptyCaptionHeight: CGFloat = 0
+    @State private var scrollRowId: UUID?
+    @State private var hint: FormHint?
 
     private struct DisplayRow: Identifiable {
 
@@ -26,26 +30,36 @@ struct RecipeIngredientsStepView: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
-                title: "Ingredients",
+                title: String(localized: "Ingredients"),
                 leading: .back(onTap: handleBack),
-                ctaTitle: "Next",
+                ctaTitle: String(localized: "Next"),
                 ctaEnabled: draft.canProceedFromIngredients,
                 animatesCtaColor: true,
                 topPadding: 6,
-                onCta: handleNext
+                onCta: handleNext,
+                onBlockedCta: handleBlockedNext
             )
             RecipeStepProgress(step: 2)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    RecipeFieldLabel("Ingredients · \(draft.name.trimmedNonEmpty ?? "New recipe")")
-                    ingredientsCard
-                    if !draft.rows.isEmpty {
-                        runningTotal
+            FormHintLine(hint: hint)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        RecipeFieldLabel(draft.name.trimmedNonEmpty ?? String(localized: "New recipe"))
+                        ingredientsCard
+                        if focusedRowId == nil, draft.rows.contains(where: \.isInvalid) {
+                            gramsRangeCaption
+                        }
+                        if !draft.rows.isEmpty {
+                            runningTotal
+                        }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, RecipeStepProgress.gapBelow)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
+                .onChange(of: scrollRowId) { _, rowId in
+                    scroll(to: rowId, with: proxy)
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
@@ -54,8 +68,13 @@ struct RecipeIngredientsStepView: View {
                 KeyboardDismissButton(visible: focusedRowId != nil, onTap: dismissKeyboard)
             }
         }
+        .movesWithHint(hint)
         .background(tapOutsideDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear(perform: attendToRow)
+        .onChange(of: draft.rows) { _, _ in
+            hint = nil
+        }
         .overlay(alignment: .bottom) {
             rowUndoOverlay
                 .padding(.bottom, 12)
@@ -98,6 +117,15 @@ struct RecipeIngredientsStepView: View {
         }
     }
 
+    private var gramsRangeCaption: some View {
+        Text("One ingredient can weigh from \(RecipeMath.gramsRange.lowerBound.formatted()) to \(RecipeMath.gramsRange.upperBound.formatted()) g.")
+            .font(AppFont.footnote)
+            .foregroundStyle(AppColor.destructive)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+    }
+
     private var rowTransition: AnyTransition {
         .asymmetric(
             insertion: .offset(y: 6).combined(with: .opacity),
@@ -108,6 +136,7 @@ struct RecipeIngredientsStepView: View {
     private func ingredientRow(_ display: DisplayRow) -> some View {
         RecipeSwipeDeleteRow(
             onDelete: { handleDeleteRow(display.row) },
+            onTap: { focusedRowId = display.row.rowId },
             content: {
                 ingredientRowContent(display.row)
             }
@@ -124,27 +153,10 @@ struct RecipeIngredientsStepView: View {
     private func ingredientRowContent(_ row: RecipeDraftViewModel.Row) -> some View {
         HStack(alignment: .center, spacing: 10) {
             FoodEmojiChip.recipe(imageURL: row.imageURL, emoji: row.emoji, size: 42, radius: Radius.ingredientRowChip)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.name)
-                    .font(.system(size: 15, weight: .medium))
-                    .kerning(-0.24)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                if let brand = row.brand?.trimmedNonEmpty {
-                    Text(brand)
-                        .font(.system(size: 11.5, weight: .regular))
-                        .kerning(-0.05)
-                        .foregroundStyle(AppColor.textTertiary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            IngredientRowTitle(name: row.name, brand: row.brand)
             RecipeGramsChipField(row: row, focusedRowId: $focusedRowId) { text in
                 draft.setGrams(rowId: row.rowId, text: text)
             }
-            rowKcalSeparator
             rowKcal(row)
         }
         .padding(.horizontal, 14)
@@ -157,37 +169,34 @@ struct RecipeIngredientsStepView: View {
         .contentShape(Rectangle())
     }
 
-    private var rowKcalSeparator: some View {
-        Rectangle()
-            .fill(AppColor.separator)
-            .frame(width: 0.5, height: 20)
-    }
-
     private func rowKcal(_ row: RecipeDraftViewModel.Row) -> some View {
-        Group {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
             if let kcal = row.kcalForGrams {
                 AnimatedNumber(
                     value: kcal,
                     animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipeRowKcalTween),
-                    font: .system(size: 14, weight: .semibold, design: .rounded).monospacedDigit(),
+                    font: Font.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit(),
                     color: AppColor.textSecondary
                 ) { value in
                     KcalFormat.plain(value)
                 }
+                Text("kcal")
+                    .font(AppFont.kcalUnitSmall)
+                    .foregroundStyle(AppColor.textTertiary)
             } else {
                 Text("—")
                     .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(AppColor.textSecondary)
             }
         }
-        .frame(width: rowKcalWidth, alignment: .trailing)
+        .fixedSize()
+        .frame(minWidth: rowKcalWidth, alignment: .trailing)
     }
 
     private var rowKcalWidth: CGFloat {
-        let measured = ("8888" as NSString)
-            .size(withAttributes: [.font: AppUIFont.recipeRowKcal])
-            .width
-        return ceil(measured)
+        let number = ("888" as NSString).size(withAttributes: [.font: AppUIFont.recipeRowKcal]).width
+        let unit = (String(localized: "kcal") as NSString).size(withAttributes: [.font: UIFont.preferredFont(forTextStyle: .caption2)]).width
+        return ceil(number + unit) + 2
     }
 
     private func highlightColor(for row: RecipeDraftViewModel.Row) -> Color {
@@ -196,7 +205,7 @@ struct RecipeIngredientsStepView: View {
 
     private var emptyCaption: some View {
         Text("A recipe needs at least one ingredient.")
-            .font(.system(size: 13.5, weight: .regular))
+            .font(.system(size: 13.5))
             .kerning(-0.08)
             .foregroundStyle(AppColor.textTertiary)
             .frame(maxWidth: .infinity)
@@ -216,8 +225,7 @@ struct RecipeIngredientsStepView: View {
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.accentSystem)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.recipeDashedAdd, style: .continuous)
                     .strokeBorder(
@@ -237,23 +245,23 @@ struct RecipeIngredientsStepView: View {
             AnimatedNumber(
                 value: draft.rawWeight,
                 animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipeRowKcalTween),
-                font: .system(size: 12.5, weight: .regular),
+                font: Font.system(size: 12.5),
                 color: AppColor.textTertiary
             ) { value in
-                String(MacroFormat.grams(value))
+                MacroFormat.grams(value).formatted()
             }
             Text("\(dishUnit) raw ·")
             AnimatedNumber(
                 value: draft.totals.kcal,
                 animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipeRowKcalTween),
-                font: .system(size: 12.5, weight: .regular),
+                font: Font.system(size: 12.5),
                 color: AppColor.textTertiary
             ) { value in
                 KcalFormat.plain(value)
             }
             Text("kcal total")
         }
-        .font(.system(size: 12.5, weight: .regular).monospacedDigit())
+        .font(.system(size: 12.5).monospacedDigit())
         .kerning(-0.05)
         .foregroundStyle(AppColor.textTertiary)
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -265,7 +273,7 @@ struct RecipeIngredientsStepView: View {
         ZStack {
             if let pending = draft.pendingRowDeletion {
                 UndoToastPlate(
-                    message: "Removed «\(pending.row.name)»",
+                    message: String(localized: "Deleted “\(pending.row.name)”"),
                     onUndo: handleUndoRowDeletion
                 )
                 .id(pending.id)
@@ -304,6 +312,40 @@ struct RecipeIngredientsStepView: View {
     private func handleNext() {
         dismissKeyboard()
         onNext()
+    }
+
+    private func handleBlockedNext() {
+        if let rowId = draft.nextRowToFill(after: focusedRowId) {
+            focusRow(rowId)
+            return
+        }
+        guard let problem = draft.ingredientsProblem else { return }
+        hint = .problem(problem.message)
+        guard let rowId = problem.rowId else { return }
+        focusRow(rowId)
+    }
+
+    private func attendToRow() {
+        guard let attention = draft.takeAttention() else { return }
+        hint = attention.alreadyAddedName.map { .note(String(localized: "“\($0)” is already in the recipe")) }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Self.focusAfterPopMs))
+            focusRow(attention.rowId)
+        }
+    }
+
+    private func focusRow(_ rowId: UUID) {
+        guard draft.rows.contains(where: { $0.rowId == rowId }) else { return }
+        focusedRowId = rowId
+        scrollRowId = rowId
+    }
+
+    private func scroll(to rowId: UUID?, with proxy: ScrollViewProxy) {
+        guard let rowId else { return }
+        withAnimation(AppMotion.standard(duration: AppMotion.Duration.recipeRowInsert)) {
+            proxy.scrollTo(rowId, anchor: .center)
+        }
+        scrollRowId = nil
     }
 
     private func handleAddIngredient() {
@@ -348,11 +390,13 @@ private struct RecipeGramsChipField: View {
             text: gramsBinding,
             isFocused: focusBinding,
             maxIntDigits: RecipeDraftViewModel.maxGramsDigits,
+            restingIntDigits: 4,
             precision: 1,
             font: AppUIFont.gramsChip,
             unit: unit,
             unitFont: AppUIFont.rounded(size: 13, weight: .semibold),
             isInvalid: row.isInvalid,
+            selectsTextOnFocus: true,
             cornerRadius: Radius.recipeGramsChip,
             horizontalPadding: 8,
             verticalPadding: 3,

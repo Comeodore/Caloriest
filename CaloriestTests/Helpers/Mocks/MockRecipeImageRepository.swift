@@ -25,6 +25,15 @@ final nonisolated class MockRecipeImageRepository: RecipeImageRepositoryProtocol
         return UploadedRecipeImage(id: id, url: "https://caloriest-api.comeodore.services/v1/recipe-image/\(id)")
     }
 
+    var copyHandler: ((String) async throws -> UploadedRecipeImage)?
+    private(set) var copiedIds: [String] = []
+
+    func copy(id: String) async throws -> UploadedRecipeImage {
+        copiedIds.append(id)
+        guard let copyHandler else { throw RecipeImageError.malformed }
+        return try await copyHandler(id)
+    }
+
     func delete(id: String) async {
         deleteCallCount += 1
         deletedIds.append(id)

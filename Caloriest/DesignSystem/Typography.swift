@@ -42,7 +42,7 @@ enum AppFont {
     static let footnote = Font.system(size: 13, weight: .regular, design: .default)
     static let inlineBadge = Font.system(size: 12, weight: .semibold, design: .default)
     static let eyebrow = Font.system(size: 11, weight: .semibold, design: .default)
-    static let kcalUnitSmall = Font.system(size: 10, weight: .medium, design: .default)
+    static let kcalUnitSmall = Font.system(size: 11, weight: .medium, design: .default)
     static let ctaBadge = Font.system(size: 13, weight: .bold, design: .default)
     static let caption1 = Font.system(size: 12, weight: .regular, design: .default)
     static let caption2 = Font.system(size: 11, weight: .medium, design: .default)

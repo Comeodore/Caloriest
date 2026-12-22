@@ -65,6 +65,7 @@ extension PrivateProfile {
 extension DiaryEntry {
 
     static func makeMock(
+        id: String? = nil,
         day: String = "2026-05-27",
         meal: Meal = .breakfast,
         foodId: String? = "mock-food-1",
@@ -77,7 +78,7 @@ extension DiaryEntry {
         imageURL: String? = nil
     ) -> DiaryEntry {
         DiaryEntry(
-            id: nil,
+            id: id,
             day: day,
             meal: meal,
             foodId: foodId,
@@ -98,6 +99,7 @@ extension DiaryEntry {
 extension Food {
 
     static func makeMock(
+        id: String? = nil,
         name: String = "Mock Food",
         brand: String? = "Mock Brand",
         barcode: String? = nil,
@@ -110,7 +112,7 @@ extension Food {
         imageURL: String? = nil
     ) -> Food {
         Food(
-            id: nil,
+            id: id,
             name: name,
             brand: brand,
             barcode: barcode,
@@ -287,5 +289,13 @@ extension SelectedFood {
             source: source,
             provenance: .remote(slug: slug, barcode: barcode)
         )
+    }
+}
+
+extension RemotePick {
+
+    var value: Picked? {
+        if case let .picked(value) = self { return value }
+        return nil
     }
 }

@@ -1,4 +1,3 @@
-@preconcurrency import FirebaseAuth
 import Foundation
 
 nonisolated enum RepositoryFactory {
@@ -32,6 +31,6 @@ nonisolated enum RepositoryFactory {
     }
 
     static func foodSearchClient() -> FoodSearchClientProtocol {
-        FoodSearchClient { try await Auth.auth().currentUser?.getIDToken() }
+        FoodSearchClient(tokenProvider: IDTokenSource.current)
     }
 }

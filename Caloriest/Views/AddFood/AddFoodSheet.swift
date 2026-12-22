@@ -3,14 +3,13 @@ import SwiftUI
 enum AddSheetRoute: Hashable {
     case scan
     case searchDB(seed: String)
-    case custom(prefillName: String?)
+    case custom(ProductPrefill)
     case amountOne(CartItem)
     case amounts([CartItem])
 }
 
 struct AddFoodSheet: View {
 
-    let meal: Meal
     let uid: String
     let day: CalendarDay
     let libraryFoods: [Food]
@@ -18,16 +17,33 @@ struct AddFoodSheet: View {
     let recentDiary: [DiaryEntry]
 
     @Environment(\.dismiss) private var dismiss
+    @State private var meal: Meal
     @State private var route: [AddSheetRoute] = []
     @State private var cart: [CartItem] = []
     @State private var extraRecents: [CartItem] = []
     @State private var query: String = ""
-    @State private var fixedRecipeCommitVM: CartCommitViewModel?
+    @State private var asksBeforeDiscard = false
+
+    init(
+        meal: Meal,
+        uid: String,
+        day: CalendarDay,
+        libraryFoods: [Food],
+        dishes: [Dish],
+        recentDiary: [DiaryEntry]
+    ) {
+        self.uid = uid
+        self.day = day
+        self.libraryFoods = libraryFoods
+        self.dishes = dishes
+        self.recentDiary = recentDiary
+        self._meal = State(initialValue: meal)
+    }
 
     var body: some View {
         NavigationStack(path: $route) {
             AddFoodLandingView(
-                meal: meal,
+                meal: $meal,
                 uid: uid,
                 day: day,
                 libraryFoods: libraryFoods,
@@ -37,19 +53,18 @@ struct AddFoodSheet: View {
                 cart: $cart,
                 extraRecents: $extraRecents,
                 query: $query,
-                onCancel: handleCancel,
-                onCommitFixedRecipe: handleCommitFixedRecipe
+                onCancel: handleCancelTap
             )
             .navigationDestination(for: AddSheetRoute.self) { destination in
                 view(for: destination)
             }
         }
-        .alert("Couldn't add to the diary", isPresented: fixedRecipeErrorBinding) {
-            Button("OK", role: .cancel) {}
+        .asksBeforeClosing(!cart.isEmpty) { asksBeforeDiscard = true }
+        .alert("Discard your selection?", isPresented: $asksBeforeDiscard) {
+            Button("Keep choosing", role: .cancel) {}
+            Button("Discard selection", role: .destructive, action: close)
         } message: {
-            if let message = fixedRecipeCommitVM?.commitError?.errorDescription {
-                Text(message)
-            }
+            Text("The selected items are not in your diary yet.")
         }
     }
 
@@ -57,19 +72,36 @@ struct AddFoodSheet: View {
     private func view(for destination: AddSheetRoute) -> some View {
         switch destination {
         case .scan:
-            ScanView(meal: meal, uid: uid, route: $route, onAdd: handleSubScreenAdd)
+            ScanView(uid: uid, route: $route, onAdd: handleSubScreenAdd)
         case let .searchDB(seed):
-            SearchDBView(seed: seed, route: $route, onAdd: handleSubScreenAdd, onEnrich: handleEnrich)
-        case let .custom(prefillName):
-            CustomProductView(prefillName: prefillName, route: $route, onAdd: handleSubScreenAdd)
+            SearchDBView(
+                seed: seed,
+                ownProducts: OwnProducts(foods: libraryFoods),
+                route: $route,
+                onAdd: handleSubScreenAdd,
+                onEnrich: handleEnrich
+            )
+        case let .custom(prefill):
+            ProductFormView(
+                prefill: prefill,
+                uid: uid,
+                onSaved: { handleCreated($0.cartItem) },
+                onLeave: leaveProductForm,
+                onClose: handleProductDiscardedOnClose
+            )
         case let .amountOne(item):
-            AmountOneView(item: item, meal: meal, uid: uid, day: day, route: $route, onCommitted: handleCancel)
+            AmountOneView(item: item, meal: meal, uid: uid, day: day, route: $route, onCommitted: close)
         case let .amounts(items):
-            AmountsView(items: items, meal: meal, uid: uid, day: day, route: $route, onCommitted: handleCancel)
+            AmountsView(items: items, meal: meal, uid: uid, day: day, route: $route, onCommitted: close)
         }
     }
 
-    private func handleSubScreenAdd(_ item: CartItem) {
+    private var history: ProductHistory {
+        ProductHistory(foods: libraryFoods, entries: recentDiary)
+    }
+
+    private func handleSubScreenAdd(_ picked: CartItem) {
+        let item = history.remembering(picked)
         query = ""
         if !extraRecents.contains(where: { $0.id == item.id }) {
             extraRecents.insert(item, at: 0)
@@ -80,30 +112,39 @@ struct AddFoodSheet: View {
         cart.append(item)
     }
 
-    private func handleEnrich(originalId: String, enriched: CartItem) {
+    private func handleCreated(_ item: CartItem) {
+        handleSubScreenAdd(item)
+        route.removeAll()
+    }
+
+    private func handleEnrich(originalId: String, enriched picked: CartItem) {
+        let enriched = history.remembering(picked)
         cart = CartItem.replacing(cart, id: originalId, with: enriched)
         extraRecents = CartItem.replacing(extraRecents, id: originalId, with: enriched)
     }
 
-    private var fixedRecipeErrorBinding: Binding<Bool> {
-        Binding(
-            get: { fixedRecipeCommitVM?.commitError != nil },
-            set: { if !$0 { fixedRecipeCommitVM?.commitError = nil } }
-        )
+    private func leaveProductForm() {
+        guard case .custom = route.last else { return }
+        route.removeLast()
     }
 
-    private func handleCommitFixedRecipe(_ item: CartItem) {
-        let vm = CartCommitViewModel(items: [item], meal: meal, day: day)
-        fixedRecipeCommitVM = vm
-        Task {
-            let committed = await vm.commit(uid: uid)
-            if committed {
-                handleCancel()
-            }
+    private func handleProductDiscardedOnClose() {
+        guard cart.isEmpty else {
+            leaveProductForm()
+            return
         }
+        close()
     }
 
-    private func handleCancel() {
+    private func handleCancelTap() {
+        guard cart.isEmpty else {
+            asksBeforeDiscard = true
+            return
+        }
+        close()
+    }
+
+    private func close() {
         dismiss()
     }
 }

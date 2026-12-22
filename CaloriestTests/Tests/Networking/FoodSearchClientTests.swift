@@ -55,7 +55,7 @@ final class FoodSearchClientTests: BaseTestCase {
                            "or the value being dropped/truncated.")
     }
 
-    func test_foodSearchHit_decode_defaultServingG_present_decodesValue_singlePortionPackSpec() throws {
+    func test_foodSearchHit_decode_packOfAShopProduct_isThePackSize_notAServing() throws {
         let json = jsonData("""
         {
             "slug": "schweppes-tonic-330",
@@ -72,11 +72,11 @@ final class FoodSearchClientTests: BaseTestCase {
         let hit = try XCTContext.runActivity(named: "Decode FoodSearchHit with defaultServingG present") { _ in
             try JSONDecoder().decode(FoodSearchHit.self, from: json)
         }
-        XCTAssertEqual(hit.defaultServingG ?? -1, 330.0, accuracy: 0.001,
-                       "Task spec: a /v1/search item WITH \"defaultServingG\": 330.0 (a 330ml Schweppes can — a " +
-                           "single-portion liquid pack ≤600ml per spec) must decode the value. " +
-                           "Catches: field dropped, renamed, decoded as Int truncating a fractional value, or " +
-                           "mapped from the wrong JSON key.")
+        XCTAssertEqual(hit.packageG ?? -1, 330.0, accuracy: 0.001,
+                       "Contract point 5: today's server sends the pack size of a shop product as " +
+                           "\"defaultServingG\". The app must read it as the pack size.")
+        XCTAssertNil(hit.defaultServingG,
+                     "Contract point 5: the pack size of a shop product is never offered as a serving.")
         XCTAssertEqual(hit.name, "Schweppes Тонік",
                        "Task spec: 'everything else unchanged' — sibling fields must still decode correctly " +
                            "alongside the new defaultServingG key.")
@@ -393,95 +393,6 @@ final class FoodSearchClientTests: BaseTestCase {
                        "docs/decisions/food-data-source.md §Contract: barcode miss shape carries the queried EAN back")
     }
 
-    func test_mapError_http5xx_mapsTo_proxyUnavailable() {
-        let af = AFError.responseValidationFailed(
-            reason: .unacceptableStatusCode(code: 503)
-        )
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .proxyUnavailable,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: HTTP 503 → .proxyUnavailable. " +
-                           "Spec source: 'code >= 500 → .proxyUnavailable'")
-    }
-
-    func test_mapError_http500_mapsTo_proxyUnavailable() {
-        let af = AFError.responseValidationFailed(
-            reason: .unacceptableStatusCode(code: 500)
-        )
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .proxyUnavailable,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: HTTP 500 → .proxyUnavailable. " +
-                           "Spec source: 'code >= 500 → .proxyUnavailable'")
-    }
-
-    func test_mapError_serializationFailure_mapsTo_malformed() {
-        let af = AFError.responseSerializationFailed(reason: .inputDataNilOrZeroLength)
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .malformed,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: AFError.responseSerializationFailed → .malformed. " +
-                           "Spec source: 'case .responseSerializationFailed: return .malformed'")
-    }
-
-    func test_mapError_notConnectedToInternet_mapsTo_offline() {
-        let urlError = URLError(.notConnectedToInternet)
-        let af = AFError.sessionTaskFailed(error: urlError)
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .offline,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: URLError.notConnectedToInternet → .offline. " +
-                           "Spec source: 'offlineCodes = [.notConnectedToInternet, .timedOut, .networkConnectionLost]'")
-    }
-
-    func test_mapError_timedOut_mapsTo_offline() {
-        let urlError = URLError(.timedOut)
-        let af = AFError.sessionTaskFailed(error: urlError)
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .offline,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: URLError.timedOut → .offline")
-    }
-
-    func test_mapError_networkConnectionLost_mapsTo_offline() {
-        let urlError = URLError(.networkConnectionLost)
-        let af = AFError.sessionTaskFailed(error: urlError)
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .offline,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: URLError.networkConnectionLost → .offline")
-    }
-
-    func test_mapError_cannotFindHost_mapsTo_proxyUnavailable() {
-        let urlError = URLError(.cannotFindHost)
-        let af = AFError.sessionTaskFailed(error: urlError)
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .proxyUnavailable,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: URLError.cannotFindHost → .proxyUnavailable " +
-                           "(proxy mini-PC DNS name unreachable)")
-    }
-
-    func test_mapError_cannotConnectToHost_mapsTo_proxyUnavailable() {
-        let urlError = URLError(.cannotConnectToHost)
-        let af = AFError.sessionTaskFailed(error: urlError)
-        let mapped = FoodSearchClient.mapError(af)
-        XCTAssertEqual(mapped, .proxyUnavailable,
-                       "CLAUDE.md §7.2.5 + FoodSearchClient.mapError: URLError.cannotConnectToHost → .proxyUnavailable")
-    }
-
-    func test_foodSearchError_errorDescription_offline_matchesSpec() {
-        let error = FoodSearchError.offline
-        XCTAssertEqual(error.errorDescription, "You're offline. Library and Recent still work.",
-                       "CLAUDE.md §7.2.5: FoodSearchError.offline localised description must match the user-facing string " +
-                           "defined in FoodSearchClient.swift — used in search toast and offloading error display.")
-    }
-
-    func test_foodSearchError_errorDescription_proxyUnavailable_matchesSpec() {
-        let error = FoodSearchError.proxyUnavailable
-        XCTAssertEqual(error.errorDescription, "Couldn't reach the food service. Try again.",
-                       "CLAUDE.md §7.2.5: FoodSearchError.proxyUnavailable localised description must match the spec string.")
-    }
-
-    func test_foodSearchError_errorDescription_malformed_matchesSpec() {
-        let error = FoodSearchError.malformed
-        XCTAssertEqual(error.errorDescription, "Got an unexpected response. Try again.",
-                       "CLAUDE.md §7.2.5: FoodSearchError.malformed localised description must match the spec string.")
-    }
-
     func test_search_buildsCorrectPath_v1Search() async throws {
         URLProtocolStub.reset()
         let baseURL = "https://caloriest-api.comeodore.services"
@@ -576,7 +487,7 @@ final class FoodSearchClientTests: BaseTestCase {
             (URLProtocolStub.makeResponse(statusCode: 200, url: anyURL), envelopeJSON)
         }
         let client = FoodSearchClient(baseURL: baseURL, session: stubSession) { "stub-token" }
-        return try await client.search(query: "молоко", page: 0)
+        return try await client.search(query: "молоко", page: 0).items
     }
 
     func test_search_envelope_mixedOldAndNewShapeItems_newShapeItemDecodesAllThreeMacros() async throws {
@@ -809,17 +720,17 @@ final class FoodSearchClientTests: BaseTestCase {
         )
     }
 
-    func test_bearerHeaders_tokenProviderReturnsNil_search_throwsOffline() async throws {
+    func test_bearerHeaders_tokenProviderReturnsNil_search_asksToSignInAgain() async throws {
         let baseURL = "https://caloriest-api.comeodore.services"
         let client = FoodSearchClient(baseURL: baseURL) { nil }
         do {
             _ = try await client.search(query: "banana", page: 0)
-            XCTFail("Expected FoodSearchError.offline — nil tokenProvider must throw before any network call. " +
+            XCTFail("Expected ProxyError.offline — nil tokenProvider must throw before any network call. " +
                 "CLAUDE.md §7.2.5/§7.8: bearerHeaders() guard let token else throw .offline")
-        } catch let error as FoodSearchError {
+        } catch let error as ProxyError {
             XCTAssertEqual(
                 error,
-                .offline,
+                .signInAgain,
                 "CLAUDE.md §7.2.5: tokenProvider returning nil means no authenticated user → " +
                     "bearerHeaders() throws .offline. " +
                     "Catches: not throwing, or throwing .proxyUnavailable/.unknown instead"
@@ -833,14 +744,14 @@ final class FoodSearchClientTests: BaseTestCase {
         let client = FoodSearchClient(baseURL: baseURL) { throw StubTokenError() }
         do {
             _ = try await client.search(query: "banana", page: 0)
-            XCTFail("Expected FoodSearchError.offline — throwing tokenProvider must be wrapped as .offline. " +
-                "CLAUDE.md §7.2.5: bearerHeaders() catch { throw FoodSearchError.offline }")
-        } catch let error as FoodSearchError {
+            XCTFail("Expected ProxyError.offline — throwing tokenProvider must be wrapped as .offline. " +
+                "CLAUDE.md §7.2.5: bearerHeaders() catch { throw ProxyError.offline }")
+        } catch let error as ProxyError {
             XCTAssertEqual(
                 error,
                 .offline,
                 "CLAUDE.md §7.2.5: tokenProvider throwing an error must be caught and re-thrown as " +
-                    "FoodSearchError.offline — not propagated as the inner StubTokenError. " +
+                    "ProxyError.offline — not propagated as the inner StubTokenError. " +
                     "Catches: re-throwing the inner error verbatim instead of wrapping"
             )
         }

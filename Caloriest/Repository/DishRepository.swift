@@ -11,9 +11,13 @@ protocol DishRepositoryProtocol {
         uid: String
     ) async throws -> String
 
-    func deleteDish(id: String, uid: String) async throws
+    func deleteDish(id: String, uid: String, acknowledged: @escaping @Sendable () -> Void) async throws
 
-    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int
+    func importDishes(_ dishes: [Dish], uid: String) async throws -> Int
+
+    func isDeleted(dishId: String, uid: String) async -> Bool
+
+    func isPhotoInUse(id: String, uid: String) async -> Bool
 }
 
 struct DishRepository: DishRepositoryProtocol {
@@ -21,18 +25,22 @@ struct DishRepository: DishRepositoryProtocol {
     nonisolated static let logger: Logger = .caloriest(.repositoryDish)
 
     nonisolated(unsafe) let db: Firestore
+    let outbox: WriteOutbox
+    let images: RecipeImageRepositoryProtocol
 
-    nonisolated init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(
+        db: Firestore = Firestore.firestore(),
+        outbox: WriteOutbox = .live,
+        images: RecipeImageRepositoryProtocol = RepositoryFactory.recipeImageRepository()
+    ) {
         self.db = db
+        self.outbox = outbox
+        self.images = images
     }
 
     func dishesQuery(uid: String) -> Query {
         FirestorePaths.dishes(db, uid)
             .order(by: "name")
-    }
-
-    func observeReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(dishesQuery(uid: uid), label: "Dish", logger: Self.logger)
     }
 
     @discardableResult
@@ -46,153 +54,134 @@ struct DishRepository: DishRepositoryProtocol {
         var dishCopy = dish
         dishCopy.id = dishRef.documentID
 
-        let fullHistory = await unionWithFullHistory(history, uid: uid)
+        var knownIds: [String?] = []
+        for ingredient in dish.ingredients {
+            await knownIds.append(knownIngredientId(of: ingredient, history: history, uid: uid))
+        }
         let batch = db.batch()
-        do {
-            try batch.setData(from: dishCopy, forDocument: dishRef, merge: false)
+        try batch.setData(from: dishCopy, forDocument: dishRef, merge: false)
 
-            var createdCount = 0
-            var updatedCount = 0
-            for ingredient in dish.ingredients {
-                let match = fullHistory.first { ingredient.identity.matches($0.identity) }
-                if let match, let matchId = match.id {
-                    let ref = FirestorePaths.ingredients(db, uid).document(matchId)
-                    batch.updateData(Self.historyRefreshPayload(from: ingredient), forDocument: ref)
-                    updatedCount += 1
-                } else {
-                    guard let source = ingredient.source else {
-                        Self.logger
-                            .warning("[Dish] saveDish history-doc skipped: missing source name=\(ingredient.name, privacy: .public)")
-                        continue
-                    }
-                    let ref = FirestorePaths.ingredients(db, uid).document()
-                    let historyDoc = Ingredient(
-                        id: ref.documentID,
-                        name: ingredient.name,
-                        brand: ingredient.brand,
-                        barcode: nil,
-                        per100g: ingredient.per100g,
-                        isLiquid: ingredient.isLiquid,
-                        emoji: ingredient.emoji,
-                        imageURL: ingredient.imageURL,
-                        source: source,
-                        lastUsedAt: nil,
-                        createdAt: nil,
-                        updatedAt: nil
-                    )
-                    try batch.setData(from: historyDoc, forDocument: ref, merge: false)
-                    createdCount += 1
+        for (ingredient, knownId) in zip(dish.ingredients, knownIds) {
+            if let knownId {
+                let ref = FirestorePaths.ingredients(db, uid).document(knownId)
+                batch.updateData(
+                    ["lastUsedAt": FieldValue.serverTimestamp(), "updatedAt": FieldValue.serverTimestamp()],
+                    forDocument: ref
+                )
+            } else {
+                guard let source = ingredient.source else {
+                    Self.logger
+                        .warning("[Dish] saveDish history-doc skipped: missing source name=\(ingredient.name, privacy: .public)")
+                    continue
                 }
+                let ref = FirestorePaths.ingredients(db, uid).document()
+                let historyDoc = Ingredient(
+                    id: ref.documentID,
+                    name: ingredient.name,
+                    brand: ingredient.brand,
+                    barcode: nil,
+                    per100g: ingredient.per100g,
+                    isLiquid: ingredient.isLiquid,
+                    emoji: ingredient.emoji,
+                    imageURL: ingredient.imageURL,
+                    source: source,
+                    lastUsedAt: nil,
+                    createdAt: nil,
+                    updatedAt: nil
+                )
+                try batch.setData(from: historyDoc, forDocument: ref, merge: false)
             }
+        }
 
-            try await batch.commit()
-            Self.logger
-                .notice(
-                    "[Dish] saveDish.batch.commit success: dishId=\(dishRef.documentID, privacy: .private) historyCreated=\(createdCount, privacy: .public) historyUpdated=\(updatedCount, privacy: .public)"
-                )
-            return dishRef.documentID
-        } catch {
-            Self.logger
-                .error(
-                    "[Dish] saveDish.batch.commit failed: dishId=\(dishRef.documentID, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw error
+        batch.commit(completion: outbox.receipt(.recipe, "saveDish"))
+        return dishRef.documentID
+    }
+
+    func deleteDish(id: String, uid: String, acknowledged: @escaping @Sendable () -> Void) async throws {
+        let ref = FirestorePaths.dishes(db, uid).document(id)
+        ref.delete(completion: outbox.receipt(.recipe, "deleteDish", acknowledged: acknowledged))
+        await ref.awaitLocalWrite()
+    }
+
+    func isDeleted(dishId: String, uid: String) async -> Bool {
+        let recipe = FirestorePaths.dishes(db, uid).document(dishId)
+        guard let answer = try? await recipe.getDocument(source: .cache) else { return false }
+        return !answer.exists
+    }
+
+    func isPhotoInUse(id: String, uid: String) async -> Bool {
+        guard !db.isClosed else { return true }
+        return await FirestorePaths.dishes(db, uid).cachedDocuments().contains { recipe in
+            RecipeImageURL.id(from: recipe.get("imageURL") as? String) == id
         }
     }
 
-    func deleteDish(id: String, uid: String) async throws {
-        do {
-            try await FirestorePaths.dishes(db, uid).document(id).delete()
-            Self.logger.notice("[Dish] deleteDish success: dishId=\(id, privacy: .private)")
-        } catch {
-            Self.logger
-                .error(
-                    "[Dish] deleteDish failed: dishId=\(id, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw error
-        }
-    }
-
-    func importDishes(_ dishes: [Dish], existing: [Dish], uid: String) async throws -> Int {
-        var takenNames = Set(existing.map { Self.normalizedName($0.name) })
-        var toImport: [Dish] = []
-        for dish in dishes {
-            let key = Self.normalizedName(dish.name)
-            guard !takenNames.contains(key) else { continue }
-            takenNames.insert(key)
-            toImport.append(dish)
-        }
-
-        guard !toImport.isEmpty else {
-            Self.logger.notice("[Dish] importDishes success: written=0 (all deduped)")
-            return 0
-        }
-
+    func importDishes(_ dishes: [Dish], uid: String) async throws -> Int {
         let collection = FirestorePaths.dishes(db, uid)
-        do {
-            for chunkStart in stride(from: 0, to: toImport.count, by: Self.maxImportDishesPerBatch) {
-                let chunkEnd = min(chunkStart + Self.maxImportDishesPerBatch, toImport.count)
-                let batch = db.batch()
-                for index in chunkStart..<chunkEnd {
-                    let ref = collection.document()
-                    var copy = toImport[index]
-                    copy.id = ref.documentID
-                    copy.createdAt = nil
-                    copy.updatedAt = nil
-                    try batch.setData(from: copy, forDocument: ref, merge: false)
-                }
-                try await batch.commit()
+        var known = await Set(collection.cachedDocuments().readable(as: Dish.self).map { $0.content })
+        let recipes = dishes
+            .filter { known.insert($0.content).inserted }
+            .map { dish in
+                var copy = dish
+                copy.id = collection.document().documentID
+                copy.createdAt = nil
+                copy.updatedAt = nil
+                return copy
             }
-            Self.logger.notice("[Dish] importDishes success: written=\(toImport.count, privacy: .public)")
-            return toImport.count
-        } catch {
-            Self.logger
-                .error("[Dish] importDishes failed: msg=\(error.localizedDescription, privacy: .public)")
-            throw error
+
+        let batches = try stride(from: 0, to: recipes.count, by: Self.maxImportDishesPerBatch).map { start in
+            let batch = db.batch()
+            for recipe in recipes[start..<min(start + Self.maxImportDishesPerBatch, recipes.count)] {
+                guard let id = recipe.id else { continue }
+                try batch.setData(from: recipe, forDocument: collection.document(id), merge: false)
+            }
+            return batch
+        }
+        for batch in batches {
+            batch.commit(completion: outbox.receipt(.recipe, "importDishes"))
+        }
+        copySharedPhotos(of: recipes, uid: uid)
+        return recipes.count
+    }
+
+    private func copySharedPhotos(of recipes: [Dish], uid: String) {
+        Task {
+            for recipe in recipes {
+                guard let id = recipe.id, let sharedURL = recipe.imageURL,
+                      let sharedId = RecipeImageURL.id(from: sharedURL),
+                      let copy = try? await images.copy(id: sharedId) else { continue }
+                await usePhoto(copy, insteadOf: sharedURL, in: FirestorePaths.dishes(db, uid).document(id))
+            }
         }
     }
 
-    private func unionWithFullHistory(_ history: [Ingredient], uid: String) async -> [Ingredient] {
-        guard let snap = try? await FirestorePaths.ingredients(db, uid).getDocuments() else {
-            Self.logger.warning("[Dish] saveDish fullHistorySweep unavailable — matching against the passed window only")
-            return history
+    private func usePhoto(_ copy: UploadedRecipeImage, insteadOf sharedURL: String, in recipe: DocumentReference) async {
+        guard !db.isClosed else { return }
+        guard await recipe.cachedDocument()?.get("imageURL") as? String == sharedURL else {
+            await images.delete(id: copy.id)
+            return
         }
-        var seen = Set(history.compactMap(\.id))
-        var union = history
-        for doc in snap.documents where !seen.contains(doc.documentID) {
-            guard let ingredient = try? doc.data(as: Ingredient.self) else { continue }
-            seen.insert(doc.documentID)
-            union.append(ingredient)
+        guard !db.isClosed else { return }
+        recipe.updateData(
+            ["imageURL": copy.url],
+            completion: outbox.receipt(.recipe, "importedPhoto", ignoring: .notFound)
+        )
+    }
+
+    private func knownIngredientId(of ingredient: DishIngredient, history: [Ingredient], uid: String) async -> String? {
+        let collection = FirestorePaths.ingredients(db, uid)
+        if let linkedId = ingredient.ingredientId?.split(separator: "/").last.map(String.init),
+           await collection.document(linkedId).cachedDocument() != nil {
+            return linkedId
         }
-        return union
+        if let recent = history.first(where: { ingredient.identity.matches($0.identity) })?.id {
+            return recent
+        }
+        return await collection.whereField("name", isEqualTo: ingredient.name).cachedDocuments()
+            .readable(as: Ingredient.self)
+            .first { ingredient.identity.matches($0.identity) }?
+            .id
     }
 
     private static let maxImportDishesPerBatch = 225
-
-    private static func normalizedName(_ value: String) -> String {
-        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    }
-
-    private static func historyRefreshPayload(from ingredient: DishIngredient) -> [String: Any] {
-        var payload: [String: Any] = [
-            "per100g": [
-                "kcal": ingredient.per100g.kcal,
-                "p": ingredient.per100g.p,
-                "f": ingredient.per100g.f,
-                "c": ingredient.per100g.c
-            ],
-            "lastUsedAt": FieldValue.serverTimestamp(),
-            "updatedAt": FieldValue.serverTimestamp()
-        ]
-        if let emoji = ingredient.emoji {
-            payload["emoji"] = emoji
-        }
-        if let imageURL = ingredient.imageURL {
-            payload["imageURL"] = imageURL
-        }
-        if let isLiquid = ingredient.isLiquid {
-            payload["isLiquid"] = isLiquid
-        }
-        return payload
-    }
 }

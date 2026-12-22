@@ -6,50 +6,11 @@ struct TargetWeightStepView: View {
     let onNext: () -> Void
 
     @State private var targetFocused: Bool = false
+    @State private var confirmsLowTarget: Bool = false
 
-    private var signedDeltaKg: Double? {
-        guard let current = draft.currentKg, let target = draft.targetKg else { return nil }
-        return target - current
-    }
-
-    private var directionMatchesGoal: Bool {
-        guard let delta = signedDeltaKg, let goal = draft.goal else { return true }
-        switch goal {
-        case .gain: return delta > 0
-        case .lose: return delta < 0
-        case .maintain: return true
-        }
-    }
-
-    private var deltaChipText: String? {
-        guard let delta = signedDeltaKg, directionMatchesGoal else { return nil }
-        let value = String(format: "%.1f", abs(delta))
-        let sign = delta > 0 ? "+" : "−"
-        return "\(sign)\(value) kg from today"
-    }
-
-    private var directionHint: String? {
-        guard let current = draft.currentKg, let goal = draft.goal,
-              signedDeltaKg != nil, !directionMatchesGoal else { return nil }
-        let formattedCurrent = String(format: "%.1f", current)
-        switch goal {
-        case .gain: return "Target must be above \(formattedCurrent) kg to gain weight"
-        case .lose: return "Target must be below \(formattedCurrent) kg to lose weight"
-        case .maintain: return nil
-        }
-    }
-
-    private var canContinue: Bool {
-        draft.targetKg != nil && directionMatchesGoal
-    }
-
-    private var targetKgBinding: Binding<Double?> {
-        Binding(
-            get: { draft.targetKg },
-            set: { newValue in
-                draft.targetKg = newValue
-            }
-        )
+    private var missing: LocalizedStringKey? {
+        if draft.targetKg == nil { return "Enter your target weight" }
+        return draft.targetProblem == nil ? nil : "Choose another target weight"
     }
 
     var body: some View {
@@ -57,56 +18,32 @@ struct TargetWeightStepView: View {
             OnbContent {
                 OnbHead(
                     title: "Where do you want to land?",
-                    sub: "Set a target —",
-                    subBold: "you can adjust it any time"
+                    sub: "You can change it any time"
                 )
 
-                targetWeightBento
+                OnbTargetWeightCard(draft: draft, focused: $targetFocused)
                     .padding(.top, 14)
 
                 Spacer(minLength: 0)
 
-                OnbWhy("We'll use this to track progress over time. Pace comes next.")
+                OnbWhy("Next you choose how fast you want to get there")
             }
 
-            OnbCta("Continue", disabled: !canContinue, onTap: handleContinue)
+            OnbCta("Continue", missing: missing, onTap: handleContinue)
         }
-    }
-
-    private var targetWeightBento: some View {
-        OnbBento {
-            OnbNumericRow(
-                label: "Target weight",
-                value: targetKgBinding,
-                focused: $targetFocused,
-                unit: "kg",
-                minimum: WeightLimits.minKg,
-                maximum: WeightLimits.maxKg,
-                step: 0.1,
-                precision: WeightLimits.precision,
-                hint: directionHint,
-                hintIsError: directionHint != nil
-            ) {
-                ZStack(alignment: .trailing) {
-                    if let deltaChipText {
-                        Text(deltaChipText)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .monospacedDigit()
-                            .tracking(-0.08)
-                            .foregroundStyle(AppColor.Onb.accent)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .transition(.opacity.combined(with: .offset(y: -4)))
-                    }
-                }
-                .animation(AppMotion.ease(duration: AppMotion.Duration.onbFadeUp), value: deltaChipText)
+        .modifier(
+            LowTargetWeightAlert(draft: draft, isPresented: $confirmsLowTarget, onKeep: onNext) {
+                targetFocused = true
             }
-            .padding(.vertical, 4)
-        }
+        )
     }
 
     private func handleContinue() {
         targetFocused = false
-        onNext()
+        if draft.targetIsBelowHealthy {
+            confirmsLowTarget = true
+        } else {
+            onNext()
+        }
     }
 }

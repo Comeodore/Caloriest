@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DbSearchRow: View {
 
+    let query: String
     let onTap: () -> Void
 
     var body: some View {
@@ -15,18 +16,13 @@ struct DbSearchRow: View {
                         .foregroundStyle(.white)
                 }
                 .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Search online")
-                        .font(.system(size: 14.5, weight: .semibold, design: .default))
-                        .kerning(-0.2)
-                        .foregroundStyle(AppColor.textPrimary)
-                    Text("Online results and Gemini suggestion")
-                        .font(AppFont.caption1)
-                        .foregroundStyle(AppColor.textTertiary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                title
+                    .font(AppFont.rowTitle)
+                    .kerning(-0.2)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(AppColor.textTertiary)
@@ -49,5 +45,10 @@ struct DbSearchRow: View {
                     shadow: AppColor.borderGlassDark
                 )
         )
+    }
+
+    private var title: Text {
+        guard let typed = query.trimmedNonEmpty else { return Text("Search online") }
+        return Text("Search online for “\(typed)”")
     }
 }

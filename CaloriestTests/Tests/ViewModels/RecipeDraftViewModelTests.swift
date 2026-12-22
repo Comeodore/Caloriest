@@ -312,65 +312,47 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.cookedWeightG, 1100,
                        "PROTOTYPE_SPEC.md Step 3: a typed value inside bounds AND inside 25–300% of raw (350…4200 " +
                            "for raw 1400) commits live so the preview rescales immediately.")
-        XCTAssertFalse(vm.cookedDraftWarn,
-                       "PROTOTYPE_SPEC.md Step 3: a plausible draft shows no warning.")
+        XCTAssertNil(vm.cookedProblem,
+                     "PROTOTYPE_SPEC.md Step 3: a plausible draft shows no warning.")
         XCTAssertEqual(vm.per100g.kcal, 206.0363636, accuracy: 0.001,
                        "recipes.md §4 Sheet-Pan fixture: per100g.kcal = 2266.4 × 100 / 1100 = 206.036….")
     }
 
-    func test_setCookedText_implausibleValue_doesNotChangeCommitted_previewHolds_perPrototypeStep3() {
+    func test_setCookedText_doubtfulValue_isNotUsedWhileTyping_andNeverReplaced() {
         let vm = makeSheetPanDraft()
         vm.setCookedText("1100")
         vm.setCookedText("9")
-        XCTAssertEqual(vm.cookedWeightG, 1100,
-                       "PROTOTYPE_SPEC.md Step 3: 'the typed value is NOT committed (preview holds the last " +
-                           "plausible state)' — 9 g is below 25% of raw 1400.")
-        XCTAssertEqual(vm.cookedWeightText, "9",
-                       "PROTOTYPE_SPEC.md Step 3: the field keeps showing what the user typed while it is implausible.")
-        XCTAssertTrue(vm.cookedDraftWarn,
-                      "PROTOTYPE_SPEC.md Step 3: value + footer caption turn red while the draft is implausible.")
-        XCTAssertEqual(vm.per100g.kcal, 206.0363636, accuracy: 0.001,
-                       "PROTOTYPE_SPEC.md Step 3: the preview keeps the last committed 1100 g density.")
+        XCTAssertNil(vm.cookedWeightG, "9 g is below 25% of raw 1400: the preview must not use it, nor the old 1100.")
+        XCTAssertEqual(vm.cookedWeightText, "9")
+        XCTAssertEqual(vm.cookedProblem, .doubtful)
+        XCTAssertFalse(vm.showsCookedProblem(whileTyping: true), "9 can still become 900.")
+        XCTAssertTrue(vm.showsCookedProblem(whileTyping: false))
     }
 
-    func test_commitCookedOnBlur_implausibleDraft_revertsToCommittedAndFiresPulse_perPrototypeStep3() {
-        let vm = makeSheetPanDraft()
-        vm.setCookedText("1100")
-        vm.setCookedText("9")
-        let pulseBefore = vm.cookedRevertPulse
-        vm.commitCookedOnBlur()
-        XCTAssertEqual(vm.cookedWeightText, "1100",
-                       "PROTOTYPE_SPEC.md Step 3: an implausible draft 'reverts on blur' to the last committed value.")
-        XCTAssertEqual(vm.cookedWeightG, 1100,
-                       "PROTOTYPE_SPEC.md Step 3: the committed value survives the revert.")
-        XCTAssertEqual(vm.cookedRevertPulse, pulseBefore + 1,
-                       "CLAUDE.md §11.4.2: the revert is the allowlisted numeric-clamp .warning haptic site — " +
-                           "the pulse counter drives .sensoryFeedback exactly once per revert.")
-    }
-
-    func test_commitCookedOnBlur_implausibleDraft_noPriorCommit_revertsToEmpty_perPrototypeStep3() {
+    func test_finishCookedWeight_doubtfulDraft_keepsTheNumberAndPulsesOnce() {
         let vm = makeSheetPanDraft()
         vm.setCookedText("9")
-        vm.commitCookedOnBlur()
-        XCTAssertEqual(vm.cookedWeightText, "",
-                       "PROTOTYPE_SPEC.md Step 3: with no prior committed value the revert lands on the empty " +
-                           "(Optional) placeholder state.")
-        XCTAssertNil(vm.cookedWeightG,
-                     "recipes.md §1.1: still a FIXED recipe — nothing was ever committed.")
+        let pulseBefore = vm.cookedProblemPulse
+        vm.finishCookedWeight()
+        vm.finishCookedWeight()
+        XCTAssertEqual(vm.cookedWeightText, "9")
+        XCTAssertEqual(vm.cookedWeightG, 9)
+        XCTAssertTrue(vm.needsCookedConfirmation)
+        XCTAssertEqual(vm.cookedProblemPulse, pulseBefore + 1)
     }
 
-    func test_commitCookedOnBlur_emptyText_commitsNil_fixedMode_perPrototypeStep3() {
+    func test_finishCookedWeight_emptyText_commitsNil_fixedMode_perPrototypeStep3() {
         let vm = makeSheetPanDraft()
         vm.setCookedText("1100")
         vm.setCookedText("")
-        vm.commitCookedOnBlur()
+        vm.finishCookedWeight()
         XCTAssertNil(vm.cookedWeightG,
                      "PROTOTYPE_SPEC.md Step 3: clearing the field and blurring returns the recipe to FIXED (nil).")
         XCTAssertEqual(vm.cookedWeightText, "",
                        "PROTOTYPE_SPEC.md Step 3: the field stays empty after the nil commit.")
     }
 
-    func test_setCookedText_sanitizesToDigitsAndCapsAtFiveDigits() {
+    func test_setCookedText_sanitizesToDigits_andKeepsOneDigitMoreThanTheLimit() {
         let vm = makeSheetPanDraft()
         vm.setCookedText("1a1.0b0")
         XCTAssertEqual(vm.cookedWeightText, "11.0",
@@ -378,11 +360,11 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                            "dot is the separator; digits before + one decimal digit preserved: '1a1.0b0' → '11.0'. " +
                            "Mutant: precision=0 would strip the decimal part and return '11'.")
         vm.setCookedText("123456")
-        XCTAssertEqual(vm.cookedWeightText, "12345",
-                       "recipes.md §4: cookedWeightG caps at 20000 — the field truncates to 5 integer digits as typed.")
+        XCTAssertEqual(vm.cookedWeightText, "123456",
+                       "A sixth digit must stay visible, so that the screen can say the number is too large.")
     }
 
-    func test_setGrams_sanitizesToDigitsAndCapsAtFourDigits() {
+    func test_setGrams_sanitizesToDigits_andKeepsOneDigitMoreThanTheLimit() {
         let vm = makeVM()
         vm.appendIngredients([Ingredient.makeMock(id: "ing-1", name: "Espresso")])
         let rowId = vm.rows[0].rowId
@@ -390,26 +372,22 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.rows[0].gramsText, "40",
                        "PROTOTYPE_SPEC.md Step 2: the grams chip is a numberPad field — non-digits never land.")
         vm.setGrams(rowId: rowId, text: "123456")
-        XCTAssertEqual(vm.rows[0].gramsText, "1234",
-                       "recipes.md §4: grams cap at 5000 — the field truncates to 4 digits as typed.")
+        XCTAssertEqual(vm.rows[0].gramsText, "12345")
+        XCTAssertTrue(vm.rows[0].isInvalid)
     }
 
     func test_sanitizedGrams_exactlyFourDigits_returnsUnchanged_expectedFromSpec() {
         XCTAssertEqual(
             RecipeDraftViewModel.sanitizedGrams("1234"),
             "1234",
-            "CLAUDE.md §7.7 maxGramsDigits=4: a 4-digit string is the boundary and must pass unchanged. " +
+            "CLAUDE.md §7.7 a 4-digit string must pass unchanged. " +
                 "Mutant: prefix(3) would drop the 4th digit and return '123'."
         )
     }
 
-    func test_sanitizedGrams_fiveDigits_truncatesToFour_expectedFromSpec() {
-        XCTAssertEqual(
-            RecipeDraftViewModel.sanitizedGrams("12345"),
-            "1234",
-            "CLAUDE.md §7.7 maxGramsDigits=4: the 5th digit must be dropped — this is the core of bug 2/4. " +
-                "Mutant: missing prefix cap returns '12345' in full, allowing values > 9999 to enter the field."
-        )
+    func test_sanitizedGrams_keepsOneDigitMoreThanTheLimit() {
+        XCTAssertEqual(RecipeDraftViewModel.sanitizedGrams("15000"), "15000", "15000 must not turn into 1500")
+        XCTAssertEqual(RecipeDraftViewModel.sanitizedGrams("123456"), "12345")
     }
 
     func test_sanitizedGrams_nonDigitsStripped_expectedFromSpec() {
@@ -439,32 +417,21 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         )
     }
 
-    func test_sanitizedGrams_leadingZeroPadded_preservesAllDigits_expectedFromSpec() {
-        XCTAssertEqual(
-            RecipeDraftViewModel.sanitizedGrams("0050"),
-            "0050",
-            "CLAUDE.md §7.7: sanitizer does digit-filter + prefix only — no numeric normalisation. " +
-                "Leading zeros are preserved as typed so the user sees their exact input. " +
-                "Mutant: Int-conversion normalisation strips leading zeros and returns '50'."
-        )
+    func test_sanitizedGrams_zerosInFrontAreDropped() {
+        XCTAssertEqual(RecipeDraftViewModel.sanitizedGrams("0050"), "50")
     }
 
-    func test_sanitizedCooked_exactlyFiveDigits_returnsUnchanged_expectedFromSpec() {
+    func test_sanitizedCooked_fiveDigits_returnsUnchanged_expectedFromSpec() {
         XCTAssertEqual(
             RecipeDraftViewModel.sanitizedCooked("12345"),
             "12345",
-            "CLAUDE.md §7.7 maxCookedDigits=5: a 5-digit string is the boundary and must pass unchanged. " +
+            "CLAUDE.md §7.7 a 5-digit string must pass unchanged. " +
                 "Mutant: prefix(4) would drop the 5th digit and return '1234'."
         )
     }
 
-    func test_sanitizedCooked_sixDigits_truncatesToFive_expectedFromSpec() {
-        XCTAssertEqual(
-            RecipeDraftViewModel.sanitizedCooked("123456"),
-            "12345",
-            "CLAUDE.md §7.7 maxCookedDigits=5: the 6th digit must be dropped. " +
-                "Mutant: missing prefix cap returns '123456', allowing cookedWeightG > 99999 to be parsed."
-        )
+    func test_sanitizedCooked_sevenDigits_truncatesToSix() {
+        XCTAssertEqual(RecipeDraftViewModel.sanitizedCooked("1234567"), "123456")
     }
 
     func test_sanitizedCooked_nonDigitsStripped_expectedFromSpec() {
@@ -1097,6 +1064,51 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         )
     }
 
+    func test_replacedPhoto_staysOnTheServer_forPastEntriesAndSharedCopies() async {
+        let imageRepo = MockRecipeImageRepository()
+        let vm = RecipeDraftViewModel(
+            dish: .makeMock(
+                imageURL: "https://caloriest-api.comeodore.services/v1/recipe-image/orig123",
+                ingredients: [.makeMock(grams: 100)]
+            ),
+            dishRepository: MockDishRepository(),
+            imageRepository: imageRepo
+        )
+        vm.setPhoto(makeImage())
+        await vm.awaitPhotoUploads()
+
+        let saved = await vm.save(uid: "u", history: [])
+        await vm.photoCleanupTask?.value
+
+        XCTAssertTrue(saved)
+        XCTAssertEqual(imageRepo.deletedIds, [])
+    }
+
+    func test_save_givesUpOnAPhotoThatDoesNotArrive_andSaysSo() async {
+        let gate = AsyncGate()
+        let imageRepo = MockRecipeImageRepository()
+        imageRepo.uploadHandler = { _ in
+            await gate.wait()
+            return UploadedRecipeImage(id: "late", url: "https://caloriest-api.comeodore.services/v1/recipe-image/late")
+        }
+        let vm = makeRafDraft(repo: MockDishRepository(), imageRepo: imageRepo)
+        vm.photoWait = .milliseconds(50)
+        vm.setPhoto(makeImage())
+        let finished = expectation(description: "saved")
+
+        Task {
+            let saved = await vm.save(uid: "u", history: [])
+            XCTAssertTrue(saved)
+            finished.fulfill()
+        }
+
+        await fulfillment(of: [finished], timeout: 2)
+        XCTAssertEqual(vm.photoSaveOutcome, .dropped)
+        await gate.open()
+        await vm.photoCleanupTask?.value
+        XCTAssertEqual(imageRepo.deletedIds, ["late"])
+    }
+
     func test_isDirty_photoPick_flipsDirty_clearsOnRemove_expectedFromSpec() async {
         let imageRepo = MockRecipeImageRepository()
         let vm = makeVM(imageRepo: imageRepo)
@@ -1134,5 +1146,48 @@ final class RecipeDraftViewModelTests: BaseTestCase {
             "Removing an existing baseline photo (.uploaded(url) → .none) must flip the draft dirty, mirroring a " +
                 "row grams edit diverging from the loaded baseline."
         )
+    }
+
+    func test_removedPhoto_isNotDeleted_whenAnotherRecipeShowsTheSameOne() async {
+        let dish = Dish.makeMock(
+            id: "dish-1", name: "Раф", imageURL: "https://caloriest-api.comeodore.services/v1/recipe-image/shared1",
+            ingredients: [DishIngredient.makeMock(name: "Espresso", grams: 40)], rawWeightG: 40
+        )
+        let dishRepo = MockDishRepository()
+        dishRepo.photoIdsInUse = ["shared1"]
+        let imageRepo = MockRecipeImageRepository()
+        let vm = RecipeDraftViewModel(dish: dish, dishRepository: dishRepo, imageRepository: imageRepo)
+
+        vm.removePhoto()
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+        await vm.photoCleanupTask?.value
+
+        XCTAssertTrue(saved)
+        XCTAssertEqual(imageRepo.deleteCallCount, 0)
+    }
+
+    func test_recipeDiscarded_whileSavingWaitsForThePhoto_isNotSaved() async {
+        let dishRepo = MockDishRepository()
+        let imageRepo = MockRecipeImageRepository()
+        let uploadStarted = expectation(description: "upload started")
+        let gate = AsyncGate()
+        imageRepo.uploadHandler = { _ in
+            uploadStarted.fulfill()
+            await gate.wait()
+            return UploadedRecipeImage(id: "late", url: "https://caloriest-api.comeodore.services/v1/recipe-image/late")
+        }
+        let vm = makeRafDraft(repo: dishRepo, imageRepo: imageRepo)
+        vm.setPhoto(makeImage())
+        let saving = Task { await vm.save(uid: "uid-recipes", history: []) }
+        await fulfillment(of: [uploadStarted], timeout: 5)
+        await pollUntil { vm.saving }
+
+        vm.discard()
+        await gate.open()
+        let saved = await saving.value
+
+        XCTAssertFalse(saved)
+        XCTAssertFalse(vm.saving)
+        XCTAssertEqual(dishRepo.saveDishCallCount, 0)
     }
 }

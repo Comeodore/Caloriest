@@ -1,4 +1,3 @@
-@preconcurrency import FirebaseAuth
 import Foundation
 import OSLog
 
@@ -14,6 +13,7 @@ nonisolated enum RecipeImageError: Error, Equatable {
 protocol RecipeImageRepositoryProtocol: Sendable {
 
     func upload(jpegData: Data) async throws -> UploadedRecipeImage
+    func copy(id: String) async throws -> UploadedRecipeImage
     func delete(id: String) async
     func deleteAllOwned(uid: String) async -> Bool
 }
@@ -27,7 +27,7 @@ struct RecipeImageRepository: RecipeImageRepositoryProtocol {
 
     nonisolated init(
         client: RecipeImageClientProtocol = RecipeImageClient(),
-        tokenProvider: @escaping @Sendable () async throws -> String? = { try await Auth.auth().currentUser?.getIDToken() }
+        tokenProvider: @escaping @Sendable () async throws -> String? = IDTokenSource.current
     ) {
         self.client = client
         self.tokenProvider = tokenProvider
@@ -41,6 +41,17 @@ struct RecipeImageRepository: RecipeImageRepositoryProtocol {
             return uploaded
         } catch let net as RecipeImageNetworkError {
             throw Self.map(net, context: "upload")
+        }
+    }
+
+    func copy(id: String) async throws -> UploadedRecipeImage {
+        let bearer = try await idToken()
+        do {
+            let copy = try await client.copy(id: id, bearer: bearer)
+            FoodImagePipeline.bridgeCache(from: RecipeImageURL.canonical(id: id), to: copy.url)
+            return copy
+        } catch let net as RecipeImageNetworkError {
+            throw Self.map(net, context: "copy")
         }
     }
 

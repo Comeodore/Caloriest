@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum OnboardingStep: Hashable, CaseIterable {
+nonisolated enum OnboardingStep: String, Codable, CaseIterable {
     case about
     case body
     case activity
@@ -32,7 +32,11 @@ extension OnboardingStep {
 @Observable
 final nonisolated class OnboardingRouter {
 
-    var path: [OnboardingStep] = [.about]
+    var path: [OnboardingStep]
+
+    init(path: [OnboardingStep] = [.about]) {
+        self.path = path
+    }
 
     var currentStep: OnboardingStep {
         path.last ?? .about

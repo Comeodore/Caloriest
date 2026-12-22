@@ -13,6 +13,7 @@ struct SelectRow: View {
     let serving: String
     let kcal: Double?
     let picked: Bool
+    let isEstimate: Bool
     let onToggle: () -> Void
 
     init(
@@ -22,6 +23,7 @@ struct SelectRow: View {
         serving: String,
         kcal: Double?,
         picked: Bool,
+        isEstimate: Bool = false,
         onToggle: @escaping () -> Void
     ) {
         self.thumb = thumb
@@ -30,6 +32,7 @@ struct SelectRow: View {
         self.serving = serving
         self.kcal = kcal
         self.picked = picked
+        self.isEstimate = isEstimate
         self.onToggle = onToggle
     }
 
@@ -44,9 +47,10 @@ struct SelectRow: View {
             thumb: thumb,
             name: cartItem.displayName,
             brand: cartItem.brand,
-            serving: "100 \(MacroFormat.unitShort(isLiquid: cartItem.isLiquid))",
+            serving: Quantity.amount(100, isLiquid: cartItem.isLiquid),
             kcal: cartItem.per100g.kcal,
             picked: picked,
+            isEstimate: cartItem.isEstimate,
             onToggle: onToggle
         )
     }
@@ -60,13 +64,13 @@ struct SelectRow: View {
                         .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                         .truncationMode(.tail)
-                    Text(subtitle)
-                        .font(AppFont.caption1.monospacedDigit())
-                        .foregroundStyle(AppColor.accentCarbs)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    BrandedAmountLine(brand: brand, amount: amount)
+                    if isEstimate {
+                        GeminiEstimateLabel()
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 toggle
@@ -102,10 +106,9 @@ struct SelectRow: View {
         }
     }
 
-    private var subtitle: String {
-        let head = serving.withBrandPrefix(brand)
-        guard let kcal else { return head }
-        return "\(head) · \(KcalFormat.plain(kcal)) kcal"
+    private var amount: String {
+        guard let kcal else { return serving }
+        return "\(serving) · \(Quantity.kcal(kcal))"
     }
 }
 

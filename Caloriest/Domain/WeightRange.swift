@@ -11,6 +11,8 @@ nonisolated enum WeightRange: String, CaseIterable, Identifiable {
     static let domainPaddingFraction: Double = 0.02
     static let minimumDomainPadding: TimeInterval = 129_600
     static let trailingHugMinimumCount: Int = 3
+    static let coveredGapFraction: Double = 0.10
+    static let coveredGapDays: Double = 1
 
     var id: String {
         rawValue
@@ -18,28 +20,31 @@ nonisolated enum WeightRange: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .week: "W"
-        case .month: "M"
-        case .sixMonths: "6M"
-        case .year: "Y"
-        case .all: "All"
+        case .week: String(localized: "W", comment: "One letter for a week")
+        case .month: String(localized: "M", comment: "One letter for a month")
+        case .sixMonths: String(localized: "6M", comment: "Six months, as short as possible")
+        case .year: String(localized: "Y", comment: "One letter for a year")
+        case .all: String(localized: "All")
         }
     }
 
-    var spanLabel: String {
+    func changeText(_ change: String) -> String {
         switch self {
-        case .week: "past week"
-        case .month: "past month"
-        case .sixMonths: "past 6 months"
-        case .year: "past year"
-        case .all: "all time"
+        case .week: String(localized: "\(change) past week")
+        case .month: String(localized: "\(change) past month")
+        case .sixMonths: String(localized: "\(change) past 6 months")
+        case .year: String(localized: "\(change) past year")
+        case .all: String(localized: "\(change) all time")
         }
     }
 
-    var usesMonthAxis: Bool {
+    var noChangeText: String {
         switch self {
-        case .week, .month: false
-        case .sixMonths, .year, .all: true
+        case .week: String(localized: "No change past week")
+        case .month: String(localized: "No change past month")
+        case .sixMonths: String(localized: "No change past 6 months")
+        case .year: String(localized: "No change past year")
+        case .all: String(localized: "No change all time")
         }
     }
 
@@ -53,6 +58,13 @@ nonisolated enum WeightRange: String, CaseIterable, Identifiable {
         case .year: return calendar.date(byAdding: .year, value: -1, to: today)
         case .all: return nil
         }
+    }
+
+    func isCovered(from first: Date, now: Date) -> Bool {
+        guard let start = start(from: now) else { return true }
+        let gap = first.timeIntervalSince(start) / 86400
+        let window = now.timeIntervalSince(start) / 86400
+        return gap <= max(Self.coveredGapDays, window * Self.coveredGapFraction)
     }
 
     func visible(in sortedSamples: [WeightSample], now: Date) -> [WeightSample] {

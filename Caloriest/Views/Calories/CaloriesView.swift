@@ -11,11 +11,29 @@ struct CaloriesView: View {
             if case .loading = self { return true }
             return false
         }
+
+        var entries: [DiaryEntry] {
+            if case let .loaded(entries) = self { return entries }
+            return []
+        }
+    }
+
+    private struct AddTarget: Identifiable {
+        let meal: Meal
+        let day: CalendarDay
+
+        var id: String {
+            day.iso + meal.rawValue
+        }
     }
 
     static let fallbackDailyKcal: Int = 2000
+    private static let calendarID = "calendar"
 
     @Environment(LaunchCoordinator.self) private var launch
+    @Environment(DayClock.self) private var dayClock
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let uid: String
     let freshlyOnboarded: Bool
@@ -27,10 +45,12 @@ struct CaloriesView: View {
     @FirestoreQuery private var recentDiary: [DiaryEntry]
     @FirestoreQuery private var dishes: [Dish]
 
-    @State private var selectedDay: CalendarDay = .today()
+    @State private var selection = DiaryDaySelection(today: .today(), at: AppClock.now())
     @State private var weekAnchor: CalendarDay = .today()
-    @State private var calendarOpen: Bool = false
-    @State private var addingMeal: Meal?
+    @Binding private var calendarOpen: Bool
+    @State private var datePickerOpen = false
+    @State private var loggedDays: Set<CalendarDay> = []
+    @State private var addTarget: AddTarget?
     @State private var editingEntry: DiaryEntry?
     @State private var dayViewModel = CaloriesDayViewModel()
     @State private var didInitialLoad: Bool
@@ -38,42 +58,61 @@ struct CaloriesView: View {
     @State private var displayedContent: DayContent
     @State private var entriesByDay: [CalendarDay: [DiaryEntry]] = [:]
     @State private var slideForward: Bool = true
+    @State private var slidesFromFinger: Bool = false
+    @State private var dayDrag = DayDrag()
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var foodRefreshTick: Int = 0
+    @State private var recordedChange: TargetHistory.Change?
+    @AppStorage private var hasLoggedFood: Bool
 
-    init(uid: String, freshlyOnboarded: Bool = false, onDiaryReady: @escaping () -> Void = {}) {
+    init(
+        uid: String,
+        freshlyOnboarded: Bool = false,
+        calendarOpen: Binding<Bool>,
+        onDiaryReady: @escaping () -> Void = {}
+    ) {
         self.uid = uid
+        self._calendarOpen = calendarOpen
         self.freshlyOnboarded = freshlyOnboarded
         self.onDiaryReady = onDiaryReady
+        self._hasLoggedFood = AppStorage(wrappedValue: false, "hasLoggedFood.\(uid)")
         self._didInitialLoad = State(initialValue: freshlyOnboarded)
         self._displayedContent = State(initialValue: freshlyOnboarded ? .loaded([]) : .loading)
-        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private")
+        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private", decodingFailureStrategy: .ignore)
         self._latestWeights = FirestoreQuery(
             collectionPath: "users/\(uid)/weights",
             predicates: [
                 .order(by: "updatedAt", descending: true),
                 .limit(to: 1)
-            ]
+            ],
+            decodingFailureStrategy: .ignore
         )
         self._libraryFoods = FirestoreQuery(
             collectionPath: "users/\(uid)/foods",
-            predicates: [.order(by: "name", descending: false)]
+            predicates: [.order(by: "name", descending: false)],
+            decodingFailureStrategy: .ignore
         )
         self._recentDiary = FirestoreQuery(
             collectionPath: "users/\(uid)/diary",
             predicates: [
                 .order(by: "updatedAt", descending: true),
                 .limit(to: 200)
-            ]
+            ],
+            decodingFailureStrategy: .ignore
         )
         self._dishes = FirestoreQuery(
             collectionPath: "users/\(uid)/dishes",
-            predicates: [.order(by: "name", descending: false)]
+            predicates: [.order(by: "name", descending: false)],
+            decodingFailureStrategy: .ignore
         )
     }
 
+    private var selectedDay: CalendarDay {
+        selection.day
+    }
+
     private var todayDay: CalendarDay {
-        .today()
+        dayClock.today
     }
 
     private var weekDays: [CalendarDay] {
@@ -88,73 +127,59 @@ struct CaloriesView: View {
         latestWeights.first?.kg
     }
 
-    private var computedGoalKcal: Int? {
-        guard let profile, let latestWeightKg else { return nil }
-        let dob = profile.dateOfBirth.dateValue()
-        guard let age = AppCalendar.shared.dateComponents([.year], from: dob, to: Date()).year else {
-            return nil
-        }
-        return DailyTarget.kcal(
-            DailyTarget.Inputs(
-                sex: profile.sex,
-                weightKg: latestWeightKg,
-                heightCm: profile.heightCm,
-                age: age,
-                activity: profile.activity,
-                goal: profile.goal,
-                deficitPct: profile.deficitPct
-            )
-        )
+    private var currentTarget: DayTarget? {
+        profile?.target(weightKg: latestWeightKg, on: todayDay)
     }
 
-    private var goalKcal: Int {
-        profile?.manualDailyKcal ?? computedGoalKcal ?? CaloriesView.fallbackDailyKcal
+    private var targetToRecord: TargetHistory.Change? {
+        currentTarget.flatMap { (profile?.targetHistory ?? TargetHistory()).change(to: $0, on: todayDay) }
     }
 
-    private var goalPending: Bool {
-        computedGoalKcal == nil && profile?.manualDailyKcal == nil
-    }
-
-    private var goalSplit: MacroSplit {
-        profile?.macroSplit ?? MacroSplit.default
-    }
-
-    private var goalMacros: MacroGrams {
-        if let manual = profile?.manualMacrosG {
-            return MacroGrams(protein: manual.protein, fat: manual.fat, carbs: manual.carbs)
-        }
-        return MacroGrams.from(dailyKcal: Double(goalKcal), split: goalSplit)
+    private func target(on day: CalendarDay) -> DayTarget? {
+        guard day < todayDay else { return currentTarget }
+        return profile?.targetHistory?.target(on: day) ?? currentTarget
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: calendarOpen) { _, isOpen in
+                    if isOpen { showCalendar(with: proxy) }
+                }
+        }
+    }
+
+    private func showCalendar(with proxy: ScrollViewProxy) {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
+            proxy.scrollTo(Self.calendarID, anchor: .top)
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                titleRow
-                CalendarStrip(
-                    isOpen: calendarOpen,
-                    weekDays: weekDays,
-                    selected: selectedDay,
-                    today: todayDay,
-                    onSelect: handleDaySelect,
-                    onPrev: { shiftWeek(by: -1) },
-                    onNext: { shiftWeek(by: 1) }
-                )
+                calendarStrip
+                    .id(Self.calendarID)
                 dayContent
                     .environment(\.diaryFoodRefreshTick, foodRefreshTick)
+                    .background(
+                        DaySwipeRecognizer(onDrag: handleDayDrag, onSwipe: handleDaySwipe, onCancel: releaseDayDrag)
+                    )
             }
             .padding(.bottom, 4)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
+        .tabHeader { titleDisclosureButton } actions: { headerActions }
         .overlay(alignment: .bottom) {
             UndoToastOverlay()
                 .padding(.bottom, 12)
         }
-        .sheet(item: $addingMeal, onDismiss: handleFoodSheetDismiss) { meal in
+        .sheet(item: $addTarget, onDismiss: handleFoodSheetDismiss) { target in
             AddFoodSheet(
-                meal: meal,
+                meal: target.meal,
                 uid: uid,
-                day: selectedDay,
+                day: target.day,
                 libraryFoods: libraryFoods,
                 dishes: dishes,
                 recentDiary: recentDiary
@@ -165,11 +190,29 @@ struct CaloriesView: View {
             EditEntryView(entry: entry, uid: uid)
                 .presentationDetents([.large])
         }
+        .sheet(isPresented: $datePickerOpen) {
+            DayPickerSheet(selected: selectedDay, onSelect: handleDaySelect)
+        }
+        .task(id: calendarOpen ? weekDays : []) {
+            await followLoggedDays()
+        }
         .task(id: selectedDay) {
             await dayViewModel.start(uid: uid, day: selectedDay)
         }
+        .onChange(of: isFirstMeal, initial: true) { _, isFirst in
+            if !isFirst { hasLoggedFood = true }
+        }
         .onChange(of: selectedDay) { oldDay, newDay in
             slideToTappedDay(from: oldDay, to: newDay)
+        }
+        .onChange(of: todayDay) { _, _ in
+            followToday()
+        }
+        .onChange(of: targetToRecord, initial: true) { _, change in
+            record(change)
+        }
+        .onChange(of: scenePhase) { oldPhase, newPhase in
+            handleScenePhase(from: oldPhase, to: newPhase)
         }
         .onChange(of: dayViewModel.loadedDay) { _, _ in
             reconcileDisplayedDay()
@@ -183,6 +226,16 @@ struct CaloriesView: View {
                 onDiaryReady()
             }
         }
+    }
+
+    private func record(_ change: TargetHistory.Change?) {
+        guard let change, change != recordedChange else { return }
+        recordedChange = change
+        ProfileRepository().recordTarget(uid: uid, change: change)
+    }
+
+    private var isFirstMeal: Bool {
+        !hasLoggedFood && recentDiary.isEmpty && displayedContent.entries.isEmpty
     }
 
     @ViewBuilder private var dayContent: some View {
@@ -201,12 +254,15 @@ struct CaloriesView: View {
                 .compositingGroup()
                 .transition(pageTransition)
         }
+        .modifier(DayDragOffset(drag: dayDrag))
         .frame(maxWidth: .infinity, alignment: .top)
         .clipped()
     }
 
     private func dayBody(content: DayContent) -> some View {
-        ZStack(alignment: .top) {
+        let known = target(on: displayedDay)
+        let target = known ?? .calculated(kcal: CaloriesView.fallbackDailyKcal)
+        return ZStack(alignment: .top) {
             switch content {
             case .loading:
                 CaloriesSkeleton()
@@ -216,9 +272,11 @@ struct CaloriesView: View {
                     uid: uid,
                     entries: entries,
                     dishes: dishes,
-                    goalKcal: goalKcal,
-                    goalMacros: goalMacros,
-                    goalPending: goalPending,
+                    goalKcal: target.kcal,
+                    goalMacros: target.macros,
+                    goalPending: known == nil,
+                    isFirstMeal: isFirstMeal,
+                    onAddFirstMeal: handleFirstMealTap,
                     onAddToMeal: handleAddTap,
                     onEditEntry: handleEditTap
                 )
@@ -229,17 +287,23 @@ struct CaloriesView: View {
     }
 
     private var pageTransition: AnyTransition {
-        .asymmetric(
+        reduceMotion ? .opacity : .asymmetric(
             insertion: .move(edge: slideForward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: slideForward ? .leading : .trailing).combined(with: .opacity)
         )
     }
 
     private func slideToTappedDay(from oldDay: CalendarDay, to newDay: CalendarDay) {
-        guard didInitialLoad else { return }
+        guard didInitialLoad else {
+            dayDrag.release()
+            return
+        }
         slideForward = newDay > oldDay
         let cached = entriesByDay[newDay]
-        withAnimation(AppMotion.dayPage) {
+        let slide = slidesFromFinger ? AppMotion.standard(duration: AppMotion.Duration.dayPageSlide) : AppMotion.dayPage
+        slidesFromFinger = false
+        withAnimation(slide) {
+            dayDrag.release()
             displayedDay = newDay
             displayedContent = cached.map(DayContent.loaded) ?? .loading
         }
@@ -267,15 +331,17 @@ struct CaloriesView: View {
         prefetcher.prefetch(urls: urls)
     }
 
-    private var titleRow: some View {
-        HStack(alignment: .center, spacing: 8) {
-            titleDisclosureButton
-            Spacer(minLength: 0)
-            trailingPills
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
-        .padding(.bottom, 8)
+    private var calendarStrip: some View {
+        CalendarStrip(
+            isOpen: calendarOpen,
+            weekDays: weekDays,
+            selected: selectedDay,
+            today: todayDay,
+            loggedDays: loggedDays,
+            onSelect: handleDaySelect,
+            onPrev: { shiftWeek(by: -1) },
+            onNext: { shiftWeek(by: 1) }
+        )
     }
 
     private var titleDisclosureButton: some View {
@@ -297,17 +363,11 @@ struct CaloriesView: View {
                 .id(displayedDay)
                 .transition(titleTransition)
         }
-        .font(AppFont.dateTitle)
-        .kerning(0.36)
-        .foregroundStyle(AppColor.textPrimary)
-        .lineLimit(1)
-        .truncationMode(.tail)
-        .fixedSize(horizontal: true, vertical: false)
         .clipped()
     }
 
     private var titleTransition: AnyTransition {
-        .asymmetric(
+        reduceMotion ? .opacity : .asymmetric(
             insertion: .offset(x: slideForward ? 30 : -30).combined(with: .opacity),
             removal: .offset(x: slideForward ? -30 : 30).combined(with: .opacity)
         )
@@ -340,42 +400,36 @@ struct CaloriesView: View {
         .frame(width: 28, height: 28)
     }
 
-    private var trailingPills: some View {
-        HStack(spacing: 8) {
+    private var headerActions: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
             if displayedDay != todayDay {
-                todayPill
-                    .transition(.opacity)
+                Button("Today", action: handleJumpToToday)
+            }
+            if calendarOpen {
+                Button("Choose a date", systemImage: "calendar") { datePickerOpen = true }
             }
         }
     }
 
-    private var todayPill: some View {
-        Button {
-            handleJumpToToday()
-        } label: {
-            Text("Today")
-                .font(AppFont.inlineBadge)
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textLink)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(AppColor.bgTint)
-                )
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
+    private var titleText: String {
+        displayedDay.title(relativeTo: todayDay, format: "EEE, d MMM")
     }
 
-    private var titleText: String {
-        switch RelativeDayLabel.of(displayedDay, relativeTo: todayDay) {
-        case .today: return "Today"
-        case .yesterday: return "Yesterday"
-        case .tomorrow: return "Tomorrow"
-        case nil: break
+    private func followToday() {
+        dayClock.refresh()
+        let previous = selectedDay
+        selection.follow(today: dayClock.today, at: AppClock.now())
+        if selectedDay != previous {
+            weekAnchor = selectedDay
         }
-        return AppCalendar.formatted(displayedDay, format: "EEE, d MMMM")
+    }
+
+    private func handleScenePhase(from oldPhase: ScenePhase, to newPhase: ScenePhase) {
+        if oldPhase == .active {
+            selection.noteUse(at: AppClock.now())
+        } else if newPhase == .active {
+            followToday()
+        }
     }
 
     private func handleDaySelect(_ day: CalendarDay) {
@@ -386,7 +440,30 @@ struct CaloriesView: View {
             return
         }
         weekAnchor = day
-        selectedDay = day
+        selection.choose(day, at: AppClock.now())
+    }
+
+    private func handleDayDrag(_ distance: CGFloat) {
+        guard !reduceMotion else { return }
+        dayDrag.follow(distance)
+    }
+
+    private func releaseDayDrag() {
+        withAnimation(AppMotion.standard) { dayDrag.release() }
+    }
+
+    private func handleDaySwipe(_ offset: Int) {
+        slidesFromFinger = true
+        let day = selectedDay.adding(days: offset)
+        weekAnchor = day
+        selection.choose(day, at: AppClock.now())
+    }
+
+    private func followLoggedDays() async {
+        guard calendarOpen, let first = weekDays.first, let last = weekDays.last else { return }
+        for await days in DiaryRepository().observeLoggedDays(uid: uid, from: first, through: last) {
+            loggedDays = days
+        }
     }
 
     private func shiftWeek(by weeks: Int) {
@@ -404,24 +481,31 @@ struct CaloriesView: View {
     }
 
     private func handleJumpToToday() {
-        let target = CalendarDay.today()
+        let target = todayDay
         var snapTxn = Transaction()
         snapTxn.disablesAnimations = true
         withTransaction(snapTxn) {
             weekAnchor = target
         }
-        selectedDay = target
+        selection.choose(target, at: AppClock.now())
+    }
+
+    private func handleFirstMealTap() {
+        handleAddTap(.usual(atHour: AppCalendar.shared.component(.hour, from: AppClock.now())))
     }
 
     private func handleAddTap(_ meal: Meal) {
-        addingMeal = meal
+        selection.noteUse(at: AppClock.now())
+        addTarget = AddTarget(meal: meal, day: selectedDay)
     }
 
     private func handleEditTap(_ entry: DiaryEntry) {
+        selection.noteUse(at: AppClock.now())
         editingEntry = entry
     }
 
     private func handleFoodSheetDismiss() {
+        selection.noteUse(at: AppClock.now())
         foodRefreshTick += 1
     }
 

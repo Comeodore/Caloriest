@@ -25,6 +25,7 @@ struct WeightReminderSheet: View {
 
     @Binding var reminder: WeighInReminder
 
+    let loggedToday: Bool
     let scheduler: WeighInReminderScheduler
 
     @Environment(\.dismiss) private var dismiss
@@ -36,9 +37,11 @@ struct WeightReminderSheet: View {
 
     init(
         reminder: Binding<WeighInReminder>,
+        loggedToday: Bool,
         scheduler: WeighInReminderScheduler = WeighInReminderScheduler()
     ) {
         self._reminder = reminder
+        self.loggedToday = loggedToday
         self.scheduler = scheduler
         self._countText = State(initialValue: String(reminder.wrappedValue.cadence.customCount ?? 1))
     }
@@ -118,7 +121,7 @@ struct WeightReminderSheet: View {
 
     private var frequencyRow: some View {
         VStack(alignment: .leading, spacing: 8) {
-            rowLabel("Frequency")
+            rowLabel(String(localized: "Frequency"))
             SegmentedControl(
                 WeighInReminder.Frequency.allCases.map { (value: $0, label: $0.title) },
                 selection: frequencyBinding,
@@ -132,7 +135,7 @@ struct WeightReminderSheet: View {
 
     private var weekdayRow: some View {
         HStack(spacing: 8) {
-            rowLabel("Day")
+            rowLabel(String(localized: "Day"))
             Spacer(minLength: 8)
             Menu {
                 Picker("Day", selection: weekdayBinding) {
@@ -151,7 +154,7 @@ struct WeightReminderSheet: View {
 
     private var customRow: some View {
         HStack(spacing: 8) {
-            rowLabel("Every")
+            rowLabel(String(localized: "Every"))
             Spacer(minLength: 8)
             countField
             Menu {
@@ -203,7 +206,7 @@ struct WeightReminderSheet: View {
     private var timeRow: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                rowLabel("Time")
+                rowLabel(String(localized: "Time"))
                 Spacer(minLength: 8)
                 Text(Self.timeLabel(timeBinding.wrappedValue))
                     .font(AppFont.headline)
@@ -262,11 +265,12 @@ struct WeightReminderSheet: View {
     }
 
     private var caption: String {
-        guard let next = WeighInSchedule.nextFireDate(of: reminder) else {
-            return "No upcoming reminder."
+        let start = WeighInSchedule.start(loggedToday: loggedToday)
+        guard let next = WeighInSchedule.nextFireDate(of: reminder, after: start) else {
+            return String(localized: "No upcoming reminder.")
         }
         let day = next.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        return "Next reminder: \(day) at \(Self.timeLabel(next))"
+        return String(localized: "Next reminder: \(day), \(Self.timeLabel(next))")
     }
 
     private var enabledBinding: Binding<Bool> {
@@ -306,10 +310,10 @@ struct WeightReminderSheet: View {
 
     private var timeDate: Date {
         let calendar = AppCalendar.shared
-        var components = calendar.dateComponents([.year, .month, .day], from: Date())
+        var components = calendar.dateComponents([.year, .month, .day], from: AppClock.now())
         components.hour = reminder.hour
         components.minute = reminder.minute
-        return calendar.date(from: components) ?? Date()
+        return calendar.date(from: components) ?? AppClock.now()
     }
 
     private var countFieldWidth: CGFloat {
@@ -430,7 +434,7 @@ struct WeightReminderSheet: View {
             _ = await scheduler.requestAuthorization()
         }
         await refreshStatus()
-        await scheduler.sync(committed)
+        await scheduler.sync(committed, loggedToday: loggedToday)
     }
 
     private func refreshStatus() async {

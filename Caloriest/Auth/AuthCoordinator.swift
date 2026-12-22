@@ -16,7 +16,7 @@ enum AuthError: Error {
     case cancelled
     case missingIdToken
     case missingPresentingScene
-    case notAuthenticated
+    case unsentChanges
     case underlying(Error)
 }
 
@@ -25,10 +25,25 @@ final nonisolated class AuthCoordinator {
 
     private static let logger: Logger = .caloriest(.auth)
 
+    private static let unfinishedDeletionKey = "unfinishedAccountDeletion"
+
     private(set) var state: AuthState
     private(set) var isDeletingAccount: Bool = false
+    private(set) var unfinishedDeletionUid: String? {
+        didSet { UserDefaults.standard.set(unfinishedDeletionUid, forKey: Self.unfinishedDeletionKey) }
+    }
 
-    init() {
+    private let changesRemain: () async -> Bool
+
+    init(changesRemain: @escaping () async -> Bool = { await UnsentChanges.remain(in: Firestore.firestore()) }) {
+        self.changesRemain = changesRemain
+        unfinishedDeletionUid = UserDefaults.standard.string(forKey: Self.unfinishedDeletionKey)
+        #if DEBUG
+        if DemoMode.isActive {
+            state = DemoMode.initialAuthState
+            return
+        }
+        #endif
         if let user = Auth.auth().currentUser {
             state = .signedIn(uid: user.uid)
             Self.logger.info("[Auth] AuthCoordinator.init initial=signedIn uid=\(user.uid, privacy: .private)")
@@ -43,6 +58,9 @@ final nonisolated class AuthCoordinator {
     }
 
     func observe() async {
+        #if DEBUG
+        if DemoMode.isActive { return }
+        #endif
         for await next in Self.authStateStream() where state != next {
             switch next {
             case let .signedIn(uid):
@@ -57,29 +75,13 @@ final nonisolated class AuthCoordinator {
     }
 
     func signInWithGoogle() async throws {
-        guard let rootViewController = await Self.activeRootViewController() else {
-            Self.logger.error("[Auth] signInWithGoogle missing presenting scene")
-            throw AuthError.missingPresentingScene
+        #if DEBUG
+        if DemoMode.isActive {
+            state = DemoMode.signInState()
+            return
         }
-
-        let result: GIDSignInResult
-        do {
-            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController)
-        } catch {
-            throw mapGIDError(error, context: "signInWithGoogle")
-        }
-
-        guard let idToken = result.user.idToken?.tokenString else {
-            Self.logger.error("[Auth] signInWithGoogle missing idToken")
-            throw AuthError.missingIdToken
-        }
-        let accessToken = result.user.accessToken.tokenString
-
-        let credential = GoogleAuthProvider.credential(
-            withIDToken: idToken,
-            accessToken: accessToken
-        )
-
+        #endif
+        let credential = try await googleCredential(context: "signInWithGoogle")
         do {
             _ = try await Auth.auth().signIn(with: credential)
         } catch {
@@ -88,7 +90,18 @@ final nonisolated class AuthCoordinator {
         }
     }
 
-    func signOut() async throws {
+    func signOut(losingUnsentChanges: Bool = false) async throws {
+        if !losingUnsentChanges, await changesRemain() {
+            Self.logger.notice("[Auth] signOut held back: changes are not sent yet")
+            throw AuthError.unsentChanges
+        }
+        #if DEBUG
+        if DemoMode.isActive {
+            await finishSignOut(context: "demo")
+            DemoMode.startOver()
+            return
+        }
+        #endif
         do {
             try Auth.auth().signOut()
         } catch {
@@ -98,54 +111,63 @@ final nonisolated class AuthCoordinator {
         await finishSignOut(context: "signOut")
     }
 
-    func deleteAccount() async throws {
+    func deleteAccount(uid: String) async throws {
+        guard !isDeletingAccount else { return }
         isDeletingAccount = true
         defer { isDeletingAccount = false }
 
-        guard let user = Auth.auth().currentUser else {
-            Self.logger.error("[Auth] deleteAccount no currentUser")
-            throw AuthError.notAuthenticated
-        }
-        let uid = user.uid
-
         do {
-            try await ProfileRepository().purgeUserData(uid: uid)
+            try await accountDeletion(uid: uid).run { unfinishedDeletionUid = uid }
         } catch {
-            Self.logger
-                .error("[Auth] deleteAccount Firestore purge failed: \(error.localizedDescription, privacy: .public)")
-            throw AuthError.underlying(error)
+            Self.logger.error("[Auth] deleteAccount stopped: \(String(describing: error), privacy: .public)")
+            await reconnect()
+            throw error
         }
-
-        do {
-            try await user.delete()
-            Self.logger.notice("[Auth] deleteAccount Auth user deleted uid=\(uid, privacy: .private)")
-        } catch let nsError as NSError where nsError.code == AuthErrorCode.requiresRecentLogin.rawValue {
-            Self.logger.info("[Auth] deleteAccount requires recent login — re-authenticating")
-            try await reauthenticateWithGoogle(user: user)
-            do {
-                try await user.delete()
-                Self.logger.notice("[Auth] deleteAccount Auth user deleted after re-auth uid=\(uid, privacy: .private)")
-            } catch {
-                Self.logger
-                    .error(
-                        "[Auth] deleteAccount Auth.user.delete after re-auth failed: \(error.localizedDescription, privacy: .public)"
-                    )
-                throw AuthError.underlying(error)
-            }
-        } catch {
-            Self.logger
-                .error("[Auth] deleteAccount Auth.user.delete failed: \(error.localizedDescription, privacy: .public)")
-            throw AuthError.underlying(error)
-        }
-
-        WeighInReminder.clearStored()
-        await WeighInReminderScheduler().cancelAll()
-
+        Self.logger.notice("[Auth] deleteAccount finished uid=\(uid, privacy: .private)")
+        RecipeDraftStore(uid: uid).clear()
         await finishSignOut(context: "deleteAccount")
+        #if DEBUG
+        if DemoMode.isActive { DemoMode.startOver() }
+        #endif
+    }
+
+    private func accountDeletion(uid: String) -> AccountDeletion {
+        #if DEBUG
+        if DemoMode.isActive { return DemoMode.accountDeletion }
+        #endif
+        return AccountDeletion(
+            checkConnection: {
+                _ = try await ProxyDeadline.run(.seconds(8)) { try await IDTokenSource.refreshed() }
+            },
+            confirmIdentity: { try await self.confirmIdentityWithGoogle() },
+            eraseOnServer: { try await Self.eraseOnServer() },
+            eraseFromPhone: {
+                await self.reconnect()
+                try await AccountDataEraser().erase(uid: uid)
+            },
+            removeSignIn: { try await Auth.auth().currentUser?.delete() }
+        )
+    }
+
+    private static func eraseOnServer() async throws -> AccountClient.Answer {
+        guard let token = try await IDTokenSource.refreshed() else { return .incomplete }
+        try await Firestore.firestore().disableNetwork()
+        return try await AccountClient().erase(bearer: token)
+    }
+
+    private func reconnect() async {
+        #if DEBUG
+        if DemoMode.isActive { return }
+        #endif
+        try? await Firestore.firestore().enableNetwork()
     }
 
     private func finishSignOut(context: String) async {
         GIDSignIn.sharedInstance.signOut()
+        WeighInReminder.clearStored()
+        await WeighInReminderScheduler().cancelAll()
+        await WriteFailureCenter.shared.dismiss()
+        unfinishedDeletionUid = nil
         await flipToSignedOutAwaitingTransition()
         await tearDownFirestore(context: context)
     }
@@ -178,36 +200,47 @@ final nonisolated class AuthCoordinator {
         }
     }
 
-    private func reauthenticateWithGoogle(user: User) async throws {
+    private func confirmIdentityWithGoogle() async throws {
+        guard let user = Auth.auth().currentUser else {
+            Self.logger.error("[Auth] confirmIdentity no currentUser")
+            throw AccountDeletionError.notConfirmed
+        }
+        let credential: AuthCredential
+        do {
+            credential = try await googleCredential(hint: user.email, context: "confirmIdentity")
+        } catch AuthError.cancelled {
+            throw AccountDeletionError.cancelled
+        }
+        do {
+            _ = try await user.reauthenticate(with: credential)
+            Self.logger.notice("[Auth] confirmIdentity success")
+        } catch let error as NSError where error.code == AuthErrorCode.userMismatch.rawValue {
+            Self.logger.notice("[Auth] confirmIdentity with another Google account")
+            throw AccountDeletionError.anotherAccount
+        } catch {
+            Self.logger.error("[Auth] confirmIdentity failed: \(error.localizedDescription, privacy: .public)")
+            throw AccountDeletionError.notConfirmed
+        }
+    }
+
+    private func googleCredential(hint: String? = nil, context: String) async throws -> AuthCredential {
         guard let rootViewController = await Self.activeRootViewController() else {
-            Self.logger.error("[Auth] reauthenticateWithGoogle missing presenting scene")
+            Self.logger.error("[Auth] \(context, privacy: .public) missing presenting scene")
             throw AuthError.missingPresentingScene
         }
 
         let result: GIDSignInResult
         do {
-            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController)
+            result = try await GIDSignIn.sharedInstance.signIn(withPresenting: rootViewController, hint: hint)
         } catch {
-            throw mapGIDError(error, context: "reauthenticateWithGoogle")
+            throw mapGIDError(error, context: context)
         }
 
         guard let idToken = result.user.idToken?.tokenString else {
-            Self.logger.error("[Auth] reauthenticateWithGoogle missing idToken")
+            Self.logger.error("[Auth] \(context, privacy: .public) missing idToken")
             throw AuthError.missingIdToken
         }
-        let credential = GoogleAuthProvider.credential(
-            withIDToken: idToken,
-            accessToken: result.user.accessToken.tokenString
-        )
-
-        do {
-            _ = try await user.reauthenticate(with: credential)
-            Self.logger.notice("[Auth] reauthenticateWithGoogle success")
-        } catch {
-            Self.logger
-                .error("[Auth] reauthenticateWithGoogle reauthenticate failed: \(error.localizedDescription, privacy: .public)")
-            throw AuthError.underlying(error)
-        }
+        return GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString)
     }
 
     private func flipToSignedOutAwaitingTransition() async {

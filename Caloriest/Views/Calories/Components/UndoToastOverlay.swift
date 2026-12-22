@@ -30,8 +30,8 @@ struct UndoToastOverlay: View {
     private func toastText(for pending: DiaryDeletionCoordinator.Pending) -> String {
         let name = pending.foodName.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty {
-            return "Removed item"
+            return String(localized: "Deleted item")
         }
-        return "Removed «\(name)»"
+        return String(localized: "Deleted “\(name)”")
     }
 }

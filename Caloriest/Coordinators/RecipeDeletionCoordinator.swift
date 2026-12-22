@@ -11,12 +11,12 @@ final nonisolated class RecipeDeletionCoordinator {
         let dishName: String
         let scheduledAt: Date
         let task: Task<Void, Never>
+        var canUndo = true
     }
 
     private static let logger: Logger = .caloriest(.recipe)
 
     private(set) var pending: [String: Pending] = [:]
-    private(set) var imageCleanupTask: Task<Void, Never>?
 
     private let imageRepository: RecipeImageRepositoryProtocol
 
@@ -32,7 +32,7 @@ final nonisolated class RecipeDeletionCoordinator {
 
     @MainActor
     var visibleToast: Pending? {
-        pending.values.max { $0.scheduledAt < $1.scheduledAt }
+        pending.values.filter(\.canUndo).max { $0.scheduledAt < $1.scheduledAt }
     }
 
     @MainActor
@@ -47,85 +47,54 @@ final nonisolated class RecipeDeletionCoordinator {
             return
         }
 
-        if let existing = pending[dishId] {
-            existing.task.cancel()
-        }
+        pending[dishId]?.task.cancel()
 
         let pendingId = UUID()
-        let scheduledAt = Date()
-        let imageURL = dish.imageURL
-
-        let task = Task { @MainActor in
+        let imageCleanup = imageCleanup(imageURL: dish.imageURL, repo: repo, uid: uid)
+        let task = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: window)
+            guard !Task.isCancelled, let self, pending[dishId]?.id == pendingId else { return }
+            pending[dishId]?.canUndo = false
             do {
-                try await Task.sleep(for: window)
+                try await repo.deleteDish(id: dishId, uid: uid, acknowledged: imageCleanup)
             } catch {
-                self.removePending(dishId: dishId, ifMatches: pendingId)
-                return
+                Self.logger
+                    .error(
+                        "[Recipe] scheduleDeletion failed dishId=\(dishId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
+                    )
             }
-
-            if Task.isCancelled {
-                self.removePending(dishId: dishId, ifMatches: pendingId)
-                return
-            }
-
-            if await Self.commitDeletion(dishId: dishId, repo: repo, uid: uid) {
-                self.scheduleImageCleanup(imageURL: imageURL)
-            }
-            self.removePending(dishId: dishId, ifMatches: pendingId)
+            guard pending[dishId]?.id == pendingId else { return }
+            pending[dishId] = nil
         }
 
         pending[dishId] = Pending(
             id: pendingId,
             dishId: dishId,
             dishName: dish.name,
-            scheduledAt: scheduledAt,
+            scheduledAt: Date(),
             task: task
         )
     }
 
-    @MainActor
-    private func scheduleImageCleanup(imageURL: String?) {
-        guard let imageId = RecipeImageURL.id(from: imageURL) else { return }
+    private func imageCleanup(
+        imageURL: String?,
+        repo: any DishRepositoryProtocol,
+        uid: String
+    ) -> @Sendable () -> Void {
+        guard let imageId = RecipeImageURL.id(from: imageURL) else { return {} }
         let repository = imageRepository
-        imageCleanupTask = Task {
-            await repository.delete(id: imageId)
+        return {
+            Task {
+                guard await !repo.isPhotoInUse(id: imageId, uid: uid) else { return }
+                await repository.delete(id: imageId)
+            }
         }
-    }
-
-    @MainActor
-    private static func commitDeletion(dishId: String, repo: any DishRepositoryProtocol, uid: String) async -> Bool {
-        do {
-            try await repo.deleteDish(id: dishId, uid: uid)
-            logger.notice("[Recipe] scheduleDeletion committed dishId=\(dishId, privacy: .private)")
-            return true
-        } catch {
-            logger
-                .error(
-                    "[Recipe] scheduleDeletion failed, retrying once: dishId=\(dishId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-        }
-        do {
-            try await repo.deleteDish(id: dishId, uid: uid)
-            logger.notice("[Recipe] scheduleDeletion committed on retry dishId=\(dishId, privacy: .private)")
-            return true
-        } catch {
-            logger
-                .error(
-                    "[Recipe] scheduleDeletion retry failed (giving up, leaving row removed locally): dishId=\(dishId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            return false
-        }
-    }
-
-    @MainActor
-    private func removePending(dishId: String, ifMatches pendingId: UUID) {
-        guard pending[dishId]?.id == pendingId else { return }
-        pending.removeValue(forKey: dishId)
     }
 
     @MainActor
     func undo(dishId: String) {
-        guard let p = pending.removeValue(forKey: dishId) else { return }
+        guard let p = pending[dishId], p.canUndo else { return }
+        pending[dishId] = nil
         p.task.cancel()
     }
 }

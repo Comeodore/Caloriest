@@ -6,6 +6,7 @@ struct RecipeRow: View {
     let onOpen: () -> Void
     let onDelete: () -> Void
     var onEdit: () -> Void = {}
+    var onShare: () -> Void = {}
     var onToggleSelect: () -> Void = {}
     var selectionMode: Bool = false
     var selected: Bool = false
@@ -29,6 +30,9 @@ struct RecipeRow: View {
             Button(action: onEdit) {
                 Label("Edit", systemImage: "pencil")
             }
+            Button(action: onShare) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
         }
     }
 
@@ -41,8 +45,7 @@ struct RecipeRow: View {
                         .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                        .lineLimit(2)
                     if dish.isLiquid == true {
                         Image(systemName: "drop.fill")
                             .font(.system(size: 12))
@@ -53,8 +56,7 @@ struct RecipeRow: View {
                     .font(AppFont.footnote.monospacedDigit())
                     .kerning(-0.08)
                     .foregroundStyle(AppColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailingAffordance

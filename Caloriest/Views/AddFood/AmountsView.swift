@@ -13,6 +13,7 @@ struct AmountsView: View {
     @State private var invalidPulseCount: Int = 0
     @State private var focusedItemId: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(DayClock.self) private var dayClock
 
     init(
         items: [CartItem],
@@ -29,17 +30,18 @@ struct AmountsView: View {
         self._route = route
         self.onCommitted = onCommitted
         self._vm = State(initialValue: CartCommitViewModel(items: items, meal: meal, day: day))
+        self._focusedItemId = State(initialValue: items.first { !$0.isFixedRecipe }?.id)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
-                title: "Amounts",
+                title: String(localized: "Amounts"),
+                subtitle: dayClock.caption(for: day),
                 leading: .back { handleBack() }
             )
             ScrollView {
                 VStack(spacing: 0) {
-                    eyebrow("Amount in this meal")
                     GlassSurface(radius: Radius.listGroupCard, padding: 0) {
                         VStack(spacing: 0) {
                             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -53,8 +55,6 @@ struct AmountsView: View {
                             }
                         }
                     }
-                    summaryLine
-                    primaryButton
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -62,18 +62,23 @@ struct AmountsView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: focusedItemId != nil, onTap: dismissKeyboard)
+            .formBottomBar {
+                AddToMealBar(
+                    meal: meal,
+                    kcal: vm.totalKcal,
+                    problem: vm.problem,
+                    isSaving: vm.saving,
+                    isTyping: focusedItemId != nil,
+                    onHideKeyboard: dismissKeyboard,
+                    onAdd: handleConfirm,
+                    onBlockedTap: handleBlockedAdd
+                )
             }
         }
         .background(tapDismissLayer)
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
-        .alert("That's a large portion", isPresented: softCapBinding) {
-            Button("OK", role: .cancel) { invalidPulseCount += 1 }
-        } message: {
-            Text("Capped at \(MacroFormat.oneDecimal(CartCommitViewModel.softCapGrams)) g.")
-        }
+        .largestAmountAlert(isPresented: softCapBinding, isLiquid: items.allSatisfy(\.isLiquid)) { invalidPulseCount += 1 }
         .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -81,43 +86,6 @@ struct AmountsView: View {
                 Text(message)
             }
         }
-    }
-
-    private var summaryLine: some View {
-        Text("\(items.count) \(items.count == 1 ? "item" : "items") · \(KcalFormat.plain(vm.totalKcal)) kcal total")
-            .font(AppFont.footnote.monospacedDigit())
-            .foregroundStyle(AppColor.textTertiary)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, 4)
-            .padding(.top, 12)
-    }
-
-    private var primaryButton: some View {
-        Button(action: handleConfirm) {
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(AppColor.textOnAccent)
-                Text("Add to \(meal.displayName) · \(KcalFormat.plain(vm.totalKcal)) kcal")
-                    .font(AppFont.headline)
-                    .kerning(-0.4)
-            }
-            .foregroundStyle(AppColor.textOnAccent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(canCommit ? AppColor.accentCta : AppColor.bgTint)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(!canCommit)
-        .padding(.top, 18)
-    }
-
-    private var canCommit: Bool {
-        vm.canCommit && !vm.saving
     }
 
     private func bindingFor(_ item: CartItem) -> Binding<String> {
@@ -161,18 +129,6 @@ struct AmountsView: View {
             .onTapGesture { dismissKeyboard() }
     }
 
-    private func eyebrow(_ text: String) -> some View {
-        Text(text)
-            .font(AppFont.eyebrow)
-            .kerning(0.6)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-    }
-
     private func dismissKeyboard() {
         focusedItemId = nil
         UIApplication.shared.sendAction(
@@ -184,7 +140,7 @@ struct AmountsView: View {
     }
 
     private func handleConfirm() {
-        guard canCommit else { return }
+        guard vm.canCommit, !vm.saving else { return }
         dismissKeyboard()
         Task {
             let committed = await vm.commit(uid: uid)
@@ -192,6 +148,10 @@ struct AmountsView: View {
                 onCommitted()
             }
         }
+    }
+
+    private func handleBlockedAdd() {
+        focusedItemId = vm.blockedItem?.id
     }
 
     private func handleBack() {
@@ -214,26 +174,33 @@ private struct AmountRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             thumb
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.displayName)
-                    .font(AppFont.rowTitle)
-                    .kerning(-0.24)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                if let brand = item.brand, !brand.isEmpty {
-                    Text(brand)
-                        .font(AppFont.caption1)
-                        .foregroundStyle(AppColor.textTertiary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            names
             amountControl
             kcalLabel
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(item.displayName)
+                .font(AppFont.rowTitle)
+                .kerning(-0.24)
+                .foregroundStyle(AppColor.textPrimary)
+                .lineLimit(2)
+                .truncationMode(.tail)
+            if let brand = item.brand, !brand.isEmpty {
+                Text(brand)
+                    .font(AppFont.caption1)
+                    .foregroundStyle(AppColor.textTertiary)
+                    .lineLimit(1)
+            }
+            if item.isEstimate {
+                GeminiEstimateLabel()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -249,19 +216,19 @@ private struct AmountRow: View {
     @ViewBuilder
     private var amountControl: some View {
         if item.isFixedRecipe {
-            Text("1 portion")
-                .font(.system(size: 13.5, weight: .regular, design: .default))
-                .kerning(-0.1)
+            Text("Whole recipe")
+                .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
         } else {
             NumericChipField(
                 text: $text,
                 isFocused: $focused,
-                maxIntDigits: 3,
+                maxIntDigits: NutritionLimits.portionTypedDigits,
                 precision: 1,
                 font: AppUIFont.amountField,
                 unit: MacroFormat.unitShort(isLiquid: item.isLiquid),
-                unitFont: .systemFont(ofSize: 13, weight: .regular),
+                unitFont: UIFont.systemFont(ofSize: 13),
+                selectsTextOnFocus: true,
                 placeholder: "0",
                 cornerRadius: 9,
                 horizontalPadding: 10,
@@ -275,9 +242,11 @@ private struct AmountRow: View {
             Text(KcalFormat.plain(kcal))
                 .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(AppColor.textPrimary)
+                .contentTransition(.numericText(value: kcal))
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: kcal.wholeNumber)
                 .frame(minWidth: kcalNumberWidth, alignment: .trailing)
             Text("kcal")
-                .font(.system(size: 11, weight: .medium, design: .default))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AppColor.textTertiary)
         }
     }

@@ -18,6 +18,9 @@ nonisolated enum RecipeShareCodec {
     static let maxDescriptionLength = RecipeMath.descriptionLengthRange.upperBound
     static let maxBrandLength = 60
     static let maxEmojiLength = 8
+    static let kcalPer100gRange: ClosedRange<Double> = 0...910
+    static let macroPer100gRange: ClosedRange<Double> = 0...101
+    static let maxMacroSumPer100g: Double = 105
 
     private static let logger: Logger = .caloriest(.sharing)
 
@@ -52,7 +55,7 @@ nonisolated enum RecipeShareCodec {
         let cooked = try sanitizedCookedWeight(wire.cookedWeightG)
         let totals = RecipeMath.totals(of: portions)
         let effective = RecipeMath.effectiveWeight(rawWeight: rawWeight, cookedWeightG: cooked)
-        let per100g = RecipeMath.per100g(totals: totals, effectiveWeight: effective)
+        let per100g = try plausible(RecipeMath.per100g(totals: totals, effectiveWeight: effective))
 
         let ingredients = try wire.ingredients.map { try sanitizedIngredient(from: $0) }
 
@@ -98,12 +101,16 @@ nonisolated enum RecipeShareCodec {
     }
 
     static func sanitizedMacros(_ wire: RecipeShareMacros) throws -> CachedMacros {
-        try CachedMacros(
-            kcal: finiteNonNegative(wire.kcal),
-            p: finiteNonNegative(wire.p),
-            f: finiteNonNegative(wire.f),
-            c: finiteNonNegative(wire.c)
-        )
+        try plausible(CachedMacros(kcal: wire.kcal, p: wire.p, f: wire.f, c: wire.c))
+    }
+
+    static func plausible(_ per100g: CachedMacros) throws -> CachedMacros {
+        guard kcalPer100gRange.contains(per100g.kcal),
+              [per100g.p, per100g.f, per100g.c].allSatisfy(macroPer100gRange.contains),
+              per100g.p + per100g.f + per100g.c <= maxMacroSumPer100g else {
+            throw RecipeShareError.invalidValue
+        }
+        return per100g
     }
 
     static func sanitizedCookedWeight(_ value: Double?) throws -> Double? {
@@ -118,11 +125,6 @@ nonisolated enum RecipeShareCodec {
         guard value.isFinite, RecipeMath.gramsRange.contains(value) else {
             throw RecipeShareError.invalidValue
         }
-        return value
-    }
-
-    static func finiteNonNegative(_ value: Double) throws -> Double {
-        guard value.isFinite, value >= 0 else { throw RecipeShareError.invalidValue }
         return value
     }
 

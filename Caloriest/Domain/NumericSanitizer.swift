@@ -10,14 +10,21 @@ nonisolated enum NumericSanitizer {
                 .split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
                 .first
                 .map(String.init) ?? normalized
-            return String(intPart.digitsOnly.prefix(intCap))
+            return wholePart(intPart, intCap: intCap)
         }
         let allowed = normalized.filter { $0.isNumber || $0 == "." }
         guard let dotIndex = allowed.firstIndex(of: ".") else {
-            return String(allowed.digitsOnly.prefix(intCap))
+            return wholePart(allowed, intCap: intCap)
         }
-        let head = String(allowed[..<dotIndex]).digitsOnly.prefix(intCap)
+        let head = wholePart(String(allowed[..<dotIndex]), intCap: intCap)
         let tail = String(allowed[allowed.index(after: dotIndex)...]).digitsOnly.prefix(precision)
-        return String(head) + "." + String(tail)
+        return head + "." + String(tail)
+    }
+
+    private static func wholePart(_ raw: String, intCap: Int) -> String {
+        let digits = raw.digitsOnly
+        let significant = digits.drop { $0 == "0" }
+        guard !significant.isEmpty else { return String(digits.prefix(1)) }
+        return String(significant.prefix(intCap))
     }
 }

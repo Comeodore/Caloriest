@@ -19,7 +19,7 @@ struct CaloriestApp: App {
 
         Self.configureFrostedTabBarForLegacyOS()
 
-        FirebaseApp.configure()
+        Self.configureFirebase()
 
         if let clientID = FirebaseApp.app()?.options.clientID {
             GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
@@ -30,6 +30,13 @@ struct CaloriestApp: App {
         _authCoordinator = State(initialValue: AuthCoordinator())
         _launchCoordinator = State(initialValue: LaunchCoordinator())
         _shareImportCoordinator = State(initialValue: ShareImportCoordinator())
+    }
+
+    private static func configureFirebase() {
+        #if DEBUG
+        if DemoMode.configureFirebase() { return }
+        #endif
+        FirebaseApp.configure()
     }
 
     private static func configureFrostedTabBarForLegacyOS() {
@@ -56,6 +63,11 @@ struct CaloriestApp: App {
                 .environment(shareImportCoordinator)
                 .environment(appDelegate.notificationRouter)
                 .onOpenURL(perform: handleOpenURL)
+            #if DEBUG
+                .task {
+                    if let link = DemoMode.openedLink { handleOpenURL(link) }
+                }
+            #endif
         }
     }
 }

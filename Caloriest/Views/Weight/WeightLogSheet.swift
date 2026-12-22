@@ -3,11 +3,12 @@ import UIKit
 
 struct WeightLogSheet: View {
 
-    private static let fieldTemplate = "888.8"
+    private static let fieldTemplate = "8888.8"
 
     let uid: String
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(DayClock.self) private var dayClock
 
     @State private var vm: WeightLogViewModel
     @State private var focused: Bool = true
@@ -34,11 +35,17 @@ struct WeightLogSheet: View {
             }
             .frame(maxWidth: .infinity)
             .background(tapDismissLayer)
-            .navigationTitle("Log weight")
+            .navigationTitle("Weight")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
         }
-        .sensoryFeedback(.warning, trigger: vm.clampCount)
+        .sensoryFeedback(.warning, trigger: vm.rangeErrorCount)
+        .alert(confirmTitle, isPresented: confirmBinding) {
+            Button("Save") { handleConfirm() }
+            Button("Change", role: .cancel) { focused = true }
+        } message: {
+            Text("That is far from your last weight.")
+        }
     }
 
     @ToolbarContentBuilder
@@ -75,13 +82,13 @@ struct WeightLogSheet: View {
             maxIntDigits: WeightLimits.maxIntDigits,
             precision: WeightLimits.precision,
             font: AppUIFont.numericInput,
-            textColor: UIColor(AppColor.textPrimary),
+            textColor: UIColor(vm.showsRangeError ? AppColor.destructive : AppColor.textPrimary),
             tintColor: UIColor(AppColor.accentSystem),
             width: fieldWidth,
             alignment: .center,
             placeholder: "0",
             onChange: { vm.setText($0) },
-            onCommit: { vm.commitClamp() }
+            onCommit: { vm.finishTyping() }
         )
         .frame(width: fieldWidth)
     }
@@ -95,7 +102,7 @@ struct WeightLogSheet: View {
     private var hintText: some View {
         Text(WeightLimits.rangeHint)
             .font(AppFont.caption1)
-            .foregroundStyle(AppColor.textTertiary)
+            .foregroundStyle(vm.showsRangeError ? AppColor.destructive : AppColor.textTertiary)
     }
 
     private var errorText: some View {
@@ -115,8 +122,19 @@ struct WeightLogSheet: View {
 
     private var dayCaption: String {
         let absolute = AppCalendar.formatted(vm.day, format: "d MMM")
-        guard RelativeDayLabel.of(vm.day, relativeTo: .today()) == .today else { return absolute }
-        return "Today · \(absolute)"
+        guard let relative = RelativeDayLabel.of(vm.day, relativeTo: dayClock.today) else { return absolute }
+        return "\(relative.title) · \(absolute)"
+    }
+
+    private var confirmTitle: LocalizedStringKey {
+        "Is \((vm.parsedKg ?? 0).formatted()) kg right?"
+    }
+
+    private var confirmBinding: Binding<Bool> {
+        Binding(
+            get: { vm.kgToConfirm != nil },
+            set: { if !$0 { vm.kgToConfirm = nil } }
+        )
     }
 
     private var kgBinding: Binding<String> {
@@ -144,6 +162,14 @@ struct WeightLogSheet: View {
         Task {
             let saved = await vm.save(uid: uid)
             if saved {
+                dismiss()
+            }
+        }
+    }
+
+    private func handleConfirm() {
+        Task {
+            if await vm.saveConfirmed(uid: uid) {
                 dismiss()
             }
         }

@@ -5,7 +5,6 @@ nonisolated struct SelectedFood: Hashable {
     enum Provenance: Hashable {
         case ownLibrary(foodId: String)
         case remote(slug: String, barcode: String?)
-        case custom(localId: String)
     }
 
     var name: String
@@ -19,6 +18,7 @@ nonisolated struct SelectedFood: Hashable {
     var isLiquid: Bool
     var source: FoodSource
     var provenance: Provenance
+    var packageG: Double?
 }
 
 nonisolated extension SelectedFood {
@@ -46,7 +46,8 @@ nonisolated extension SelectedFood {
             imageURL: product.imageURL,
             isLiquid: isLiquid,
             source: source,
-            provenance: .remote(slug: slug, barcode: barcode)
+            provenance: .remote(slug: slug, barcode: barcode),
+            packageG: product.packageG
         )
     }
 
@@ -62,7 +63,8 @@ nonisolated extension SelectedFood {
             imageURL: food.imageURL,
             isLiquid: food.isLiquid ?? false,
             source: food.source,
-            provenance: .ownLibrary(foodId: foodId)
+            provenance: .ownLibrary(foodId: foodId),
+            packageG: food.packageG
         )
     }
 }

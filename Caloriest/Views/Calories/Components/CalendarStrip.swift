@@ -6,6 +6,7 @@ struct CalendarStrip: View {
     let weekDays: [CalendarDay]
     let selected: CalendarDay
     let today: CalendarDay
+    let loggedDays: Set<CalendarDay>
     let onSelect: (CalendarDay) -> Void
     let onPrev: () -> Void
     let onNext: () -> Void
@@ -18,6 +19,7 @@ struct CalendarStrip: View {
         weekDays: [CalendarDay],
         selected: CalendarDay,
         today: CalendarDay,
+        loggedDays: Set<CalendarDay>,
         onSelect: @escaping (CalendarDay) -> Void,
         onPrev: @escaping () -> Void,
         onNext: @escaping () -> Void
@@ -26,6 +28,7 @@ struct CalendarStrip: View {
         self.weekDays = weekDays
         self.selected = selected
         self.today = today
+        self.loggedDays = loggedDays
         self.onSelect = onSelect
         self.onPrev = onPrev
         self.onNext = onNext
@@ -74,6 +77,7 @@ struct CalendarStrip: View {
             weekDays: weekDays,
             selected: selected,
             today: today,
+            loggedDays: loggedDays,
             onSelect: onSelect,
             onPrev: onPrev,
             onNext: onNext

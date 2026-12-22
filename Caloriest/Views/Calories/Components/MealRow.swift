@@ -21,51 +21,53 @@ struct MealRow: View {
     @State private var dragTranslation: CGFloat = 0
     @State private var isRevealed: Bool = false
     @State private var foodResolution: DiaryFoodResolver.Resolution = .unresolved
+    @State private var previewBasis: NutritionBasis = .eaten
 
     private let repo = DiaryRepository()
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            deleteAction
-            rowContent
-                .background(AppColor.rowSolid)
-                .overlay {
-                    RowSwipeRecognizer(
-                        onChanged: handleSwipeChanged,
-                        onEnded: handleSwipeEnded
-                    )
-                }
-                .onTapGesture {
-                    handleRowTap()
-                }
-                .contextMenuLiftShape()
-                .contextMenu {
-                    menuItems
-                } preview: {
-                    DiaryEntryPreview(entry: entry, uid: uid, resolution: $foodResolution)
-                }
-                .offset(x: visibleOffset)
-        }
-        .clipped()
-        .task(id: prefetchKey) { await prefetchFood() }
+        rowContent
+            .background(AppColor.rowSolid)
+            .overlay {
+                RowSwipeRecognizer(
+                    onChanged: handleSwipeChanged,
+                    onEnded: handleSwipeEnded
+                )
+            }
+            .onTapGesture {
+                handleRowTap()
+            }
+            .contextMenuLiftShape()
+            .contextMenu {
+                menuItems
+            } preview: {
+                DiaryEntryPreview(
+                    entry: entry,
+                    uid: uid,
+                    eatenLabel: amountLabel,
+                    basis: $previewBasis,
+                    resolution: $foodResolution
+                )
+            }
+            .offset(x: visibleOffset)
+            .background(alignment: .trailing) { deleteAction }
+            .clipped()
+            .task(id: prefetchKey) { await prefetchFood() }
     }
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 10) {
             FoodEmojiChip(imageURL: entry.imageURL, emoji: entry.emoji)
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.name ?? "Untitled food")
+                Text(entry.name ?? String(localized: "Untitled food"))
                     .font(AppFont.rowTitle)
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
-                Text(infoSubtitle)
-                    .font(.system(size: 12, weight: .regular, design: .default).monospacedDigit())
-                    .foregroundStyle(AppColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                BrandedAmountLine(brand: entry.brand, amount: amountLabel)
             }
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             kcalTrailing
         }
@@ -76,7 +78,10 @@ struct MealRow: View {
 
     @ViewBuilder
     private var menuItems: some View {
-        NutritionBasisMenuPicker(
+        EntryBasisMenuPicker(
+            basis: $previewBasis,
+            eatenGrams: entry.grams,
+            eatenLabel: amountLabel,
             portionGrams: foodResolution.food?.defaultServingG,
             isLiquid: entry.isLiquid ?? false
         )
@@ -187,15 +192,10 @@ struct MealRow: View {
         }
     }
 
-    private var infoSubtitle: String {
-        if isFixedRecipeEntry {
-            return "1 portion"
-        }
-        let weight = "\(MacroFormat.grams(entry.grams)) \(MacroFormat.unitShort(isLiquid: entry.isLiquid ?? false))"
-        if let brand = entry.brand?.trimmingCharacters(in: .whitespacesAndNewlines), !brand.isEmpty {
-            return "\(brand) · \(weight)"
-        }
-        return weight
+    private var amountLabel: String {
+        isFixedRecipeEntry
+            ? String(localized: "Whole recipe")
+            : NutritionBasis.amountLabel(grams: entry.grams, isLiquid: entry.isLiquid ?? false)
     }
 
     private var isFixedRecipeEntry: Bool {

@@ -4,10 +4,10 @@ import OSLog
 
 protocol DiaryRepositoryProtocol {
 
-    func addEntry(_ entry: DiaryEntry, uid: String) async throws
     func deleteEntry(id: String, uid: String) async throws
     func updateEntry(
         id: String,
+        meal: Meal,
         grams: Double,
         cachedMacros: CachedMacros,
         name: String,
@@ -21,9 +21,11 @@ struct DiaryRepository: DiaryRepositoryProtocol {
     nonisolated static let logger: Logger = .caloriest(.repositoryDiary)
 
     nonisolated(unsafe) let db: Firestore
+    let outbox: WriteOutbox
 
-    nonisolated init(db: Firestore = Firestore.firestore()) {
+    nonisolated init(db: Firestore = Firestore.firestore(), outbox: WriteOutbox = .live) {
         self.db = db
+        self.outbox = outbox
     }
 
     func entriesQuery(uid: String, day: CalendarDay) -> Query {
@@ -38,33 +40,42 @@ struct DiaryRepository: DiaryRepositoryProtocol {
             .limit(to: limit)
     }
 
-    func observeTodayReadiness(uid: String, day: CalendarDay) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(entriesQuery(uid: uid, day: day), label: "Diary", logger: Self.logger)
-    }
-
-    func observeRecentsReadiness(uid: String) -> AsyncStream<ReadinessSnapshot> {
-        QueryReadiness.observe(recentsQuery(uid: uid), label: "Diary", logger: Self.logger)
-    }
-
     func observeEntries(uid: String, day: CalendarDay) -> AsyncStream<DiaryEntriesSnapshot> {
-        let query = entriesQuery(uid: uid, day: day)
+        let answers = entriesQuery(uid: uid, day: day).snapshots()
         return AsyncStream { continuation in
-            let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+            let task = Task {
+                for await answer in answers {
+                    switch answer {
+                    case let .success(snapshot):
+                        continuation.yield(DiaryEntriesSnapshot(
+                            entries: snapshot.documents.readable(as: DiaryEntry.self),
+                            isFromCache: snapshot.metadata.isFromCache
+                        ))
+                    case let .failure(error):
+                        Self.logger
+                            .error(
+                                "[Diary] observeEntries.fire error uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
+                            )
+                        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: false))
+                    }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func observeLoggedDays(uid: String, from first: CalendarDay, through last: CalendarDay) -> AsyncStream<Set<CalendarDay>> {
+        let query = FirestorePaths.diary(db, uid)
+            .whereField("day", isGreaterThanOrEqualTo: first.iso)
+            .whereField("day", isLessThanOrEqualTo: last.iso)
+        return AsyncStream { continuation in
+            let registration = query.addSnapshotListener { snapshot, error in
                 if let error {
-                    Self.logger
-                        .error(
-                            "[Diary] observeEntries.fire error uid=\(uid, privacy: .private) day=\(day.iso, privacy: .public) msg=\(error.localizedDescription, privacy: .public)"
-                        )
-                    continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: false))
-                    return
+                    Self.logger.error("[Diary] observeLoggedDays failed msg=\(error.localizedDescription, privacy: .public)")
                 }
-                guard let snapshot else {
-                    continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
-                    return
-                }
-                let isFromCache = snapshot.metadata.isFromCache
-                let decoded = snapshot.documents.compactMap { try? $0.data(as: DiaryEntry.self) }
-                continuation.yield(DiaryEntriesSnapshot(entries: decoded, isFromCache: isFromCache))
+                let days = snapshot?.documents.compactMap { ($0.get("day") as? String).flatMap(CalendarDay.init(iso:)) }
+                continuation.yield(Set(days ?? []))
             }
             continuation.onTermination = { _ in
                 registration.remove()
@@ -72,38 +83,9 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         }
     }
 
-    func addEntry(_ entry: DiaryEntry, uid: String) async throws {
-        let ref = FirestorePaths.diary(db, uid).document()
-        var copy = entry
-        copy.id = ref.documentID
-        do {
-            try ref.setData(from: copy, merge: false)
-            Self.logger.notice("[Diary] addEntry success: id=\(ref.documentID, privacy: .private)")
-        } catch {
-            Self.logger
-                .error(
-                    "[Diary] addEntry failed: id=\(ref.documentID, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
-                )
-            throw error
-        }
-    }
-
-    func updateGrams(entryId: String, uid: String, grams: Double) async throws {
-        do {
-            try await FirestorePaths.diary(db, uid).document(entryId).updateData([
-                "grams": grams,
-                "updatedAt": FieldValue.serverTimestamp()
-            ])
-            Self.logger.notice("[Diary] updateGrams success: id=\(entryId, privacy: .private)")
-        } catch {
-            Self.logger
-                .error("[Diary] updateGrams failed: id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
-            throw error
-        }
-    }
-
     func updateEntry(
         id: String,
+        meal: Meal,
         grams: Double,
         cachedMacros: CachedMacros,
         name: String,
@@ -111,29 +93,19 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         uid: String
     ) async throws {
         var payload: [String: Any] = [
+            "meal": meal.rawValue,
             "grams": grams,
             "cachedMacros": cachedMacros.firestoreMap,
             "name": name,
             "updatedAt": FieldValue.serverTimestamp()
         ]
         payload["brand"] = FirestoreEncoding.brandFieldValue(brand)
-        do {
-            try await FirestorePaths.diary(db, uid).document(id).updateData(payload)
-            Self.logger.notice("[Diary] updateEntry success: id=\(id, privacy: .private)")
-        } catch {
-            Self.logger
-                .error("[Diary] updateEntry failed: id=\(id, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
-            throw error
-        }
+        FirestorePaths.diary(db, uid).document(id).updateData(payload, completion: outbox.receipt(.diary, "updateEntry"))
     }
 
     func deleteEntry(id: String, uid: String) async throws {
-        do {
-            try await FirestorePaths.diary(db, uid).document(id).delete()
-            Self.logger.notice("[Diary] deleteEntry success: id=\(id, privacy: .private)")
-        } catch {
-            Self.logger.error("[Diary] deleteEntry failed: id=\(id, privacy: .private) msg=\(error.localizedDescription, privacy: .public)")
-            throw error
-        }
+        let ref = FirestorePaths.diary(db, uid).document(id)
+        ref.delete(completion: outbox.receipt(.diary, "deleteEntry"))
+        await ref.awaitLocalWrite()
     }
 }

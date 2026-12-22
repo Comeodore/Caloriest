@@ -20,14 +20,14 @@ final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
     private(set) var aiLookupCallCount = 0
     private(set) var aiLookupLastQuery: String?
 
-    func search(query: String, page: Int) async throws -> [FoodSearchHit] {
+    func search(query: String, page: Int) async throws -> FoodSearchPage {
         searchCallCount += 1
         searchLastQuery = query
         searchLastPage = page
         if let handler = searchHandler {
-            return try await handler(query, page)
+            return try await FoodSearchPage(items: handler(query, page))
         }
-        return []
+        return FoodSearchPage(items: [])
     }
 
     func product(slug: String) async throws -> FoodProduct? {
