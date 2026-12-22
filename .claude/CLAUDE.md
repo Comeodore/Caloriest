@@ -129,7 +129,7 @@ App Check is deferred until launch (ADR `app-check-deferral.md`) — note that m
 
 ## Testing
 
-- **XCTest only** (`CaloriestTests/`); Swift Testing not adopted. **Affected-scope runs are the default gate** (owner, 2026-08-19): raw `xcodebuild test` with `-only-testing:CaloriestTests/<Class>` per touched class is fine — but ALWAYS one simulator, never clones (`-parallel-testing-enabled NO`, single `-destination`); a clone fleet under load produces mass 0.000 s `RequestDenied` phantom failures (13 runs, 2026-08-19 night). `fastlane build_tests` / `fastlane unit_tests` remain the full-suite path when the whole tree needs a stamp. Background the run to a log; on abandon `pkill -9 xcodebuild; xcrun simctl shutdown all`.
+- **XCTest only** (`CaloriestTests/`); Swift Testing not adopted. **Affected-scope runs are the default gate** (owner, 2026-08-19): raw `xcodebuild test` with `-only-testing:CaloriestTests/<Class>` per touched class is fine — but ALWAYS one simulator, never clones (`-parallel-testing-enabled NO`, single `-destination`); a clone fleet under load produces mass 0.000 s `RequestDenied` phantom failures (13 runs, 2026-08-19 night). `fastlane build_tests` / `fastlane unit_tests` remain the full-suite path when the whole tree needs a stamp. Background the run to a log; an abandoned run is stopped as "Clean up" says.
 - **`scripts/check.sh`** builds, tests and lints. **Demo mode** (debug builds) opens any screen without an account: `-demo full|new|over|reached|long|signedOut`, with `scripts/demo-server.py 8099` as the food server; the arguments are listed in `DemoMode.swift`.
 - **Simulator input gotcha: synthetic HID taps do not actuate `UISwitch`** (SwiftUI `Toggle`) on iOS 26.1 sims — drags and real fingers work. Verified against two independent toggles 2026-08-24 after it masqueraded as a "dead toggle" blocker through two review rounds. Drive toggles with a short `touch_path` drag in agent passes; judge tap feel on device only.
 - **`test-author` is the sole test-writing agent**, invoked in a separate run with fresh context. Per-feature coverage is mandatory: Domain math → worked example + boundary; Model → Codable round-trip; VM → state machine through a mock seam; Repository protocol → mock + VM test; Networking → shape tests. Escape hatch: the commit line "No tests added (justification)", only for changes untestable by construction.
@@ -150,6 +150,18 @@ One feature = one commit.
 Shipping goes through `fastlane beta` / `fastlane archive` only (skill: `caloriest-release`) — never a hand-rolled `xcodebuild archive`, altool, or Organizer upload. Uploading is owner-triggered: never run `beta` unasked.
 
 Don't commit when: checks failed, blockers remain, the change spans multiple features, this file changed (the main session owns spec commits), or the user said don't. Pre-approved without confirmation: `xcodebuild` build/archive, fastlane lanes, Firebase CLI, `npm test` in `firebase/tests/`, `xcrun simctl`, non-destructive git. `.claude/settings.local.json` is the deny/ask source of truth.
+
+## Clean up
+
+The rules the neighbouring repositories follow (owner, 2026-12-22). They hold when a run fails or is abandoned too.
+
+- **Processes:** before the report, stop every process you started, by its PID or task id. Never by name (`pkill xcodebuild`): other sessions and agents work on the same Mac.
+- **Simulators:** shut down the ones you booted, delete the ones you created. One that was running before you came is the owner's and may be signed in: leave it, and never run `simctl shutdown all`.
+- **Scripts:** what a script starts or creates, it removes in a `trap … EXIT` (`ensure` in fastlane), as `scripts/check.sh` does.
+- **Data:** what a check adds to a real account is deleted after it, unless the owner asked for it.
+- **Files:** build output, logs, recordings, worktrees and probe code go in the same run. `build/` goes after an upload; the Xcode archive of a build that is in TestFlight stays, its symbols read the crash reports.
+- **Code and docs:** what has no caller is deleted, and a line that stopped being true is rewritten or removed in the same change.
+- **Not yours:** never stash, discard or delete uncommitted work or files you did not make. Name them and ask.
 
 ## Logging
 

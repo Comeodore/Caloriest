@@ -44,11 +44,17 @@ platform :ios do
       "-derivedDataPath", DERIVED_DATA,
       "-resultBundlePath", bundle,
       "-only-testing", UNIT_TEST_TARGET,
+      "-parallel-testing-enabled", "NO",
       "-test-timeouts-enabled", "YES",
       "-default-test-execution-time-allowance", "120"
     ]
     UI.message("Running unit tests on #{sim[:name]} (iOS #{sim[:os]})")
-    UI.user_error!("Unit tests FAILED — see #{log}") unless run_logged(cmd, log)
+    passed = begin
+      run_logged(cmd, log)
+    ensure
+      shutdown_sims([sim])
+    end
+    UI.user_error!("Unit tests FAILED — see #{log}") unless passed
     UI.success("Unit tests passed on #{sim[:name]}")
   end
 
@@ -339,6 +345,10 @@ def boot_sims(sims)
     system("xcrun", "simctl", "boot", sim[:udid])
   end
   sims.each { |sim| system("xcrun simctl bootstatus #{sim[:udid]} -b > /dev/null 2>&1") }
+end
+
+def shutdown_sims(sims)
+  sims.reject { |sim| sim[:booted] }.each { |sim| system("xcrun", "simctl", "shutdown", sim[:udid]) }
 end
 
 def build_for_testing

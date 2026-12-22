@@ -15,6 +15,8 @@ if [[ -z "$udid" ]]; then
   exit 2
 fi
 was_booted=$(xcrun simctl list devices | grep "$udid" | grep -c Booted)
+trap '[[ "$was_booted" == 0 ]] && xcrun simctl shutdown "$udid" 2>/dev/null' EXIT
+trap 'exit 130' INT TERM
 
 only=()
 for class in "$@"; do only+=("-only-testing:CaloriestTests/$class"); done
@@ -28,7 +30,6 @@ xcodebuild test \
   -parallel-testing-enabled NO \
   CODE_SIGNING_ALLOWED=NO "${only[@]}" > "$log" 2>&1 || failed=1
 grep -E "error:|failed \(|Executed [0-9]+ tests" "$log" | sort -u | tail -40
-[[ "$was_booted" == 0 ]] && xcrun simctl shutdown "$udid" 2>/dev/null
 
 if [[ -f "$root/.swiftlint.yml" ]]; then
   (cd "$root" && swiftlint --strict --quiet) || failed=1
