@@ -8,8 +8,10 @@ import { readFileSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -186,7 +188,7 @@ function ownerOnlySuite(
 
 // ── users/{uid} ────────────────────────────────────────────────────────────────
 
-describe('users/{uid} — public profile', () => {
+describe('users/{uid} — owner-only', () => {
   it('owner can create their own user doc (request.auth.uid == uid)', async () => {
     await assertSucceeds(
       setDoc(doc(ownerDb(), 'users', OWNER_UID), {
@@ -213,9 +215,23 @@ describe('users/{uid} — public profile', () => {
     );
   });
 
-  it('signed-in stranger can read a user doc', async () => {
+  it('owner can read their own user doc', async () => {
     await seedData('users', OWNER_UID, userDoc({ profileComplete: true }));
-    await assertSucceeds(getDoc(doc(strangerDb(), 'users', OWNER_UID)));
+    await assertSucceeds(getDoc(doc(ownerDb(), 'users', OWNER_UID)));
+  });
+
+  it('owner can look up their own user doc before it exists', async () => {
+    await assertSucceeds(getDoc(doc(ownerDb(), 'users', OWNER_UID)));
+  });
+
+  it('signed-in stranger cannot read a user doc', async () => {
+    await seedData('users', OWNER_UID, userDoc({ profileComplete: true }));
+    await assertFails(getDoc(doc(strangerDb(), 'users', OWNER_UID)));
+  });
+
+  it('signed-in user cannot list all users', async () => {
+    await seedData('users', OWNER_UID, userDoc({ profileComplete: true }));
+    await assertFails(getDocs(collection(ownerDb(), 'users')));
   });
 
   it('unauthenticated user cannot read a user doc', async () => {

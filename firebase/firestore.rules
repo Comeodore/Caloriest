@@ -11,16 +11,13 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // ── users/{uid} ── owner-only write; any signed-in user may read ───────
-    // Readable by any signed-in user (displayName, profileComplete,
-    // createdAt, updatedAt). These fields are safe to expose.
-    // Diary, weights, private profile, ingredients, and dishes are in
-    // subcollections that are NEVER readable by strangers (see rules below).
+    // ── users/{uid} ── owner-only ──────────────────────────────────────────
+    // Holds the user's name (displayName), so nobody else may read or list it.
     // Delete is owner-only (GDPR-aligned right to erasure).
     match /users/{uid} {
-      allow read: if isSignedIn();
+      allow read: if isOwner(uid);
 
-      allow create: if request.auth != null && request.auth.uid == uid;
+      allow create: if isOwner(uid);
 
       // Whitelist of mutable fields. hasOnly() denies any key not in the list,
       // so unknown-field injection (e.g. isAdmin, quotaOverride) is blocked by
