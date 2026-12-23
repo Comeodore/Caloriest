@@ -5,9 +5,7 @@ struct NumericChipField: View {
 
     @Binding var text: String
     var isFocused: Binding<Bool>?
-    let maxIntDigits: Int
-    var restingIntDigits: Int = 3
-    let precision: Int
+    let limit: NumericLimit
     let font: UIFont
     let unit: String
     let unitFont: UIFont
@@ -44,8 +42,7 @@ struct NumericChipField: View {
         NumericTextField(
             text: $text,
             isFocused: isFocused,
-            maxIntDigits: maxIntDigits,
-            precision: precision,
+            limit: limit,
             font: font,
             textColor: UIColor(isInvalid ? invalidColor : valueColor),
             tintColor: UIColor(focusRingColor),
@@ -86,30 +83,13 @@ struct NumericChipField: View {
         return .clear
     }
 
-    private var numberWidth: CGFloat {
-        let measured = (digitTemplate as NSString)
-            .size(withAttributes: [.font: font])
-            .width
-        return ceil(measured) + 2
-    }
-
     private var unitWidth: CGFloat {
-        let widest = [unit, MacroFormat.unitShort(isLiquid: true), MacroFormat.unitShort(isLiquid: false)]
-            .map { ($0 as NSString).size(withAttributes: [.font: unitFont]).width }
+        [unit, MacroFormat.unitShort(isLiquid: true), MacroFormat.unitShort(isLiquid: false)]
+            .map { unitFont.width(of: $0) }
             .max() ?? 0
-        return ceil(widest)
     }
 
     private var fieldWidth: CGFloat {
-        horizontalPadding * 2 + numberWidth
-    }
-
-    private var digitTemplate: String {
-        let typedDigits = text.prefix { $0 != "." }.count
-        let intPart = String(repeating: "8", count: min(maxIntDigits, max(restingIntDigits, typedDigits)))
-        if precision <= 0 {
-            return intPart
-        }
-        return intPart + "." + String(repeating: "8", count: precision)
+        horizontalPadding * 2 + font.width(of: limit)
     }
 }

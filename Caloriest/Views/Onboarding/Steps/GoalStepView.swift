@@ -21,7 +21,7 @@ struct GoalStepView: View {
                 OnbWhy("You can change your goal later in your profile")
             }
 
-            OnbCta("Continue", missing: draft.goal == nil ? "Choose a goal" : nil, onTap: onNext)
+            OnbCta("Continue", missing: draft.goal == nil ? String(localized: "Choose a goal") : nil, onTap: onNext)
         }
     }
 }

@@ -19,16 +19,7 @@ struct MacroDetail: View {
                 .padding(.top, 4)
             progressBar
                 .padding(.top, 7)
-            if balance.isOver {
-                Text("\(MacroFormat.grams(balance.amount)) g over")
-                    .font(AppFont.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(AppColor.textSecondary)
-                    .padding(.top, 5)
-                    .transition(.opacity)
-            }
         }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: balance.isOver)
     }
 
     private var dotLabelRow: some View {
@@ -55,14 +46,13 @@ struct MacroDetail: View {
                 kerning: -0.4
             ) { MacroFormat.grams($0).formatted() }
             Text("of \(MacroFormat.grams(goalGrams)) g")
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .kerning(-0.08)
                 .foregroundStyle(AppColor.textSecondary)
                 .redacted(reason: goalPending ? .placeholder : [])
                 .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
+                .fixedSize()
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
     }
 
     private var progressBar: some View {
@@ -73,12 +63,7 @@ struct MacroDetail: View {
                 Capsule()
                     .fill(color)
                     .frame(width: proxy.size.width * balance.fillFraction)
-                Rectangle()
-                    .fill(AppColor.ringOverflow)
-                    .frame(width: proxy.size.width * (1 - balance.goalShareOfEaten))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .clipShape(Capsule())
             .animation(AppMotion.ease(duration: AppMotion.Duration.macroBarFill), value: balance)
         }
         .frame(height: 4)

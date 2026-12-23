@@ -90,7 +90,7 @@ final nonisolated class DailyTargetEditorViewModel {
     }
 
     var macrosAreTooLarge: Bool {
-        max(protein, fat, carbs) > NutritionLimits.customMacroGrams
+        (max(protein, fat, carbs) * 10).rounded() / 10 > NutritionLimits.customMacroGrams
     }
 
     var floorKcal: Int {

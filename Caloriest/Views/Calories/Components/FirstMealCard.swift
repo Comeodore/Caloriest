@@ -19,16 +19,8 @@ struct FirstMealCard: View {
                     .font(AppFont.subhead)
                     .foregroundStyle(AppColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(action: onAdd) {
-                    Text("Add your first meal")
-                        .font(AppFont.headline)
-                        .kerning(-0.43)
-                        .foregroundStyle(AppColor.textOnAccent)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Capsule(style: .continuous).fill(AppColor.accentCta))
-                        .contentShape(Capsule(style: .continuous))
-                }
-                .buttonStyle(.plain)
+                Button("Add your first meal", action: onAdd)
+                    .buttonStyle(.main)
                 .padding(.top, 14)
             }
             .multilineTextAlignment(.center)

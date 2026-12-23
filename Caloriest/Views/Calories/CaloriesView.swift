@@ -16,6 +16,12 @@ struct CaloriesView: View {
             if case let .loaded(entries) = self { return entries }
             return []
         }
+
+        func updated(to latest: [DiaryEntry], isCoveredBySheet: Bool) -> DayContent {
+            guard isCoveredBySheet, !isLoading else { return .loaded(latest) }
+            let remaining = Set(latest.map(\.id))
+            return .loaded(entries.filter { remaining.contains($0.id) })
+        }
     }
 
     private struct AddTarget: Identifiable {
@@ -32,6 +38,7 @@ struct CaloriesView: View {
 
     @Environment(LaunchCoordinator.self) private var launch
     @Environment(DayClock.self) private var dayClock
+    @Environment(DiaryDeletionCoordinator.self) private var deletions
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -52,6 +59,8 @@ struct CaloriesView: View {
     @State private var loggedDays: Set<CalendarDay> = []
     @State private var addTarget: AddTarget?
     @State private var editingEntry: DiaryEntry?
+    @State private var isCoveredBySheet = false
+    @State private var entryToDelete: DiaryEntry?
     @State private var dayViewModel = CaloriesDayViewModel()
     @State private var didInitialLoad: Bool
     @State private var displayedDay: CalendarDay = .today()
@@ -168,11 +177,14 @@ struct CaloriesView: View {
             }
             .padding(.bottom, 4)
         }
+        .swipeToDeleteContainer()
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .tabHeader { titleDisclosureButton } actions: { headerActions }
         .overlay(alignment: .bottom) {
-            UndoToastOverlay()
+            UndoToastOverlay(id: deletions.visibleToast?.id, name: deletions.visibleToast?.foodName ?? "") {
+                deletions.visibleToast.map { deletions.undo(entryId: $0.entryId) }
+            }
                 .padding(.bottom, 12)
         }
         .sheet(item: $addTarget, onDismiss: handleFoodSheetDismiss) { target in
@@ -182,12 +194,12 @@ struct CaloriesView: View {
                 day: target.day,
                 libraryFoods: libraryFoods,
                 dishes: dishes,
-                recentDiary: recentDiary
+                recentDiary: recentDiary.filter { $0.id.flatMap { deletions.pending[$0] } == nil }
             )
             .presentationDetents([.large])
         }
         .sheet(item: $editingEntry, onDismiss: handleFoodSheetDismiss) { entry in
-            EditEntryView(entry: entry, uid: uid)
+            EditEntryView(entry: entry, uid: uid) { entryToDelete = entry }
                 .presentationDetents([.large])
         }
         .sheet(isPresented: $datePickerOpen) {
@@ -195,6 +207,9 @@ struct CaloriesView: View {
         }
         .task(id: calendarOpen ? weekDays : []) {
             await followLoggedDays()
+        }
+        .onChange(of: isSheetPresented) { _, isPresented in
+            if !isPresented { revealDiaryAsTheSheetLeaves() }
         }
         .task(id: selectedDay) {
             await dayViewModel.start(uid: uid, day: selectedDay)
@@ -323,7 +338,9 @@ struct CaloriesView: View {
             return
         }
         guard displayedDay == loadedDay else { return }
-        displayedContent = .loaded(dayViewModel.entries)
+        withAnimation(displayedContent.isLoading ? nil : AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            displayedContent = displayedContent.updated(to: dayViewModel.entries, isCoveredBySheet: isCoveredBySheet)
+        }
     }
 
     private func prefetchCachedDayImages() {
@@ -496,17 +513,58 @@ struct CaloriesView: View {
 
     private func handleAddTap(_ meal: Meal) {
         selection.noteUse(at: AppClock.now())
+        isCoveredBySheet = true
         addTarget = AddTarget(meal: meal, day: selectedDay)
     }
 
     private func handleEditTap(_ entry: DiaryEntry) {
         selection.noteUse(at: AppClock.now())
+        isCoveredBySheet = true
         editingEntry = entry
     }
 
     private func handleFoodSheetDismiss() {
         selection.noteUse(at: AppClock.now())
-        foodRefreshTick += 1
+        revealDiary()
+        refreshFoodsOnceRowsSettle()
+    }
+
+    private func refreshFoodsOnceRowsSettle() {
+        Task {
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.rowCollapse))
+            foodRefreshTick += 1
+        }
+    }
+
+    private var isSheetPresented: Bool {
+        addTarget != nil || editingEntry != nil
+    }
+
+    private func revealDiaryAsTheSheetLeaves() {
+        Task {
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.sheetClears))
+            revealDiary()
+        }
+    }
+
+    private func revealDiary() {
+        guard isCoveredBySheet, !isSheetPresented else { return }
+        isCoveredBySheet = false
+        reconcileDisplayedDay()
+        deleteChosenEntry()
+    }
+
+    private func deleteChosenEntry() {
+        guard let entry = entryToDelete else { return }
+        entryToDelete = nil
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            deletions.scheduleDeletion(
+                of: entry,
+                foodName: entry.name ?? "",
+                repo: RepositoryFactory.diaryRepository(),
+                uid: uid
+            )
+        }
     }
 
     private static func mondayWeek(containing day: CalendarDay) -> [CalendarDay] {

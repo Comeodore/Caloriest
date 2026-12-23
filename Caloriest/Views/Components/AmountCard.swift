@@ -16,8 +16,7 @@ struct AmountCard: View {
                     NumericTextField(
                         text: $text,
                         isFocused: $isFocused,
-                        maxIntDigits: NutritionLimits.portionTypedDigits,
-                        precision: 1,
+                        limit: .amount(isLiquid: isLiquid),
                         font: AppUIFont.numericInput,
                         textColor: UIColor(AppColor.textPrimary),
                         tintColor: UIColor(AppColor.accentSystem),

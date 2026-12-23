@@ -6,6 +6,13 @@ final nonisolated class OnboardingDraftViewModel {
     enum TargetProblem: Equatable {
         case mustBeBelow(kg: Double)
         case mustBeAbove(kg: Double)
+
+        var message: String {
+            switch self {
+            case let .mustBeBelow(kg): String(localized: "Enter less than \(kg.formatted()) kg")
+            case let .mustBeAbove(kg): String(localized: "Enter more than \(kg.formatted()) kg")
+            }
+        }
     }
 
     var sex: Sex?

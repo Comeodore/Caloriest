@@ -11,6 +11,7 @@ struct AmountsView: View {
 
     @State private var vm: CartCommitViewModel
     @State private var invalidPulseCount: Int = 0
+    @State private var hint: FormHint?
     @State private var focusedItemId: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(DayClock.self) private var dayClock
@@ -30,7 +31,6 @@ struct AmountsView: View {
         self._route = route
         self.onCommitted = onCommitted
         self._vm = State(initialValue: CartCommitViewModel(items: items, meal: meal, day: day))
-        self._focusedItemId = State(initialValue: items.first { !$0.isFixedRecipe }?.id)
     }
 
     var body: some View {
@@ -49,6 +49,7 @@ struct AmountsView: View {
                                     item: item,
                                     text: bindingFor(item),
                                     focused: focusBinding(item),
+                                    isInvalid: !vm.isValid(item),
                                     kcal: vm.scaledKcal(for: item)
                                 )
                                 .hairlineBelow(index < items.count - 1)
@@ -69,23 +70,22 @@ struct AmountsView: View {
                     problem: vm.problem,
                     isSaving: vm.saving,
                     isTyping: focusedItemId != nil,
-                    onHideKeyboard: dismissKeyboard,
-                    onAdd: handleConfirm,
-                    onBlockedTap: handleBlockedAdd
+                    onAdd: handleConfirm
                 )
             }
         }
-        .background(tapDismissLayer)
+        .background(KeyboardDismissLayer(backdrop: SheetBackground(), onTap: dismissKeyboard))
+        .hintToast($hint)
         .toolbar(.hidden, for: .navigationBar)
+        .focusAfterPush(focusFirstItem)
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
-        .largestAmountAlert(isPresented: softCapBinding, isLiquid: items.allSatisfy(\.isLiquid)) { invalidPulseCount += 1 }
-        .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            if let message = vm.commitError?.errorDescription {
-                Text(message)
-            }
+        .onChange(of: vm.showsSoftCapToast) { _, isShown in
+            guard isShown else { return }
+            hint = .largestAmount(isLiquid: items.allSatisfy(\.isLiquid))
+            invalidPulseCount += 1
+            vm.showsSoftCapToast = false
         }
+        .failureAlert("Couldn't add to the diary", isPresented: $vm.commitError.isPresent())
     }
 
     private func bindingFor(_ item: CartItem) -> Binding<String> {
@@ -108,40 +108,13 @@ struct AmountsView: View {
         )
     }
 
-    private var softCapBinding: Binding<Bool> {
-        Binding(
-            get: { vm.showsSoftCapToast },
-            set: { vm.showsSoftCapToast = $0 }
-        )
-    }
-
-    private var commitErrorBinding: Binding<Bool> {
-        Binding(
-            get: { vm.commitError != nil },
-            set: { if !$0 { vm.commitError = nil } }
-        )
-    }
-
-    private var tapDismissLayer: some View {
-        SheetBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { dismissKeyboard() }
-    }
-
     private func dismissKeyboard() {
         focusedItemId = nil
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
+        Keyboard.dismiss()
     }
 
     private func handleConfirm() {
         guard vm.canCommit, !vm.saving else { return }
-        dismissKeyboard()
         Task {
             let committed = await vm.commit(uid: uid)
             if committed {
@@ -150,12 +123,12 @@ struct AmountsView: View {
         }
     }
 
-    private func handleBlockedAdd() {
-        focusedItemId = vm.blockedItem?.id
+    private func focusFirstItem() {
+        guard !route.isEmpty, focusedItemId == nil else { return }
+        focusedItemId = items.first { !$0.isFixedRecipe }?.id
     }
 
     private func handleBack() {
-        dismissKeyboard()
         guard !route.isEmpty else {
             dismiss()
             return
@@ -169,6 +142,7 @@ private struct AmountRow: View {
     let item: CartItem
     @Binding var text: String
     @Binding var focused: Bool
+    let isInvalid: Bool
     let kcal: Double
 
     var body: some View {
@@ -223,11 +197,11 @@ private struct AmountRow: View {
             NumericChipField(
                 text: $text,
                 isFocused: $focused,
-                maxIntDigits: NutritionLimits.portionTypedDigits,
-                precision: 1,
+                limit: .amount(isLiquid: item.isLiquid),
                 font: AppUIFont.amountField,
                 unit: MacroFormat.unitShort(isLiquid: item.isLiquid),
                 unitFont: UIFont.systemFont(ofSize: 13),
+                isInvalid: isInvalid,
                 selectsTextOnFocus: true,
                 placeholder: "0",
                 cornerRadius: 9,
@@ -249,12 +223,10 @@ private struct AmountRow: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AppColor.textTertiary)
         }
+        .fixedSize()
     }
 
     private var kcalNumberWidth: CGFloat {
-        let measured = ("8888" as NSString)
-            .size(withAttributes: [.font: AppUIFont.macroField])
-            .width
-        return ceil(measured)
+        AppUIFont.macroField.width(of: KcalFormat.plain(8888))
     }
 }

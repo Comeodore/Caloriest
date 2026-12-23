@@ -15,11 +15,11 @@ struct AboutStepView: View {
         draft.ageYears
     }
 
-    private var missing: LocalizedStringKey? {
+    private var missing: String? {
         switch (draft.sex, draft.dateOfBirth) {
-        case (nil, nil): "Choose your sex and birth year"
-        case (nil, _): "Choose your sex"
-        case (_, nil): "Choose your birth year"
+        case (nil, nil): String(localized: "Choose your sex and birth year")
+        case (nil, _): String(localized: "Choose your sex")
+        case (_, nil): String(localized: "Choose your birth year")
         default: nil
         }
     }

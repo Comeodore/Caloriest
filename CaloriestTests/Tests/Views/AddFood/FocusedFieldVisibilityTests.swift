@@ -35,8 +35,7 @@ final class FocusedFieldVisibilityTests: BaseTestCase {
                                 }
                             }
                         ),
-                        maxIntDigits: 4,
-                        precision: 1,
+                        limit: .amount(isLiquid: false),
                         font: .systemFont(ofSize: 17),
                         textColor: .label,
                         tintColor: .label

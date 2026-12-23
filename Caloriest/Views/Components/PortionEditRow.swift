@@ -23,8 +23,7 @@ struct PortionEditRow: View {
                 NumericChipField(
                     text: $text,
                     isFocused: $isFocused,
-                    maxIntDigits: NutritionLimits.portionTypedDigits,
-                    precision: 1,
+                    limit: .amount(isLiquid: isLiquid),
                     font: AppUIFont.amountField,
                     unit: MacroFormat.unitShort(isLiquid: isLiquid),
                     unitFont: UIFont.systemFont(ofSize: 13),

@@ -86,32 +86,13 @@ struct RecipeImportFailureSheet: View {
     }
 
     private func retryButton(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text("Try again")
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textOnAccent)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(AppColor.accentCta, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.plain)
+        Button("Try again", action: action)
+            .buttonStyle(.main)
     }
 
     private var dismissButton: some View {
-        Button(action: onDismiss) {
-            Text("Dismiss")
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 52)
-        }
-        .buttonStyle(.plain)
+        Button("Dismiss", action: onDismiss)
+            .buttonStyle(.secondary)
     }
 }
 
@@ -216,20 +197,9 @@ private struct RecipeImportSheetBody: View {
     }
 
     private var addButton: some View {
-        Button(action: isDone ? onAdded : handleAdd) {
-            Text(addButtonTitle)
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textOnAccent)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(AppColor.accentCta, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(viewModel.state == .importing)
-        .opacity(viewModel.state == .importing ? 0.5 : 1.0)
+        Button(addButtonTitle, action: isDone ? onAdded : handleAdd)
+            .buttonStyle(.main)
+            .disabled(viewModel.state == .importing)
     }
 
     private var addButtonTitle: String {
@@ -241,18 +211,8 @@ private struct RecipeImportSheetBody: View {
     }
 
     private var cancelButton: some View {
-        Button(action: onDismiss) {
-            Text("Cancel")
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(AppColor.bgTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.plain)
+        Button("Cancel", action: onDismiss)
+            .buttonStyle(.secondary)
     }
 
     private func handleAdd() {

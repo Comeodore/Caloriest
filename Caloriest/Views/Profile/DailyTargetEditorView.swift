@@ -12,6 +12,7 @@ struct DailyTargetEditorView: View {
     @State private var floorClampCount: Int = 0
     @State private var editingKcal: Bool = false
     @State private var asksBeforeDiscard: Bool = false
+    @State private var hint: FormHint?
     @Environment(\.dismiss) private var dismiss
 
     init(uid: String, viewModel: DailyTargetEditorViewModel) {
@@ -33,15 +34,17 @@ struct DailyTargetEditorView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 48)
-                .animation(AppMotion.ease, value: [vm.isCalculated, kcalNotice != nil, vm.macrosAreTooLarge])
+                .animation(AppMotion.ease, value: vm.isCalculated)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .background(tapDismissLayer)
+            .background(KeyboardDismissLayer(backdrop: SheetBackground()))
             .navigationTitle("Daily target")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
         }
+        .hintToast($hint, over: .navigationBar)
+        .hintOnProblem(problem, in: $hint)
         .sensoryFeedback(.warning, trigger: floorClampCount)
         .onChange(of: vm.targetKcal) { _, newValue in
             let desired = String(newValue)
@@ -53,17 +56,13 @@ struct DailyTargetEditorView: View {
         .onChange(of: vm.floorClamped) { _, clamped in
             if clamped {
                 floorClampCount += 1
+                hint = .note(String(localized: "Raised to your safe minimum"))
                 vm.floorClamped = false
             }
         }
         .onChange(of: vm.mode) { _, _ in syncMacroTextFromModel() }
         .asksBeforeClosing(vm.hasChanges) { asksBeforeDiscard = true }
-        .alert("Discard your changes?", isPresented: $asksBeforeDiscard) {
-            Button("Keep editing", role: .cancel) {}
-            Button("Discard", role: .destructive) { dismiss() }
-        } message: {
-            Text("Your plan will stay as it was.")
-        }
+        .discardAlert(message: "Your plan will stay as it was.", isPresented: $asksBeforeDiscard) { dismiss() }
     }
 
     @ToolbarContentBuilder
@@ -72,9 +71,7 @@ struct DailyTargetEditorView: View {
             Button("Cancel") { handleCancel() }
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("Save") { handleSave() }
-                .fontWeight(.semibold)
-                .disabled(vm.saving || vm.isTooLarge)
+            SaveToolbarButton(problem: problem, isBusy: vm.saving, onProblem: {}, onSave: handleSave)
         }
     }
 
@@ -96,10 +93,6 @@ struct DailyTargetEditorView: View {
                     .padding(.top, 10)
                 sourceRow
                     .padding(.top, 10)
-                if let kcalNotice {
-                    notice(kcalNotice)
-                        .padding(.top, 8)
-                }
                 if vm.maintenanceKcal != nil {
                     maintenanceBar
                         .padding(.top, 16)
@@ -134,10 +127,7 @@ struct DailyTargetEditorView: View {
 
     private var kcalFieldWidth: CGFloat {
         let typed = kcalText.isEmpty ? "0" : kcalText
-        let measured = ((editingKcal ? typed : KcalFormat.plain(vm.targetKcal)) as NSString)
-            .size(withAttributes: [.font: kcalFont, .kern: -1.4])
-            .width
-        return ceil(measured) + 8
+        return kcalFont.width(of: editingKcal ? typed : KcalFormat.plain(vm.targetKcal), kerning: -1.4) + 8
     }
 
     private var kcalLineHeight: CGFloat {
@@ -161,10 +151,9 @@ struct DailyTargetEditorView: View {
                     NumericTextField(
                         text: $kcalText,
                         isFocused: $editingKcal,
-                        maxIntDigits: 5,
-                        precision: 0,
+                        limit: .dailyKcal,
                         font: kcalFont,
-                        textColor: UIColor(AppColor.textPrimary),
+                        textColor: UIColor(kcalIsTooLarge ? AppColor.destructive : AppColor.textPrimary),
                         tintColor: UIColor(AppColor.accentSystem),
                         width: kcalFieldWidth,
                         alignment: .left,
@@ -178,6 +167,7 @@ struct DailyTargetEditorView: View {
                     .allowsHitTesting(editingKcal)
                 }
                 .frame(width: kcalFieldWidth, height: kcalLineHeight, alignment: .leading)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: editingKcal)
                 .contentShape(Rectangle())
                 .onTapGesture { editingKcal = true }
                 .unredacted()
@@ -193,40 +183,33 @@ struct DailyTargetEditorView: View {
     }
 
     private var sourceRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
             Text(vm.isCalculated ? "Calculated from your plan and weight" : "Set by you")
                 .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
+            Spacer(minLength: 0)
             if let calculatedKcal = vm.calculatedKcalOnOffer {
                 Button(action: handleUseCalculated) {
-                    Text("Use the calculated \(KcalFormat.plain(calculatedKcal)) kcal")
+                    Text("Use calculated \(KcalFormat.plain(calculatedKcal)) kcal")
                         .font(AppFont.footnote.weight(.semibold))
                         .foregroundStyle(AppColor.textLink)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -14))
                 }
                 .buttonStyle(.plain)
                 .transition(.opacity)
             }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 
-    private var kcalNotice: LocalizedStringKey? {
-        if vm.targetKcal > DailyTargetEditorViewModel.maxKcal {
-            return "The largest daily target is \(KcalFormat.plain(DailyTargetEditorViewModel.maxKcal)) kcal."
-        }
-        if vm.raisedToFloor {
-            return "Raised to \(KcalFormat.plain(vm.floorKcal)) kcal, the safe minimum for you."
-        }
-        return nil
+    private var kcalIsTooLarge: Bool {
+        vm.targetKcal > DailyTargetEditorViewModel.maxKcal
     }
 
-    private func notice(_ text: LocalizedStringKey) -> some View {
-        Text(text)
-            .font(AppFont.footnote)
-            .foregroundStyle(vm.isTooLarge ? AppColor.destructive : AppColor.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .transition(.opacity)
+    private var problem: String? {
+        if kcalIsTooLarge { return NumericLimit.dailyKcal.message }
+        return vm.macrosAreTooLarge ? NumericLimit.macroGrams.message : nil
     }
 
     private var maintenanceBar: some View {
@@ -316,10 +299,6 @@ struct DailyTargetEditorView: View {
                 ForEach(macroSpecs) { spec in
                     macroRow(spec)
                 }
-                if vm.macrosAreTooLarge {
-                    notice("The largest amount is 999 g a day.")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
             }
         }
     }
@@ -361,27 +340,15 @@ struct DailyTargetEditorView: View {
     }
 
     private func macroBreakdown(_ spec: MacroSpec) -> some View {
-        HStack(spacing: 8) {
-            AnimatedNumber(
-                value: Double(spec.kcal),
-                animation: AppMotion.countTweenShort,
-                font: AppFont.footnote,
-                color: AppColor.textSecondary
-            ) { Quantity.kcal($0) }
-                .frame(height: 18)
-            Text("·")
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textTertiary)
-                .frame(height: 18)
-            AnimatedNumber(
-                value: Double(spec.percent),
-                animation: AppMotion.countTweenShort,
-                font: AppFont.footnote,
-                color: AppColor.textSecondary
-            ) { ($0.rounded() / 100).formatted(.percent.precision(.fractionLength(0))) }
-                .frame(height: 18)
-        }
-        .frame(height: 18)
+        let percent = (Double(spec.percent) / 100).formatted(.percent.precision(.fractionLength(0)))
+        return Text(verbatim: "\(percent) · \(Quantity.kcal(Double(spec.kcal)))")
+            .font(AppFont.footnote)
+            .monospacedDigit()
+            .foregroundStyle(AppColor.textSecondary)
+            .lineLimit(1)
+            .contentTransition(.numericText(value: Double(spec.kcal)))
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: [spec.percent, spec.kcal])
+            .frame(height: 18)
     }
 
     private var macroValueWidth: CGFloat {
@@ -407,8 +374,7 @@ struct DailyTargetEditorView: View {
                     .allowsHitTesting(false)
                 NumericTextField(
                     text: spec.text,
-                    maxIntDigits: 4,
-                    precision: 1,
+                    limit: .macroGrams,
                     font: AppUIFont.macroField,
                     textColor: UIColor(AppColor.textPrimary),
                     tintColor: UIColor(AppColor.accentSystem),
@@ -438,19 +404,12 @@ struct DailyTargetEditorView: View {
         Binding(
             get: { vm.mode },
             set: { newMode in
-                dismissKeyboard()
+                Keyboard.dismiss()
                 withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
                     vm.switchMode(to: newMode)
                 }
             }
         )
-    }
-
-    private var tapDismissLayer: some View {
-        SheetBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { dismissKeyboard() }
     }
 
     private func syncMacroTextFromModel() {
@@ -460,18 +419,18 @@ struct DailyTargetEditorView: View {
     }
 
     private func handleUseCalculated() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         vm.useCalculated()
         syncMacroTextFromModel()
     }
 
     private func handleFromMacros() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         vm.applyFromMacros()
     }
 
     private func handleCancel() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         if vm.hasChanges {
             asksBeforeDiscard = true
         } else {
@@ -482,7 +441,7 @@ struct DailyTargetEditorView: View {
     private func handleSave() {
         guard !vm.saving else { return }
         let knewTheMinimum = vm.raisedToFloor
-        dismissKeyboard()
+        Keyboard.dismiss()
         vm.commitFloor()
         guard knewTheMinimum || !vm.raisedToFloor else { return }
         Task {
@@ -491,15 +450,6 @@ struct DailyTargetEditorView: View {
                 dismiss()
             }
         }
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
     }
 }
 

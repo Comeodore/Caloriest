@@ -17,6 +17,7 @@ struct AddFoodSheet: View {
     let recentDiary: [DiaryEntry]
 
     @Environment(\.dismiss) private var dismiss
+    @State private var diaryAtOpen: [DiaryEntry]
     @State private var meal: Meal
     @State private var route: [AddSheetRoute] = []
     @State private var cart: [CartItem] = []
@@ -37,6 +38,7 @@ struct AddFoodSheet: View {
         self.libraryFoods = libraryFoods
         self.dishes = dishes
         self.recentDiary = recentDiary
+        self._diaryAtOpen = State(initialValue: recentDiary)
         self._meal = State(initialValue: meal)
     }
 
@@ -48,7 +50,7 @@ struct AddFoodSheet: View {
                 day: day,
                 libraryFoods: libraryFoods,
                 dishes: dishes,
-                recentDiary: recentDiary,
+                recentDiary: diaryAtOpen,
                 route: $route,
                 cart: $cart,
                 extraRecents: $extraRecents,
@@ -59,13 +61,18 @@ struct AddFoodSheet: View {
                 view(for: destination)
             }
         }
-        .asksBeforeClosing(!cart.isEmpty) { asksBeforeDiscard = true }
-        .alert("Discard your selection?", isPresented: $asksBeforeDiscard) {
-            Button("Keep choosing", role: .cancel) {}
-            Button("Discard selection", role: .destructive, action: close)
-        } message: {
-            Text("The selected items are not in your diary yet.")
+        .onChange(of: recentDiary) { _, entries in
+            if diaryAtOpen.isEmpty { diaryAtOpen = entries }
         }
+        .asksBeforeClosing(!cart.isEmpty) { asksBeforeDiscard = true }
+        .discardAlert(
+            "Discard your selection?",
+            message: "The selected items are not in your diary yet.",
+            keepTitle: "Keep choosing",
+            discardTitle: "Discard selection",
+            isPresented: $asksBeforeDiscard,
+            onDiscard: close
+        )
     }
 
     @ViewBuilder
@@ -97,7 +104,7 @@ struct AddFoodSheet: View {
     }
 
     private var history: ProductHistory {
-        ProductHistory(foods: libraryFoods, entries: recentDiary)
+        ProductHistory(foods: libraryFoods, entries: diaryAtOpen)
     }
 
     private func handleSubScreenAdd(_ picked: CartItem) {

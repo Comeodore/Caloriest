@@ -198,6 +198,18 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
         await pollUntil { coordinator.pending.isEmpty }
     }
 
+    func test_afterTheDelete_theRowStaysHidden_untilTheListHasHadTimeToDropIt() async {
+        let repo = MockDishRepository()
+        let coordinator = RecipeDeletionCoordinator()
+
+        coordinator.scheduleDeletion(of: makeDish(id: "dish-1"), repo: repo, uid: "alice", window: .milliseconds(20))
+        await pollUntil { repo.deleteDishCallCount == 1 }
+        for _ in 0..<5 { await Task.yield() }
+
+        XCTAssertNotNil(coordinator.pending["dish-1"], "The list hears about the delete a moment later than the coordinator")
+        await pollUntil { coordinator.pending.isEmpty }
+    }
+
     func test_photoIsKept_whenAnotherRecipeShowsTheSameOne() async {
         let repo = MockDishRepository()
         repo.photoIdsInUse = ["N3xR7hQ_9mZpT2yLwKd5fA"]

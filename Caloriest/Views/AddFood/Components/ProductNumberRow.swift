@@ -2,15 +2,13 @@ import SwiftUI
 
 struct ProductNumberRow: View {
 
-    private static var fieldWidth: CGFloat {
-        let widest = ("88888.8" as NSString).size(withAttributes: [.font: AppUIFont.amountField]).width
-        return ceil(widest) + 2
-    }
+    private static let fieldWidth = AppUIFont.amountField.width(of: .productKcal) + 16
 
     let tint: Color?
     let label: LocalizedStringKey
     @Binding var text: String
     @Binding var isFocused: Bool
+    let limit: NumericLimit
     let unit: LocalizedStringKey
     let placeholder: String
 
@@ -31,18 +29,17 @@ struct ProductNumberRow: View {
             NumericTextField(
                 text: $text,
                 isFocused: $isFocused,
-                maxIntDigits: 5,
-                precision: 1,
+                limit: limit,
                 font: AppUIFont.amountField,
                 textColor: UIColor(AppColor.textPrimary),
                 tintColor: UIColor(AppColor.accentSystem),
-                width: Self.fieldWidth + 16,
+                width: Self.fieldWidth,
                 placeholder: placeholder,
                 contentInsets: UIEdgeInsets(top: 8, left: 8, bottom: 8, right: 8),
                 selectsTextOnFocus: true,
                 onChange: { _ in }
             )
-            .frame(width: Self.fieldWidth + 16)
+            .frame(width: Self.fieldWidth)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(AppColor.bgTint)

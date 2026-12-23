@@ -183,7 +183,7 @@ struct ScannerScreen<Detected, Card: View>: View {
                 title: "Camera access is off",
                 message: Text("Turn it on in Settings to scan barcodes.")
             ) {
-                ScanPrimaryButton(title: "Open Settings", action: openSettings)
+                Button("Open Settings", action: openSettings).buttonStyle(.main)
                 ScanSecondaryButton(title: "Search online", action: onSearchOnline)
                 createProductButton
             }
@@ -193,7 +193,7 @@ struct ScannerScreen<Detected, Card: View>: View {
                 title: "Scanning isn't available on this device",
                 message: Text("Find the product by name, or create it yourself.")
             ) {
-                ScanPrimaryButton(title: "Search online", action: onSearchOnline)
+                Button("Search online", action: onSearchOnline).buttonStyle(.main)
                 createProductButton
             }
         case .notFound:
@@ -202,7 +202,7 @@ struct ScannerScreen<Detected, Card: View>: View {
                 title: "This product isn't in the database yet",
                 message: Text("Create it once, and the next scan will find it.")
             ) {
-                ScanPrimaryButton(title: "Create product", action: createProduct)
+                Button("Create product", action: createProduct).buttonStyle(.main)
                 ScanSecondaryButton(title: "Search online", action: onSearchOnline)
                 scanAgainButton
             }
@@ -213,7 +213,7 @@ struct ScannerScreen<Detected, Card: View>: View {
                 title: "That didn't work",
                 message: Text(message)
             ) {
-                ScanPrimaryButton(title: "Try again") { Task { await engine.retry() } }
+                Button("Try again") { Task { await engine.retry() } }.buttonStyle(.main)
                 createProductButton
                 scanAgainButton
             }

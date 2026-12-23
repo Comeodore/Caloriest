@@ -21,7 +21,7 @@ struct ActivityStepView: View {
                 OnbWhy("Not sure? Choose the lower one. You can change it later in your profile")
             }
 
-            OnbCta("Continue", missing: draft.activity == nil ? "Choose how active you are" : nil, onTap: onNext)
+            OnbCta("Continue", missing: draft.activity == nil ? String(localized: "Choose how active you are") : nil, onTap: onNext)
         }
     }
 }

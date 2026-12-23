@@ -14,10 +14,7 @@ struct SectionHeading: View {
 
     var body: some View {
         text
-            .font(AppFont.eyebrow)
-            .kerning(0.55)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
+            .eyebrowStyle()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
             .padding(.top, 16)

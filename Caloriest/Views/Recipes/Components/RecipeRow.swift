@@ -10,12 +10,14 @@ struct RecipeRow: View {
     var onToggleSelect: () -> Void = {}
     var selectionMode: Bool = false
     var selected: Bool = false
+    var isDeleted: Bool = false
 
     var body: some View {
         RecipeSwipeDeleteRow(
             onDelete: onDelete,
-            onTap: selectionMode ? handleToggle : handleOpen,
-            swipeEnabled: !selectionMode
+            onTap: selectionMode ? onToggleSelect : onOpen,
+            swipeEnabled: !selectionMode,
+            isDeleted: isDeleted
         ) {
             rowContent
                 .background(AppColor.rowSolid)
@@ -87,13 +89,5 @@ struct RecipeRow: View {
 
     private var trailingSymbolSize: CGFloat {
         selectionMode ? 22 : 13
-    }
-
-    private func handleOpen() {
-        onOpen()
-    }
-
-    private func handleToggle() {
-        onToggleSelect()
     }
 }

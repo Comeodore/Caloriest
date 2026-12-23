@@ -83,32 +83,11 @@ struct ScannedProductCard: View {
     }
 
     private var scanAgainButton: some View {
-        Button(action: onScanAgain) {
-            Text("Scan again")
-                .font(AppFont.rowTitle)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.white.opacity(0.12))
-                )
-        }
-        .buttonStyle(.plain)
+        ScanSecondaryButton(title: "Scan again", action: onScanAgain)
     }
 
     private var confirmButton: some View {
-        Button(action: onConfirm) {
-            Text(confirmTitle)
-                .font(AppFont.rowTitle)
-                .foregroundStyle(AppColor.textOnAccent)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(AppColor.accentCta)
-                )
-        }
-        .buttonStyle(.plain)
+        Button(confirmTitle, action: onConfirm)
+            .buttonStyle(.main)
     }
 }

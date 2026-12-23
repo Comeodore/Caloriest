@@ -23,18 +23,17 @@ struct CaloriesSkeleton: View {
                     Text("Remaining")
                         .font(AppFont.chipLabel)
                         .foregroundStyle(AppColor.textSecondary)
-                        .frame(height: HeroCard.headlineHeight)
                     KcalValueLabel(
                         value: "0 000",
                         spacing: 6,
                         valueFont: AppFont.heroRemaining,
                         unitFont: .system(size: 16, weight: .medium)
                     )
-                    .padding(.top, 2)
+                    .padding(.top, 4)
                     Text(verbatim: "Eaten 000 of 0 000")
                         .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
-                        .padding(.top, 4)
+                        .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

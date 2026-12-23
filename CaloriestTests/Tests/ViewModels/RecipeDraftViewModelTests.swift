@@ -364,7 +364,7 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                        "A sixth digit must stay visible, so that the screen can say the number is too large.")
     }
 
-    func test_setGrams_sanitizesToDigits_andKeepsOneDigitMoreThanTheLimit() {
+    func test_setGrams_sanitizesToDigits_andNeverCutsThem() {
         let vm = makeVM()
         vm.appendIngredients([Ingredient.makeMock(id: "ing-1", name: "Espresso")])
         let rowId = vm.rows[0].rowId
@@ -372,7 +372,7 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.rows[0].gramsText, "40",
                        "PROTOTYPE_SPEC.md Step 2: the grams chip is a numberPad field — non-digits never land.")
         vm.setGrams(rowId: rowId, text: "123456")
-        XCTAssertEqual(vm.rows[0].gramsText, "12345")
+        XCTAssertEqual(vm.rows[0].gramsText, "123456")
         XCTAssertTrue(vm.rows[0].isInvalid)
     }
 
@@ -385,9 +385,9 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         )
     }
 
-    func test_sanitizedGrams_keepsOneDigitMoreThanTheLimit() {
+    func test_sanitizedGrams_neverCutsDigits() {
         XCTAssertEqual(RecipeDraftViewModel.sanitizedGrams("15000"), "15000", "15000 must not turn into 1500")
-        XCTAssertEqual(RecipeDraftViewModel.sanitizedGrams("123456"), "12345")
+        XCTAssertEqual(RecipeDraftViewModel.sanitizedGrams("123456"), "123456")
     }
 
     func test_sanitizedGrams_nonDigitsStripped_expectedFromSpec() {
@@ -430,8 +430,8 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         )
     }
 
-    func test_sanitizedCooked_sevenDigits_truncatesToSix() {
-        XCTAssertEqual(RecipeDraftViewModel.sanitizedCooked("1234567"), "123456")
+    func test_sanitizedCooked_neverCutsDigits() {
+        XCTAssertEqual(RecipeDraftViewModel.sanitizedCooked("1234567"), "1234567")
     }
 
     func test_sanitizedCooked_nonDigitsStripped_expectedFromSpec() {

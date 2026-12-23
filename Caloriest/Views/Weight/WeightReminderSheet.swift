@@ -4,7 +4,6 @@ import UserNotifications
 
 struct WeightReminderSheet: View {
 
-    private static let countFieldTemplate = "88"
     private static let rowVerticalPadding: CGFloat = 12
     private static let controlHitSide: CGFloat = 44
     private static let countFieldInset: CGFloat = 9
@@ -66,7 +65,7 @@ struct WeightReminderSheet: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .simultaneousGesture(TapGesture().onEnded { if countFocused { dismissKeyboard() } })
+            .simultaneousGesture(TapGesture().onEnded { if countFocused { Keyboard.dismiss() } })
             .background(SheetBackground().ignoresSafeArea())
             .navigationTitle("Weigh-in reminder")
             .navigationBarTitleDisplayMode(.inline)
@@ -165,7 +164,7 @@ struct WeightReminderSheet: View {
                 }
                 .pickerStyle(.inline)
             } label: {
-                menuLabel(selectedUnit.title(count: clampedCount))
+                menuLabel(selectedUnit.title(count: clampedCount), widestAs: [1, 2].map { selectedUnit.title(count: $0) })
             }
         }
         .padding(.horizontal, 16)
@@ -176,8 +175,7 @@ struct WeightReminderSheet: View {
         NumericTextField(
             text: $countText,
             isFocused: $countFocused,
-            maxIntDigits: 2,
-            precision: 0,
+            limit: .reminderCount,
             font: AppUIFont.gramsChip,
             textColor: UIColor(AppColor.textPrimary),
             tintColor: UIColor(AppColor.accentSystem),
@@ -317,10 +315,7 @@ struct WeightReminderSheet: View {
     }
 
     private var countFieldWidth: CGFloat {
-        let measured = (Self.countFieldTemplate as NSString)
-            .size(withAttributes: [.font: AppUIFont.gramsChip])
-            .width
-        return ceil(measured) + 18
+        AppUIFont.gramsChip.width(of: .reminderCount) + 16
     }
 
     private func rowLabel(_ text: String) -> some View {
@@ -330,11 +325,14 @@ struct WeightReminderSheet: View {
             .foregroundStyle(AppColor.textPrimary)
     }
 
-    private func menuLabel(_ text: String) -> some View {
+    private func menuLabel(_ text: String, widestAs variants: [String] = []) -> some View {
         HStack(spacing: 4) {
-            Text(text)
-                .font(AppFont.subhead)
-                .foregroundStyle(AppColor.textSecondary)
+            ZStack(alignment: .trailing) {
+                ForEach(variants, id: \.self) { Text($0).hidden() }
+                Text(text)
+            }
+            .font(AppFont.subhead)
+            .foregroundStyle(AppColor.textSecondary)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(AppColor.textTertiary)
@@ -344,7 +342,7 @@ struct WeightReminderSheet: View {
     }
 
     private func handleToggle(_ enabled: Bool) {
-        dismissKeyboard()
+        Keyboard.dismiss()
         var committed = reminder
         committed.enabled = enabled
         committed.anchorDay = .today()
@@ -355,7 +353,7 @@ struct WeightReminderSheet: View {
     }
 
     private func applyFrequency(_ frequency: WeighInReminder.Frequency) {
-        dismissKeyboard()
+        Keyboard.dismiss()
         let cadence = WeighInReminder.Cadence.make(
             frequency: frequency,
             weekday: selectedWeekday,
@@ -374,7 +372,7 @@ struct WeightReminderSheet: View {
     }
 
     private func applyUnit(_ unit: WeighInReminder.CustomUnit) {
-        dismissKeyboard()
+        Keyboard.dismiss()
         reminder.cadence = WeighInReminder.Cadence.make(
             frequency: .custom,
             weekday: selectedWeekday,
@@ -420,7 +418,7 @@ struct WeightReminderSheet: View {
     }
 
     private func handleDone() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         dismiss()
     }
 
@@ -439,15 +437,6 @@ struct WeightReminderSheet: View {
 
     private func refreshStatus() async {
         status = await scheduler.authorizationStatus()
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
     }
 
     private static func timeLabel(_ date: Date) -> String {

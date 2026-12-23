@@ -63,7 +63,7 @@ private struct RecipesTabBody: View {
     @State private var selectionMode: Bool = false
     @State private var selectedDishIDs: Set<String> = []
     @State private var shareViewModel: RecipeShareViewModel?
-    @State private var toastMessage: String?
+    @State private var hint: FormHint?
     @State private var draftKeeper: RecipeDraftKeeper
     @State private var waitingDraft: RecipeDraftViewModel?
 
@@ -95,6 +95,7 @@ private struct RecipesTabBody: View {
                     destination(for: route)
                 }
         }
+        .hintToast($hint, over: .tabHeader)
         .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
         .onAppear { draftKeeper.reload() }
         .sheet(item: $shareViewModel) { viewModel in
@@ -107,10 +108,12 @@ private struct RecipesTabBody: View {
     }
 
     private var visibleDishes: [Dish] {
-        dishes.filter { dish in
-            guard let id = dish.id else { return true }
-            return deletionCoordinator.pending[id] == nil
-        }
+        dishes.filter { !isDeleted($0) }
+    }
+
+    private func isDeleted(_ dish: Dish) -> Bool {
+        guard let id = dish.id else { return false }
+        return deletionCoordinator.pending[id] != nil
     }
 
     private var rootContent: some View {
@@ -130,6 +133,7 @@ private struct RecipesTabBody: View {
                 .containerRelativeFrame(.vertical, alignment: .top)
             }
         }
+        .swipeToDeleteContainer()
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .tabHeader {
@@ -148,10 +152,6 @@ private struct RecipesTabBody: View {
         .overlay(alignment: .bottom) {
             sendBarOverlay
                 .padding(.bottom, 16)
-        }
-        .overlay(alignment: .top) {
-            toastOverlay
-                .padding(.top, 8)
         }
     }
 
@@ -199,7 +199,7 @@ private struct RecipesTabBody: View {
                 .padding(.top, 8)
             GlassSurface(radius: Radius.recipeListCard, padding: 0) {
                 VStack(spacing: 0) {
-                    ForEach(Array(visibleDishes.enumerated()), id: \.element.id) { index, dish in
+                    CollapsingRows(items: dishes, isDeleted: isDeleted) { dish in
                         RecipeRow(
                             dish: dish,
                             onOpen: { handleOpen(dish) },
@@ -208,9 +208,9 @@ private struct RecipesTabBody: View {
                             onShare: { handleShare(dish) },
                             onToggleSelect: { toggleSelection(dish) },
                             selectionMode: selectionMode,
-                            selected: isSelected(dish)
+                            selected: isSelected(dish),
+                            isDeleted: isDeleted(dish)
                         )
-                        .hairlineBelow(index < visibleDishes.count - 1)
                     }
                 }
                 .animation(
@@ -253,50 +253,27 @@ private struct RecipesTabBody: View {
 
     private var emptyStateCTA: some View {
         Button(action: handleNewRecipe) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.textOnAccent)
-                Text("New recipe")
-                    .font(AppFont.headline)
-                    .kerning(-0.43)
-            }
-            .foregroundStyle(AppColor.textOnAccent)
-            .frame(minHeight: 44)
-            .padding(.horizontal, 20)
+            MainButtonLabel(title: String(localized: "New recipe"), systemImage: "plus")
         }
-        .buttonStyle(EmptyStateCTAPressStyle())
+        .buttonStyle(.mainCompact)
     }
 
     private var undoToastOverlay: some View {
-        ZStack {
-            if !selectionMode, let pending = deletionCoordinator.visibleToast {
-                UndoToastPlate(
-                    message: String(localized: "Deleted “\(pending.dishName)”")
-                ) {
-                    handleUndoDelete(pending)
-                }
-                .id(pending.id)
-                .transition(
-                    .offset(y: 20)
-                        .combined(with: .scale(scale: 0.97))
-                        .combined(with: .opacity)
-                )
-            }
+        let pending = selectionMode ? nil : deletionCoordinator.visibleToast
+        return UndoToastOverlay(id: pending?.id, name: pending?.dishName ?? "") {
+            pending.map(handleUndoDelete)
         }
-        .frame(maxWidth: .infinity)
-        .animation(
-            AppMotion.standard(duration: AppMotion.Duration.undoPlateIn),
-            value: deletionCoordinator.visibleToast?.id
-        )
     }
 
     private var sendBarOverlay: some View {
         ZStack {
             if selectionMode, !selectedDishIDs.isEmpty {
-                RecipeSendBar(count: selectedDishIDs.count) {
-                    handleSend()
-                }
+                CountPill(
+                    title: "Send \(selectedDishIDs.count) recipes",
+                    count: selectedDishIDs.count,
+                    systemImage: "square.and.arrow.up",
+                    onTap: handleSend
+                )
                 .transition(
                     .offset(y: 24)
                         .combined(with: .scale(scale: 0.96))
@@ -309,26 +286,6 @@ private struct RecipesTabBody: View {
             AppMotion.standard(duration: AppMotion.Duration.undoPlateIn),
             value: selectedDishIDs.isEmpty
         )
-    }
-
-    private var toastOverlay: some View {
-        ZStack {
-            if let toastMessage {
-                Text(toastMessage)
-                    .font(AppFont.footnote)
-                    .kerning(-0.08)
-                    .foregroundStyle(AppColor.textOnAccent)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(AppColor.accentWarn)
-                    )
-                    .transition(.offset(y: -16).combined(with: .opacity))
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: toastMessage)
     }
 
     private func isSelected(_ dish: Dish) -> Bool {
@@ -383,7 +340,7 @@ private struct RecipesTabBody: View {
             await draftKeeper.refresh()
             guard path.isEmpty else { return }
             guard let draft = draftKeeper.resume() else {
-                presentToast(String(localized: "This recipe was deleted."))
+                hint = .note(String(localized: "This recipe was deleted"))
                 return
             }
             openBuilder(draft)
@@ -450,7 +407,7 @@ private struct RecipesTabBody: View {
             let outcome = draft.photoSaveOutcome
             handleCloseBuilder()
             if let outcome {
-                presentToast(Self.photoToast(outcome))
+                hint = .note(Self.photoToast(outcome))
             }
         }
     }
@@ -485,19 +442,10 @@ private struct RecipesTabBody: View {
             selectedDishIDs.remove(id)
         } else {
             guard selectedDishIDs.count < RecipeShareCodec.maxRecipes else {
-                presentToast(String(localized: "You can share up to \(RecipeShareCodec.maxRecipes) recipes"))
+                hint = .note(String(localized: "You can share up to \(RecipeShareCodec.maxRecipes) recipes"))
                 return
             }
             selectedDishIDs.insert(id)
-        }
-    }
-
-    private func presentToast(_ message: String) {
-        toastMessage = message
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2))
-            guard toastMessage == message else { return }
-            toastMessage = nil
         }
     }
 
@@ -522,20 +470,5 @@ private struct RecipesTabBody: View {
     private func handleShareCompleted() {
         shareViewModel = nil
         resetSelection()
-    }
-}
-
-private struct EmptyStateCTAPressStyle: ButtonStyle {
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(AppColor.accentCta, in: Capsule())
-            .pressTransform(
-                isPressed: configuration.isPressed,
-                restingOpacity: 1.0,
-                pressedOpacity: 0.7,
-                pressedScale: 0.98,
-                duration: 0.14
-            )
     }
 }

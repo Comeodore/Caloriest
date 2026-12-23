@@ -3,71 +3,42 @@ import SwiftUI
 struct OnbCta: View {
 
     let title: LocalizedStringKey
-    let missing: LocalizedStringKey?
+    let missing: String?
     let isBusy: Bool
+    let onMissing: () -> Void
     let onTap: () -> Void
+
+    @Environment(\.formHint) private var hint
 
     init(
         _ title: LocalizedStringKey,
-        missing: LocalizedStringKey? = nil,
+        missing: String? = nil,
         isBusy: Bool = false,
+        onMissing: @escaping () -> Void = {},
         onTap: @escaping () -> Void
     ) {
         self.title = title
         self.missing = missing
         self.isBusy = isBusy
+        self.onMissing = onMissing
         self.onTap = onTap
     }
 
-    private var disabled: Bool {
+    private var looksDisabled: Bool {
         isBusy || missing != nil
     }
 
     var body: some View {
-        Button(action: handleTap) {
-            Text(missing ?? title)
-                .font(AppFont.headline)
-                .tracking(-0.43)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, minHeight: 52)
+        Button {
+            hint.act(unless: missing, onProblem: onMissing, action: onTap)
+        } label: {
+            Text(title)
         }
-        .buttonStyle(OnbCtaButtonStyle(disabled: disabled))
-        .disabled(disabled)
+        .buttonStyle(.main(isReady: !looksDisabled, fill: AppColor.Onb.cta))
+        .shadow(color: looksDisabled ? .clear : AppColor.Onb.ctaShadow, radius: 20, x: 0, y: 10)
+        .disabled(isBusy)
         .padding(.horizontal, 20)
         .padding(.top, 6)
         .padding(.bottom, 18)
-    }
-
-    private func handleTap() {
-        onTap()
-    }
-}
-
-private struct OnbCtaButtonStyle: ButtonStyle {
-
-    let disabled: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(disabled ? AppColor.Onb.text : .white)
-            .background(disabled ? AppColor.Onb.tintStrong : AppColor.Onb.cta, in: Capsule())
-            .shadow(
-                color: disabled ? .clear : AppColor.Onb.ctaShadow,
-                radius: 20,
-                x: 0,
-                y: 10
-            )
-            .pressTransform(
-                isPressed: configuration.isPressed,
-                restingOpacity: 1.0,
-                pressedOpacity: disabled ? 1.0 : 0.85,
-                pressedScale: disabled ? 1.0 : 0.98,
-                duration: 0.14
-            )
-            .animation(AppMotion.ease(duration: 0.22), value: disabled)
     }
 }

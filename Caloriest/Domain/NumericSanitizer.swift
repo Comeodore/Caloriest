@@ -2,6 +2,15 @@ import Foundation
 
 nonisolated enum NumericSanitizer {
 
+    static func sanitize(_ raw: String, precision: Int) -> String {
+        sanitize(raw, maxIntDigits: raw.count, precision: precision)
+    }
+
+    static func wholeDigits(in raw: String) -> Int {
+        let whole = raw.replacingOccurrences(of: ",", with: ".").prefix { $0 != "." }
+        return String(whole).digitsOnly.drop { $0 == "0" }.count
+    }
+
     static func sanitize(_ raw: String, maxIntDigits: Int, precision: Int) -> String {
         let normalized = raw.replacingOccurrences(of: ",", with: ".")
         let intCap = max(1, maxIntDigits)

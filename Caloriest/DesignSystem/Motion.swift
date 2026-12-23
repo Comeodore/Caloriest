@@ -22,10 +22,6 @@ enum AppMotion {
         static let sectionContentOpacityDelay: Double = 0.08
         static let sectionContentTranslateDelay: Double = 0.06
         static let heroDetailsHeight: Double = 0.36
-        static let heroDetailsOpacity: Double = 0.24
-        static let heroDetailsTranslate: Double = 0.32
-        static let heroDetailsOpacityDelay: Double = 0.10
-        static let heroDetailsTranslateDelay: Double = 0.08
         static let sectionSeparator: Double = 0.28
         static let countTween: Double = 0.68
         static let countTweenShort: Double = 0.56
@@ -68,6 +64,9 @@ enum AppMotion {
         static let authRoute: Double = 0.5
         static let launchSpin: Double = 1.5
         static let launchOverlayFade: Double = 0.22
+        static let pushSettle: Double = 0.45
+        static let sheetClears: Double = 0.12
+        static let listDropsTheRow: Double = 0.1
     }
 
     enum Launch {

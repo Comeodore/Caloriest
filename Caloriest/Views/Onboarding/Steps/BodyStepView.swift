@@ -8,9 +8,9 @@ struct BodyStepView: View {
     @State private var heightFocused: Bool = false
     @State private var weightFocused: Bool = false
 
-    private var missing: LocalizedStringKey? {
-        if draft.heightCm == nil { return "Enter your height" }
-        return draft.currentKg == nil ? "Enter your weight" : nil
+    private var missing: String? {
+        if draft.heightCm == nil { return String(localized: "Enter your height") }
+        return draft.currentKg == nil ? String(localized: "Enter your weight") : nil
     }
 
     var body: some View {
@@ -29,7 +29,7 @@ struct BodyStepView: View {
                 OnbWhy("You can correct your height later in your profile and log your weight any time")
             }
 
-            OnbCta("Continue", missing: missing, onTap: handleContinue)
+            OnbCta("Continue", missing: missing, onMissing: focusMissing, onTap: handleContinue)
         }
         .onAppear {
             heightFocused = draft.heightCm == nil
@@ -62,10 +62,7 @@ struct BodyStepView: View {
             value: $draft.heightCm,
             focused: $heightFocused,
             unit: String(localized: "cm"),
-            minimum: HeightLimits.minCm,
-            maximum: HeightLimits.maxCm,
-            step: 0.1,
-            precision: 1,
+            limit: .height,
             hintAsSubtitle: true
         )
     }
@@ -76,12 +73,17 @@ struct BodyStepView: View {
             value: $draft.currentKg,
             focused: $weightFocused,
             unit: String(localized: "kg"),
-            minimum: WeightLimits.minKg,
-            maximum: WeightLimits.maxKg,
-            step: 0.1,
-            precision: WeightLimits.precision,
+            limit: .weight,
             hintAsSubtitle: true
         )
+    }
+
+    private func focusMissing() {
+        if draft.heightCm == nil {
+            heightFocused = true
+        } else {
+            weightFocused = true
+        }
     }
 
     private func handleContinue() {

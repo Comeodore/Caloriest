@@ -3,19 +3,20 @@ import UIKit
 
 struct OnbNumericRow<Accessory: View>: View {
 
+    private static var kerning: CGFloat {
+        -0.9
+    }
+
     let label: String
     let unit: String
-    let minimum: Double
-    let maximum: Double
-    let step: Double
-    let precision: Int
-    let customHint: String?
-    let hintIsError: Bool
+    let limit: NumericLimit
+    let isWrong: Bool
     let hintAsSubtitle: Bool
     let accessory: Accessory
     @Binding var value: Double?
     @Binding var focused: Bool
 
+    @Environment(\.formHint) private var formHint
     @State private var draft: String = ""
     @State private var isInvalid: Bool = false
     @State private var invalidPulseCount: Int = 0
@@ -25,12 +26,8 @@ struct OnbNumericRow<Accessory: View>: View {
         value: Binding<Double?>,
         focused: Binding<Bool>,
         unit: String,
-        minimum: Double,
-        maximum: Double,
-        step: Double = 1,
-        precision: Int = 0,
-        hint: String? = nil,
-        hintIsError: Bool = false,
+        limit: NumericLimit,
+        isWrong: Bool = false,
         hintAsSubtitle: Bool = false,
         @ViewBuilder accessory: () -> Accessory
     ) {
@@ -38,12 +35,8 @@ struct OnbNumericRow<Accessory: View>: View {
         self._value = value
         self._focused = focused
         self.unit = unit
-        self.minimum = minimum
-        self.maximum = maximum
-        self.step = step
-        self.precision = precision
-        self.customHint = hint
-        self.hintIsError = hintIsError
+        self.limit = limit
+        self.isWrong = isWrong
         self.hintAsSubtitle = hintAsSubtitle
         self.accessory = accessory()
     }
@@ -56,12 +49,8 @@ extension OnbNumericRow where Accessory == EmptyView {
         value: Binding<Double?>,
         focused: Binding<Bool>,
         unit: String,
-        minimum: Double,
-        maximum: Double,
-        step: Double = 1,
-        precision: Int = 0,
-        hint: String? = nil,
-        hintIsError: Bool = false,
+        limit: NumericLimit,
+        isWrong: Bool = false,
         hintAsSubtitle: Bool = false
     ) {
         self.init(
@@ -69,12 +58,8 @@ extension OnbNumericRow where Accessory == EmptyView {
             value: value,
             focused: focused,
             unit: unit,
-            minimum: minimum,
-            maximum: maximum,
-            step: step,
-            precision: precision,
-            hint: hint,
-            hintIsError: hintIsError,
+            limit: limit,
+            isWrong: isWrong,
             hintAsSubtitle: hintAsSubtitle
         ) {
             EmptyView()
@@ -98,12 +83,14 @@ extension OnbNumericRow {
         .contentShape(Rectangle())
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onTapGesture { focused = true }
+        .hintOnProblem(isInvalid ? limit.message : nil, in: formHint)
+        .onChange(of: invalidPulseCount) { _, _ in formHint.wrappedValue = .problem(limit.message) }
         .onAppear {
-            draft = value.map { MacroFormat.decimal($0, precision: precision) } ?? ""
+            draft = value.map { MacroFormat.decimal($0, precision: limit.precision) } ?? ""
         }
         .onChange(of: value) { _, newValue in
             if !focused {
-                draft = newValue.map { MacroFormat.decimal($0, precision: precision) } ?? ""
+                draft = newValue.map { MacroFormat.decimal($0, precision: limit.precision) } ?? ""
             }
         }
     }
@@ -114,6 +101,8 @@ extension OnbNumericRow {
                 labelText
                 hintTextView
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
 
             Spacer(minLength: 0)
 
@@ -151,13 +140,10 @@ extension OnbNumericRow {
     }
 
     private var hintTextView: some View {
-        Text(hintText)
+        Text(limit.message)
             .font(.system(size: 11.5))
             .tracking(-0.05)
-            .foregroundStyle(hintColor)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isInvalid)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: hintIsError)
-            .lineLimit(2)
+            .foregroundStyle(AppColor.Onb.textTer)
     }
 
     private var chromedPill: some View {
@@ -170,13 +156,16 @@ extension OnbNumericRow {
                 RoundedRectangle(cornerRadius: Radius.input, style: .continuous)
                     .strokeBorder(borderColor, lineWidth: 1)
             )
-            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isInvalid)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: hintIsError)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: showsProblem)
             .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: focused)
     }
 
+    private var showsProblem: Bool {
+        isInvalid || isWrong
+    }
+
     private var backgroundFill: Color {
-        if isInvalid || hintIsError {
+        if showsProblem {
             return AppColor.Onb.negative.opacity(0.14)
         }
         if focused {
@@ -186,16 +175,7 @@ extension OnbNumericRow {
     }
 
     private var borderColor: Color {
-        (isInvalid || hintIsError) ? AppColor.Onb.negative.opacity(0.55) : .clear
-    }
-
-    private var hintColor: Color {
-        (isInvalid || hintIsError) ? AppColor.Onb.negative : AppColor.Onb.textTer
-    }
-
-    private var hintText: String {
-        if let customHint { return customHint }
-        return String(localized: "Enter \(Int(minimum))\u{2013}\(Int(maximum)) \(unit)")
+        showsProblem ? AppColor.Onb.negative.opacity(0.55) : .clear
     }
 
     private var focusBinding: Binding<Bool> {
@@ -210,15 +190,14 @@ extension OnbNumericRow {
             NumericTextField(
                 text: $draft,
                 isFocused: focusBinding,
-                maxIntDigits: maxIntDigits,
-                precision: precision,
+                limit: limit,
                 font: AppUIFont.numericInput,
                 textColor: UIColor(AppColor.Onb.text),
                 tintColor: UIColor(AppColor.Onb.accent),
                 width: fieldWidth,
                 placeholder: "\u{2014}",
                 placeholderColor: UIColor(AppColor.Onb.textTer),
-                kerning: -0.9,
+                kerning: Self.kerning,
                 onChange: { evaluateValue($0) },
                 onCommit: { commit() }
             )
@@ -239,38 +218,14 @@ extension OnbNumericRow {
         .padding(.vertical, 4)
     }
 
-    private var limitDigits: Int {
-        String(Int(maximum)).count
-    }
-
-    private var maxIntDigits: Int {
-        limitDigits + 1
-    }
-
-    private var widthPlaceholder: String {
-        let typedDigits = draft.prefix { $0 != "." }.count
-        let digits = String(repeating: "8", count: max(limitDigits, typedDigits))
-        if precision == 0 {
-            return digits
-        }
-        return digits + "." + String(repeating: "8", count: precision)
-    }
-
     private var fieldWidth: CGFloat {
-        let measured = (widthPlaceholder as NSString)
-            .size(withAttributes: [.font: AppUIFont.numericInput, .kern: -0.9])
-            .width
-        return ceil(measured) + 2
-    }
-
-    private var range: ClosedRange<Double> {
-        minimum...maximum
+        AppUIFont.numericInput.width(of: limit, kerning: Self.kerning)
     }
 
     private func evaluateValue(_ sanitized: String) {
         let parsed = Double(sanitized)
-        value = parsed.flatMap { range.contains($0) ? $0 : nil }
-        isInvalid = parsed.map { NumericEntry.isWrong($0, in: range, finished: false) } ?? false
+        value = parsed.flatMap { limit.range.contains($0) ? $0 : nil }
+        isInvalid = parsed.map { NumericEntry.isWrong($0, in: limit.range, finished: false) } ?? false
     }
 
     private func commit() {
@@ -280,15 +235,15 @@ extension OnbNumericRow {
             isInvalid = false
             return
         }
-        guard range.contains(parsed) else {
+        guard limit.range.contains(parsed) else {
             isInvalid = true
             invalidPulseCount &+= 1
             return
         }
-        let factor = pow(10.0, Double(precision))
+        let factor = pow(10.0, Double(limit.precision))
         let rounded = (parsed * factor).rounded() / factor
         value = rounded
-        draft = MacroFormat.decimal(rounded, precision: precision)
+        draft = MacroFormat.decimal(rounded, precision: limit.precision)
         isInvalid = false
     }
 }

@@ -4,7 +4,6 @@ import SwiftUI
 struct RevealStepView: View {
 
     private static let logger: Logger = .caloriest(.onboarding)
-    private static let retryToastDuration: Double = 2.2
 
     let draft: OnboardingDraftViewModel
     let uid: String
@@ -12,40 +11,27 @@ struct RevealStepView: View {
     let onFinished: () -> Void
 
     @Environment(AuthCoordinator.self) private var auth
+    @Environment(\.formHint) private var formHint
 
     @State private var announcesFloor: Bool = false
     @State private var showsMethod: Bool = false
     @State private var startTrackingTaps: Int = 0
     @State private var isCommitting: Bool = false
-    @State private var showsRetryToast: Bool = false
 
     private var goal: Goal? {
         draft.goal
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack(spacing: 0) {
-                OnbContent { heroBlock }
+        VStack(spacing: 0) {
+            OnbContent { heroBlock }
 
-                OnbCta("Start tracking", isBusy: isCommitting, onTap: handleStartTracking)
-            }
-
-            if showsRetryToast {
-                retryToast
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 90)
-                    .transition(
-                        .move(edge: .bottom).combined(with: .opacity)
-                    )
-            }
+            OnbCta("Start tracking", isBusy: isCommitting, onTap: handleStartTracking)
         }
-        .animation(AppMotion.standard(duration: AppMotion.Duration.toastIn), value: showsRetryToast)
         .sensoryFeedback(.warning, trigger: announcesFloor) { _, announces in announces }
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
         .onAppear { announcesFloor = draft.floorEngaged }
         .onChange(of: draft.floorEngaged) { _, engaged in announcesFloor = engaged }
-        .onDisappear { showsRetryToast = false }
         .sheet(isPresented: $showsMethod) { PlanMethodSheet(draft: draft) }
     }
 
@@ -148,22 +134,6 @@ struct RevealStepView: View {
             .foregroundStyle(AppColor.Onb.textTer)
     }
 
-    private var retryToast: some View {
-        Text("Couldn't save just now. Try again.")
-            .font(AppFont.subhead)
-            .tracking(-0.24)
-            .foregroundStyle(AppColor.Onb.text)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(AppColor.Onb.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(AppColor.Onb.border, lineWidth: 0.5)
-            )
-    }
-
     private func handleStartTracking() {
         guard !isCommitting else { return }
         startTrackingTaps &+= 1
@@ -173,7 +143,7 @@ struct RevealStepView: View {
             Self.logger.fault(
                 "[Onb] Onb.reveal.commit invariant violation: goal=\(goal.rawValue, privacy: .public) tdee<=0 → aborting commit to avoid persisting deficitPct=nil with non-maintain goal uid=\(uid, privacy: .private)"
             )
-            showRetryToast()
+            askToRetry()
             isCommitting = false
             return
         }
@@ -190,17 +160,13 @@ struct RevealStepView: View {
                 onFinished()
             } catch {
                 Self.logger.error("[Onb] Onb.reveal.commit failed: \(error.localizedDescription, privacy: .public)")
-                showRetryToast()
+                askToRetry()
                 isCommitting = false
             }
         }
     }
 
-    private func showRetryToast() {
-        showsRetryToast = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.retryToastDuration))
-            showsRetryToast = false
-        }
+    private func askToRetry() {
+        formHint.wrappedValue = .problem(String(localized: "Couldn't save just now. Try again."))
     }
 }

@@ -17,6 +17,7 @@ struct IngredientSelectionView: View {
     @State private var vm = IngredientSelectionViewModel()
     @State private var frozenExclusionRows: [RecipeDraftViewModel.Row]?
     @State private var asksBeforeDiscard = false
+    @State private var hint: FormHint?
     @FocusState private var filterFocused: Bool
 
     var body: some View {
@@ -25,21 +26,21 @@ struct IngredientSelectionView: View {
                 title: String(localized: "Add ingredients"),
                 leading: .back(onTap: handleBack),
                 ctaTitle: String(localized: "Add"),
-                ctaEnabled: vm.hasSelection,
-                animatesCtaColor: true,
-                topPadding: 6,
+                ctaProblem: vm.hasSelection ? nil : String(localized: "Choose an ingredient"),
+                topPadding: SheetHeader.recipeTopPadding,
                 onCta: handleAdd
             )
-            FormHintLine(hint: hint)
             filterField
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
             bodyRegion
         }
-        .movesWithHint(hint)
-        .safeAreaInset(edge: .bottom) {
-            KeyboardDismissButton(visible: filterFocused, onTap: dismissKeyboard)
+        .onChange(of: picks.alreadyAddedName, initial: true) { _, name in
+            guard let name else { return }
+            hint = .note(String(localized: "“\(name)” is already in the recipe"))
+            picks.alreadyAddedName = nil
         }
+        .formBottomBar(isShown: filterFocused) { KeyboardBar(isTyping: true) }
         .background(OnbBackground().ignoresSafeArea())
         .onChange(of: picks.found) { _, _ in
             ingestSessionFound(proxy: nil)
@@ -50,13 +51,16 @@ struct IngredientSelectionView: View {
         .onChange(of: vm.selectedKeys) { _, _ in
             picks.hasTicked = vm.hasSelection
         }
+        .hintToast($hint, over: .recipeHeader)
         .toolbar(.hidden, for: .navigationBar)
-        .alert("Discard your selection?", isPresented: $asksBeforeDiscard) {
-            Button("Keep choosing", role: .cancel) {}
-            Button("Discard selection", role: .destructive, action: onBack)
-        } message: {
-            Text("The selected ingredients are not in your recipe yet.")
-        }
+        .discardAlert(
+            "Discard your selection?",
+            message: "The selected ingredients are not in your recipe yet.",
+            keepTitle: "Keep choosing",
+            discardTitle: "Discard selection",
+            isPresented: $asksBeforeDiscard,
+            onDiscard: onBack
+        )
         .onAppear {
             frozenExclusionRows = draft.rows
             ingestSessionFound(proxy: nil)
@@ -77,10 +81,6 @@ struct IngredientSelectionView: View {
         }
     }
 
-    private var hint: FormHint? {
-        picks.alreadyAddedName.map { .note(String(localized: "“\($0)” is already in the recipe")) }
-    }
-
     private var exclusionRows: [RecipeDraftViewModel.Row] {
         frozenExclusionRows ?? draft.rows
     }
@@ -90,36 +90,12 @@ struct IngredientSelectionView: View {
     }
 
     private var filterField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.textSecondary)
-            TextField("Search your products", text: $vm.query)
-                .font(AppFont.body)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
-                .focused($filterFocused)
-                .submitLabel(.search)
-                .onSubmit(handleSubmit)
-            if !vm.query.isEmpty {
-                Button {
-                    handleClearFilter()
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(AppColor.textTertiary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, -11)
-            }
-        }
-        .padding(.horizontal, 11)
-        .frame(minHeight: 44)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.searchRow, style: .continuous)
-                .fill(AppColor.bgTint)
+        SearchField(
+            placeholder: "Search your products",
+            text: $vm.query,
+            isFocused: $filterFocused,
+            onSubmit: handleSubmit,
+            onClear: handleClearFilter
         )
     }
 
@@ -215,6 +191,8 @@ struct IngredientSelectionView: View {
         Text(emptyText)
             .font(AppFont.footnote)
             .foregroundStyle(AppColor.textSecondary)
+            .lineLimit(searchText == nil ? nil : 1)
+            .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
     }
@@ -273,8 +251,7 @@ struct IngredientSelectionView: View {
                     .font(AppFont.rowTitle)
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .medium))
@@ -284,7 +261,7 @@ struct IngredientSelectionView: View {
             .padding(.vertical, 11)
             .contentShape(Rectangle())
         }
-        .buttonStyle(EntryRowPressStyle())
+        .buttonStyle(ListRowPressStyle())
     }
 
     private func recipeRow(_ row: RecipeDraftViewModel.Row) -> some View {
@@ -354,7 +331,6 @@ struct IngredientSelectionView: View {
 
     private func handleToggle(_ ingredient: Ingredient) {
         vm.toggle(ingredient)
-        picks.alreadyAddedName = nil
     }
 
     private func handleClearFilter() {
@@ -412,25 +388,6 @@ struct IngredientSelectionView: View {
 
     private func dismissKeyboard() {
         filterFocused = false
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-    }
-}
-
-private struct EntryRowPressStyle: ButtonStyle {
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .pressTransform(
-                isPressed: configuration.isPressed,
-                restingOpacity: 1.0,
-                pressedOpacity: 0.85,
-                pressedScale: 0.99,
-                duration: 0.14
-            )
+        Keyboard.dismiss()
     }
 }

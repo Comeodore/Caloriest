@@ -26,12 +26,13 @@ struct UnfinishedRecipeCard: View {
             .padding(.top, 12)
             .padding(.bottom, 2)
         }
-        .alert("Discard this recipe?", isPresented: $asksToDiscard) {
-            Button("Keep it", role: .cancel) {}
-            Button("Discard", role: .destructive, action: onDiscard)
-        } message: {
-            Text("What you entered will be lost.")
-        }
+        .discardAlert(
+            "Discard this recipe?",
+            message: "What you entered will be lost.",
+            keepTitle: "Keep it",
+            isPresented: $asksToDiscard,
+            onDiscard: onDiscard
+        )
     }
 
     private var actions: some View {

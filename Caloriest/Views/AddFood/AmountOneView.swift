@@ -13,6 +13,7 @@ struct AmountOneView: View {
     @State private var vm: CartCommitViewModel
     @State private var gramsText: String
     @State private var invalidPulseCount: Int = 0
+    @State private var hint: FormHint?
     @State private var gramsFocused: Bool
     @State private var portionFocused = false
     @Environment(\.dismiss) private var dismiss
@@ -37,7 +38,7 @@ struct AmountOneView: View {
         let model = CartCommitViewModel(items: [item], meal: meal, day: day)
         self._vm = State(initialValue: model)
         self._gramsText = State(initialValue: MacroFormat.oneDecimal(model.currentGrams(for: item)))
-        self._gramsFocused = State(initialValue: !item.isFixedRecipe)
+        self._gramsFocused = State(initialValue: opensTheSheet && !item.isFixedRecipe)
     }
 
     var body: some View {
@@ -82,14 +83,14 @@ struct AmountOneView: View {
                     problem: vm.problem,
                     isSaving: vm.saving,
                     isTyping: anyFieldFocused,
-                    onHideKeyboard: dismissKeyboard,
-                    onAdd: handleAdd,
-                    onBlockedTap: handleBlockedAdd
+                    onAdd: handleAdd
                 )
             }
         }
-        .background(tapDismissLayer)
+        .background(KeyboardDismissLayer(backdrop: SheetBackground()))
+        .hintToast($hint)
         .toolbar(.hidden, for: .navigationBar)
+        .focusAfterPush(focusAmount)
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onChange(of: vm.gramsText[item.id]) { _, newValue in
             let resolved = Double(newValue ?? "") ?? 0
@@ -97,14 +98,14 @@ struct AmountOneView: View {
                 gramsText = resolved == 0 ? "" : MacroFormat.oneDecimal(resolved)
             }
         }
-        .largestAmountAlert(isPresented: softCapBinding, isLiquid: item.isLiquid) { invalidPulseCount += 1 }
-        .alert("Couldn't add to the diary", isPresented: commitErrorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            if let message = vm.commitError?.errorDescription {
-                Text(message)
-            }
+        .onChange(of: vm.showsSoftCapToast) { _, isShown in
+            guard isShown else { return }
+            hint = .largestAmount(isLiquid: item.isLiquid)
+            gramsText = MacroFormat.oneDecimal(vm.currentGrams(for: item))
+            invalidPulseCount += 1
+            vm.showsSoftCapToast = false
         }
+        .failureAlert("Couldn't add to the diary", isPresented: $vm.commitError.isPresent())
     }
 
     private var amountCard: some View {
@@ -155,31 +156,10 @@ struct AmountOneView: View {
         gramsFocused || portionFocused
     }
 
-    private var tapDismissLayer: some View {
-        SheetBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { dismissKeyboard() }
-    }
-
     private var portionTextBinding: Binding<String> {
         Binding(
             get: { vm.portionText[item.id] ?? "" },
             set: { vm.setPortionText(item, raw: $0) }
-        )
-    }
-
-    private var softCapBinding: Binding<Bool> {
-        Binding(
-            get: { vm.showsSoftCapToast },
-            set: { vm.showsSoftCapToast = $0 }
-        )
-    }
-
-    private var commitErrorBinding: Binding<Bool> {
-        Binding(
-            get: { vm.commitError != nil },
-            set: { if !$0 { vm.commitError = nil } }
         )
     }
 
@@ -196,18 +176,9 @@ struct AmountOneView: View {
         }
     }
 
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-    }
-
     private func handleAdd() {
         guard !vm.saving else { return }
-        dismissKeyboard()
+        if portionFocused { Keyboard.dismiss() }
         Task {
             let committed = await vm.commit(uid: uid)
             if committed {
@@ -216,12 +187,12 @@ struct AmountOneView: View {
         }
     }
 
-    private func handleBlockedAdd() {
+    private func focusAmount() {
+        guard !route.isEmpty, !item.isFixedRecipe, !anyFieldFocused else { return }
         gramsFocused = true
     }
 
     private func handleBack() {
-        dismissKeyboard()
         guard !route.isEmpty else {
             dismiss()
             return

@@ -6,7 +6,7 @@ final class NutritionLimitsTests: BaseTestCase {
 
     func test_portionGrams_allowsWhatTheAppItselfLogs() {
         XCTAssertEqual(NutritionLimits.portionGrams, 99_999, accuracy: 0.0001)
-        XCTAssertGreaterThan(NutritionLimits.portionTypedDigits, String(Int(NutritionLimits.portionGrams)).count)
+        XCTAssertLessThan(NutritionLimits.typedPortionGrams, NutritionLimits.portionGrams)
     }
 
     func test_dailyTargetKcal_matches9999_asWholeNumberCap() {

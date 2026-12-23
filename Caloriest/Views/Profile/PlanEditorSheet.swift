@@ -23,6 +23,7 @@ struct PlanEditorSheet: View {
     @State private var heightFocused: Bool = false
     @State private var confirmsLowTarget: Bool = false
     @State private var asksBeforeDiscard: Bool = false
+    @State private var hint: FormHint?
     @Environment(\.dismiss) private var dismiss
 
     init(uid: String, section: Section, viewModel: PlanEditorViewModel) {
@@ -42,7 +43,7 @@ struct PlanEditorSheet: View {
                 .padding(.top, 12)
                 .padding(.bottom, 48)
                 .animation(AppMotion.ease, value: vm.draft.dailyKcal)
-                .animation(AppMotion.ease, value: [vm.usesCalculatedTarget, missing != nil])
+                .animation(AppMotion.ease, value: vm.usesCalculatedTarget)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -51,14 +52,10 @@ struct PlanEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
         }
+        .hintToast($hint, over: .navigationBar)
         .animation(AppMotion.ease, value: vm.draft.goal)
         .asksBeforeClosing(vm.hasChanges) { asksBeforeDiscard = true }
-        .alert("Discard your changes?", isPresented: $asksBeforeDiscard) {
-            Button("Keep editing", role: .cancel) {}
-            Button("Discard", role: .destructive) { dismiss() }
-        } message: {
-            Text("Your plan will stay as it was.")
-        }
+        .discardAlert(message: "Your plan will stay as it was.", isPresented: $asksBeforeDiscard) { dismiss() }
         .modifier(
             LowTargetWeightAlert(draft: vm.draft, isPresented: $confirmsLowTarget, onKeep: save) {
                 targetFocused = true
@@ -88,9 +85,7 @@ struct PlanEditorSheet: View {
             Button("Cancel", action: handleCancel)
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("Save", action: handleSave)
-                .fontWeight(.semibold)
-                .disabled(missing != nil)
+            SaveToolbarButton(problem: missing, onProblem: focusMissing, onSave: handleSave)
         }
     }
 
@@ -132,10 +127,7 @@ struct PlanEditorSheet: View {
                     value: $draft.heightCm,
                     focused: $heightFocused,
                     unit: String(localized: "cm"),
-                    minimum: HeightLimits.minCm,
-                    maximum: HeightLimits.maxCm,
-                    step: 0.1,
-                    precision: 1,
+                    limit: .height,
                     hintAsSubtitle: true
                 )
             }
@@ -157,50 +149,55 @@ struct PlanEditorSheet: View {
         return min(earliest, latest)...latest
     }
 
-    private var missing: LocalizedStringKey? {
+    private var missing: String? {
         if section == .goal, vm.draft.goal != .maintain {
-            if vm.draft.targetKg == nil { return "Enter your target weight" }
-            if vm.draft.targetProblem != nil { return "Choose another target weight" }
+            guard vm.draft.targetKg != nil else { return String(localized: "Enter your target weight") }
+            if let problem = vm.draft.targetProblem { return problem.message }
         }
-        return vm.draft.heightCm == nil ? "Enter your height" : nil
+        return vm.draft.heightCm == nil ? String(localized: "Enter your height") : nil
     }
 
-    @ViewBuilder private var dailyTarget: some View {
-        if let missing {
-            Text(missing)
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
-                .padding(.horizontal, 4)
-        } else if let newKcal = vm.draft.dailyKcal {
-            CaloriesCardSurface(padding: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let manualKcal = vm.manualKcal {
-                        Toggle(isOn: $vm.usesCalculatedTarget) {
-                            Text("Use the calculated daily target, \(KcalFormat.plain(newKcal)) kcal")
-                                .font(AppFont.rowTitle)
-                                .foregroundStyle(AppColor.textPrimary)
-                        }
-                        .tint(AppColor.accentSystem)
-                        if !vm.usesCalculatedTarget {
-                            note("Your daily target stays at \(KcalFormat.plain(manualKcal)) kcal, because you set it yourself.")
-                        }
-                    } else {
-                        HStack(spacing: 8) {
-                            Text("Daily target")
-                            Spacer(minLength: 0)
-                            Text("\(KcalFormat.plain(newKcal)) kcal")
-                                .contentTransition(.numericText(value: Double(newKcal)))
-                        }
-                        .font(AppFont.rowTitle)
-                        .monospacedDigit()
-                        .foregroundStyle(AppColor.textPrimary)
+    private var newKcal: String {
+        vm.draft.dailyKcal.map(KcalFormat.plain) ?? "—"
+    }
+
+    private var dailyTarget: some View {
+        CaloriesCardSurface(padding: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let manualKcal = vm.manualKcal {
+                    Toggle(isOn: $vm.usesCalculatedTarget) {
+                        Text("Use the calculated daily target, \(newKcal) kcal")
+                            .font(AppFont.rowTitle)
+                            .foregroundStyle(AppColor.textPrimary)
                     }
-                    if vm.draft.floorEngaged {
-                        note("Raised to the safe minimum for you.")
+                    .tint(AppColor.accentSystem)
+                    if !vm.usesCalculatedTarget {
+                        note("Your daily target stays at \(KcalFormat.plain(manualKcal)) kcal, because you set it yourself.")
                     }
+                } else {
+                    HStack(spacing: 8) {
+                        Text("Daily target")
+                        Spacer(minLength: 0)
+                        Text("\(newKcal) kcal")
+                            .contentTransition(.numericText(value: Double(vm.draft.dailyKcal ?? 0)))
+                    }
+                    .font(AppFont.rowTitle)
+                    .monospacedDigit()
+                    .foregroundStyle(AppColor.textPrimary)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if vm.draft.floorEngaged {
+                    note("Raised to the safe minimum for you.")
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func focusMissing() {
+        if section == .goal {
+            targetFocused = true
+        } else {
+            heightFocused = true
         }
     }
 

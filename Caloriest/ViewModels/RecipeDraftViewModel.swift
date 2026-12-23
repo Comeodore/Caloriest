@@ -136,8 +136,6 @@ final nonisolated class RecipeDraftViewModel {
 
     static let nameMaxLength = 60
     static let descriptionMaxLength = RecipeMath.descriptionLengthRange.upperBound
-    static let maxGramsDigits = 5
-    static let maxCookedDigits = 6
 
     private static let logger: Logger = .caloriest(.recipe)
 
@@ -695,11 +693,11 @@ final nonisolated class RecipeDraftViewModel {
     }
 
     static func sanitizedGrams(_ text: String) -> String {
-        NumericSanitizer.sanitize(text, maxIntDigits: maxGramsDigits, precision: 1)
+        NumericSanitizer.sanitize(text, precision: 1)
     }
 
     static func sanitizedCooked(_ text: String) -> String {
-        NumericSanitizer.sanitize(text, maxIntDigits: maxCookedDigits, precision: 1)
+        NumericSanitizer.sanitize(text, precision: 1)
     }
 
     static func weightText(from value: Double) -> String {

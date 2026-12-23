@@ -264,13 +264,28 @@ final class CartCommitViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.problem, "The smallest amount is 1 g")
     }
 
-    func test_greyedButton_namesTheProductThatNeedsAnAmount() {
+    func test_severalProducts_onlyTheEmptyOneIsMarked_andTheButtonStaysShort() {
         let milk = CartItem.food(.makeMockOwnLibrary(foodId: "f1", name: "Milk"))
         let bread = CartItem.food(.makeMockOwnLibrary(foodId: "f2", name: "Rye bread"))
         let vm = makeVM(items: [milk, bread])
         vm.setGramsText(bread, raw: "")
-        XCTAssertEqual(vm.blockedItem, bread)
-        XCTAssertEqual(vm.problem, "Enter an amount for Rye bread")
+        XCTAssertTrue(vm.isValid(milk))
+        XCTAssertFalse(vm.isValid(bread))
+        XCTAssertEqual(vm.problem, "Enter all amounts")
+        XCTAssertFalse(vm.canCommit)
+        vm.setGramsText(bread, raw: "40")
+        XCTAssertNil(vm.problem)
+        XCTAssertTrue(vm.canCommit)
+    }
+
+    func test_severalProducts_anEmptyAmountIsToldBeforeATooSmallOne() {
+        let milk = CartItem.food(.makeMockOwnLibrary(foodId: "f1", name: "Milk"))
+        let bread = CartItem.food(.makeMockOwnLibrary(foodId: "f2", name: "Rye bread"))
+        let vm = makeVM(items: [milk, bread])
+        vm.setGramsText(milk, raw: "0.5")
+        XCTAssertEqual(vm.problem, "The smallest amount is 1 g")
+        vm.setGramsText(bread, raw: "")
+        XCTAssertEqual(vm.problem, "Enter all amounts")
     }
 
     func test_setGrams_above999_showsSoftCapToast_andClampsTo99999() {

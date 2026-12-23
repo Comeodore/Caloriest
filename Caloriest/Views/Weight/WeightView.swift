@@ -27,7 +27,6 @@ struct WeightView: View {
     private static let saveRevealAnimation: Animation = AppMotion
         .ease(duration: AppMotion.Duration.weightRangeSwitch)
         .delay(AppMotion.Duration.weightSaveReveal)
-    private static let ctaHeight: CGFloat = 52
     private static let disabledOpacity: Double = 0.5
     private static let weightsQueryLimit: Int = 2000
 
@@ -208,8 +207,8 @@ struct WeightView: View {
                 Text(dayCaption(latest.day))
                     .font(AppFont.footnote)
                     .foregroundStyle(AppColor.textSecondary)
-                ForEach([targetText(frame), arrivalText(frame)].compactMap(\.self), id: \.self) { line in
-                    Text(line)
+                if let targetText = targetText(frame) {
+                    Text(targetText)
                         .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -230,17 +229,8 @@ struct WeightView: View {
     }
 
     private var logButton: some View {
-        Button(action: handleLogTap) {
-            Text("Log weight")
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textOnAccent)
-                .frame(maxWidth: .infinity)
-                .frame(height: Self.ctaHeight)
-                .background(Capsule(style: .continuous).fill(AppColor.accentCta))
-                .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(WeightCtaPressStyle())
+        Button("Log weight", action: handleLogTap)
+            .buttonStyle(.main)
     }
 
     private func logSheet(_ latestKg: Double?) -> some View {
@@ -369,37 +359,11 @@ struct WeightView: View {
         }
     }
 
-    private func arrivalText(_ frame: Frame) -> String? {
-        guard case .toGo = frame.progress.target else { return nil }
-        return profiles.first?
-            .forecast(weightKg: frame.latest?.kg, on: dayClock.today)?
-            .arrivalMonth(from: dayClock.today)
-            .map { String(localized: "With your daily target, around \($0)") }
-    }
-
     private func dayCaption(_ day: CalendarDay) -> String {
         day.title(relativeTo: dayClock.today, format: dateFormat(for: day))
     }
 
     private func dateFormat(for day: CalendarDay) -> String {
         day.year == dayClock.today.year ? "d MMM" : "d MMM yyyy"
-    }
-}
-
-private struct WeightCtaPressStyle: ButtonStyle {
-
-    private static let pressDuration: Double = 0.14
-    private static let pressedOpacity: Double = 0.88
-    private static let pressedScale: CGFloat = 0.985
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .pressTransform(
-                isPressed: configuration.isPressed,
-                restingOpacity: 1.0,
-                pressedOpacity: Self.pressedOpacity,
-                pressedScale: Self.pressedScale,
-                duration: Self.pressDuration
-            )
     }
 }

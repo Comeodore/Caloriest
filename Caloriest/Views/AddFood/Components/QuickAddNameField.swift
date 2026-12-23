@@ -5,14 +5,11 @@ import UIKit
 struct QuickAddNameField: UIViewRepresentable {
 
     static let defaultMaxLength = 60
-    static let defaultAutoFocusDelayMs = 140
 
     @Binding var text: String
     let placeholder: String
     var isFocused: Binding<Bool>?
     var maxLength: Int = QuickAddNameField.defaultMaxLength
-    var focusOnAppear: Bool = false
-    var autoFocusDelayMs: Int = QuickAddNameField.defaultAutoFocusDelayMs
     var returnKey: UIReturnKeyType = .done
     var onReturn: (() -> Void)?
 
@@ -50,9 +47,6 @@ struct QuickAddNameField: UIViewRepresentable {
         field.onWindowAttach = { [weak coordinator = context.coordinator] in
             coordinator?.scheduleReconcile()
         }
-        if focusOnAppear {
-            scheduleAutoFocus(on: field, coordinator: context.coordinator)
-        }
         return field
     }
 
@@ -69,16 +63,6 @@ struct QuickAddNameField: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text, maxLength: maxLength, onReturn: onReturn, isFocused: isFocused)
-    }
-
-    private func scheduleAutoFocus(on field: UITextField, coordinator: Coordinator) {
-        guard !coordinator.didAutoFocus else { return }
-        coordinator.didAutoFocus = true
-        let delay = autoFocusDelayMs
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(delay))
-            field.becomeFirstResponder()
-        }
     }
 
     private static var textAttributes: [NSAttributedString.Key: Any] {
@@ -105,7 +89,6 @@ struct QuickAddNameField: UIViewRepresentable {
         var onReturn: (() -> Void)?
         var isFocused: Binding<Bool>?
         weak var field: WindowAwareTextField?
-        var didAutoFocus = false
         private var reconcileScheduled = false
 
         init(text: Binding<String>, maxLength: Int, onReturn: (() -> Void)?, isFocused: Binding<Bool>?) {

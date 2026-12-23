@@ -89,11 +89,6 @@ struct MorphingRing: View {
                     fillColor,
                     style: StrokeStyle(lineWidth: stroke, lineCap: .round)
                 )
-            ArcShape(radius: radius, sweepFraction: balance.overflowFraction)
-                .stroke(
-                    AppColor.ringOverflow,
-                    style: StrokeStyle(lineWidth: stroke, lineCap: .round)
-                )
         }
         .opacity(opacity)
     }

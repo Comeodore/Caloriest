@@ -18,8 +18,7 @@ struct MealRow: View {
     @Environment(DiaryDeletionCoordinator.self) private var coordinator
     @Environment(\.diaryFoodRefreshTick) private var foodRefreshTick
 
-    @State private var dragTranslation: CGFloat = 0
-    @State private var isRevealed: Bool = false
+    @State private var swipe = RowSwipe()
     @State private var foodResolution: DiaryFoodResolver.Resolution = .unresolved
     @State private var previewBasis: NutritionBasis = .eaten
 
@@ -29,13 +28,12 @@ struct MealRow: View {
         rowContent
             .background(AppColor.rowSolid)
             .overlay {
-                RowSwipeRecognizer(
-                    onChanged: handleSwipeChanged,
-                    onEnded: handleSwipeEnded
-                )
+                if #unavailable(iOS 27.0) {
+                    RowSwipeRecognizer(onChanged: $swipe.follow, onEnded: $swipe.settle)
+                }
             }
             .onTapGesture {
-                handleRowTap()
+                $swipe.tap { onEdit(entry) }
             }
             .contextMenuLiftShape()
             .contextMenu {
@@ -49,9 +47,7 @@ struct MealRow: View {
                     resolution: $foodResolution
                 )
             }
-            .offset(x: visibleOffset)
-            .background(alignment: .trailing) { deleteAction }
-            .clipped()
+            .swipeToDelete($swipe, onDelete: handleDelete)
             .task(id: prefetchKey) { await prefetchFood() }
     }
 
@@ -92,39 +88,6 @@ struct MealRow: View {
         }
     }
 
-    private var deleteAction: some View {
-        Button {
-            handleDelete()
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: "trash")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(AppColor.textOnAccent)
-                Text("Delete")
-                    .font(AppFont.inlineBadge)
-                    .kerning(-0.08)
-                    .foregroundStyle(AppColor.textOnAccent)
-            }
-            .frame(width: SwipeGeometry.reveal)
-            .opacity(SwipeGeometry.actionContentOpacity(reveal: revealWidth))
-            .frame(width: revealWidth, alignment: .trailing)
-            .frame(maxHeight: .infinity)
-            .background(AppColor.destructive)
-            .clipped()
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(DeletePressBrightnessStyle())
-    }
-
-    private var visibleOffset: CGFloat {
-        let base: CGFloat = isRevealed ? -SwipeGeometry.reveal : 0
-        return SwipeGeometry.visibleOffset(base: base, drag: dragTranslation)
-    }
-
-    private var revealWidth: CGFloat {
-        SwipeGeometry.reveal(forOffset: visibleOffset)
-    }
-
     private var prefetchKey: PrefetchKey {
         PrefetchKey(entry: entry, tick: foodRefreshTick)
     }
@@ -138,58 +101,9 @@ struct MealRow: View {
         foodResolution = .resolved(foodIdPath: foodId, food: food)
     }
 
-    private func handleRowTap() {
-        if isRevealed {
-            snapBack()
-            return
-        }
-        onEdit(entry)
-    }
-
     private func handleMenuEdit() {
-        resetSwipe()
+        $swipe.closeAtOnce()
         onEdit(entry)
-    }
-
-    private func handleSwipeChanged(_ translationX: CGFloat) {
-        dragTranslation = translationX
-    }
-
-    private func handleSwipeEnded(translationX: CGFloat, velocityX: CGFloat) {
-        handleDragEnd(dx: translationX)
-    }
-
-    private func handleDragEnd(dx: CGFloat) {
-        let base: CGFloat = isRevealed ? -SwipeGeometry.reveal : 0
-        let settledOffset = SwipeGeometry.visibleOffset(base: base, drag: dx)
-        if SwipeGeometry.settlesOpen(drag: settledOffset) {
-            snapToRevealed()
-        } else {
-            snapBack()
-        }
-    }
-
-    private func snapBack() {
-        withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
-            dragTranslation = 0
-            isRevealed = false
-        }
-    }
-
-    private func snapToRevealed() {
-        withAnimation(AppMotion.standard(duration: AppMotion.Duration.swipeSettle)) {
-            dragTranslation = 0
-            isRevealed = true
-        }
-    }
-
-    private func resetSwipe() {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            isRevealed = false
-            dragTranslation = 0
-        }
     }
 
     private var amountLabel: String {
@@ -219,7 +133,6 @@ struct MealRow: View {
             return
         }
         let window: Duration = .seconds(4)
-        resetSwipe()
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
             coordinator.scheduleDeletion(
                 of: entry,

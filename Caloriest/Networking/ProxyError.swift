@@ -60,11 +60,11 @@ nonisolated enum ProxyError: Error, Equatable {
         case .offline:
             String(localized: "You're offline. Your own products still work.")
         case .slow:
-            String(localized: "This is taking too long. Try again.")
+            String(localized: "This is taking too long.")
         case .unreachable:
-            String(localized: "The server isn't answering. Try again in a few minutes.")
+            String(localized: "The server isn't answering.")
         case .sourcesUnavailable:
-            String(localized: "Food sources are unavailable right now. Try again in a few minutes.")
+            String(localized: "Food sources are unavailable right now.")
         case .signInAgain:
             String(localized: "Your session has ended. Sign out in Profile, then sign in again.")
         case let .rateLimited(seconds):
@@ -74,7 +74,7 @@ nonisolated enum ProxyError: Error, Equatable {
                 String(localized: "Too many requests. Try again later.")
             }
         case .refused, .malformed:
-            String(localized: "Something went wrong. Try again.")
+            String(localized: "Something went wrong.")
         }
     }
 

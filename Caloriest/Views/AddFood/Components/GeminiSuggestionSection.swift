@@ -138,6 +138,7 @@ struct GeminiSuggestionSection: View {
     private var waitRow: some View {
         HStack(spacing: 10) {
             note(Text("Usually takes about 15 seconds"))
+                .frame(maxWidth: .infinity, alignment: .leading)
             textButton("Cancel", action: onCancel)
         }
         .padding(.horizontal, 14)
@@ -205,7 +206,9 @@ struct GeminiSuggestionSection: View {
     private var messageRow: some View {
         if let messageText {
             HStack(spacing: 10) {
-                note(Text(messageText))
+                note(Text(messageText.sentencePerLine))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                 if case .failed = state {
                     textButton("Try again", action: onAsk)
                 }
@@ -222,7 +225,6 @@ struct GeminiSuggestionSection: View {
             .font(.system(size: 13.5))
             .kerning(-0.08)
             .foregroundStyle(AppColor.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func textButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {

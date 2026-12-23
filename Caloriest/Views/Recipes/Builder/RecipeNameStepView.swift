@@ -5,7 +5,6 @@ import UIKit
 
 struct RecipeNameStepView: View {
 
-    private static let autoFocusAfterPushMs = 420
     private static let descriptionPrompt = String(localized: "Steps, tips, anything worth keeping")
     private static let logger: Logger = .caloriest(.recipe)
 
@@ -28,14 +27,12 @@ struct RecipeNameStepView: View {
                 title: draft.isEditing ? String(localized: "Edit recipe") : String(localized: "New recipe"),
                 leading: .cancel(onTap: handleCancel),
                 ctaTitle: String(localized: "Next"),
-                ctaEnabled: draft.canProceedFromName,
-                animatesCtaColor: true,
-                topPadding: 6,
+                ctaProblem: draft.canProceedFromName ? nil : String(localized: "Give the recipe a name"),
+                topPadding: SheetHeader.recipeTopPadding,
                 onCta: handleNext,
-                onBlockedCta: handleMissingName
+                onBlockedCta: { nameFocused = true }
             )
             RecipeStepProgress(step: 1)
-            FormHintLine(hint: hint)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     RecipeFieldLabel(String(localized: "Recipe name"))
@@ -57,12 +54,11 @@ struct RecipeNameStepView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: nameFocused || descriptionFocused, onTap: dismissKeyboard)
-            }
+            .formBottomBar(isShown: nameFocused || descriptionFocused) { KeyboardBar(isTyping: true) }
         }
-        .movesWithHint(hint)
-        .background(tapOutsideDismissLayer)
+        .background(KeyboardDismissLayer(backdrop: OnbBackground()))
+        .hintToast($hint, over: .recipeHeader)
+        .focusAfterPush { nameFocused = true }
         .toolbar(.hidden, for: .navigationBar)
         .photosPicker(isPresented: $showLibrary, selection: $libraryItem, matching: .images)
         .fullScreenCover(isPresented: $showCamera) {
@@ -75,14 +71,12 @@ struct RecipeNameStepView: View {
         .onChange(of: libraryItem) { _, item in
             handleLibraryPick(item)
         }
-        .alert(draft.isEditing ? "Discard your changes?" : "Discard this recipe?", isPresented: $showDiscardAlert) {
-            Button("Keep editing", role: .cancel) {}
-            Button("Discard", role: .destructive) {
-                handleDiscard()
-            }
-        } message: {
-            Text(draft.isEditing ? "The recipe stays as it was." : "What you entered will be lost.")
-        }
+        .discardAlert(
+            draft.isEditing ? "Discard your changes?" : "Discard this recipe?",
+            message: draft.isEditing ? "The recipe stays as it was." : "What you entered will be lost.",
+            isPresented: $showDiscardAlert,
+            onDiscard: handleDiscard
+        )
     }
 
     private var nameCard: some View {
@@ -93,8 +87,6 @@ struct RecipeNameStepView: View {
                     placeholder: String(localized: "e.g. Flat white"),
                     isFocused: $nameFocused,
                     maxLength: RecipeDraftViewModel.nameMaxLength,
-                    focusOnAppear: true,
-                    autoFocusDelayMs: Self.autoFocusAfterPushMs,
                     onReturn: handleReturn
                 )
                 .frame(maxWidth: .infinity)
@@ -220,32 +212,18 @@ struct RecipeNameStepView: View {
         )
     }
 
-    private var tapOutsideDismissLayer: some View {
-        OnbBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture {
-                dismissKeyboard()
-            }
-    }
-
     private func handleReturn() {
         guard draft.canProceedFromName else { return }
         handleNext()
     }
 
     private func handleNext() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         onNext()
     }
 
-    private func handleMissingName() {
-        hint = .problem(String(localized: "Give the recipe a name"))
-        nameFocused = true
-    }
-
     private func handlePhotoTap() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         showPhotoDialog = true
     }
 
@@ -273,25 +251,16 @@ struct RecipeNameStepView: View {
 
     private func handleCancel() {
         if draft.isDirty {
-            dismissKeyboard()
+            Keyboard.dismiss()
             showDiscardAlert = true
             return
         }
-        dismissKeyboard()
+        Keyboard.dismiss()
         handleDiscard()
     }
 
     private func handleDiscard() {
         draft.discard()
         onClose()
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
     }
 }

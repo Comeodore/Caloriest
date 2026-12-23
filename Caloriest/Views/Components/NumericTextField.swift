@@ -6,8 +6,7 @@ struct NumericTextField: UIViewRepresentable {
 
     @Binding var text: String
     var isFocused: Binding<Bool>?
-    let maxIntDigits: Int
-    let precision: Int
+    let limit: NumericLimit
     let font: UIFont
     let textColor: UIColor
     let tintColor: UIColor
@@ -26,7 +25,7 @@ struct NumericTextField: UIViewRepresentable {
         field.delegate = context.coordinator
         field.contentInsets = contentInsets
         field.selectsTextOnFocus = selectsTextOnFocus
-        field.keyboardType = precision <= 0 ? .numberPad : .decimalPad
+        field.keyboardType = limit.precision <= 0 ? .numberPad : .decimalPad
         field.borderStyle = .none
         field.clearButtonMode = .never
         field.backgroundColor = .clear
@@ -50,6 +49,7 @@ struct NumericTextField: UIViewRepresentable {
             for: .editingChanged
         )
         context.coordinator.field = field
+        context.coordinator.hint = context.environment.formHint
         field.onWindowAttach = { [weak coordinator = context.coordinator] in
             coordinator?.scheduleReconcile()
         }
@@ -58,6 +58,7 @@ struct NumericTextField: UIViewRepresentable {
 
     func updateUIView(_ uiView: CaretEndTextField, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.hint = context.environment.formHint
         if uiView.contentInsets != contentInsets {
             uiView.contentInsets = contentInsets
         }
@@ -112,6 +113,7 @@ struct NumericTextField: UIViewRepresentable {
     final class Coordinator: NSObject, UITextFieldDelegate {
 
         var parent: NumericTextField
+        var hint: Binding<FormHint?> = .constant(nil)
         weak var field: CaretEndTextField?
         private var reconcileScheduled = false
         private var justResigned = false
@@ -168,11 +170,12 @@ struct NumericTextField: UIViewRepresentable {
             let current = textField.text ?? ""
             guard let stringRange = Range(range, in: current) else { return true }
             let candidate = current.replacingCharacters(in: stringRange, with: string)
-            let sanitized = NumericSanitizer.sanitize(
-                candidate,
-                maxIntDigits: parent.maxIntDigits,
-                precision: parent.precision
-            )
+            let digits = NumericSanitizer.wholeDigits(in: candidate)
+            guard digits <= max(parent.limit.intDigits, NumericSanitizer.wholeDigits(in: current)) else {
+                hint.tell(parent.limit.message)
+                return false
+            }
+            let sanitized = NumericSanitizer.sanitize(candidate, precision: parent.limit.precision)
             let shown = DecimalText.shown(sanitized)
             if shown == candidate {
                 return true

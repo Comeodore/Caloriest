@@ -45,10 +45,11 @@ struct RecipeDiaryButton: View {
                 }
             }
         } label: {
-            RecipeMainButtonLabel(title: title, systemImage: symbol, isBusy: adder.isAdding)
+            MainButtonLabel(title: title, systemImage: symbol, isBusy: adder.isAdding)
         }
         .menuOrder(.fixed)
-        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .buttonStyle(.main)
         .allowsHitTesting(adder.isIdle)
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: adder.addedMeal)
         .sheet(item: $amountRequest) { request in
@@ -64,11 +65,7 @@ struct RecipeDiaryButton: View {
                 adder.confirm(request.meal)
             }
         }
-        .alert("Couldn't add to the diary", isPresented: failureBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(adder.failure ?? "")
-        }
+        .failureAlert("Couldn't add to the diary", message: adder.failure ?? "", isPresented: $adder.failure.isPresent())
     }
 
     private var isWholeOnly: Bool {
@@ -86,17 +83,6 @@ struct RecipeDiaryButton: View {
 
     private var symbol: String {
         adder.addedMeal == nil ? "plus" : "checkmark"
-    }
-
-    private var failureBinding: Binding<Bool> {
-        Binding(
-            get: { adder.failure != nil },
-            set: { shown in
-                if !shown {
-                    adder.failure = nil
-                }
-            }
-        )
     }
 
     private func choose(_ meal: Meal) {

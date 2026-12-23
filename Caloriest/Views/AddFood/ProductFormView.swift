@@ -17,8 +17,6 @@ struct ProductFormView: View {
         case carbs
     }
 
-    private static let focusAfterPush: Duration = .milliseconds(520)
-
     let uid: String
     let onSaved: (SavedProduct) -> Void
     let onLeave: () -> Void
@@ -28,7 +26,7 @@ struct ProductFormView: View {
     @State private var vm: ProductFormViewModel
     @State private var step: Step = .details
     @State private var focusedField: Field?
-    @State private var saysWhatIsMissing = false
+    @State private var hint: FormHint?
     @State private var doubt: FoodNumbersCheck.Doubt?
     @State private var asksBeforeDiscard = false
     @State private var closesAfterDiscard = false
@@ -77,17 +75,19 @@ struct ProductFormView: View {
             }
             .formBottomBar(isShown: focusedField != nil) { keyboardBar }
         }
-        .background(tapDismissLayer)
+        .background(KeyboardDismissLayer(backdrop: SheetBackground(), onTap: dismissKeyboard))
+        .onChange(of: blockingProblem) { _, _ in hint = nil }
+        .hintToast($hint)
         .toolbar(.hidden, for: .navigationBar)
-        .task { await focusName() }
+        .focusAfterPush(focusName)
         .asksBeforeClosing(vm.hasUnsavedWork) { askBeforeDiscard(closing: true) }
-        .alert(vm.isEditing ? "Discard your changes?" : "Discard this product?", isPresented: $asksBeforeDiscard) {
-            Button("Keep editing", role: .cancel) {}
-            Button("Discard", role: .destructive, action: handleDiscard)
-        } message: {
-            Text(vm.isEditing ? "The product will stay as it was." : "What you entered will be lost.")
-        }
-        .alert("Are these numbers right?", isPresented: doubtBinding, presenting: doubt) { _ in
+        .discardAlert(
+            vm.isEditing ? "Discard your changes?" : "Discard this product?",
+            message: vm.isEditing ? "The product will stay as it was." : "What you entered will be lost.",
+            isPresented: $asksBeforeDiscard,
+            onDiscard: handleDiscard
+        )
+        .alert("Are these numbers right?", isPresented: $doubt.isPresent(), presenting: doubt) { _ in
             Button("Save anyway") { confirmPastEntries() }
             Button("Change", role: .cancel) {}
         } message: { doubt in
@@ -100,11 +100,7 @@ struct ProductFormView: View {
         } message: {
             Text("The new values count from now on. Past entries keep their old values unless you update them.")
         }
-        .alert("Couldn't save the product", isPresented: $vm.saveFailed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Nothing was lost. Please try again.")
-        }
+        .failureAlert("Couldn't save the product", isPresented: $vm.saveFailed)
     }
 
     private var header: some View {
@@ -113,8 +109,8 @@ struct ProductFormView: View {
             subtitle: step == .numbers ? vm.details.name.trimmedNonEmpty : nil,
             leading: vm.isEditing && step == .details ? .cancel(onTap: handleBack) : .back(onTap: handleBack),
             ctaTitle: leadsToNumbers ? String(localized: "Next") : String(localized: "Save"),
-            ctaEnabled: blockingProblem == nil && !vm.saving,
-            animatesCtaColor: true,
+            ctaProblem: blockingProblem?.text,
+            ctaIsBusy: vm.saving,
             onCta: handleCta,
             onBlockedCta: handleBlockedCta
         )
@@ -154,8 +150,8 @@ struct ProductFormView: View {
 
     @ViewBuilder private var detailsPage: some View {
         detailsCard
-        footnote(vm.isEditing ? String(localized: "A new name or brand changes past entries too.") : nil)
         if vm.isEditing {
+            footnote("A new name or brand changes past entries too.")
             nutritionRow
                 .padding(.top, 16)
         }
@@ -164,7 +160,7 @@ struct ProductFormView: View {
     @ViewBuilder private var numbersPage: some View {
         basisPicker
         numbersCard
-        footnote(String(localized: "Only calories are required."))
+        footnote("Only calories are required.")
     }
 
     private var detailsCard: some View {
@@ -261,6 +257,7 @@ struct ProductFormView: View {
                         label: "Serving size",
                         text: Binding(get: { vm.details.servingSize }, set: vm.setServingSize),
                         isFocused: focus(.servingSize),
+                        limit: .amount(isLiquid: vm.details.isLiquid),
                         unit: LocalizedStringKey(MacroFormat.unitShort(isLiquid: vm.details.isLiquid)),
                         placeholder: "—"
                     )
@@ -272,6 +269,7 @@ struct ProductFormView: View {
                     label: "Calories",
                     text: $vm.numbers.kcal,
                     isFocused: focus(.kcal),
+                    limit: .productKcal,
                     unit: "kcal",
                     placeholder: "—"
                 )
@@ -286,11 +284,11 @@ struct ProductFormView: View {
     }
 
     private func macroRow(tint: Color, label: LocalizedStringKey, text: Binding<String>, field: Field) -> some View {
-        ProductNumberRow(tint: tint, label: label, text: text, isFocused: focus(field), unit: "g", placeholder: "—")
+        ProductNumberRow(tint: tint, label: label, text: text, isFocused: focus(field), limit: .macroGrams, unit: "g", placeholder: "—")
     }
 
     private var keyboardBar: some View {
-        HStack(spacing: 10) {
+        KeyboardBar(isTyping: true, onHideKeyboard: dismissKeyboard) {
             if showsNext {
                 Button(action: focusNext) {
                     Text("Next")
@@ -304,7 +302,6 @@ struct ProductFormView: View {
                 .transition(.opacity)
             }
             Spacer(minLength: 0)
-            HideKeyboardButton(onTap: dismissKeyboard)
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: showsNext)
     }
@@ -312,10 +309,6 @@ struct ProductFormView: View {
     private var showsNext: Bool {
         guard let focusedField, focusedField != .name, focusedField != .brand else { return false }
         return next(after: focusedField) != nil
-    }
-
-    private var shownProblem: String? {
-        saysWhatIsMissing ? blockingProblem?.text : nil
     }
 
     private var basisBinding: Binding<ProductFormViewModel.Basis> {
@@ -329,13 +322,6 @@ struct ProductFormView: View {
                     focusedField = .kcal
                 }
             }
-        )
-    }
-
-    private var doubtBinding: Binding<Bool> {
-        Binding(
-            get: { doubt != nil },
-            set: { if !$0 { doubt = nil } }
         )
     }
 
@@ -353,27 +339,13 @@ struct ProductFormView: View {
         }
     }
 
-    private var tapDismissLayer: some View {
-        SheetBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { dismissKeyboard() }
-    }
-
-    private func footnote(_ note: String?) -> some View {
-        ZStack(alignment: .topLeading) {
-            if let text = shownProblem ?? note {
-                Text(text)
-                    .font(AppFont.footnote)
-                    .foregroundStyle(shownProblem == nil ? AppColor.textSecondary : AppColor.destructive)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 8)
-                    .id(text)
-                    .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: shownProblem)
+    private func footnote(_ note: LocalizedStringKey) -> some View {
+        Text(note)
+            .font(AppFont.footnote)
+            .foregroundStyle(AppColor.textSecondary)
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func focus(_ field: Field) -> Binding<Bool> {
@@ -400,22 +372,15 @@ struct ProductFormView: View {
 
     private func dismissKeyboard() {
         focusedField = nil
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
+        Keyboard.dismiss()
     }
 
-    private func focusName() async {
-        guard !vm.isEditing, (try? await Task.sleep(for: Self.focusAfterPush)) != nil else { return }
-        guard step == .details, focusedField == nil else { return }
+    private func focusName() {
+        guard !vm.isEditing, step == .details, focusedField == nil else { return }
         focusedField = .name
     }
 
     private func show(_ page: Step, focusing field: Field?) {
-        saysWhatIsMissing = false
         if let field {
             focusedField = field
         } else {
@@ -451,7 +416,6 @@ struct ProductFormView: View {
         case .noServingSize: point(to: .servingSize, on: .numbers)
         case .noCalories: point(to: .kcal, on: .numbers)
         }
-        saysWhatIsMissing = true
     }
 
     private func point(to field: Field, on page: Step) {

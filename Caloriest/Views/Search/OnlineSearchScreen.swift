@@ -2,8 +2,6 @@ import SwiftUI
 
 struct OnlineSearchScreen: View {
 
-    private static let focusAfterPush: Duration = .milliseconds(520)
-
     @Bindable var engine: FoodSearchEngine
     let client: FoodSearchClientProtocol
     let resolvingSlug: String?
@@ -35,9 +33,7 @@ struct OnlineSearchScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: searchFocused) { searchFocused = false }
-            }
+            .formBottomBar(isShown: searchFocused) { KeyboardBar(isTyping: true) }
         }
         .background(
             SheetBackground()
@@ -50,7 +46,7 @@ struct OnlineSearchScreen: View {
             skeletonVisible = engine.loading
             engine.runSeededSearch(client: client)
         }
-        .task { await focusEmptyField() }
+        .focusAfterPush(focusEmptyField)
         .task(id: engine.loading) { await updateSkeleton() }
         .onChange(of: engine.results) { _, hits in
             prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
@@ -61,35 +57,12 @@ struct OnlineSearchScreen: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.textSecondary)
-            TextField("Product name", text: $engine.typed)
-                .font(AppFont.body)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
-                .submitLabel(.search)
-                .focused($searchFocused)
-                .autocorrectionDisabled()
-                .onSubmit { engine.runSearch(client: client) }
-            if !engine.typed.isEmpty {
-                Button(action: clearTyped) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(AppColor.textTertiary)
-                        .frame(width: 32, height: 40)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.leading, 11)
-        .padding(.trailing, 4)
-        .frame(minHeight: 40)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.searchRow, style: .continuous)
-                .fill(AppColor.bgTint)
+        SearchField(
+            placeholder: "Product name",
+            text: $engine.typed,
+            isFocused: $searchFocused,
+            onSubmit: { engine.runSearch(client: client) },
+            onClear: clearTyped
         )
     }
 
@@ -98,7 +71,7 @@ struct OnlineSearchScreen: View {
         if engine.searched {
             VStack(alignment: .leading, spacing: 12) {
                 if let pickFailure {
-                    OnlineSearchNotice(title: "Couldn't open this product", message: Text(pickFailure.message)) {
+                    OnlineSearchNotice(title: "Couldn't open this product", message: pickFailure.message) {
                         onPick(pickFailure.hit)
                     }
                     .transition(.opacity)
@@ -132,7 +105,7 @@ struct OnlineSearchScreen: View {
         } else if engine.loading {
             EmptyView()
         } else if let error = engine.searchError {
-            OnlineSearchNotice(title: "Couldn't load results", message: Text(error.message), onRetry: retry)
+            OnlineSearchNotice(title: "Couldn't load results", message: error.message, onRetry: retry)
                 .transition(.opacity)
         } else if engine.results.isEmpty {
             nothingFound
@@ -143,7 +116,7 @@ struct OnlineSearchScreen: View {
                 if engine.partial {
                     OnlineSearchNotice(
                         title: "One shop didn't answer",
-                        message: Text("Some products may be missing."),
+                        message: String(localized: "Some products may be missing."),
                         onRetry: retry
                     )
                 }
@@ -155,10 +128,7 @@ struct OnlineSearchScreen: View {
 
     private var shopsHeader: some View {
         Text("Shops")
-            .font(AppFont.eyebrow)
-            .kerning(0.3)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
+            .eyebrowStyle()
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -238,9 +208,9 @@ struct OnlineSearchScreen: View {
         ]
     }
 
-    private func focusEmptyField() async {
-        guard !engine.searched, (try? await Task.sleep(for: Self.focusAfterPush)) != nil else { return }
-        searchFocused = !engine.searched
+    private func focusEmptyField() {
+        guard !engine.searched else { return }
+        searchFocused = true
     }
 
     private func updateSkeleton() async {

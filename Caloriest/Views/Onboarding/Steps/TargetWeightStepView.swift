@@ -8,9 +8,9 @@ struct TargetWeightStepView: View {
     @State private var targetFocused: Bool = false
     @State private var confirmsLowTarget: Bool = false
 
-    private var missing: LocalizedStringKey? {
-        if draft.targetKg == nil { return "Enter your target weight" }
-        return draft.targetProblem == nil ? nil : "Choose another target weight"
+    private var missing: String? {
+        guard draft.targetKg != nil else { return String(localized: "Enter your target weight") }
+        return draft.targetProblem?.message
     }
 
     var body: some View {
@@ -29,7 +29,7 @@ struct TargetWeightStepView: View {
                 OnbWhy("Next you choose how fast you want to get there")
             }
 
-            OnbCta("Continue", missing: missing, onTap: handleContinue)
+            OnbCta("Continue", missing: missing, onMissing: { targetFocused = true }, onTap: handleContinue)
         }
         .modifier(
             LowTargetWeightAlert(draft: draft, isPresented: $confirmsLowTarget, onKeep: onNext) {

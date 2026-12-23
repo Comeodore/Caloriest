@@ -10,10 +10,7 @@ struct RecipeFieldLabel: View {
 
     var body: some View {
         Text(text)
-            .font(AppFont.eyebrow)
-            .kerning(0.55)
-            .textCase(.uppercase)
-            .foregroundStyle(AppColor.textSecondary)
+            .eyebrowStyle()
             .lineLimit(2)
             .padding(.horizontal, 4)
             .padding(.bottom, 7)

@@ -214,7 +214,7 @@ final class ProxyFailureTests: BaseTestCase {
         URLProtocolStub.respond(504, json: #"{"error":"timeout"}"#)
         let gatewayTimeout = await searchMessage()
 
-        XCTAssertEqual(timedOut, "This is taking too long. Try again.")
+        XCTAssertEqual(timedOut, "This is taking too long.")
         XCTAssertEqual(gatewayTimeout, timedOut)
     }
 
@@ -224,7 +224,7 @@ final class ProxyFailureTests: BaseTestCase {
         let search = await searchMessage()
         let scan = await scanMessage()
 
-        XCTAssertEqual(search, "Food sources are unavailable right now. Try again in a few minutes.")
+        XCTAssertEqual(search, "Food sources are unavailable right now.")
         XCTAssertEqual(scan, search)
     }
 

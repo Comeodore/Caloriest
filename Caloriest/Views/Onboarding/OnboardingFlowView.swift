@@ -19,6 +19,7 @@ struct OnboardingFlowView: View {
     @State private var isSigningOut: Bool = false
     @State private var asksToSignOut: Bool = false
     @State private var signOutFailed: Bool = false
+    @State private var hint: FormHint?
 
     private let profileRepo = ProfileRepository()
     private let store: OnboardingProgressStore
@@ -78,8 +79,10 @@ struct OnboardingFlowView: View {
                 )
             }
         }
+        .hintToast($hint, over: .onboardingHeader)
         .ignoresSafeArea(edges: .top)
         .animation(nil, value: yearWheelOpen)
+        .onChange(of: router.path) { _, _ in hint = nil }
         .onChange(of: progress) { _, progress in store.save(progress) }
         .alert("Sign out?", isPresented: $asksToSignOut) {
             Button("Sign out", role: .destructive, action: signOut)
@@ -87,11 +90,7 @@ struct OnboardingFlowView: View {
         } message: {
             Text("Your answers so far will be deleted.")
         }
-        .alert("Couldn't sign out", isPresented: $signOutFailed) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Please try again.")
-        }
+        .failureAlert("Couldn't sign out", message: String(localized: "Please try again."), isPresented: $signOutFailed)
     }
 
     private func stepScreen(_ step: OnboardingStep) -> some View {
@@ -138,7 +137,7 @@ struct OnboardingFlowView: View {
     }
 
     private func handleNext(from step: OnboardingStep) {
-        dismissKeyboard()
+        Keyboard.dismiss()
         router.goNext(from: step, goal: draft.goal)
     }
 
@@ -147,7 +146,7 @@ struct OnboardingFlowView: View {
             asksToSignOut = !isSigningOut
             return
         }
-        dismissKeyboard()
+        Keyboard.dismiss()
         _ = router.goBack(currentGoal: draft.goal)
     }
 
@@ -163,15 +162,6 @@ struct OnboardingFlowView: View {
                 signOutFailed = true
             }
         }
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
     }
 
     private func handleYearWheelOpen() {

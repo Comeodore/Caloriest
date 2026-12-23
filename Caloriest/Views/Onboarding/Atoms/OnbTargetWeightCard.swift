@@ -5,6 +5,8 @@ struct OnbTargetWeightCard: View {
     let draft: OnboardingDraftViewModel
     @Binding var focused: Bool
 
+    @Environment(\.formHint) private var formHint
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             OnbBento {
@@ -13,12 +15,8 @@ struct OnbTargetWeightCard: View {
                     value: targetKgBinding,
                     focused: $focused,
                     unit: String(localized: "kg"),
-                    minimum: WeightLimits.minKg,
-                    maximum: WeightLimits.maxKg,
-                    step: 0.1,
-                    precision: WeightLimits.precision,
-                    hint: problemText,
-                    hintIsError: problemText != nil
+                    limit: .weight,
+                    isWrong: problemText != nil
                 ) {
                     deltaChip
                 }
@@ -34,20 +32,22 @@ struct OnbTargetWeightCard: View {
                     .padding(.top, 10)
             }
         }
+        .hintOnProblem(problemText, in: formHint)
     }
 
     private var deltaChip: some View {
         ZStack(alignment: .trailing) {
+            Text(verbatim: " ")
             if let deltaText {
                 Text(deltaText)
-                    .font(AppFont.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(AppColor.Onb.accent)
                     .lineLimit(1)
                     .fixedSize()
-                    .transition(.opacity.combined(with: .offset(y: -4)))
+                    .transition(.opacity)
             }
         }
+        .font(AppFont.footnote.weight(.semibold))
         .animation(AppMotion.ease(duration: AppMotion.Duration.onbFadeUp), value: deltaText)
     }
 
@@ -65,15 +65,7 @@ struct OnbTargetWeightCard: View {
     }
 
     private var problemText: String? {
-        guard !focused else { return nil }
-        switch draft.targetProblem {
-        case let .mustBeBelow(kg):
-            return String(localized: "To lose weight, enter less than \(kg.formatted()) kg")
-        case let .mustBeAbove(kg):
-            return String(localized: "To gain weight, enter more than \(kg.formatted()) kg")
-        case nil:
-            return nil
-        }
+        focused ? nil : draft.targetProblem?.message
     }
 
     private var healthyRangeText: LocalizedStringKey? {

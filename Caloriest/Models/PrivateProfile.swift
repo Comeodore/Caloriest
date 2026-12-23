@@ -70,18 +70,6 @@ extension PrivateProfile {
         let macros = manualMacrosG.map { MacroGrams(protein: $0.protein, fat: $0.fat, carbs: $0.carbs) }
         return DayTarget(kcal: kcal, macros: macros ?? .from(dailyKcal: Double(kcal), split: macroSplit))
     }
-
-    func forecast(weightKg: Double?, on day: CalendarDay) -> PlanForecast? {
-        guard let weightKg, let inputs = DailyTarget.Inputs(profile: self, weightKg: weightKg, today: day) else {
-            return nil
-        }
-        return PlanForecast(
-            dailyKcal: manualDailyKcal ?? DailyTarget.kcal(inputs),
-            tdee: DailyTarget.tdee(inputs),
-            currentKg: weightKg,
-            targetKg: goal == .maintain ? nil : targetKg
-        )
-    }
 }
 
 extension DailyTarget.Inputs {

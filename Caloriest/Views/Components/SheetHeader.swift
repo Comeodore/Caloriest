@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SheetHeader: View {
 
+    static let topPadding: CGFloat = 14
+    static let recipeTopPadding: CGFloat = 6
+
     enum LeadingControl {
         case cancel(onTap: () -> Void)
         case back(onTap: () -> Void)
@@ -11,12 +14,14 @@ struct SheetHeader: View {
     var subtitle: String?
     let leading: LeadingControl
     var ctaTitle: String?
-    var ctaEnabled: Bool = false
-    var animatesCtaColor: Bool = false
-    var topPadding: CGFloat = 14
+    var ctaProblem: String?
+    var ctaIsBusy: Bool = false
+    var topPadding: CGFloat = SheetHeader.topPadding
     var mealChoice: Binding<Meal>?
     var onCta: () -> Void = {}
-    var onBlockedCta: (() -> Void)?
+    var onBlockedCta: () -> Void = {}
+
+    @Environment(\.formHint) private var hint
 
     var body: some View {
         CenteredTitleLayout(gap: 4) {
@@ -108,36 +113,29 @@ struct SheetHeader: View {
     private var trailingControl: some View {
         if let ctaTitle {
             Button {
-                if ctaEnabled {
-                    onCta()
-                } else {
-                    onBlockedCta?()
-                }
+                hint.act(unless: ctaProblem, onProblem: onBlockedCta, action: onCta)
             } label: {
                 ctaLabel(ctaTitle)
             }
             .buttonStyle(.plain)
-            .disabled(!ctaEnabled && onBlockedCta == nil)
+            .disabled(ctaIsBusy)
         } else {
             Color.clear
                 .frame(width: 0, height: 44)
         }
     }
 
-    @ViewBuilder
+    private var ctaIsReady: Bool {
+        ctaProblem == nil && !ctaIsBusy
+    }
+
     private func ctaLabel(_ title: String) -> some View {
-        let base = Text(title)
+        Text(title)
             .font(AppFont.headline)
-            .foregroundStyle(ctaEnabled ? AppColor.textLink : AppColor.textTertiary)
-        Group {
-            if animatesCtaColor {
-                base.animation(AppMotion.ease(duration: AppMotion.Duration.recipeCtaColor), value: ctaEnabled)
-            } else {
-                base
-            }
-        }
-        .padding(.horizontal, 8)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+            .foregroundStyle(ctaIsReady ? AppColor.textLink : AppColor.textTertiary)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeCtaColor), value: ctaIsReady)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
     }
 }

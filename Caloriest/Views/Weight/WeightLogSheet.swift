@@ -3,8 +3,6 @@ import UIKit
 
 struct WeightLogSheet: View {
 
-    private static let fieldTemplate = "8888.8"
-
     let uid: String
 
     @Environment(\.dismiss) private var dismiss
@@ -12,6 +10,7 @@ struct WeightLogSheet: View {
 
     @State private var vm: WeightLogViewModel
     @State private var focused: Bool = true
+    @State private var hint: FormHint?
 
     init(uid: String, viewModel: WeightLogViewModel) {
         self.uid = uid
@@ -27,10 +26,6 @@ struct WeightLogSheet: View {
                     .padding(.top, 14)
                 hintText
                     .padding(.top, 4)
-                if vm.saveFailed {
-                    errorText
-                        .padding(.top, 10)
-                }
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)
@@ -39,8 +34,11 @@ struct WeightLogSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
         }
+        .hintToast($hint, over: .navigationBar)
+        .hintOnProblem(problem, in: $hint)
+        .onChange(of: vm.rangeErrorCount) { _, _ in hint = .problem(NumericLimit.weight.message) }
         .sensoryFeedback(.warning, trigger: vm.rangeErrorCount)
-        .alert(confirmTitle, isPresented: confirmBinding) {
+        .alert(confirmTitle, isPresented: $vm.kgToConfirm.isPresent()) {
             Button("Save") { handleConfirm() }
             Button("Change", role: .cancel) { focused = true }
         } message: {
@@ -54,9 +52,12 @@ struct WeightLogSheet: View {
             Button("Cancel") { handleCancel() }
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("Save") { handleSave() }
-                .fontWeight(.semibold)
-                .disabled(!vm.canSave)
+            SaveToolbarButton(
+                problem: vm.parsedKg == nil ? String(localized: "Enter your weight") : nil,
+                isBusy: vm.saving,
+                onProblem: { focused = true },
+                onSave: handleSave
+            )
         }
     }
 
@@ -79,8 +80,7 @@ struct WeightLogSheet: View {
         NumericTextField(
             text: kgBinding,
             isFocused: $focused,
-            maxIntDigits: WeightLimits.maxIntDigits,
-            precision: WeightLimits.precision,
+            limit: .weight,
             font: AppUIFont.numericInput,
             textColor: UIColor(vm.showsRangeError ? AppColor.destructive : AppColor.textPrimary),
             tintColor: UIColor(AppColor.accentSystem),
@@ -100,24 +100,21 @@ struct WeightLogSheet: View {
     }
 
     private var hintText: some View {
-        Text(WeightLimits.rangeHint)
+        Text(NumericLimit.weight.message)
             .font(AppFont.caption1)
-            .foregroundStyle(vm.showsRangeError ? AppColor.destructive : AppColor.textTertiary)
+            .foregroundStyle(AppColor.textTertiary)
     }
 
-    private var errorText: some View {
-        Text("Couldn't save. Check your connection and try again.")
-            .font(AppFont.footnote)
-            .foregroundStyle(AppColor.destructive)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 32)
+    private var problem: String? {
+        if vm.saveFailed { return String(localized: "Couldn't save. Try again.") }
+        return vm.showsRangeError ? NumericLimit.weight.message : nil
     }
 
     private var tapDismissLayer: some View {
         SheetBackground()
             .ignoresSafeArea()
             .contentShape(Rectangle())
-            .gesture(TapGesture().onEnded { dismissKeyboard() }, including: focused ? .all : .none)
+            .gesture(TapGesture().onEnded { Keyboard.dismiss() }, including: focused ? .all : .none)
     }
 
     private var dayCaption: String {
@@ -130,13 +127,6 @@ struct WeightLogSheet: View {
         "Is \((vm.parsedKg ?? 0).formatted()) kg right?"
     }
 
-    private var confirmBinding: Binding<Bool> {
-        Binding(
-            get: { vm.kgToConfirm != nil },
-            set: { if !$0 { vm.kgToConfirm = nil } }
-        )
-    }
-
     private var kgBinding: Binding<String> {
         Binding(
             get: { vm.text },
@@ -145,20 +135,17 @@ struct WeightLogSheet: View {
     }
 
     private var fieldWidth: CGFloat {
-        let measured = (Self.fieldTemplate as NSString)
-            .size(withAttributes: [.font: AppUIFont.numericInput])
-            .width
-        return ceil(measured) + 8
+        AppUIFont.numericInput.width(of: .weight)
     }
 
     private func handleCancel() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         dismiss()
     }
 
     private func handleSave() {
         guard vm.canSave else { return }
-        dismissKeyboard()
+        Keyboard.dismiss()
         Task {
             let saved = await vm.save(uid: uid)
             if saved {
@@ -173,14 +160,5 @@ struct WeightLogSheet: View {
                 dismiss()
             }
         }
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
     }
 }

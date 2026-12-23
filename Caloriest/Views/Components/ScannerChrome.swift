@@ -1,42 +1,14 @@
 import SwiftUI
 
-struct ScanPrimaryButton: View {
-
-    let title: LocalizedStringKey
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(AppFont.rowTitle)
-                .foregroundStyle(AppColor.textOnAccent)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(AppColor.accentCta)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct ScanSecondaryButton: View {
 
     let title: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(AppFont.rowTitle)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(Color.white.opacity(0.12))
-                )
-        }
-        .buttonStyle(.plain)
+        Button(title, action: action)
+            .buttonStyle(.secondary)
+            .environment(\.colorScheme, .dark)
     }
 }
 

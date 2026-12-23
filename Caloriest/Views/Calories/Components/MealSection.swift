@@ -16,19 +16,6 @@ struct MealSection: View {
 
     @AppStorage("heroDetailsExpanded") private var detailsExpanded: Bool = false
     @State private var open: Bool = true
-    @State private var rowHeights: [String: CGFloat] = [:]
-
-    private struct DisplayRow: Identifiable {
-
-        let entry: DiaryEntry
-        let collapsed: Bool
-        let visibleIndex: Int?
-        let isLastVisible: Bool
-
-        var id: String {
-            entry.id ?? UUID().uuidString
-        }
-    }
 
     private func isPending(_ entry: DiaryEntry) -> Bool {
         guard let id = entry.id else { return false }
@@ -37,22 +24,6 @@ struct MealSection: View {
 
     private var visibleEntries: [DiaryEntry] {
         entries.filter { !isPending($0) }
-    }
-
-    private var displayRows: [DisplayRow] {
-        let lastVisibleId = visibleEntries.last?.id
-        var visibleCursor = 0
-        return entries.map { entry in
-            let collapsed = isPending(entry)
-            let visibleIndex: Int? = collapsed ? nil : visibleCursor
-            if !collapsed { visibleCursor += 1 }
-            return DisplayRow(
-                entry: entry,
-                collapsed: collapsed,
-                visibleIndex: visibleIndex,
-                isLastVisible: !collapsed && entry.id == lastVisibleId
-            )
-        }
     }
 
     private var hasItems: Bool {
@@ -232,21 +203,13 @@ struct MealSection: View {
     private var entriesBody: some View {
         entryRows
             .frame(maxWidth: .infinity, alignment: .top)
-            .sectionCollapse(collapsed: !(hasItems && open))
+            .sectionCollapse(collapsed: !open)
     }
 
     private var entryRows: some View {
         VStack(spacing: 0) {
-            ForEach(displayRows) { row in
-                MealRow(entry: row.entry, uid: uid, dishes: dishes, onEdit: onEdit)
-                    .hairlineBelow(!row.collapsed && !row.isLastVisible)
-                    .collapsibleHeight(
-                        collapsed: row.collapsed,
-                        measuredNaturalHeight: rowHeights[row.id] ?? 0
-                    ) { height in
-                        rowHeights[row.id] = height
-                    }
-                    .transition(.collapsingRow)
+            CollapsingRows(items: entries, isDeleted: isPending) { entry in
+                MealRow(entry: entry, uid: uid, dishes: dishes, onEdit: onEdit)
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse), value: visibleEntries.count)

@@ -2,8 +2,8 @@ import SwiftUI
 
 struct EditEntryView: View {
 
-    let entry: DiaryEntry
     let uid: String
+    let onDelete: () -> Void
 
     @State private var vm: EditEntryViewModel
     @State private var gramsText: String = ""
@@ -13,14 +13,13 @@ struct EditEntryView: View {
     @State private var gramsFocused = true
     @State private var portionFocused = false
     @State private var asksBeforeDiscard = false
-    @State private var saysWhatIsMissing = false
+    @State private var hint: FormHint?
     @State private var editedProduct: Food?
     @Environment(\.dismiss) private var dismiss
-    @Environment(DiaryDeletionCoordinator.self) private var deletions
 
-    init(entry: DiaryEntry, uid: String) {
-        self.entry = entry
+    init(entry: DiaryEntry, uid: String, onDelete: @escaping () -> Void) {
         self.uid = uid
+        self.onDelete = onDelete
         let model = EditEntryViewModel(entry: entry)
         _vm = State(initialValue: model)
         _gramsText = State(initialValue: MacroFormat.oneDecimal(model.grams))
@@ -32,11 +31,11 @@ struct EditEntryView: View {
                 title: vm.originalName.trimmedNonEmpty ?? String(localized: "Edit"),
                 leading: .cancel(onTap: handleCancel),
                 ctaTitle: String(localized: "Save"),
-                ctaEnabled: vm.canSave && !vm.saving,
+                ctaProblem: vm.problem,
+                ctaIsBusy: vm.saving,
                 onCta: handleCommit,
                 onBlockedCta: handleBlockedSave
             )
-            FormHintLine(hint: hint)
             ScrollView {
                 VStack(spacing: 0) {
                     SectionHeading("Amount")
@@ -64,12 +63,11 @@ struct EditEntryView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .bottom) {
-                KeyboardDismissButton(visible: anyFieldFocused, onTap: dismissKeyboard)
-            }
+            .formBottomBar(isShown: anyFieldFocused) { KeyboardBar(isTyping: true) }
         }
-        .movesWithHint(hint)
-        .background(tapOutsideDismissLayer)
+        .background(KeyboardDismissLayer(backdrop: SheetBackground()))
+        .onChange(of: vm.problem) { _, _ in hint = nil }
+        .hintToast($hint)
         .task { await vm.loadPortion(uid: uid) }
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
         .onChange(of: vm.grams) { _, newValue in
@@ -77,20 +75,17 @@ struct EditEntryView: View {
                 gramsText = newValue == 0 ? "" : MacroFormat.oneDecimal(newValue)
             }
         }
-        .largestAmountAlert(isPresented: softCapBinding, isLiquid: vm.isLiquid) {}
+        .onChange(of: vm.showsSoftCapToast) { _, isShown in
+            guard isShown else { return }
+            hint = .largestAmount(isLiquid: vm.isLiquid)
+            gramsText = MacroFormat.oneDecimal(vm.grams)
+            invalidPulseCount += 1
+            vm.showsSoftCapToast = false
+        }
         .asksBeforeClosing(vm.hasUnsavedWork, onAttempt: askBeforeDiscard)
         .editsProduct($editedProduct, uid: uid, onSaved: vm.adopt)
-        .alert("Discard your changes?", isPresented: $asksBeforeDiscard) {
-            Button("Keep editing", role: .cancel) {}
-            Button("Discard", role: .destructive) { dismiss() }
-        } message: {
-            Text("This entry will stay as it was.")
-        }
-        .alert("Couldn't save the changes", isPresented: saveErrorBinding) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Nothing was lost. Please try again.")
-        }
+        .discardAlert(message: "This entry will stay as it was.", isPresented: $asksBeforeDiscard) { dismiss() }
+        .failureAlert("Couldn't save the changes", isPresented: $vm.saveError.isPresent())
     }
 
     private var mealCard: some View {
@@ -145,7 +140,7 @@ struct EditEntryView: View {
     private func editProductButton(_ product: Food) -> some View {
         CaloriesCardSurface(padding: 0) {
             Button {
-                dismissKeyboard()
+                Keyboard.dismiss()
                 editedProduct = product
             } label: {
                 HStack(spacing: 8) {
@@ -229,33 +224,6 @@ struct EditEntryView: View {
         )
     }
 
-    private var tapOutsideDismissLayer: some View {
-        SheetBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture {
-                dismissKeyboard()
-            }
-    }
-
-    private var hint: FormHint? {
-        vm.problem.map { FormHint(text: $0, isProblem: saysWhatIsMissing) }
-    }
-
-    private var saveErrorBinding: Binding<Bool> {
-        Binding(
-            get: { vm.saveError != nil },
-            set: { if !$0 { vm.saveError = nil } }
-        )
-    }
-
-    private var softCapBinding: Binding<Bool> {
-        Binding(
-            get: { vm.showsSoftCapToast },
-            set: { vm.showsSoftCapToast = $0 }
-        )
-    }
-
     private func handlePortionCommit() {
         let clamped = withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
             vm.commitPortionText()
@@ -265,18 +233,9 @@ struct EditEntryView: View {
         }
     }
 
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-    }
-
     private func handleCancel() {
         guard vm.hasUnsavedWork else {
-            dismissKeyboard()
+            Keyboard.dismiss()
             dismiss()
             return
         }
@@ -284,13 +243,11 @@ struct EditEntryView: View {
     }
 
     private func askBeforeDiscard() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         asksBeforeDiscard = true
     }
 
     private func handleBlockedSave() {
-        guard !vm.saving else { return }
-        saysWhatIsMissing = true
         if vm.hasAmount {
             nameFocused = true
         } else {
@@ -299,21 +256,14 @@ struct EditEntryView: View {
     }
 
     private func handleDelete() {
-        dismissKeyboard()
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
-            deletions.scheduleDeletion(
-                of: entry,
-                foodName: entry.name ?? "",
-                repo: RepositoryFactory.diaryRepository(),
-                uid: uid
-            )
-        }
+        Keyboard.dismiss()
+        onDelete()
         dismiss()
     }
 
     private func handleCommit() {
         guard !vm.saving else { return }
-        dismissKeyboard()
+        Keyboard.dismiss()
         Task {
             let didCommit = await vm.commit(uid: uid)
             if didCommit {

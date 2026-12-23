@@ -57,6 +57,7 @@ final nonisolated class DiaryDeletionCoordinator {
                         "[Diary] scheduleDeletion failed id=\(entryId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
                     )
             }
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.listDropsTheRow))
             guard pending[entryId]?.id == pendingId else { return }
             pending[entryId] = nil
         }

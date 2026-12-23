@@ -44,7 +44,10 @@ struct OnbForecastLines: View {
     }
 
     private var arrivalText: String? {
-        guard leadsToTheGoal, let targetKg = draft.targetKg else { return nil }
+        guard leadsToTheGoal else { return nil }
+        guard let targetKg = draft.targetKg, draft.targetProblem == nil else {
+            return String(localized: "Enter a target weight to see the date")
+        }
         return draft.forecast?.arrivalText(targetKg: targetKg, from: .today())
     }
 

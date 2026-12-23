@@ -166,6 +166,20 @@ final class DiaryDeletionCoordinatorTests: BaseTestCase {
         XCTAssertEqual(repo.deleteEntryCallCount, 1)
     }
 
+    func test_afterTheDelete_theRowStaysHidden_untilTheListHasHadTimeToDropIt() async {
+        let repo = MockDiaryRepository()
+        let coordinator = DiaryDeletionCoordinator()
+
+        coordinator.scheduleDeletion(
+            of: makeEntry(id: "diary-1"), foodName: "Oats", repo: repo, uid: "alice", window: .milliseconds(20)
+        )
+        await pollUntil { repo.deleteEntryCallCount == 1 }
+        for _ in 0..<5 { await Task.yield() }
+
+        XCTAssertNotNil(coordinator.pending["diary-1"], "The list hears about the delete a moment later than the coordinator")
+        await pollUntil { coordinator.pending.isEmpty }
+    }
+
     func test_deletionIsDropped_whenTheCoordinatorIsGone() async {
         let repo = MockDiaryRepository()
         var coordinator: DiaryDeletionCoordinator? = DiaryDeletionCoordinator()

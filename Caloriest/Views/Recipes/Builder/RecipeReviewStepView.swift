@@ -9,16 +9,16 @@ struct RecipeReviewStepView: View {
 
     @State private var cookedFocused: Bool = false
     @State private var confirmsCookedWeight: Bool = false
+    @State private var hint: FormHint?
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(
                 title: String(localized: "Review"),
                 leading: .back(onTap: handleBack),
-                topPadding: 6
+                topPadding: SheetHeader.recipeTopPadding
             )
             RecipeStepProgress(step: 3)
-            FormHintLine(hint: saveProblem)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     RecipeFieldLabel(String(localized: "Weight after cooking · optional"))
@@ -38,15 +38,14 @@ struct RecipeReviewStepView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 0) {
-                    KeyboardDismissButton(visible: cookedFocused, onTap: dismissKeyboard)
-                    saveButton
-                }
+            .formBottomBar {
+                KeyboardBar(isTyping: cookedFocused) { saveButton }
             }
         }
-        .movesWithHint(saveProblem)
-        .background(tapOutsideDismissLayer)
+        .hintOnProblem(showsCookedProblem ? cookedProblemText : nil, in: $hint)
+        .hintOnProblem(draft.saveError?.localizedDescription, in: $hint)
+        .background(KeyboardDismissLayer(backdrop: OnbBackground()))
+        .hintToast($hint, over: .recipeHeader)
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.warning, trigger: draft.cookedProblemPulse)
         .onChange(of: cookedFocused) { _, isFocused in
@@ -63,16 +62,20 @@ struct RecipeReviewStepView: View {
     }
 
     private var saveButton: some View {
-        Button(action: handleSave) {
-            RecipeMainButtonLabel(
+        Button {
+            $hint.act(unless: blockingProblem, onProblem: { cookedFocused = true }, action: handleSave)
+        } label: {
+            MainButtonLabel(
                 title: draft.saving ? String(localized: "Saving…") : String(localized: "Save recipe"),
                 isBusy: draft.saving
             )
         }
-        .buttonStyle(.plain)
-        .disabled(!draft.canSave || draft.saving)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .buttonStyle(.main(isReady: blockingProblem == nil))
+        .allowsHitTesting(!draft.saving)
+    }
+
+    private var blockingProblem: String? {
+        draft.canSave ? nil : cookedProblemText
     }
 
     private static let thermoBadgeSize: CGFloat = 44
@@ -153,11 +156,8 @@ struct RecipeReviewStepView: View {
     }
 
     private var deltaSlotWidth: CGFloat {
-        let sample = "\(String(repeating: "9", count: RecipeDraftViewModel.maxCookedDigits)) \(dishUnit)"
-        let textWidth = (sample as NSString)
-            .size(withAttributes: [.font: UIFont.systemFont(ofSize: 12, weight: .semibold)])
-            .width
-        return ceil(textWidth) + 33
+        UIFont.systemFont(ofSize: 12, weight: .semibold)
+            .width(of: Quantity.amount(RecipeMath.cookedWeightRange.upperBound, isLiquid: draft.isLiquid)) + 33
     }
 
     private var cookedSideWidth: CGFloat {
@@ -188,16 +188,12 @@ struct RecipeReviewStepView: View {
         Text(cookedCaptionText)
             .font(.system(size: 12.5))
             .kerning(-0.05)
-            .foregroundStyle(showsCookedProblem ? AppColor.destructive : AppColor.textTertiary)
+            .foregroundStyle(AppColor.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: cookedCaptionHeight, alignment: .center)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .animation(
-                AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing),
-                value: showsCookedProblem
-            )
     }
 
     private var cookedCaptionHeight: CGFloat {
@@ -212,13 +208,13 @@ struct RecipeReviewStepView: View {
         "Is \(weightText(draft.cookedDraftValue ?? 0)) after cooking right?"
     }
 
+    private var cookedProblemText: String {
+        draft.cookedProblem == .outOfRange
+            ? NumericLimit.cookedWeight(isLiquid: draft.isLiquid).message
+            : String(localized: "Far from the \(weightText(draft.rawWeight)) of ingredients")
+    }
+
     private var cookedCaptionText: LocalizedStringKey {
-        if showsCookedProblem {
-            if draft.cookedProblem == .outOfRange {
-                return "The largest weight is \(weightText(RecipeMath.cookedWeightRange.upperBound))."
-            }
-            return "Far from the \(weightText(draft.rawWeight)) of ingredients. Check the number."
-        }
         if draft.cookedWeightIsStale {
             return "The ingredients have changed. Is this weight still right?"
         }
@@ -242,46 +238,24 @@ struct RecipeReviewStepView: View {
             .padding(.top, 14)
     }
 
-    private var saveProblem: FormHint? {
-        draft.saveError.map { .problem($0.localizedDescription) }
-    }
-
     private var dishUnit: String {
         MacroFormat.unitShort(isLiquid: draft.isLiquid)
     }
 
-    private var tapOutsideDismissLayer: some View {
-        OnbBackground()
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture {
-                dismissKeyboard()
-            }
-    }
-
     private func handleBack() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         draft.finishCookedWeight()
         onBack()
     }
 
     private func handleSave() {
-        dismissKeyboard()
+        Keyboard.dismiss()
         draft.finishCookedWeight()
         if draft.needsCookedConfirmation {
             confirmsCookedWeight = true
         } else {
             onSave()
         }
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
     }
 }
 
@@ -401,12 +375,13 @@ struct RecipePreviewCard: View {
 
     private var macroRow: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
+            HStack(spacing: 8) {
                 proteinColumn
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 fatColumn
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 carbsColumn
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             VStack(alignment: .leading, spacing: 8) {
                 proteinColumn
@@ -450,6 +425,7 @@ struct RecipePreviewCard: View {
                     .foregroundStyle(AppColor.textSecondary)
             }
         }
+        .fixedSize()
     }
 
     private var shownMacros: CachedMacros {
@@ -481,8 +457,7 @@ private struct CookedWeightField: View {
             NumericTextField(
                 text: $text,
                 isFocused: $cookedFocused,
-                maxIntDigits: RecipeDraftViewModel.maxCookedDigits,
-                precision: 1,
+                limit: .cookedWeight(isLiquid: draft.isLiquid),
                 font: AppUIFont.cookedWeightHero,
                 textColor: UIColor(valueColor),
                 tintColor: UIColor(AppColor.accentSystem),
@@ -515,11 +490,7 @@ private struct CookedWeightField: View {
     }
 
     private var fieldWidth: CGFloat {
-        let typed = String(text.map { $0.isNumber ? "8" : $0 })
-        let widest = [typed, "888"]
-            .map { ($0 as NSString).size(withAttributes: [.font: AppUIFont.cookedWeightHero, .kern: -0.6]).width }
-            .max() ?? 0
-        return ceil(widest) + 4
+        AppUIFont.cookedWeightHero.width(of: .cookedWeight(isLiquid: draft.isLiquid), kerning: -0.6)
     }
 }
 

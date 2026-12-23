@@ -3,7 +3,7 @@ import SwiftUI
 struct OnlineSearchNotice: View {
 
     let title: LocalizedStringKey
-    let message: Text
+    let message: String
     let onRetry: () -> Void
 
     var body: some View {
@@ -15,23 +15,22 @@ struct OnlineSearchNotice: View {
                 Text(title)
                     .font(AppFont.rowTitle)
                     .foregroundStyle(AppColor.textPrimary)
-                message
+                Text(message.sentencePerLine)
                     .font(AppFont.footnote)
                     .foregroundStyle(AppColor.textSecondary)
                 Button(action: onRetry) {
                     Text("Try again")
                         .font(AppFont.rowTitle)
                         .foregroundStyle(AppColor.accentSystem)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        .contentShape(Rectangle().inset(by: -12))
                 }
                 .buttonStyle(.plain)
+                .padding(.top, 6)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 2)
+        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: Radius.listGroupCard, style: .continuous)
                 .fill(AppColor.bgTint)

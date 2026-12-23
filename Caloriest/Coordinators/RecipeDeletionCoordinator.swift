@@ -63,6 +63,7 @@ final nonisolated class RecipeDeletionCoordinator {
                         "[Recipe] scheduleDeletion failed dishId=\(dishId, privacy: .private) msg=\(error.localizedDescription, privacy: .public)"
                     )
             }
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.listDropsTheRow))
             guard pending[dishId]?.id == pendingId else { return }
             pending[dishId] = nil
         }

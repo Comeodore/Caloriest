@@ -58,9 +58,15 @@ struct AddFoodLandingView: View {
         }
         .background(SheetBackground().ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .overlay(alignment: .bottom) { commitBarOverlay }
         .overlay(alignment: .bottom) {
-            KeyboardDismissButton(visible: searchFocused, onTap: dismissKeyboard)
+            commitBarOverlay
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(.keyboard, edges: searchFocused ? [] : .bottom)
+        }
+        .overlay(alignment: .bottom) {
+            KeyboardBar(isTyping: searchFocused)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
         }
         .fullScreenCover(isPresented: $recipeBuilderOpen) {
             RecipeBuilderCover(uid: uid, seedName: recipeBuilderSeed)
@@ -222,10 +228,7 @@ struct AddFoodLandingView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(AppColor.textSecondary)
                 Text("Add a new product")
-                    .font(AppFont.eyebrow)
-                    .kerning(0.55)
-                    .textCase(.uppercase)
-                    .foregroundStyle(AppColor.textSecondary)
+                    .eyebrowStyle()
             }
             .padding(.horizontal, 4)
             .padding(.top, 16)
@@ -258,40 +261,20 @@ struct AddFoodLandingView: View {
     }
 
     private var searchPill: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.textSecondary)
-            TextField(searchPlaceholder, text: $query)
-                .font(AppFont.body)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
-                .focused($searchFocused)
-                .autocorrectionDisabled()
-                .submitLabel(tab == .products ? .search : .done)
-                .onSubmit(handleSearchSubmit)
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                    searchFocused = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(AppColor.textTertiary)
-                }
-                .buttonStyle(.plain)
-            }
+        SearchField(
+            placeholder: searchPlaceholder,
+            text: $query,
+            isFocused: $searchFocused,
+            submitLabel: tab == .products ? .search : .done,
+            onSubmit: handleSearchSubmit
+        ) {
+            query = ""
+            searchFocused = true
         }
-        .padding(.horizontal, 11)
-        .frame(height: 40)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.searchRow, style: .continuous)
-                .fill(AppColor.bgTint)
-        )
     }
 
-    private var searchPlaceholder: String {
-        tab == .products ? String(localized: "Search in your products") : String(localized: "Search in your recipes")
+    private var searchPlaceholder: LocalizedStringKey {
+        tab == .products ? "Search in your products" : "Search in your recipes"
     }
 
     private var productsResting: some View {
@@ -422,7 +405,12 @@ struct AddFoodLandingView: View {
     private var commitBarOverlay: some View {
         ZStack {
             if !cart.isEmpty {
-                CommitBar(count: cart.count, onTap: handleCommitBarTap)
+                CountPill(
+                    title: "Next · \(cart.count) items",
+                    count: cart.count,
+                    systemImage: "chevron.right",
+                    onTap: handleCommitBarTap
+                )
                     .padding(.bottom, 22)
                     .transition(.offset(y: 26).combined(with: .opacity))
             }
@@ -806,12 +794,7 @@ struct AddFoodLandingView: View {
 
     private func dismissKeyboard() {
         searchFocused = false
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
+        Keyboard.dismiss()
     }
 
     private func handleScanTap() {

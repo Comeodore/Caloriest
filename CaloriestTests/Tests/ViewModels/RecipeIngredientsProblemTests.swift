@@ -20,30 +20,30 @@ final class RecipeIngredientsProblemTests: BaseTestCase {
         XCTAssertEqual(makeDraft([]).ingredientsProblem?.message, "Add at least one ingredient")
     }
 
-    func test_missingGrams_namesTheFirstRowWithoutThem() {
+    func test_missingGrams_pointToTheFirstRowWithoutThem() {
         let draft = makeDraft(
             [.makeMock(name: "Water"), .makeMock(name: "Rice"), .makeMock(name: "Salt")],
             grams: ["200"]
         )
-        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the grams for Rice")
+        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the grams")
         XCTAssertEqual(draft.ingredientsProblem?.rowId, draft.rows[1].rowId)
     }
 
     func test_missingAmountOfALiquid_asksForMl() {
         let draft = makeDraft([.makeMock(name: "Milk", isLiquid: true)])
-        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the ml for Milk")
+        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the ml")
     }
 
     func test_zeroGrams_countAsMissing() {
         let draft = makeDraft([.makeMock(name: "Rice")], grams: ["0"])
-        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the grams for Rice")
+        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the grams")
     }
 
     func test_tooMuch_saysWhatIsAllowed() {
         let draft = makeDraft([.makeMock(name: "Rice")], grams: ["5001"])
         XCTAssertEqual(
             draft.ingredientsProblem,
-            .amountOutOfRange(rowId: draft.rows[0].rowId, name: "Rice", isLiquid: false)
+            .amountOutOfRange(rowId: draft.rows[0].rowId, isLiquid: false)
         )
     }
 
@@ -66,7 +66,8 @@ final class RecipeIngredientsProblemTests: BaseTestCase {
         let draft = makeDraft([.makeMock(name: "Water"), .makeMock(name: "Rice")], grams: ["", ""])
         XCTAssertNil(draft.nextRowToFill(after: draft.rows[0].rowId))
         XCTAssertNil(draft.nextRowToFill(after: nil))
-        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the grams for Water")
+        XCTAssertEqual(draft.ingredientsProblem?.message, "Enter the grams")
+        XCTAssertEqual(draft.ingredientsProblem?.rowId, draft.rows[0].rowId)
     }
 
     func test_next_whenEveryRowIsFilled_hasNoRowLeft() {
