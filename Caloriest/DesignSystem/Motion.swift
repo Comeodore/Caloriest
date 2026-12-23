@@ -29,11 +29,6 @@ enum AppMotion {
         static let undoPlateIn: Double = 0.48
         static let ringDashoffset: Double = 0.54
         static let macroBarFill: Double = 0.54
-        static let weekStripSlide: Double = 0.32
-        static let weekNavContentOpacity: Double = 0.22
-        static let weekNavContentTranslate: Double = 0.28
-        static let weekNavContentOpacityDelay: Double = 0.06
-        static let weekNavContentTranslateDelay: Double = 0.04
         static let dayPageSlide: Double = 0.45
         static let coldDayReveal: Double = 0.28
         static let disclosureGrid: Double = 0.36

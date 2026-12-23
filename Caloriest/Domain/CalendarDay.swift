@@ -51,6 +51,29 @@ nonisolated struct CalendarDay: Codable, Equatable, Hashable, Comparable {
         calendar.date(from: DateComponents(year: year, month: month, day: day))
     }
 
+    var week: [CalendarDay] {
+        let calendar = AppCalendar.calendar(in: .gmt)
+        guard let date = date(in: calendar) else { return [] }
+        let daysSinceMonday = (calendar.component(.weekday, from: date) + 5) % 7
+        return (0..<7).map { adding(days: $0 - daysSinceMonday) }
+    }
+
+    var wholeMonth: ClosedRange<CalendarDay> {
+        firstOfMonth()...firstOfMonth(shiftedBy: 1).adding(days: -1)
+    }
+
+    var weeksOfMonth: [[CalendarDay]] {
+        let month = wholeMonth
+        return stride(from: 0, to: 42, by: 7)
+            .map { month.lowerBound.adding(days: $0).week }
+            .filter { week in week.contains(where: month.contains) }
+    }
+
+    func firstOfMonth(shiftedBy months: Int = 0) -> CalendarDay {
+        let index = year * 12 + month - 1 + months
+        return CalendarDay(year: index / 12, month: index % 12 + 1, day: 1)
+    }
+
     func adding(days: Int) -> CalendarDay {
         let calendar = AppCalendar.calendar(in: .gmt)
         guard let start = date(in: calendar),

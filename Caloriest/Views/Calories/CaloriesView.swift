@@ -34,7 +34,6 @@ struct CaloriesView: View {
     }
 
     static let fallbackDailyKcal: Int = 2000
-    private static let calendarID = "calendar"
 
     @Environment(LaunchCoordinator.self) private var launch
     @Environment(DayClock.self) private var dayClock
@@ -53,10 +52,7 @@ struct CaloriesView: View {
     @FirestoreQuery private var dishes: [Dish]
 
     @State private var selection = DiaryDaySelection(today: .today(), at: AppClock.now())
-    @State private var weekAnchor: CalendarDay = .today()
-    @Binding private var calendarOpen: Bool
     @State private var datePickerOpen = false
-    @State private var loggedDays: Set<CalendarDay> = []
     @State private var addTarget: AddTarget?
     @State private var editingEntry: DiaryEntry?
     @State private var isCoveredBySheet = false
@@ -77,11 +73,9 @@ struct CaloriesView: View {
     init(
         uid: String,
         freshlyOnboarded: Bool = false,
-        calendarOpen: Binding<Bool>,
         onDiaryReady: @escaping () -> Void = {}
     ) {
         self.uid = uid
-        self._calendarOpen = calendarOpen
         self.freshlyOnboarded = freshlyOnboarded
         self.onDiaryReady = onDiaryReady
         self._hasLoggedFood = AppStorage(wrappedValue: false, "hasLoggedFood.\(uid)")
@@ -124,10 +118,6 @@ struct CaloriesView: View {
         dayClock.today
     }
 
-    private var weekDays: [CalendarDay] {
-        CaloriesView.mondayWeek(containing: weekAnchor)
-    }
-
     private var profile: PrivateProfile? {
         profiles.first
     }
@@ -150,37 +140,18 @@ struct CaloriesView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            page
-                .onChange(of: calendarOpen) { _, isOpen in
-                    if isOpen { showCalendar(with: proxy) }
-                }
-        }
-    }
-
-    private func showCalendar(with proxy: ScrollViewProxy) {
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-            proxy.scrollTo(Self.calendarID, anchor: .top)
-        }
-    }
-
-    private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                calendarStrip
-                    .id(Self.calendarID)
-                dayContent
-                    .environment(\.diaryFoodRefreshTick, foodRefreshTick)
-                    .background(
-                        DaySwipeRecognizer(onDrag: handleDayDrag, onSwipe: handleDaySwipe, onCancel: releaseDayDrag)
-                    )
-            }
-            .padding(.bottom, 4)
+            dayContent
+                .environment(\.diaryFoodRefreshTick, foodRefreshTick)
+                .background(
+                    DaySwipeRecognizer(onDrag: handleDayDrag, onSwipe: handleDaySwipe, onCancel: releaseDayDrag)
+                )
+                .padding(.bottom, 4)
         }
         .swipeToDeleteContainer()
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
-        .tabHeader { titleDisclosureButton } actions: { headerActions }
+        .tabHeader { dayTitle } actions: { headerActions }
         .overlay(alignment: .bottom) {
             UndoToastOverlay(id: deletions.visibleToast?.id, name: deletions.visibleToast?.foodName ?? "") {
                 deletions.visibleToast.map { deletions.undo(entryId: $0.entryId) }
@@ -203,10 +174,7 @@ struct CaloriesView: View {
                 .presentationDetents([.large])
         }
         .sheet(isPresented: $datePickerOpen) {
-            DayPickerSheet(selected: selectedDay, onSelect: handleDaySelect)
-        }
-        .task(id: calendarOpen ? weekDays : []) {
-            await followLoggedDays()
+            DayPickerSheet(uid: uid, selected: selectedDay, onSelect: chooseDay)
         }
         .onChange(of: isSheetPresented) { _, isPresented in
             if !isPresented { revealDiaryAsTheSheetLeaves() }
@@ -348,33 +316,7 @@ struct CaloriesView: View {
         prefetcher.prefetch(urls: urls)
     }
 
-    private var calendarStrip: some View {
-        CalendarStrip(
-            isOpen: calendarOpen,
-            weekDays: weekDays,
-            selected: selectedDay,
-            today: todayDay,
-            loggedDays: loggedDays,
-            onSelect: handleDaySelect,
-            onPrev: { shiftWeek(by: -1) },
-            onNext: { shiftWeek(by: 1) }
-        )
-    }
-
-    private var titleDisclosureButton: some View {
-        Button {
-            handleTitleTap()
-        } label: {
-            HStack(alignment: .center, spacing: 8) {
-                titleDateText
-                chevronCircle
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var titleDateText: some View {
+    private var dayTitle: some View {
         ZStack(alignment: .leading) {
             Text(titleText)
                 .id(displayedDay)
@@ -390,41 +332,12 @@ struct CaloriesView: View {
         )
     }
 
-    private func handleTitleTap() {
-        let willOpen = !calendarOpen
-        withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-            if willOpen {
-                weekAnchor = selectedDay
-            }
-            calendarOpen.toggle()
-        }
-    }
-
-    private var chevronCircle: some View {
-        ZStack {
-            Circle()
-                .fill(calendarOpen ? AppColor.bgTintStrong : AppColor.bgTint)
-                .animation(AppMotion.ease, value: calendarOpen)
-            Image(systemName: "chevron.down")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(AppColor.textSecondary)
-                .rotationEffect(.degrees(calendarOpen ? 180 : 0))
-                .animation(
-                    AppMotion.ease(duration: AppMotion.Duration.chevronRotate),
-                    value: calendarOpen
-                )
-        }
-        .frame(width: 28, height: 28)
-    }
-
     private var headerActions: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if displayedDay != todayDay {
-                Button("Today", action: handleJumpToToday)
+                Button("Today") { chooseDay(todayDay) }
             }
-            if calendarOpen {
-                Button("Choose a date", systemImage: "calendar") { datePickerOpen = true }
-            }
+            Button("Choose a date", systemImage: "calendar") { datePickerOpen = true }
         }
     }
 
@@ -434,11 +347,7 @@ struct CaloriesView: View {
 
     private func followToday() {
         dayClock.refresh()
-        let previous = selectedDay
         selection.follow(today: dayClock.today, at: AppClock.now())
-        if selectedDay != previous {
-            weekAnchor = selectedDay
-        }
     }
 
     private func handleScenePhase(from oldPhase: ScenePhase, to newPhase: ScenePhase) {
@@ -449,14 +358,7 @@ struct CaloriesView: View {
         }
     }
 
-    private func handleDaySelect(_ day: CalendarDay) {
-        guard day != selectedDay else {
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.disclosureGrid)) {
-                calendarOpen = false
-            }
-            return
-        }
-        weekAnchor = day
+    private func chooseDay(_ day: CalendarDay) {
         selection.choose(day, at: AppClock.now())
     }
 
@@ -471,40 +373,7 @@ struct CaloriesView: View {
 
     private func handleDaySwipe(_ offset: Int) {
         slidesFromFinger = true
-        let day = selectedDay.adding(days: offset)
-        weekAnchor = day
-        selection.choose(day, at: AppClock.now())
-    }
-
-    private func followLoggedDays() async {
-        guard calendarOpen, let first = weekDays.first, let last = weekDays.last else { return }
-        for await days in DiaryRepository().observeLoggedDays(uid: uid, from: first, through: last) {
-            loggedDays = days
-        }
-    }
-
-    private func shiftWeek(by weeks: Int) {
-        guard let shifted = CaloriesView.shiftedDate(from: weekAnchor, byWeeks: weeks) else {
-            return
-        }
-        weekAnchor = CalendarDay(date: shifted, timeZone: .current)
-    }
-
-    private static func shiftedDate(from anchor: CalendarDay, byWeeks weeks: Int) -> Date? {
-        let cal = AppCalendar.shared
-        let comps = DateComponents(year: anchor.year, month: anchor.month, day: anchor.day)
-        guard let anchorDate = cal.date(from: comps) else { return nil }
-        return cal.date(byAdding: .weekOfYear, value: weeks, to: anchorDate)
-    }
-
-    private func handleJumpToToday() {
-        let target = todayDay
-        var snapTxn = Transaction()
-        snapTxn.disablesAnimations = true
-        withTransaction(snapTxn) {
-            weekAnchor = target
-        }
-        selection.choose(target, at: AppClock.now())
+        chooseDay(selectedDay.adding(days: offset))
     }
 
     private func handleFirstMealTap() {
@@ -564,22 +433,6 @@ struct CaloriesView: View {
                 repo: RepositoryFactory.diaryRepository(),
                 uid: uid
             )
-        }
-    }
-
-    private static func mondayWeek(containing day: CalendarDay) -> [CalendarDay] {
-        let cal = AppCalendar.shared
-        let comps = DateComponents(year: day.year, month: day.month, day: day.day)
-        guard let date = cal.date(from: comps) else { return [] }
-        let weekday = cal.component(.weekday, from: date)
-        let offsetFromMonday = (weekday + 5) % 7
-        guard let monday = cal.date(byAdding: .day, value: -offsetFromMonday, to: date) else {
-            return []
-        }
-        return (0..<7).compactMap { offset in
-            cal.date(byAdding: .day, value: offset, to: monday).map {
-                CalendarDay(date: $0, timeZone: .current)
-            }
         }
     }
 }

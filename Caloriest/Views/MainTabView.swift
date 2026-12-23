@@ -14,7 +14,6 @@ struct MainTabView: View {
     @Environment(ShareImportCoordinator.self) private var shareImport
     @FirestoreQuery private var dishes: [Dish]
     @State private var selected: MainTab = .calories
-    @State private var calendarOpen = false
     @State private var dayClock = DayClock()
 
     init(
@@ -73,7 +72,7 @@ struct MainTabView: View {
                 }
             }
             .tint(AppColor.accentSystem)
-            .modifier(TabBarMinimizeOnScroll(isOn: !(calendarOpen && selected == .calories)))
+            .modifier(TabBarMinimizeOnScroll())
         } else {
             TabView(selection: $selected) {
                 caloriesTab
@@ -117,7 +116,6 @@ struct MainTabView: View {
             CaloriesView(
                 uid: uid,
                 freshlyOnboarded: freshlyOnboarded,
-                calendarOpen: $calendarOpen,
                 onDiaryReady: onDiaryReady
             )
         )
@@ -169,11 +167,9 @@ struct MainTabView: View {
 
 private struct TabBarMinimizeOnScroll: ViewModifier {
 
-    let isOn: Bool
-
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.tabBarMinimizeBehavior(isOn ? .onScrollDown : .never)
+            content.tabBarMinimizeBehavior(.onScrollDown)
         } else {
             content
         }
