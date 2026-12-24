@@ -17,8 +17,10 @@ struct AddFoodLandingView: View {
         }
     }
 
-    private static let recentCap = 5
-    private static let warmCap = 20
+    private struct RecipeSeed: Identifiable {
+        let id = UUID()
+        let name: String
+    }
 
     @Binding var meal: Meal
     let uid: String
@@ -34,15 +36,14 @@ struct AddFoodLandingView: View {
 
     @Environment(DayClock.self) private var dayClock
     @State private var tab: AddCartTab = .products
-    @State private var recipeBuilderOpen = false
-    @State private var recipeBuilderSeed = ""
+    @State private var recipeBuilder: RecipeSeed?
     @State private var editedProduct: Food?
     @State private var foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository()
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var cartInteractionToken = 0
     @State private var shownPhases = Phases(products: .resting, recipes: .resting)
-    @State private var displayedProductHits: [Food] = []
-    @State private var displayedRecipeHits: [Dish] = []
+    @State private var cache = AddFoodLists()
+    @State private var rowActions = PickRowActions()
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -68,23 +69,16 @@ struct AddFoodLandingView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
         }
-        .fullScreenCover(isPresented: $recipeBuilderOpen) {
-            RecipeBuilderCover(uid: uid, seedName: recipeBuilderSeed)
+        .fullScreenCover(item: $recipeBuilder) { seed in
+            RecipeBuilderCover(uid: uid, seedName: seed.name)
         }
         .editsProduct($editedProduct, uid: uid, onSaved: handleProductEdited)
         .onAppear {
+            bindRowActions()
             warmProductImages()
         }
-        .onChange(of: warmTargets) { _, _ in
+        .onChange(of: lists.warmTargets) { _, _ in
             warmProductImages()
-        }
-        .onChange(of: productHits) { _, hits in
-            guard searching, !hits.isEmpty else { return }
-            displayedProductHits = hits
-        }
-        .onChange(of: recipeHits) { _, hits in
-            guard searching, !hits.isEmpty else { return }
-            displayedRecipeHits = hits
         }
         .onChange(of: livePhases) { _, phases in
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.toastIn)) {
@@ -93,6 +87,7 @@ struct AddFoodLandingView: View {
         }
         .onDisappear {
             prefetcher.stop()
+            rowActions.unbind()
         }
     }
 
@@ -115,7 +110,8 @@ struct AddFoodLandingView: View {
     }
 
     private var bodyRegion: some View {
-        ZStack(alignment: .top) {
+        bindRowActions()
+        return ZStack(alignment: .top) {
             tabRegion(for: .products)
             tabRegion(for: .recipes)
         }
@@ -130,7 +126,7 @@ struct AddFoodLandingView: View {
             scroll { restingContent(for: regionTab) }
                 .opacity(phase == .resting ? 1 : 0)
                 .allowsHitTesting(phase == .resting)
-            if phase == .results {
+            if phase == .results, active {
                 scroll { searchContent(for: regionTab) }
                     .transition(.opacity)
             }
@@ -203,7 +199,7 @@ struct AddFoodLandingView: View {
 
     private func phase(for regionTab: AddCartTab) -> RegionPhase {
         guard searching else { return .resting }
-        let empty = regionTab == .products ? productHits.isEmpty : recipeHits.isEmpty
+        let empty = regionTab == .products ? found.products.isEmpty : found.recipes.isEmpty
         return empty ? .empty : .results
     }
 
@@ -277,7 +273,7 @@ struct AddFoodLandingView: View {
     private var productsResting: some View {
         Group {
             let sessionItems = sessionProductItems
-            let recent = recentProducts.filter { !isJustPicked($0) }
+            let recent = lists.recentProducts.filter { !isJustPicked($0) }
             if !sessionItems.isEmpty {
                 SectionHeading("Just picked")
                 sessionFoodRows(sessionItems)
@@ -286,7 +282,7 @@ struct AddFoodLandingView: View {
                 SectionHeading(title: meal.recentTitle)
                 foodRows(recent)
             }
-            let rest = pickedFirst(restProducts.filter { !isJustPicked($0) }, isPicked: isPickedFood)
+            let rest = pickedFirst(lists.restProducts.filter { !isJustPicked($0) }, isPicked: isPickedFood)
             if !rest.isEmpty {
                 SectionHeading("Recently used")
                 foodRows(rest)
@@ -304,7 +300,7 @@ struct AddFoodLandingView: View {
 
     private var productsSearch: some View {
         Group {
-            let hits = displayedProductHits
+            let hits = found.shownProducts
             if !hits.isEmpty {
                 SectionHeading("In your products")
                 foodRows(hits)
@@ -329,7 +325,7 @@ struct AddFoodLandingView: View {
     private var recipesResting: some View {
         Group {
             let sessionItems = sessionRecipeItems
-            let recent = recentRecipes
+            let recent = lists.recentRecipes
             newRecipeButton
                 .padding(.top, 12)
             if !sessionItems.isEmpty {
@@ -340,7 +336,7 @@ struct AddFoodLandingView: View {
                 SectionHeading(title: meal.recentTitle)
                 recipeRows(recent)
             }
-            let rest = pickedFirst(restRecipes, isPicked: isPickedRecipe)
+            let rest = pickedFirst(lists.restRecipes, isPicked: isPickedRecipe)
             if !rest.isEmpty {
                 SectionHeading("Recently used")
                 recipeRows(rest)
@@ -358,7 +354,7 @@ struct AddFoodLandingView: View {
 
     private var recipesSearch: some View {
         Group {
-            let hits = displayedRecipeHits
+            let hits = found.shownRecipes
             if !hits.isEmpty {
                 SectionHeading("Your recipes")
                 recipeRows(hits)
@@ -401,38 +397,8 @@ struct AddFoodLandingView: View {
 
     private func foodRows(_ foods: [Food]) -> some View {
         ForEach(Array(foods.enumerated()), id: \.element.id) { index, food in
-            SelectRow(
-                thumb: .food(imageURL: food.imageURL, emoji: food.emoji),
-                name: food.name,
-                brand: food.brand,
-                serving: Quantity.amount(100, isLiquid: food.isLiquid),
-                kcal: food.per100g.kcal,
-                picked: isPickedFood(food),
-                isEstimate: food.source == .gemini
-            ) {
-                toggleFood(food)
-            }
-            .contextMenuLiftShape()
-            .contextMenu {
-                NutritionBasisMenuPicker(portionGrams: food.defaultServingG, isLiquid: food.isLiquid ?? false)
-                EditProductMenuItem { editedProduct = food }
-                deleteMenuItem(foodId: food.id)
-            } preview: {
-                FoodPreviewCard(food: food)
-            }
-            .hairlineBelow(index < foods.count - 1)
-            .glassSurfaceRow(index, of: foods.count)
-        }
-    }
-
-    @ViewBuilder
-    private func deleteMenuItem(foodId: String?) -> some View {
-        if let foodId {
-            Button(role: .destructive) {
-                deleteFromLibrary(foodId: foodId)
-            } label: {
-                Label("Delete from products", systemImage: "trash")
-            }
+            FoodPickRow(food: food, picked: isPickedFood(food), index: index, count: foods.count, actions: rowActions)
+                .equatable()
         }
     }
 
@@ -484,7 +450,7 @@ struct AddFoodLandingView: View {
                     if let live = sessionLiveFood(item) {
                         EditProductMenuItem { editedProduct = live }
                     }
-                    deleteMenuItem(foodId: foodId)
+                    DeleteProductMenuItem { deleteFromLibrary(foodId: foodId) }
                 } else {
                     removeFromListMenuItem(item)
                 }
@@ -534,18 +500,8 @@ struct AddFoodLandingView: View {
 
     private func recipeRows(_ recipes: [Dish]) -> some View {
         ForEach(Array(recipes.enumerated()), id: \.element.id) { index, dish in
-            SelectRow(
-                thumb: .recipe(imageURL: dish.imageURL, emoji: dish.emoji),
-                name: dish.name,
-                brand: nil,
-                serving: recipeServing(dish),
-                kcal: recipeKcal(dish),
-                picked: isPickedRecipe(dish)
-            ) {
-                toggleRecipe(dish)
-            }
-            .hairlineBelow(index < recipes.count - 1)
-            .glassSurfaceRow(index, of: recipes.count)
+            RecipePickRow(dish: dish, picked: isPickedRecipe(dish), index: index, count: recipes.count, actions: rowActions)
+                .equatable()
         }
     }
 
@@ -557,143 +513,16 @@ struct AddFoodLandingView: View {
         extraRecents.filter { if case .recipe = $0 { return true }; return false }
     }
 
-    private var recentProducts: [Food] {
-        let recentIds = recentFoodIds()
-        var ordered: [Food] = []
-        var seen = Set<String>()
-        for id in recentIds {
-            guard let food = libraryFoods.first(where: { $0.id == id }), !seen.contains(id) else { continue }
-            seen.insert(id)
-            ordered.append(food)
-            if ordered.count >= Self.recentCap { break }
-        }
-        return ordered
+    private var lists: AddFoodLists.Lists {
+        cache.lists(foods: libraryFoods, dishes: dishes, diary: recentDiary, meal: meal)
     }
 
-    private var restProducts: [Food] {
-        let recentIds = Set(recentProducts.compactMap(\.id))
-        let candidates = libraryFoods.filter { food in
-            guard let id = food.id else { return true }
-            return !recentIds.contains(id)
-        }
-        return sortedByUsageRecency(candidates, recencyRank: foodRecencyRank()) { $0.id }
-    }
-
-    private var productHits: [Food] {
-        let wanted = searchQuery
-        return libraryFoods.filter { wanted.matches($0.name, $0.brand) }
-    }
-
-    private var recentRecipes: [Dish] {
-        let recentIds = recentDishIds()
-        var ordered: [Dish] = []
-        var seen = Set<String>()
-        for id in recentIds {
-            guard let dish = dishes.first(where: { $0.id == id }), !seen.contains(id) else { continue }
-            seen.insert(id)
-            ordered.append(dish)
-            if ordered.count >= Self.recentCap { break }
-        }
-        return ordered
-    }
-
-    private var restRecipes: [Dish] {
-        let recentIds = Set(recentRecipes.compactMap(\.id))
-        let candidates = dishes.filter { dish in
-            guard let id = dish.id else { return true }
-            return !recentIds.contains(id)
-        }
-        return sortedByUsageRecency(candidates, recencyRank: dishRecencyRank()) { $0.id }
-    }
-
-    private var recipeHits: [Dish] {
-        let wanted = searchQuery
-        return dishes.filter { wanted.matches($0.name) }
-    }
-
-    private func recentFoodIds() -> [String] {
-        var ids: [String] = []
-        for entry in recentDiary where entry.meal == meal {
-            guard let path = entry.foodId else { continue }
-            let bareId = path.contains("/") ? String(path.split(separator: "/").last ?? "") : path
-            guard !bareId.isEmpty else { continue }
-            ids.append(bareId)
-        }
-        return ids
-    }
-
-    private func recentDishIds() -> [String] {
-        var ids: [String] = []
-        for entry in recentDiary where entry.meal == meal {
-            guard let path = entry.dishId else { continue }
-            let bareId = path.contains("/") ? String(path.split(separator: "/").last ?? "") : path
-            guard !bareId.isEmpty else { continue }
-            ids.append(bareId)
-        }
-        return ids
-    }
-
-    private func bareId(_ path: String) -> String {
-        path.contains("/") ? String(path.split(separator: "/").last ?? "") : path
-    }
-
-    private func foodRecencyRank() -> [String: Int] {
-        var rank: [String: Int] = [:]
-        var next = 0
-        for entry in recentDiary {
-            guard let path = entry.foodId else { continue }
-            let id = bareId(path)
-            guard !id.isEmpty, rank[id] == nil else { continue }
-            rank[id] = next
-            next += 1
-        }
-        return rank
-    }
-
-    private func dishRecencyRank() -> [String: Int] {
-        var rank: [String: Int] = [:]
-        var next = 0
-        for entry in recentDiary {
-            guard let path = entry.dishId else { continue }
-            let id = bareId(path)
-            guard !id.isEmpty, rank[id] == nil else { continue }
-            rank[id] = next
-            next += 1
-        }
-        return rank
-    }
-
-    private func sortedByUsageRecency<T>(
-        _ items: [T],
-        recencyRank: [String: Int],
-        id: (T) -> String?
-    ) -> [T] {
-        items.enumerated().sorted { lhs, rhs in
-            let lhsRank = id(lhs.element).flatMap { recencyRank[$0] }
-            let rhsRank = id(rhs.element).flatMap { recencyRank[$0] }
-            switch (lhsRank, rhsRank) {
-            case let (l?, r?): return l < r
-            case (_?, nil): return true
-            case (nil, _?): return false
-            case (nil, nil): return lhs.offset < rhs.offset
-            }
-        }
-        .map(\.element)
+    private var found: AddFoodLists.Hits {
+        cache.hits(for: query, foods: libraryFoods, dishes: dishes)
     }
 
     private var history: ProductHistory {
         ProductHistory(foods: libraryFoods, entries: recentDiary)
-    }
-
-    private func recipeServing(_ dish: Dish) -> String {
-        if RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) {
-            return String(localized: "Whole recipe")
-        }
-        return Quantity.amount(100, isLiquid: dish.isLiquid)
-    }
-
-    private func recipeKcal(_ dish: Dish) -> Double {
-        RecipeMath.isFixed(cookedWeightG: dish.cookedWeightG) ? dish.totals.kcal : dish.per100g.kcal
     }
 
     private func isPickedFood(_ food: Food) -> Bool {
@@ -708,6 +537,13 @@ struct AddFoodLandingView: View {
 
     private func isPickedRecipe(_ dish: Dish) -> Bool {
         cart.contains { $0.id == "dish.\(dish.id ?? dish.name)" }
+    }
+
+    private func bindRowActions() {
+        rowActions.toggleFood = { toggleFood($0) }
+        rowActions.editFood = { editedProduct = $0 }
+        rowActions.deleteFood = { deleteFromLibrary(foodId: $0) }
+        rowActions.toggleRecipe = { toggleRecipe($0) }
     }
 
     private func toggleFood(_ food: Food) {
@@ -759,12 +595,8 @@ struct AddFoodLandingView: View {
         }
     }
 
-    private var warmTargets: [URL] {
-        FoodImagePrefetcher.imageURLs(from: recentProducts + restProducts.prefix(Self.warmCap))
-    }
-
     private func warmProductImages() {
-        let urls = warmTargets
+        let urls = lists.warmTargets
         guard !urls.isEmpty else { return }
         prefetcher.prefetch(urls: urls)
     }
@@ -788,7 +620,7 @@ struct AddFoodLandingView: View {
     }
 
     private func handleCustomTap() {
-        pushAfterKeyboardDismiss(.custom(ProductPrefill(name: query.trimmedNonEmpty)))
+        pushAfterKeyboardDismiss(.custom(ProductPrefill(name: query.trimmedNonEmpty?.raisedInitial)))
     }
 
     private func pushAfterKeyboardDismiss(_ destination: AddSheetRoute) {
@@ -805,8 +637,7 @@ struct AddFoodLandingView: View {
 
     private func handleCreateRecipe() {
         searchFocused = false
-        recipeBuilderSeed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        recipeBuilderOpen = true
+        recipeBuilder = RecipeSeed(name: query.trimmed.raisedInitial)
     }
 
     private func handleCommitBarTap() {

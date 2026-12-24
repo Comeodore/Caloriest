@@ -51,7 +51,7 @@ struct RecipeBuilderDestination: View {
                 onAdd: { handleSelectionAdd($0, draft: draft) },
                 onFindNew: { seed in push(.ingredientSearch(draft, seed: seed)) },
                 onScan: { push(.scan(draft)) },
-                onCreate: { name in push(.createProduct(draft, ProductPrefill(name: name.trimmedNonEmpty))) },
+                onCreate: { name in push(.createProduct(draft, ProductPrefill(name: name.trimmedNonEmpty?.raisedInitial))) },
                 onExisting: { handleExisting($0, draft: draft) }
             )
         case let .createProduct(draft, prefill):

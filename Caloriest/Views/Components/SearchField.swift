@@ -20,6 +20,7 @@ struct SearchField: View {
                 .foregroundStyle(AppColor.textPrimary)
                 .focused(isFocused)
                 .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
                 .submitLabel(submitLabel)
                 .onSubmit(onSubmit)
             if !text.isEmpty {

@@ -14,12 +14,16 @@ struct DirectionalBevel: ViewModifier {
     @ViewBuilder
     private var strokeOverlay: some View {
         if let cornerRadius {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(perimeterGradient, lineWidth: lineWidth)
+            stroke(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         } else {
-            Capsule()
-                .strokeBorder(perimeterGradient, lineWidth: lineWidth)
+            stroke(Capsule())
         }
+    }
+
+    private func stroke(_ shape: some InsettableShape) -> some View {
+        perimeterGradient
+            .mask(shape.strokeBorder(lineWidth: lineWidth))
+            .allowsHitTesting(false)
     }
 
     private var perimeterGradient: AngularGradient {

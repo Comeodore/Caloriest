@@ -11,6 +11,17 @@ struct EditProductMenuItem: View {
     }
 }
 
+struct DeleteProductMenuItem: View {
+
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(role: .destructive, action: onTap) {
+            Label("Delete from products", systemImage: "trash")
+        }
+    }
+}
+
 extension View {
 
     func editsProduct(_ product: Binding<Food?>, uid: String, onSaved: @escaping (SavedProduct) -> Void) -> some View {

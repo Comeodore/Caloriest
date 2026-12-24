@@ -30,6 +30,28 @@ final class SearchQueryTests: XCTestCase {
         XCTAssertTrue(SearchQuery("грунт").matches("Ґрунт", nil))
     }
 
+    func test_foldedText_matchesAsTheFieldsDo() {
+        let products: [(name: String, brand: String?)] = [
+            ("Молоко 2,5%", "Яготинське"),
+            ("Crème Brûlée", nil),
+            ("М\u{2019}ясо куряче", "Наша Ряба"),
+            ("Ґрунт", nil)
+        ]
+        let typed = ["яготинське молоко 2,5", "молоко сир", "CREME brulee", "мясо ряба", "грунт", "е", "  "]
+        for product in products {
+            let folded = SearchQuery.folded([product.name, product.brand])
+            for text in typed {
+                let query = SearchQuery(text)
+                XCTAssertEqual(query.matches(folded: folded), query.matches(product.name, product.brand), "\(text) in \(product.name)")
+            }
+        }
+    }
+
+    func test_foldedText_isLowercase_withoutAccentsAndApostrophes() {
+        XCTAssertEqual(SearchQuery.folded(["М\u{2019}ясо", "Crème"]), "мясо creme")
+        XCTAssertEqual(SearchQuery.folded(["Ґрунт", nil]), "грунт")
+    }
+
     func test_emptyQuery_matchesNothing() {
         XCTAssertTrue(SearchQuery("  \n").isEmpty)
         XCTAssertFalse(SearchQuery("  ").matches("Молоко", nil))

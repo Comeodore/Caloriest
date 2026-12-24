@@ -241,7 +241,7 @@ struct OnlineSearchScreen: View {
 
     private func createTyped() {
         searchFocused = false
-        onCreateProduct(ProductPrefill(name: engine.committedQuery))
+        onCreateProduct(ProductPrefill(name: engine.committedQuery.raisedInitial))
     }
 
     private func goBack() {

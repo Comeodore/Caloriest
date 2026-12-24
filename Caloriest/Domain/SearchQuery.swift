@@ -17,9 +17,16 @@ nonisolated struct SearchQuery: Equatable {
     }
 
     func matches(_ fields: String?...) -> Bool {
+        matches(folded: Self.folded(fields))
+    }
+
+    func matches(folded text: String) -> Bool {
         guard !isEmpty else { return false }
-        let text = Self.simplified(fields.compactMap(\.self).joined(separator: " "))
         return words.allSatisfy(text.contains)
+    }
+
+    static func folded(_ fields: [String?]) -> String {
+        simplified(fields.compactMap(\.self).joined(separator: " "))
     }
 
     private static func simplified(_ text: String) -> String {

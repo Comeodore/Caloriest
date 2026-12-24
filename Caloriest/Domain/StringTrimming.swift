@@ -11,6 +11,11 @@ nonisolated extension String {
         return value.isEmpty ? nil : value
     }
 
+    var raisedInitial: String {
+        guard let first else { return self }
+        return first.uppercased() + dropFirst()
+    }
+
     var digitsOnly: String {
         filter(\.isNumber)
     }
