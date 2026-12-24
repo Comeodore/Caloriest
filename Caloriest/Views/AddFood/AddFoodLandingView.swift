@@ -160,36 +160,33 @@ struct AddFoodLandingView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 content()
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, cart.isEmpty ? 28 : 96)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, cart.isEmpty ? 28 : 96)
+            .animation(nil, value: extraRecentsKey)
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(.hidden)
     }
 
+    @ViewBuilder
     private func restingContent(for regionTab: AddCartTab) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if regionTab == .products {
-                actionTilesBlock
-                productsResting
-            } else {
-                recipesResting
-            }
+        if regionTab == .products {
+            actionTilesBlock
+            productsResting
+        } else {
+            recipesResting
         }
-        .animation(nil, value: extraRecentsKey)
     }
 
+    @ViewBuilder
     private func searchContent(for regionTab: AddCartTab) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if regionTab == .products {
-                productsSearch
-            } else {
-                recipesSearch
-            }
+        if regionTab == .products {
+            productsSearch
+        } else {
+            recipesSearch
         }
-        .animation(nil, value: extraRecentsKey)
     }
 
     private var searching: Bool {
@@ -278,27 +275,21 @@ struct AddFoodLandingView: View {
     }
 
     private var productsResting: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Group {
             let sessionItems = sessionProductItems
             let recent = recentProducts.filter { !isJustPicked($0) }
             if !sessionItems.isEmpty {
                 SectionHeading("Just picked")
-                listCard {
-                    sessionFoodRows(sessionItems)
-                }
+                sessionFoodRows(sessionItems)
             }
             if !recent.isEmpty {
                 SectionHeading(title: meal.recentTitle)
-                listCard {
-                    foodRows(recent)
-                }
+                foodRows(recent)
             }
             let rest = pickedFirst(restProducts.filter { !isJustPicked($0) }, isPicked: isPickedFood)
             if !rest.isEmpty {
                 SectionHeading("Recently used")
-                listCard {
-                    foodRows(rest)
-                }
+                foodRows(rest)
             }
             if sessionItems.isEmpty, recent.isEmpty, rest.isEmpty {
                 ContentUnavailableView(
@@ -312,13 +303,11 @@ struct AddFoodLandingView: View {
     }
 
     private var productsSearch: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Group {
             let hits = displayedProductHits
             if !hits.isEmpty {
                 SectionHeading("In your products")
-                listCard {
-                    foodRows(hits)
-                }
+                foodRows(hits)
             }
             DbSearchRow(query: query, onTap: handleSearchDbTap)
                 .padding(.top, 12)
@@ -338,29 +327,23 @@ struct AddFoodLandingView: View {
     }
 
     private var recipesResting: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Group {
             let sessionItems = sessionRecipeItems
             let recent = recentRecipes
             newRecipeButton
                 .padding(.top, 12)
             if !sessionItems.isEmpty {
                 SectionHeading("Just picked")
-                listCard {
-                    sessionRecipeRows(sessionItems)
-                }
+                sessionRecipeRows(sessionItems)
             }
             if !recent.isEmpty {
                 SectionHeading(title: meal.recentTitle)
-                listCard {
-                    recipeRows(recent)
-                }
+                recipeRows(recent)
             }
             let rest = pickedFirst(restRecipes, isPicked: isPickedRecipe)
             if !rest.isEmpty {
                 SectionHeading("Recently used")
-                listCard {
-                    recipeRows(rest)
-                }
+                recipeRows(rest)
             }
             if sessionItems.isEmpty, recent.isEmpty, rest.isEmpty {
                 ContentUnavailableView(
@@ -374,13 +357,11 @@ struct AddFoodLandingView: View {
     }
 
     private var recipesSearch: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Group {
             let hits = displayedRecipeHits
             if !hits.isEmpty {
                 SectionHeading("Your recipes")
-                listCard {
-                    recipeRows(hits)
-                }
+                recipeRows(hits)
             }
             newRecipeButton
                 .padding(.top, 16)
@@ -440,6 +421,7 @@ struct AddFoodLandingView: View {
                 FoodPreviewCard(food: food)
             }
             .hairlineBelow(index < foods.count - 1)
+            .glassSurfaceRow(index, of: foods.count)
         }
     }
 
@@ -510,6 +492,7 @@ struct AddFoodLandingView: View {
                 sessionPreviewCard(item)
             }
             .hairlineBelow(index < items.count - 1)
+            .glassSurfaceRow(index, of: items.count)
             .transition(.opacity)
         }
     }
@@ -544,6 +527,7 @@ struct AddFoodLandingView: View {
                 toggleSessionItem(item)
             }
             .hairlineBelow(index < items.count - 1)
+            .glassSurfaceRow(index, of: items.count)
             .transition(.opacity)
         }
     }
@@ -561,14 +545,7 @@ struct AddFoodLandingView: View {
                 toggleRecipe(dish)
             }
             .hairlineBelow(index < recipes.count - 1)
-        }
-    }
-
-    private func listCard(@ViewBuilder content: @escaping () -> some View) -> some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0) {
-            VStack(spacing: 0) {
-                content()
-            }
+            .glassSurfaceRow(index, of: recipes.count)
         }
     }
 
