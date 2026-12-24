@@ -19,9 +19,11 @@ nonisolated enum RecipeMath {
     }
 
     static func totals(of portions: [RecipeIngredientPortion]) -> CachedMacros {
-        portions.reduce(CachedMacros.zero) { sum, portion in
+        let sum = portions.reduce(CachedMacros.zero) { sum, portion in
             sum + portion.per100g.scaled(by: portion.grams / 100.0)
         }
+        guard portions.contains(where: \.per100g.areMacrosUnknown) else { return sum }
+        return CachedMacros(kcal: sum.kcal, p: 0, f: 0, c: 0)
     }
 
     static func rawWeight(of portions: [RecipeIngredientPortion]) -> Double {

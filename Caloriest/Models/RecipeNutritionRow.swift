@@ -54,8 +54,8 @@ extension Dish {
     private func macroRow(_ kind: RecipeNutritionRow.Kind, whole: Double, per100: Double) -> RecipeNutritionRow {
         RecipeNutritionRow(
             kind: kind,
-            whole: Quantity.wholeGrams(whole),
-            per100: per100Text(Quantity.amount(per100, isLiquid: false))
+            whole: totals.areMacrosUnknown ? "—" : Quantity.wholeGrams(whole),
+            per100: per100Text(totals.areMacrosUnknown ? "—" : Quantity.amount(per100, isLiquid: false))
         )
     }
 

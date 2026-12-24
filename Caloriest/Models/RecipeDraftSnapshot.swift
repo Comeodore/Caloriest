@@ -1,4 +1,3 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
 nonisolated struct RecipeDraftSnapshot: Codable, Equatable {
@@ -31,7 +30,7 @@ nonisolated struct RecipeDraftSnapshot: Codable, Equatable {
             totals = dish.totals
             per100g = dish.per100g
             isLiquid = dish.isLiquid
-            createdAt = dish.createdAt?.dateValue()
+            createdAt = dish.createdAt
         }
 
         var dish: Dish {
@@ -47,7 +46,7 @@ nonisolated struct RecipeDraftSnapshot: Codable, Equatable {
                 totals: totals,
                 per100g: per100g,
                 isLiquid: isLiquid,
-                createdAt: createdAt.map(Timestamp.init(date:)),
+                createdAt: createdAt,
                 updatedAt: nil
             )
         }

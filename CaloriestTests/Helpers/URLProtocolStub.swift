@@ -74,10 +74,8 @@ final class URLProtocolStub: URLProtocol {
 
 extension URLProtocolStub {
 
-    static func makeStubbedSession(
-        refreshToken: @escaping @Sendable () async throws -> String? = { nil }
-    ) -> Session {
-        ProxyAPI.makeSession(protocolClasses: [URLProtocolStub.self], refreshToken: refreshToken)
+    static func makeStubbedSession() -> Session {
+        ProxyAPI.makeSession(protocolClasses: [URLProtocolStub.self]) { _ in }
     }
 
     static func respond(_ statusCode: Int = 200, json: String, headers: [String: String] = [:]) {

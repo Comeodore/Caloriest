@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct RecipeDiaryButton: View {
@@ -17,7 +16,7 @@ struct RecipeDiaryButton: View {
     let dish: Dish
     let uid: String
 
-    @FirestoreQuery private var recentDiary: [DiaryEntry]
+    @Stored(.recentDiary) private var recentDiary: [DiaryEntry]
     @State private var adder = RecipeDiaryAdder()
     @State private var amountRequest: AmountRequest?
     @Environment(DayClock.self) private var dayClock
@@ -25,14 +24,6 @@ struct RecipeDiaryButton: View {
     init(dish: Dish, uid: String) {
         self.dish = dish
         self.uid = uid
-        self._recentDiary = FirestoreQuery(
-            collectionPath: "users/\(uid)/diary",
-            predicates: [
-                .order(by: "updatedAt", descending: true),
-                .limit(to: 200)
-            ],
-            decodingFailureStrategy: .ignore
-        )
     }
 
     var body: some View {

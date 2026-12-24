@@ -1,10 +1,9 @@
 #if DEBUG
-import FirebaseCore
-@preconcurrency import FirebaseFirestore
+import CaloriestStore
 import Foundation
+import os
 
 nonisolated enum DemoMode {
-
     enum Scenario: String {
         case signedOut
         case new
@@ -25,7 +24,22 @@ nonisolated enum DemoMode {
     }
 
     static var apiBaseURL: String? {
-        isActive ? UserDefaults.standard.string(forKey: "demoAPI") ?? "http://127.0.0.1:8099" : nil
+        isActive ? UserDefaults.standard.string(forKey: "demoAPI") ?? "http://127.0.0.1:8099" : localServer
+    }
+
+    static var localServer: String? {
+        guard let text = UserDefaults.standard.string(forKey: "server"), let host = URL(string: text)?.host(),
+              ["127.0.0.1", "localhost", "::1"].contains(host) else { return nil }
+        return text
+    }
+
+    static var contract: Int? {
+        let asked = UserDefaults.standard.integer(forKey: "contract")
+        return localServer != nil && asked > 0 ? asked : nil
+    }
+
+    static var trustedAppleSub: String? {
+        localServer == nil ? nil : UserDefaults.standard.string(forKey: "appleSub")
     }
 
     static var barcode: String? {
@@ -40,81 +54,86 @@ nonisolated enum DemoMode {
         isActive && UserDefaults.standard.bool(forKey: "demoRefuseWrites")
     }
 
-    static var accountDeletion: AccountDeletion {
-        let outcome = UserDefaults.standard.string(forKey: "demoDeletion")
-        return AccountDeletion(
-            checkConnection: { if outcome == "offline" { throw URLError(.notConnectedToInternet) } },
-            confirmIdentity: {
-                try await Task.sleep(for: .seconds(1))
-                if outcome == "cancelled" { throw AccountDeletionError.cancelled }
-            },
-            eraseOnServer: { try await AccountClient().erase(bearer: "demo-token") },
-            eraseFromPhone: {},
-            removeSignIn: { if outcome == "unfinished" { throw URLError(.networkConnectionLost) } }
-        )
+    static var standstill: Standstill? {
+        isActive ? UserDefaults.standard.string(forKey: "demoStandstill").flatMap(Standstill.init(rawValue:)) : nil
     }
 
-    static var profileAnswer: AsyncStream<UserAnswer>? {
-        guard isActive else { return nil }
-        return switch UserDefaults.standard.string(forKey: "demoProfile") {
-        case "slow": AsyncStream { _ in }
-        case "unreadable": AsyncStream { $0.yield(.unreadable) }
-        default: nil
-        }
-    }
-
-    static func startOver() {
+    static var localData: LocalData? {
         if let scenario {
-            UserDefaults.standard.removeObject(forKey: seededKey(uid: uid(for: scenario)))
+            return LocalData(
+                store: LocalData.openStore(in: folder(named: "DemoStore-\(scenario.rawValue)")) {
+                    pinnedStoreClock.withLock { $0 } ?? Date()
+                },
+                transport: LocalData.transport,
+                vault: memoryVault
+            )
         }
-        prepareFirestore()
+        guard localServer != nil else { return nil }
+        return LocalData(
+            store: LocalData.openStore(in: folder(named: "Store-local")),
+            transport: LocalData.transport,
+            vault: SessionVault.keychain(account: "token-local")
+        )
     }
 
     static var initialAuthState: AuthState {
         switch scenario {
         case .none, .signedOut: .signedOut
-        case let .some(scenario): .signedIn(uid: uid(for: scenario))
+        case .some: .signedIn(uid: accountId.uuidString)
         }
     }
 
-    static func signInState() -> AuthState {
-        .signedIn(uid: "demo-new-\(UUID().uuidString.prefix(6))")
-    }
-
-    @discardableResult
-    static func configureFirebase() -> Bool {
-        guard let scenario else { return false }
-        let options = FirebaseOptions(googleAppID: "1:1234567890:ios:0123456789abcdef", gcmSenderID: "1234567890")
-        options.projectID = "demo-caloriest"
-        options.apiKey = "AIzaSyDEMODEMODEMODEMODEMODEMODEMODEMO0"
-        options.clientID = "demo.apps.googleusercontent.com"
-        FirebaseApp.configure(options: options)
-        prepareFirestore()
-        let uid = uid(for: scenario)
-        let seededKey = seededKey(uid: uid)
-        if !UserDefaults.standard.bool(forKey: seededKey) {
+    static func prepare() async {
+        guard let scenario, scenario != .signedOut, !isSlow else { return }
+        let store = LocalData.shared.store
+        let isSeeded = UserDefaults.standard.bool(forKey: seededKey)
+        guard !isSeeded || LocalData.shared.accountId == nil else { return }
+        do {
+            try await store.startWithoutServer(as: accountId)
+            try await DemoSeed.write(scenario, into: store)
             UserDefaults.standard.set(true, forKey: seededKey)
-            DemoSeed.write(scenario, uid: uid, db: Firestore.firestore())
+        } catch {
+            assertionFailure("The demo data could not be written: \(error)")
         }
-        return true
     }
 
-    static func prepareFirestore() {
-        let db = Firestore.firestore()
-        let settings = FirestoreSettings()
-        settings.host = "127.0.0.1:9"
-        settings.isSSLEnabled = false
-        settings.cacheSettings = PersistentCacheSettings()
-        db.settings = settings
-        db.disableNetwork { _ in }
+    static func pinStoreClock(to moment: Date?) {
+        pinnedStoreClock.withLock { $0 = moment }
     }
 
-    private static func seededKey(uid: String) -> String {
-        "demoSeeded.\(uid)"
+    static func startOver() {
+        UserDefaults.standard.removeObject(forKey: seededKey)
     }
 
-    private static func uid(for scenario: Scenario) -> String {
-        "demo-\(scenario.rawValue)"
+    static func deleteAccount() async throws {
+        try await Task.sleep(for: .seconds(1))
+        switch UserDefaults.standard.string(forKey: "demoDeletion") {
+        case "offline": throw AccountDeletionError.offline
+        case "cancelled": throw AccountDeletionError.cancelled
+        case "unfinished": throw AccountDeletionError.notDeleted
+        default: break
+        }
+    }
+
+    private static var isSlow: Bool {
+        UserDefaults.standard.string(forKey: "demoProfile") == "slow"
+    }
+
+    private static let accountId = UUID(uuidString: "DE300000-0000-7000-8000-000000000001") ?? UUID()
+
+    private static var seededKey: String {
+        "demoSeeded.\(scenario?.rawValue ?? "")"
+    }
+
+    private static let pinnedStoreClock = OSAllocatedUnfairLock<Date?>(initialState: nil)
+
+    private static let memoryVault: SessionVault = {
+        let held = OSAllocatedUnfairLock<String?>(initialState: "demo-token")
+        return SessionVault(read: { held.withLock { $0 } }, write: { token in held.withLock { $0 = token } })
+    }()
+
+    private static func folder(named name: String) -> URL {
+        URL.applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory)
     }
 }
 #endif

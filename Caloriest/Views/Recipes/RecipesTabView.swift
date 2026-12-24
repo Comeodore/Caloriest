@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct RecipesTabView: View {
@@ -54,8 +53,8 @@ private struct RecipesTabBody: View {
     let uid: String
     let dishes: [Dish]
 
-    @FirestoreQuery private var ingredientHistory: [Ingredient]
-    @FirestoreQuery private var foods: [Food]
+    @Stored(.recentIngredients) private var ingredientHistory: [Ingredient]
+    @Stored(.libraryFoods) private var foods: [Food]
 
     @State private var path: [RecipeRoute] = []
     @State private var deletionCoordinator = RecipeDeletionCoordinator()
@@ -73,19 +72,6 @@ private struct RecipesTabBody: View {
         self.uid = uid
         self.dishes = dishes
         self._draftKeeper = State(initialValue: RecipeDraftKeeper(store: RecipeDraftStore(uid: uid)))
-        self._ingredientHistory = FirestoreQuery(
-            collectionPath: "users/\(uid)/ingredients",
-            predicates: [
-                .order(by: "lastUsedAt", descending: true),
-                .limit(to: 50)
-            ],
-            decodingFailureStrategy: .ignore
-        )
-        self._foods = FirestoreQuery(
-            collectionPath: "users/\(uid)/foods",
-            predicates: [.order(by: "name")],
-            decodingFailureStrategy: .ignore
-        )
     }
 
     var body: some View {

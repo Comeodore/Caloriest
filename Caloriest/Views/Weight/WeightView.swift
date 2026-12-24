@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct WeightView: View {
@@ -28,7 +27,6 @@ struct WeightView: View {
         .ease(duration: AppMotion.Duration.weightRangeSwitch)
         .delay(AppMotion.Duration.weightSaveReveal)
     private static let disabledOpacity: Double = 0.5
-    private static let weightsQueryLimit: Int = 2000
 
     let uid: String
     var prewarm: Bool = false
@@ -37,8 +35,8 @@ struct WeightView: View {
     @Environment(NotificationRouter.self) private var notifications
     @Environment(LaunchCoordinator.self) private var launch
     @Environment(DayClock.self) private var dayClock
-    @FirestoreQuery private var weights: [WeightEntry]
-    @FirestoreQuery private var profiles: [PrivateProfile]
+    @Stored(.weights) private var weights: [WeightEntry]
+    @Stored(.profile) private var profile: PrivateProfile?
     @AppStorage(WeighInReminder.storageKey) private var reminder: WeighInReminder = .default
 
     @State private var range: WeightRange = .month
@@ -54,15 +52,6 @@ struct WeightView: View {
     init(uid: String, prewarm: Bool = false) {
         self.uid = uid
         self.prewarm = prewarm
-        self._weights = FirestoreQuery(
-            collectionPath: "users/\(uid)/weights",
-            predicates: [
-                .order(by: "updatedAt", descending: true),
-                .limit(to: Self.weightsQueryLimit)
-            ],
-            decodingFailureStrategy: .ignore
-        )
-        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private", decodingFailureStrategy: .ignore)
     }
 
     var body: some View {
@@ -111,7 +100,7 @@ struct WeightView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
 
-            if let profile = profiles.first, let latest = frame.latest {
+            if let profile, let latest = frame.latest {
                 TargetReachedCard(uid: uid, profile: profile, weightKg: latest.kg)
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
@@ -141,7 +130,7 @@ struct WeightView: View {
     }
 
     private var queriesResolved: Bool {
-        !profiles.isEmpty || !weights.isEmpty
+        profile != nil || !weights.isEmpty
     }
 
     private func consumeWeighInRequest() {
@@ -312,7 +301,6 @@ struct WeightView: View {
             }
             .sorted { $0.day < $1.day }
         let visible = range.visible(in: samples, now: now)
-        let profile = profiles.first
         let latest = samples.last
         let targetKg = profile?.goal == .maintain ? nil : profile?.targetKg
         return Frame(

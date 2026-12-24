@@ -188,7 +188,9 @@ final nonisolated class CartCommitViewModel {
 
     func buildCommitItems() -> [CartCommitItem] {
         items.map { item in
-            let grams = item.isFixedRecipe ? item.defaultGrams : (grams(for: item) ?? item.defaultGrams)
+            let grams = item.isFixedRecipe
+                ? PortionClamp.portion.clamp(item.defaultGrams)
+                : (grams(for: item) ?? item.defaultGrams)
             let macros = scaledMacros(for: item)
             return CartCommitItem(
                 kind: kind(for: item),

@@ -1,4 +1,3 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
 nonisolated struct UserPlan: Equatable {
@@ -24,17 +23,5 @@ nonisolated struct UserPlan: Equatable {
         self.goal = goal
         self.targetKg = goal == .maintain ? nil : draft.targetKg
         self.deficitPct = draft.deficitPct
-    }
-
-    var firestoreMap: [String: Any] {
-        [
-            "sex": sex.rawValue,
-            "dateOfBirth": Timestamp(date: dateOfBirth),
-            "heightCm": heightCm,
-            "activity": activity.rawValue,
-            "goal": goal.rawValue,
-            "targetKg": targetKg.map { $0 as Any } ?? FieldValue.delete(),
-            "deficitPct": deficitPct.map { $0 as Any } ?? FieldValue.delete()
-        ]
     }
 }

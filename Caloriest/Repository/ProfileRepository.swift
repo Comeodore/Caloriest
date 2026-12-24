@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
+import CaloriestStore
 import Foundation
 import OSLog
 
 protocol ProfileRepositoryProtocol {
-
     func commitOnboarding(
         uid: String,
         displayName: String?,
@@ -11,35 +10,29 @@ protocol ProfileRepositoryProtocol {
         currentWeightKg: Double,
         today: CalendarDay
     ) async throws
-
     func updateDailyTarget(
         uid: String,
         dailyKcal: Int,
         macrosG: MacroTargetsG,
         macroSplit: MacroSplit
     ) async throws
-
     func resetDailyTarget(uid: String) async throws
-
     func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool)
 }
 
-nonisolated enum UserAnswer: Equatable {
-    case found(AppUser)
+nonisolated enum ProfileAnswer: Equatable {
+    case notDownloadedYet
     case missing
-    case unreadable
+    case found
 }
 
 struct ProfileRepository: ProfileRepositoryProtocol {
-
     nonisolated static let logger: Logger = .caloriest(.repositoryProfile)
 
-    nonisolated(unsafe) let db: Firestore
-    let outbox: WriteOutbox
+    let data: LocalData
 
-    nonisolated init(db: Firestore = Firestore.firestore(), outbox: WriteOutbox = .live) {
-        self.db = db
-        self.outbox = outbox
+    nonisolated init(data: LocalData = .shared) {
+        self.data = data
     }
 
     func commitOnboarding(
@@ -49,32 +42,15 @@ struct ProfileRepository: ProfileRepositoryProtocol {
         currentWeightKg: Double,
         today: CalendarDay
     ) async throws {
-        let batch = db.batch()
-
-        let userRef = FirestorePaths.userDoc(db, uid)
-        var userData: [String: Any] = [
-            "profileComplete": true,
-            "createdAt": FieldValue.serverTimestamp(),
-            "updatedAt": FieldValue.serverTimestamp()
-        ]
-        if let displayName, !displayName.isEmpty {
-            userData["displayName"] = displayName
+        var named = profile
+        named.displayName = displayName?.trimmedNonEmpty
+        guard let target = named.target(weightKg: currentWeightKg, on: today) else {
+            throw ProfileError.noTarget
         }
-        batch.setData(userData, forDocument: userRef)
-
-        let profileRef = FirestorePaths.privateProfile(db, uid)
-        try batch.setData(from: profile, forDocument: profileRef, merge: false)
-
-        let weightRef = FirestorePaths.weights(db, uid).document(today.iso)
-        batch.setData(
-            [
-                "kg": currentWeightKg,
-                "updatedAt": FieldValue.serverTimestamp()
-            ],
-            forDocument: weightRef
-        )
-
-        batch.commit(completion: outbox.receipt(.profile, "commitOnboarding"))
+        let row = named.row
+        try await data.write(.profile) { store in
+            try await store.finishOnboarding(row, weightKg: currentWeightKg, target: target.row, today: today.row)
+        }
     }
 
     func updateDailyTarget(
@@ -83,95 +59,77 @@ struct ProfileRepository: ProfileRepositoryProtocol {
         macrosG: MacroTargetsG,
         macroSplit: MacroSplit
     ) async throws {
-        let profileRef = FirestorePaths.privateProfile(db, uid)
-        let data: [String: Any] = [
-            "manualDailyKcal": dailyKcal,
-            "manualMacrosG": ["p": macrosG.protein, "f": macrosG.fat, "c": macrosG.carbs],
-            "macroSplit": ["p": macroSplit.protein, "f": macroSplit.fat, "c": macroSplit.carbs],
-            "updatedAt": FieldValue.serverTimestamp()
-        ]
-        profileRef.setData(data, merge: true, completion: outbox.receipt(.dailyTarget, "updateDailyTarget"))
+        let target = DayTarget(
+            kcal: dailyKcal,
+            macros: MacroGrams(protein: macrosG.protein, fat: macrosG.fat, carbs: macrosG.carbs)
+        )
+        let today = CalendarDay.today()
+        try await data.write(.dailyTarget) { try await $0.setManualTarget(target.row, today: today.row) }
     }
 
     func resetDailyTarget(uid: String) async throws {
-        FirestorePaths.privateProfile(db, uid).setData(
-            calculatedTargetFields.merging(["updatedAt": FieldValue.serverTimestamp()]) { $1 },
-            merge: true,
-            completion: outbox.receipt(.dailyTarget, "resetDailyTarget")
-        )
+        guard var profile = await data.value(.profile) else { return }
+        let today = CalendarDay.today()
+        let known = profile.target(weightKg: nil, on: today)
+        profile.manualDailyKcal = nil
+        profile.manualMacrosG = nil
+        profile.macroSplit = .default
+        guard let calculated = await calculatedTarget(of: profile, on: today) ?? known else { return }
+        try await data.write(.dailyTarget) { try await $0.clearManualTarget(calculated: calculated.row, today: today.row) }
     }
 
     func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool) {
-        var data = plan.firestoreMap
-        data["updatedAt"] = FieldValue.serverTimestamp()
-        if resetsDailyTarget {
-            data.merge(calculatedTargetFields) { $1 }
-        }
-        FirestorePaths.privateProfile(db, uid).setData(
-            data,
-            merge: true,
-            completion: outbox.receipt(.plan, "updatePlan")
-        )
-    }
-
-    func recordTarget(uid: String, change: TargetHistory.Change) {
-        FirestorePaths.privateProfile(db, uid).updateData(
-            [FieldPath(["targetHistory", change.firstDay.iso]): change.target.firestoreMap]
-        ) { error in
-            guard let error else { return }
-            Self.logger.error("[Profile] recordTarget failed: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    private var calculatedTargetFields: [String: Any] {
-        let split = MacroSplit.default
-        return [
-            "manualDailyKcal": FieldValue.delete(),
-            "manualMacrosG": FieldValue.delete(),
-            "macroSplit": ["p": split.protein, "f": split.fat, "c": split.carbs]
-        ]
-    }
-
-    func observeUser(uid: String) -> AsyncStream<UserAnswer> {
-        #if DEBUG
-        if let simulated = DemoMode.profileAnswer { return simulated }
-        #endif
-        return AsyncStream { continuation in
-            let user = FirestorePaths.userDoc(db, uid)
-            let registration = user.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
-                if let answer = Self.answer(snapshot, error) {
-                    continuation.yield(answer)
+        Task {
+            do {
+                guard var profile = await data.value(.profile)?.applying(plan) else { return }
+                let today = CalendarDay.today()
+                if resetsDailyTarget {
+                    profile.manualDailyKcal = nil
+                    profile.manualMacrosG = nil
+                    profile.macroSplit = .default
                 }
+                guard let target = await calculatedTarget(of: profile, on: today) else {
+                    Self.logger.error("[Profile] updatePlan stopped: no weight to calculate the target from")
+                    WriteFailureCenter.shared.report(.plan)
+                    return
+                }
+                let row = profile.row
+                try await data.write(.plan) { store in
+                    try await store.updatePlan(row, clearsManualTarget: resetsDailyTarget, target: target.row, today: today.row)
+                }
+            } catch {
+                Self.logger.error("[Profile] updatePlan failed: \(String(describing: error), privacy: .public)")
+                WriteFailureCenter.shared.report(.plan)
             }
-            continuation.onTermination = { _ in
-                registration.remove()
+        }
+    }
+
+    func recordTarget(_ target: DayTarget, on today: CalendarDay) {
+        Task {
+            do {
+                try await data.write(.dailyTarget) { try await $0.recordTarget(target.row, on: today.row) }
+            } catch {
+                Self.logger.error("[Profile] recordTarget failed: \(String(describing: error), privacy: .public)")
             }
         }
     }
 
-    func reconnect() async {
-        #if DEBUG
-        if DemoMode.isActive { return }
-        #endif
-        try? await db.disableNetwork()
-        try? await db.enableNetwork()
+    nonisolated func observeProfile() -> AsyncStream<ProfileAnswer> {
+        data.store.stream(ScreenQuery.launchGate().map { gate in
+            switch gate {
+            case .notDownloadedYet: ProfileAnswer.notDownloadedYet
+            case .needsOnboarding: ProfileAnswer.missing
+            case .diary: ProfileAnswer.found
+            }
+        })
     }
 
-    private static func answer(_ snapshot: DocumentSnapshot?, _ error: Error?) -> UserAnswer? {
-        guard let snapshot else {
-            logger.error("[Profile] observeUser refused msg=\(error?.localizedDescription ?? "none", privacy: .public)")
-            return .unreadable
-        }
-        guard snapshot.exists else {
-            return isFromServer(snapshot) ? .missing : nil
-        }
-        return [snapshot].readable(as: AppUser.self).first.map(UserAnswer.found) ?? .unreadable
+    private func calculatedTarget(of profile: PrivateProfile, on day: CalendarDay) async -> DayTarget? {
+        let weight = await data.value(.latestWeight)?.kg
+        return profile.target(weightKg: weight, on: day)
     }
+}
 
-    private static func isFromServer(_ snapshot: DocumentSnapshot) -> Bool {
-        #if DEBUG
-        if DemoMode.isActive { return true }
-        #endif
-        return !snapshot.metadata.isFromCache
-    }
+nonisolated enum ProfileError: Error {
+    case noTarget
 }

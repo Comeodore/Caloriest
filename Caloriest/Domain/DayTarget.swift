@@ -31,10 +31,6 @@ nonisolated struct DayTarget: Codable, Equatable {
         MacroGrams(protein: protein, fat: fat, carbs: carbs)
     }
 
-    var firestoreMap: [String: Any] {
-        ["kcal": kcal, "p": protein, "f": fat, "c": carbs]
-    }
-
     func isSame(as other: DayTarget) -> Bool {
         kcal == other.kcal
             && abs(protein - other.protein) < Self.macroToleranceG

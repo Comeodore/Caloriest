@@ -1,3 +1,4 @@
+import AuthenticationServices
 import OSLog
 import SwiftUI
 
@@ -22,7 +23,16 @@ struct WelcomeView: View {
                 heroBlock
                     .padding(.bottom, 28)
 
-                continueWithGoogleButton
+                if let notice = auth.notice {
+                    Text(notice)
+                        .font(AppFont.callout)
+                        .foregroundStyle(AppColor.Onb.textSec)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 16)
+                }
+
+                signInWithAppleButton
             }
             .padding(.horizontal, 24)
             .padding(.top, 12)
@@ -122,28 +132,11 @@ struct WelcomeView: View {
         }
     }
 
-    private var continueWithGoogleButton: some View {
-        Button(action: handleContinueTap) {
-            HStack(spacing: 12) {
-                Text("G")
-                    .font(AppFont.ctaBadge)
-                    .foregroundStyle(AppColor.Onb.text)
-                    .frame(width: 22, height: 22)
-                    .background(AppColor.Onb.tintStrong, in: Circle())
-
-                Text("Continue with Google")
-                    .font(AppFont.headline)
-                    .tracking(-0.43)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(AppColor.Onb.text)
-            }
-            .padding(.horizontal, 16)
+    private var signInWithAppleButton: some View {
+        AppleSignInButton(action: handleContinueTap)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-        }
-        .buttonStyle(ContinueWithGooglePillStyle())
-        .disabled(phase == .signingIn)
+            .disabled(phase == .signingIn)
     }
 
     private func handleContinueTap() {
@@ -151,25 +144,22 @@ struct WelcomeView: View {
         phase = .signingIn
         Task {
             do {
-                try await auth.signInWithGoogle()
+                try await auth.signIn()
                 phase = .idle
             } catch AuthError.cancelled {
                 phase = .idle
             } catch {
-                Self.logger.error("[Onb] Welcome.continueWithGoogle failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("[Onb] Welcome.signIn failed: \(String(describing: error), privacy: .public)")
                 phase = .failed(message: friendlyMessage(for: error))
             }
         }
     }
 
     private func friendlyMessage(for error: Error) -> String {
-        if case AuthError.missingPresentingScene = error {
-            return String(localized: "Couldn't find a window to present the sign-in sheet.")
+        if case AuthError.anotherAccountOnThisPhone = error {
+            return String(localized: "This phone still holds another account's diary. Sign in with that account first.")
         }
-        if case AuthError.missingIdToken = error {
-            return String(localized: "Google didn't return a sign-in token. Please try again.")
-        }
-        return String(localized: "Check your internet connection and try again.")
+        return String(localized: "Check your connection and try again.")
     }
 }
 
@@ -184,24 +174,45 @@ private enum WelcomePhase: Equatable {
     }
 }
 
-private struct ContinueWithGooglePillStyle: ButtonStyle {
+private struct AppleSignInButton: View {
+    let action: () -> Void
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(continueWithGoogleSurface)
-            .clipShape(Capsule())
-            .directionalBevel(
-                highlight: AppColor.Onb.border,
-                shadow: AppColor.Onb.borderDark
-            )
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        AppleSignInControl(isOnDark: colorScheme == .dark, action: action)
+            .id(colorScheme)
+    }
+}
+
+private struct AppleSignInControl: UIViewRepresentable {
+    let isOnDark: Bool
+    let action: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(action: action)
     }
 
-    private var continueWithGoogleSurface: some View {
-        ZStack {
-            Capsule()
-                .fill(.ultraThinMaterial)
-            Capsule()
-                .fill(AppColor.Onb.elevated)
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        let button = ASAuthorizationAppleIDButton(type: .signIn, style: isOnDark ? .white : .black)
+        button.cornerRadius = 28
+        button.addTarget(context.coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)
+        return button
+    }
+
+    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
+        context.coordinator.action = action
+    }
+
+    final class Coordinator: NSObject {
+        var action: () -> Void
+
+        init(action: @escaping () -> Void) {
+            self.action = action
+        }
+
+        @objc func tapped() {
+            action()
         }
     }
 }

@@ -6,6 +6,7 @@ struct AboutStepView: View {
     let onNext: () -> Void
     let onYearTap: () -> Void
 
+
     private var selectedYear: Int? {
         guard let dob = draft.dateOfBirth else { return nil }
         return AppCalendar.shared.component(.year, from: dob)

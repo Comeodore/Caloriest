@@ -15,7 +15,6 @@ struct SignedInGate: View {
     @State private var diaryLoaded: Bool = false
     @State private var freshlyOnboarded: Bool = false
     @State private var revealed: Bool = false
-    @State private var prefetchStarted: Bool = false
     @State private var diaryDeletionCoordinator = DiaryDeletionCoordinator()
 
     private var splashMotionDisabled: Bool {
@@ -29,7 +28,7 @@ struct SignedInGate: View {
     private var splashReady: Bool {
         switch profile.stage {
         case .looking: false
-        case .noAnswer, .unreadable, .onboarding: true
+        case .noAnswer, .onboarding: true
         case .diary: diaryLoaded
         }
     }
@@ -65,12 +64,8 @@ struct SignedInGate: View {
         } message: {
             Text("Please try again.")
         }
-        .task(id: attempt) { await profile.start(uid: uid) }
-        .task(id: shouldPrefetch) { await runPrefetchIfNeeded() }
-    }
-
-    private var shouldPrefetch: Bool {
-        profile.stage == .diary && !freshlyOnboarded
+        .task(id: attempt) { await profile.start() }
+        .onChange(of: profile.stage) { _, stage in handleStage(stage) }
     }
 
     @ViewBuilder private var resolvedContent: some View {
@@ -86,31 +81,12 @@ struct SignedInGate: View {
                 onSignOut: { signOut(losingUnsentChanges: false) }
             )
             .onAppear { launch.markReady(.waiting) }
-        case .unreadable:
-            AccountStatusView(
-                title: "We couldn't open your profile",
-                message: "Your data is safe. Install the latest version of Caloriest or try again later.",
-                isBusy: false,
-                onRetry: retry,
-                onSignOut: { signOut(losingUnsentChanges: false) }
-            )
-            .onAppear { launch.markReady(.waiting) }
         case .diary:
             MainTabView(
                 uid: uid,
-                user: profile.user,
                 freshlyOnboarded: freshlyOnboarded,
                 onDiaryReady: handleDiaryReady
             )
-        case .onboarding where auth.unfinishedDeletionUid == uid:
-            AccountStatusView(
-                title: auth.isDeletingAccount ? "Deleting your account…" : "Your account isn't deleted yet",
-                message: "Your data is gone, but the account itself is still there. Connect to the internet and try again to finish.",
-                isBusy: auth.isDeletingAccount,
-                onRetry: finishDeletion,
-                onSignOut: { signOut(losingUnsentChanges: true) }
-            )
-            .onAppear { launch.markReady(.waiting) }
         case .onboarding:
             OnboardingFlowView(uid: uid, onFinished: handleOnboardingFinished)
                 .onAppear { launch.markReady(.onboarding) }
@@ -124,16 +100,11 @@ struct SignedInGate: View {
 
     private func retry() {
         attempt += 1
-        Task { await ProfileRepository().reconnect() }
+        Task { await SyncScheduler.shared.refresh() }
     }
 
-    private func runPrefetchIfNeeded() async {
-        guard shouldPrefetch, !prefetchStarted else { return }
-        prefetchStarted = true
-        await LaunchPrefetcher().prefetch(uid: uid, day: .today())
-        guard !Task.isCancelled else {
-            return
-        }
+    private func handleStage(_ stage: ProfileGateViewModel.Stage) {
+        guard stage == .diary, !freshlyOnboarded else { return }
         launch.markReady(.prefetch)
     }
 
@@ -144,10 +115,6 @@ struct SignedInGate: View {
 
     private func handleOnboardingFinished() {
         freshlyOnboarded = true
-    }
-
-    private func finishDeletion() {
-        Task { try? await auth.deleteAccount(uid: uid) }
     }
 
     private func signOut(losingUnsentChanges: Bool) {

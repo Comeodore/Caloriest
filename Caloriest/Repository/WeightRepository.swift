@@ -1,35 +1,23 @@
-@preconcurrency import FirebaseFirestore
+import CaloriestStore
 import Foundation
 
 protocol WeightRepositoryProtocol {
-
     func upsert(uid: String, day: CalendarDay, kg: Double) async throws
-
     func hasWeight(uid: String, day: CalendarDay) async -> Bool
 }
 
 struct WeightRepository: WeightRepositoryProtocol {
+    let data: LocalData
 
-    nonisolated(unsafe) let db: Firestore
-    let outbox: WriteOutbox
-
-    nonisolated init(db: Firestore = Firestore.firestore(), outbox: WriteOutbox = .live) {
-        self.db = db
-        self.outbox = outbox
+    nonisolated init(data: LocalData = .shared) {
+        self.data = data
     }
 
     func hasWeight(uid: String, day: CalendarDay) async -> Bool {
-        await FirestorePaths.weights(db, uid).document(day.iso).cachedDocument() != nil
+        await (try? data.store.read(.weight(on: day.row))) != nil
     }
 
     func upsert(uid: String, day: CalendarDay, kg: Double) async throws {
-        FirestorePaths.weights(db, uid).document(day.iso).setData(
-            [
-                "kg": kg,
-                "updatedAt": FieldValue.serverTimestamp()
-            ],
-            merge: true,
-            completion: outbox.receipt(.weight, "upsertWeight")
-        )
+        try await data.write(.weight) { try await $0.saveWeight(kg, on: day.row) }
     }
 }

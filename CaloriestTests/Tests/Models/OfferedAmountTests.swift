@@ -1,7 +1,7 @@
 import XCTest
 @testable import Caloriest
 
-final class OfferedAmountTests: FirestoreTestCase {
+final class OfferedAmountTests: BaseTestCase {
 
     private func food(serving: Double?, last: Double? = nil, pack: Double? = nil, source: FoodSource = .silpo) -> CartItem {
         var food = SelectedFood.makeMockOwnLibrary(foodId: "f", defaultServingG: serving, lastLoggedGrams: last)
@@ -30,12 +30,5 @@ final class OfferedAmountTests: FirestoreTestCase {
 
     func test_ownServing_isOfferedAlsoWhenItIsTheWholePack() {
         XCTAssertEqual(food(serving: 150, pack: 150, source: .userCreated).defaultGrams, 150)
-    }
-
-    func test_packSize_isKeptWithTheStoredProduct_andMayBeMissing() throws {
-        var food = Food.makeMock()
-        XCTAssertNil(try firestoreRoundTrip(food, documentPath: "users/uid/foods/f").packageG)
-        food.packageG = 350
-        XCTAssertEqual(try firestoreRoundTrip(food, documentPath: "users/uid/foods/f").packageG, 350)
     }
 }

@@ -7,9 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		409D79C22FB76BFC00BF7BFB /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A1 /* FirebaseAuth */; };
-		409D79C32FB76BFC00BF7BFB /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A2 /* FirebaseFirestore */; };
-		409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A1B7660001000000000000A5 /* GoogleSignIn */; };
+		CA10570000000000000000F1 /* CaloriestStore in Frameworks */ = {isa = PBXBuildFile; productRef = CA10570000000000000000D1 /* CaloriestStore */; };
 		40A35CBF2FC64570008956DC /* Alamofire in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CBE2FC64570008956DC /* Alamofire */; };
 		40A35CD32FC64570008956DC /* Nuke in Frameworks */ = {isa = PBXBuildFile; productRef = 40A35CD12FC64570008956DC /* Nuke */; };
 /* End PBXBuildFile section */
@@ -61,10 +59,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				40A35CBF2FC64570008956DC /* Alamofire in Frameworks */,
+				CA10570000000000000000F1 /* CaloriestStore in Frameworks */,
 				40A35CD32FC64570008956DC /* Nuke in Frameworks */,
-				409D79C62FB76BFC00BF7BFB /* GoogleSignIn in Frameworks */,
-				409D79C32FB76BFC00BF7BFB /* FirebaseFirestore in Frameworks */,
-				409D79C22FB76BFC00BF7BFB /* FirebaseAuth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -116,11 +112,9 @@
 			);
 			name = Caloriest;
 			packageProductDependencies = (
-				A1B7660001000000000000A1 /* FirebaseAuth */,
-				A1B7660001000000000000A2 /* FirebaseFirestore */,
-				A1B7660001000000000000A5 /* GoogleSignIn */,
 				40A35CBE2FC64570008956DC /* Alamofire */,
 				40A35CD12FC64570008956DC /* Nuke */,
+				CA10570000000000000000D1 /* CaloriestStore */,
 			);
 			productName = Caloriest;
 			productReference = 40FAB8CA2FB6883B0073CB77 /* Caloriest.app */;
@@ -176,10 +170,9 @@
 			mainGroup = 40FAB8C12FB6883B0073CB77;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
-				A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 				40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */,
 				40A35CD02FC64570008956DC /* XCRemoteSwiftPackageReference "Nuke" */,
+				CA10570000000000000000E1 /* XCLocalSwiftPackageReference "Packages/CaloriestStore" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 40FAB8CB2FB6883B0073CB77 /* Products */;
@@ -500,6 +493,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		CA10570000000000000000E1 /* XCLocalSwiftPackageReference "Packages/CaloriestStore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CaloriestStore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		40A35CBD2FC64570008956DC /* XCRemoteSwiftPackageReference "Alamofire" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -517,22 +517,6 @@
 				minimumVersion = 12.9.0;
 			};
 		};
-		A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 11.0.0;
-			};
-		};
-		A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 8.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -546,20 +530,9 @@
 			package = 40A35CD02FC64570008956DC /* XCRemoteSwiftPackageReference "Nuke" */;
 			productName = Nuke;
 		};
-		A1B7660001000000000000A1 /* FirebaseAuth */ = {
+		CA10570000000000000000D1 /* CaloriestStore */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAuth;
-		};
-		A1B7660001000000000000A2 /* FirebaseFirestore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A1B7660002000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestore;
-		};
-		A1B7660001000000000000A5 /* GoogleSignIn */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A1B7660002000000000000B2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
-			productName = GoogleSignIn;
+			productName = CaloriestStore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

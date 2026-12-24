@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import OSLog
 import SwiftUI
 
@@ -7,14 +6,13 @@ struct ProfileView: View {
     private static let logger: Logger = .caloriest(.profile)
 
     let uid: String
-    let user: AppUser?
 
     @Environment(AuthCoordinator.self) private var auth
     @Environment(DayClock.self) private var dayClock
     @AppStorage("appearance") private var appearance: String = "system"
 
-    @FirestoreQuery private var profiles: [PrivateProfile]
-    @FirestoreQuery private var latestWeights: [WeightEntry]
+    @Stored(.profile) private var profile: PrivateProfile?
+    @Stored(.latestWeight) private var latestWeight: WeightEntry?
 
     @State private var phase: SignOutPhase = .idle
     @State private var signOutTapCount: Int = 0
@@ -25,20 +23,6 @@ struct ProfileView: View {
     @State private var deleteAccountTapCount: Int = 0
     @State private var editingDailyTarget: Bool = false
     @State private var editedSection: PlanEditorSheet.Section?
-
-    init(uid: String, user: AppUser?) {
-        self.uid = uid
-        self.user = user
-        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private", decodingFailureStrategy: .ignore)
-        self._latestWeights = FirestoreQuery(
-            collectionPath: "users/\(uid)/weights",
-            predicates: [
-                .order(by: "updatedAt", descending: true),
-                .limit(to: 1)
-            ],
-            decodingFailureStrategy: .ignore
-        )
-    }
 
     var body: some View {
         scrollContent
@@ -226,12 +210,8 @@ struct ProfileView: View {
         .disabled(buttonsDisabled)
     }
 
-    private var profile: PrivateProfile? {
-        profiles.first
-    }
-
     private var latestWeightKg: Double? {
-        latestWeights.first?.kg
+        latestWeight?.kg
     }
 
     private var dailyTargetInputs: DailyTarget.Inputs? {
@@ -256,11 +236,11 @@ struct ProfileView: View {
     }
 
     private var identityPending: Bool {
-        user == nil
+        profile == nil
     }
 
     private var displayName: String {
-        let candidate = user?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = profile?.displayName?.trimmedNonEmpty
             ?? auth.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let candidate, !candidate.isEmpty {
             return candidate
@@ -313,7 +293,7 @@ struct ProfileView: View {
             do {
                 try await auth.deleteAccount(uid: uid)
             } catch {
-                deletePhase = .failed(message: (error as? AccountDeletionError ?? .unfinished).message)
+                deletePhase = .failed(message: (error as? AccountDeletionError ?? .notDeleted).message)
             }
         }
     }
@@ -389,7 +369,7 @@ private struct ProfileAlertsModifier: ViewModifier {
                 Button("Delete account", role: .destructive, action: confirmDeleteAccount)
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This permanently deletes your account and all your data. Google will ask you to sign in first.")
+                Text("This permanently deletes your account and all your data. Apple may ask you to confirm first.")
             }
             .alert(
                 "Couldn't sign out",

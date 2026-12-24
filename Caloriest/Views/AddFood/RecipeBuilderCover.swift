@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct RecipeBuilderCover: View {
@@ -16,8 +15,8 @@ private struct RecipeBuilderCoverBody: View {
     let uid: String
     let seedName: String
 
-    @FirestoreQuery private var ingredientHistory: [Ingredient]
-    @FirestoreQuery private var foods: [Food]
+    @Stored(.recentIngredients) private var ingredientHistory: [Ingredient]
+    @Stored(.libraryFoods) private var foods: [Food]
 
     @State private var path: [RecipeRoute] = []
     @State private var picks = IngredientPicks()
@@ -29,19 +28,6 @@ private struct RecipeBuilderCoverBody: View {
         self.uid = uid
         self.seedName = seedName
         self._draftKeeper = State(initialValue: RecipeDraftKeeper(store: RecipeDraftStore(uid: uid)))
-        self._ingredientHistory = FirestoreQuery(
-            collectionPath: "users/\(uid)/ingredients",
-            predicates: [
-                .order(by: "lastUsedAt", descending: true),
-                .limit(to: 50)
-            ],
-            decodingFailureStrategy: .ignore
-        )
-        self._foods = FirestoreQuery(
-            collectionPath: "users/\(uid)/foods",
-            predicates: [.order(by: "name")],
-            decodingFailureStrategy: .ignore
-        )
     }
 
     var body: some View {

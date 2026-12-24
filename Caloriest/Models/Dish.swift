@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
-struct Dish: Codable, Identifiable, Equatable {
+nonisolated struct Dish: Identifiable, Equatable {
 
-    @DocumentID var id: String?
+    var id: String?
     var name: String
     var descriptionText: String?
     var emoji: String?
@@ -14,8 +13,8 @@ struct Dish: Codable, Identifiable, Equatable {
     var totals: CachedMacros
     var per100g: CachedMacros
     var isLiquid: Bool?
-    @ServerTimestamp var createdAt: Timestamp?
-    @ServerTimestamp var updatedAt: Timestamp?
+    var createdAt: Date?
+    var updatedAt: Date?
 }
 
 extension Dish {

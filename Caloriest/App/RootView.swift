@@ -29,7 +29,7 @@ struct RootView: View {
         }
         .task { await auth.observe() }
         .task { await launch.runSafetyTimeout() }
-        .task { await ProxyPrewarmer.prewarm() }
+        .task { await ProxyAPI.prewarm() }
         .task { await warmQRPipeline() }
         .task { await syncWeighInReminders() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
@@ -111,6 +111,8 @@ struct RootView: View {
     private func handleScenePhase(_ phase: ScenePhase) {
         guard phase == .active || phase == .background else { return }
         Task { await syncWeighInReminders() }
+        guard phase == .active else { return }
+        Task { await SyncScheduler.shared.refresh() }
     }
 
     private func discardUnconsumableWeighInRequest() {

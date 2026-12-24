@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
-struct Food: Codable, Identifiable, Equatable {
+nonisolated struct Food: Identifiable, Equatable {
 
-    @DocumentID var id: String?
+    var id: String?
     var name: String
     var brand: String?
     var barcode: String?
@@ -15,8 +14,8 @@ struct Food: Codable, Identifiable, Equatable {
     var isLiquid: Bool?
     var emoji: String?
     var imageURL: String?
-    @ServerTimestamp var createdAt: Timestamp?
-    @ServerTimestamp var updatedAt: Timestamp?
+    var createdAt: Date?
+    var updatedAt: Date?
 
     init(
         id: String?,
@@ -31,8 +30,8 @@ struct Food: Codable, Identifiable, Equatable {
         isLiquid: Bool?,
         emoji: String?,
         imageURL: String?,
-        createdAt: Timestamp?,
-        updatedAt: Timestamp?
+        createdAt: Date?,
+        updatedAt: Date?
     ) {
         self.id = id
         self.name = name

@@ -153,7 +153,7 @@ struct RevealStepView: View {
                 try await profileRepo.commitOnboarding(
                     uid: uid,
                     displayName: auth.displayName,
-                    profile: PrivateProfile(from: draft),
+                    profile: PrivateProfile(from: draft, displayName: auth.displayName),
                     currentWeightKg: draft.currentKg ?? 0,
                     today: .today()
                 )

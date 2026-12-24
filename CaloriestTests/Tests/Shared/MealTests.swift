@@ -9,7 +9,7 @@ final class MealTests: BaseTestCase {
     }
 
     func test_storedValuesOfMealsStayTheSame() {
-        XCTAssertEqual(Meal.allCases.map(\.rawValue), ["breakfast", "lunch", "dinner", "other"])
+        XCTAssertEqual(Meal.allCases.map(\.rawValue), ["breakfast", "lunch", "dinner", "snacks"])
     }
 
     func test_everyPhraseNamesItsOwnMeal() {

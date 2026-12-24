@@ -1,7 +1,6 @@
 import Foundation
 
 nonisolated enum RepositoryFactory {
-
     static func foodRepository() -> FoodRepositoryProtocol {
         FoodRepository()
     }
@@ -22,6 +21,10 @@ nonisolated enum RepositoryFactory {
         IngredientRepository()
     }
 
+    static func profileRepository() -> ProfileRepositoryProtocol {
+        ProfileRepository()
+    }
+
     static func sharedRecipeRepository() -> SharedRecipeRepositoryProtocol {
         SharedRecipeRepository()
     }
@@ -31,6 +34,6 @@ nonisolated enum RepositoryFactory {
     }
 
     static func foodSearchClient() -> FoodSearchClientProtocol {
-        FoodSearchClient(tokenProvider: IDTokenSource.current)
+        FoodSearchClient(tokenProvider: SessionToken.current)
     }
 }

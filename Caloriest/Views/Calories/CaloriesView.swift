@@ -1,4 +1,3 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct CaloriesView: View {
@@ -45,11 +44,11 @@ struct CaloriesView: View {
     let freshlyOnboarded: Bool
     let onDiaryReady: () -> Void
 
-    @FirestoreQuery private var profiles: [PrivateProfile]
-    @FirestoreQuery private var latestWeights: [WeightEntry]
-    @FirestoreQuery private var libraryFoods: [Food]
-    @FirestoreQuery private var recentDiary: [DiaryEntry]
-    @FirestoreQuery private var dishes: [Dish]
+    @Stored(.profile) private var profile: PrivateProfile?
+    @Stored(.latestWeight) private var latestWeight: WeightEntry?
+    @Stored(.libraryFoods) private var libraryFoods: [Food]
+    @Stored(.recentDiary) private var recentDiary: [DiaryEntry]
+    @Stored(.recipes) private var dishes: [Dish]
 
     @State private var selection = DiaryDaySelection(today: .today(), at: AppClock.now())
     @State private var datePickerOpen = false
@@ -81,33 +80,6 @@ struct CaloriesView: View {
         self._hasLoggedFood = AppStorage(wrappedValue: false, "hasLoggedFood.\(uid)")
         self._didInitialLoad = State(initialValue: freshlyOnboarded)
         self._displayedContent = State(initialValue: freshlyOnboarded ? .loaded([]) : .loading)
-        self._profiles = FirestoreQuery(collectionPath: "users/\(uid)/private", decodingFailureStrategy: .ignore)
-        self._latestWeights = FirestoreQuery(
-            collectionPath: "users/\(uid)/weights",
-            predicates: [
-                .order(by: "updatedAt", descending: true),
-                .limit(to: 1)
-            ],
-            decodingFailureStrategy: .ignore
-        )
-        self._libraryFoods = FirestoreQuery(
-            collectionPath: "users/\(uid)/foods",
-            predicates: [.order(by: "name", descending: false)],
-            decodingFailureStrategy: .ignore
-        )
-        self._recentDiary = FirestoreQuery(
-            collectionPath: "users/\(uid)/diary",
-            predicates: [
-                .order(by: "updatedAt", descending: true),
-                .limit(to: 200)
-            ],
-            decodingFailureStrategy: .ignore
-        )
-        self._dishes = FirestoreQuery(
-            collectionPath: "users/\(uid)/dishes",
-            predicates: [.order(by: "name", descending: false)],
-            decodingFailureStrategy: .ignore
-        )
     }
 
     private var selectedDay: CalendarDay {
@@ -118,12 +90,8 @@ struct CaloriesView: View {
         dayClock.today
     }
 
-    private var profile: PrivateProfile? {
-        profiles.first
-    }
-
     private var latestWeightKg: Double? {
-        latestWeights.first?.kg
+        latestWeight?.kg
     }
 
     private var currentTarget: DayTarget? {
@@ -214,7 +182,7 @@ struct CaloriesView: View {
     private func record(_ change: TargetHistory.Change?) {
         guard let change, change != recordedChange else { return }
         recordedChange = change
-        ProfileRepository().recordTarget(uid: uid, change: change)
+        ProfileRepository().recordTarget(change.target, on: todayDay)
     }
 
     private var isFirstMeal: Bool {

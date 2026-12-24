@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
 import XCTest
 @testable import Caloriest
 
 @MainActor
-final class FoodSourceTests: FirestoreTestCase {
+final class FoodSourceTests: BaseTestCase {
 
     func test_foodSource_rawValue_userCreated_expectedFromSpec() {
         XCTAssertEqual(FoodSource.userCreated.rawValue, "userCreated",
@@ -45,44 +44,5 @@ final class FoodSourceTests: FirestoreTestCase {
                        "docs/decisions/food-data-source.md rev 2.3: FoodSource is EXACTLY " +
                            "userCreated|zakaz|silpo|off|gemini, no more, no less. Catches the count staying 5 while " +
                            "the actual case membership drifted (e.g. a case swapped for a different one).")
-    }
-
-    func test_foodSource_decode_off_fromWireDict_returnsOff_expectedFromSpec() throws {
-        let dict: [String: Any] = [
-            "name": "OFF Product",
-            "per100g": ["kcal": 150.0, "p": 6.0, "f": 3.0, "c": 20.0],
-            "source": "off",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/off-1")
-        XCTAssertEqual(decoded.source, .off,
-                       "docs/decisions/food-data-source.md rev 2.3: a document with source:'off' must decode to FoodSource.off.")
-    }
-
-    func test_foodSource_decode_zakaz_fromWireDict_returnsZakaz_expectedFromSpec() throws {
-        let dict: [String: Any] = [
-            "name": "Zakaz Product",
-            "per100g": ["kcal": 120.0, "p": 4.0, "f": 3.0, "c": 18.0],
-            "source": "zakaz",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/zakaz-1")
-        XCTAssertEqual(decoded.source, .zakaz,
-                       "CLAUDE.md §6: a document with source:'zakaz' must decode to FoodSource.zakaz")
-    }
-
-    func test_foodSource_decode_silpo_fromWireDict_returnsSilpo_expectedFromSpec() throws {
-        let dict: [String: Any] = [
-            "name": "Silpo Product",
-            "per100g": ["kcal": 200.0, "p": 8.0, "f": 6.0, "c": 25.0],
-            "source": "silpo",
-            "createdAt": NSNull(),
-            "updatedAt": NSNull()
-        ]
-        let decoded = try firestoreDecodeDict(dict, as: Food.self, documentPath: "users/uid/foods/silpo-1")
-        XCTAssertEqual(decoded.source, .silpo,
-                       "CLAUDE.md §6: a document with source:'silpo' must decode to FoodSource.silpo")
     }
 }

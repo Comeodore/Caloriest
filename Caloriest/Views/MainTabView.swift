@@ -1,10 +1,8 @@
-import FirebaseFirestore
 import SwiftUI
 
 struct MainTabView: View {
 
     let uid: String
-    let user: AppUser?
     let freshlyOnboarded: Bool
     let onDiaryReady: () -> Void
 
@@ -12,25 +10,18 @@ struct MainTabView: View {
     @Environment(LaunchCoordinator.self) private var launch
     @Environment(NotificationRouter.self) private var notifications
     @Environment(ShareImportCoordinator.self) private var shareImport
-    @FirestoreQuery private var dishes: [Dish]
+    @Stored(.recipes) private var dishes: [Dish]
     @State private var selected: MainTab = .calories
     @State private var dayClock = DayClock()
 
     init(
         uid: String,
-        user: AppUser? = nil,
         freshlyOnboarded: Bool = false,
         onDiaryReady: @escaping () -> Void = {}
     ) {
         self.uid = uid
-        self.user = user
         self.freshlyOnboarded = freshlyOnboarded
         self.onDiaryReady = onDiaryReady
-        self._dishes = FirestoreQuery(
-            collectionPath: "users/\(uid)/dishes",
-            predicates: [.order(by: "name", descending: false)],
-            decodingFailureStrategy: .ignore
-        )
     }
 
     var body: some View {
@@ -68,7 +59,7 @@ struct MainTabView: View {
                     RecipesTabView(uid: uid, dishes: dishes)
                 }
                 Tab(MainTab.profile.label, systemImage: profileSymbol, value: MainTab.profile) {
-                    tabContent(ProfileView(uid: uid, user: user))
+                    tabContent(ProfileView(uid: uid))
                 }
             }
             .tint(AppColor.accentSystem)
@@ -90,7 +81,7 @@ struct MainTabView: View {
                     .tabItem {
                         Label(MainTab.recipes.label, systemImage: recipesSymbol)
                     }
-                tabContent(ProfileView(uid: uid, user: user))
+                tabContent(ProfileView(uid: uid))
                     .tag(MainTab.profile)
                     .tabItem {
                         Label(MainTab.profile.label, systemImage: profileSymbol)
@@ -104,7 +95,7 @@ struct MainTabView: View {
         ZStack {
             tabContent(WeightView(uid: uid, prewarm: true))
             RecipesTabView(uid: uid, dishes: dishes, prewarm: true)
-            tabContent(ProfileView(uid: uid, user: user))
+            tabContent(ProfileView(uid: uid))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(0)

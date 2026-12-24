@@ -1,4 +1,3 @@
-import FirebaseCore
 import Foundation
 
 @Observable
@@ -18,7 +17,7 @@ final nonisolated class PlanEditorViewModel {
     ) {
         let draft = OnboardingDraftViewModel()
         draft.sex = profile.sex
-        draft.dateOfBirth = profile.dateOfBirth.dateValue()
+        draft.dateOfBirth = profile.dateOfBirth.date()
         draft.heightCm = profile.heightCm
         draft.currentKg = weightKg
         draft.activity = profile.activity

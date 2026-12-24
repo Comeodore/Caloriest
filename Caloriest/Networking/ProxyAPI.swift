@@ -15,11 +15,12 @@ enum ProxyAPI {
 
     nonisolated static let contractHeaders = ["X-Caloriest-Contract": "2"]
 
-    nonisolated(unsafe) static let session: Session = makeSession()
+    nonisolated(unsafe) static let session: Session = makeSession(sessionToken: { LocalData.shared.vault.token })
 
     nonisolated static func makeSession(
         protocolClasses: [AnyClass]? = nil,
-        refreshToken: @escaping @Sendable () async throws -> String? = IDTokenSource.refreshed
+        sessionToken: (@Sendable () -> String?)? = nil,
+        onSessionEnd: @escaping @Sendable (SessionEnd) -> Void = SessionEvents.report
     ) -> Session {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
@@ -31,8 +32,7 @@ enum ProxyAPI {
         }
         return Session(
             configuration: config,
-            interceptor: ProxyTokenRefresher(refreshToken: refreshToken),
-            eventMonitors: [ProxyEventMonitor()]
+            eventMonitors: [ProxyEventMonitor(), SessionEndMonitor(sessionToken: sessionToken, onSessionEnd: onSessionEnd)]
         )
     }
 
@@ -78,5 +78,34 @@ final class ProxyEventMonitor: EventMonitor {
             let failure = ProxyError(error, response: response.response, data: response.data)
             ProxyAPI.logger.error("[Proxy] × \(route, privacy: .public): \(String(describing: failure), privacy: .public)")
         }
+    }
+}
+
+final class SessionEndMonitor: EventMonitor {
+    let queue = DispatchQueue(label: "com.caloriest.session-end-monitor")
+    private let sessionToken: (@Sendable () -> String?)?
+    private let onSessionEnd: @Sendable (SessionEnd) -> Void
+
+    nonisolated init(
+        sessionToken: (@Sendable () -> String?)?,
+        onSessionEnd: @escaping @Sendable (SessionEnd) -> Void
+    ) {
+        self.sessionToken = sessionToken
+        self.onSessionEnd = onSessionEnd
+    }
+
+    private func isOfThisSession(_ authorization: String) -> Bool {
+        guard let sessionToken else { return true }
+        return sessionToken().map { authorization == "Bearer \($0)" } ?? false
+    }
+
+    func request(
+        _ request: DataRequest,
+        didParseResponse response: DataResponse<some Any, AFError>
+    ) {
+        guard let authorization = request.request?.headers["Authorization"], isOfThisSession(authorization),
+              let end = SessionEvents.end(status: response.response?.statusCode, body: response.data) else { return }
+        ProxyAPI.logger.notice("[Proxy] the session ended on \(ProxyRoute.name(of: request.request), privacy: .public)")
+        onSessionEnd(end)
     }
 }

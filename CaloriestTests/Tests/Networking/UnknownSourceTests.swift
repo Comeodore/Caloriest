@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
 import XCTest
 @testable import Caloriest
 
 @MainActor
-final class UnknownSourceTests: FirestoreTestCase {
+final class UnknownSourceTests: BaseTestCase {
 
     private let base = "https://stub.test"
 
@@ -69,40 +68,6 @@ final class UnknownSourceTests: FirestoreTestCase {
 
         guard case let .detected(ingredient) = vm.engine.stage else { return XCTFail("stage is \(vm.engine.stage)") }
         XCTAssertEqual(ingredient.name, "Гречка")
-    }
-
-    func test_storedDocuments_withUnknownSource_stillDecode_andAreWrittenBackAsAKnownOne() throws {
-        let macros = ["kcal": 100.0, "p": 5.0, "f": 2.0, "c": 15.0]
-        let food = try firestoreDecodeDict(
-            [
-                "name": "Гречка", "slug": "varus:buckwheat", "per100g": macros, "source": "varus",
-                "createdAt": NSNull(), "updatedAt": NSNull()
-            ],
-            as: Food.self
-        )
-        let ingredient = try firestoreDecodeDict(
-            [
-                "name": "Гречка", "per100g": macros, "source": "varus",
-                "lastUsedAt": NSNull(), "createdAt": NSNull(), "updatedAt": NSNull()
-            ],
-            as: Ingredient.self
-        )
-        let dish = try firestoreDecodeDict(
-            [
-                "name": "Каша", "rawWeightG": 100.0, "totals": macros, "per100g": macros,
-                "ingredients": [["name": "Гречка", "grams": 100.0, "per100g": macros, "source": "varus"]],
-                "createdAt": NSNull(), "updatedAt": NSNull()
-            ],
-            as: Dish.self
-        )
-
-        XCTAssertEqual(food.slug, "varus:buckwheat")
-        XCTAssertEqual(ingredient.name, "Гречка")
-        XCTAssertEqual(dish.ingredients.count, 1)
-        for source in [food.source, ingredient.source, dish.ingredients.first?.source] {
-            let written = try JSONEncoder().encode([source])
-            XCTAssertEqual(String(bytes: written, encoding: .utf8), #"["zakaz"]"#)
-        }
     }
 
     func test_sharedRecipe_withUnknownSource_isImported() async throws {

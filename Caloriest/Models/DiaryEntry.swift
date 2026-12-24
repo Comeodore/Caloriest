@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
-struct DiaryEntry: Codable, Identifiable, Equatable {
+nonisolated struct DiaryEntry: Identifiable, Equatable {
 
-    @DocumentID var id: String?
+    var id: String?
     var day: String
     var meal: Meal
     var foodId: String?
@@ -15,8 +14,8 @@ struct DiaryEntry: Codable, Identifiable, Equatable {
     var isLiquid: Bool?
     var emoji: String?
     var imageURL: String?
-    @ServerTimestamp var createdAt: Timestamp?
-    @ServerTimestamp var updatedAt: Timestamp?
+    var createdAt: Date?
+    var updatedAt: Date?
 }
 
 extension DiaryEntry {
@@ -24,12 +23,6 @@ extension DiaryEntry {
     var calendarDay: CalendarDay? {
         CalendarDay(iso: day)
     }
-}
-
-nonisolated struct DiaryEntriesSnapshot: Equatable {
-
-    let entries: [DiaryEntry]
-    let isFromCache: Bool
 }
 
 nonisolated struct CachedMacros: Codable, Hashable {

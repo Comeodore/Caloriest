@@ -425,7 +425,7 @@ final nonisolated class RecipeDraftViewModel {
     func linkRow(_ rowId: UUID, toIngredientId ingredientId: String) {
         guard let index = rows.firstIndex(where: { $0.rowId == rowId }) else { return }
         guard rows[index].ingredientId == nil else { return }
-        rows[index].ingredientId = "\(FirestorePaths.ingredientsCollection)/\(ingredientId)"
+        rows[index].ingredientId = ingredientId
     }
 
     func setGrams(rowId: UUID, text: String) {
@@ -721,7 +721,7 @@ extension RecipeDraftViewModel.Row {
     init(history ingredient: Ingredient) {
         self.init(
             rowId: UUID(),
-            ingredientId: ingredient.id.map { "\(FirestorePaths.ingredientsCollection)/\($0)" },
+            ingredientId: ingredient.id,
             name: ingredient.name,
             brand: ingredient.brand,
             gramsText: "",

@@ -1,25 +1,11 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 @testable import Caloriest
-
-extension AppUser {
-
-    static func makeMock(
-        displayName: String? = "Mock User",
-        profileComplete: Bool = true
-    ) -> AppUser {
-        AppUser(
-            displayName: displayName,
-            profileComplete: profileComplete
-        )
-    }
-}
 
 extension PrivateProfile {
 
     static func makeMock(
         sex: Sex = .male,
-        dateOfBirth: Timestamp = Timestamp(date: Date(timeIntervalSince1970: 0)),
+        dateOfBirth: Date = Date(timeIntervalSince1970: 0),
         heightCm: Double = 175,
         activity: ActivityLevel = .moderate,
         goal: Goal = .lose,
@@ -28,36 +14,40 @@ extension PrivateProfile {
         macroSplit: MacroSplit = .default
     ) -> PrivateProfile {
         PrivateProfile(
-            id: nil,
+            displayName: nil,
             sex: sex,
-            dateOfBirth: dateOfBirth,
+            dateOfBirth: CalendarDay(date: dateOfBirth, timeZone: .current),
             heightCm: heightCm,
             activity: activity,
             goal: goal,
             targetKg: targetKg,
             deficitPct: deficitPct,
             macroSplit: macroSplit,
-            updatedAt: nil
+            manualDailyKcal: nil,
+            manualMacrosG: nil,
+            targetHistory: nil
         )
     }
 
     static func makeMockMaintain(
         sex: Sex = .female,
-        dateOfBirth: Timestamp = Timestamp(date: Date(timeIntervalSince1970: 0)),
+        dateOfBirth: Date = Date(timeIntervalSince1970: 0),
         heightCm: Double = 165,
         activity: ActivityLevel = .moderate
     ) -> PrivateProfile {
         PrivateProfile(
-            id: nil,
+            displayName: nil,
             sex: sex,
-            dateOfBirth: dateOfBirth,
+            dateOfBirth: CalendarDay(date: dateOfBirth, timeZone: .current),
             heightCm: heightCm,
             activity: activity,
             goal: .maintain,
             targetKg: nil,
             deficitPct: nil,
             macroSplit: .default,
-            updatedAt: nil
+            manualDailyKcal: nil,
+            manualMacrosG: nil,
+            targetHistory: nil
         )
     }
 }

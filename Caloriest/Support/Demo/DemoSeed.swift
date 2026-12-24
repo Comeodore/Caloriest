@@ -1,5 +1,5 @@
 #if DEBUG
-@preconcurrency import FirebaseFirestore
+import CaloriestStore
 import Foundation
 
 nonisolated enum DemoSeed {
@@ -17,9 +17,59 @@ nonisolated enum DemoSeed {
         let emoji: String
         var isLiquid = false
 
-        func macros(grams: Double) -> [String: Any] {
-            let share = grams / 100
-            return ["kcal": kcal * share, "p": protein * share, "f": fat * share, "c": carbs * share]
+        var per100g: CachedMacros {
+            CachedMacros(kcal: kcal, p: protein, f: fat, c: carbs)
+        }
+
+        var grams: Double {
+            serving ?? (isLiquid ? 10 : 180)
+        }
+
+        var newProduct: NewProduct {
+            NewProduct(
+                name: name,
+                brand: brand,
+                source: .zakaz,
+                slug: "zakaz:\(id)",
+                imageURL: nil,
+                emoji: emoji,
+                barcode: nil,
+                isLiquid: isLiquid,
+                per100g: per100g,
+                servingG: serving,
+                packageG: package
+            )
+        }
+    }
+
+    private struct Component {
+        let name: String
+        let grams: Double
+        let per100g: CachedMacros
+        let emoji: String
+
+        init(_ name: String, grams: Double, kcal: Double, protein: Double, fat: Double, carbs: Double, emoji: String) {
+            self.name = name
+            self.grams = grams
+            per100g = CachedMacros(kcal: kcal, p: protein, f: fat, c: carbs)
+            self.emoji = emoji
+        }
+
+        var ingredient: RecipeDraft.Ingredient {
+            let product = NewProduct(
+                name: name,
+                brand: nil,
+                source: .zakaz,
+                slug: nil,
+                imageURL: nil,
+                emoji: emoji,
+                barcode: nil,
+                isLiquid: false,
+                per100g: per100g,
+                servingG: nil,
+                packageG: nil
+            )
+            return RecipeDraft.Ingredient(item: .newProduct(product), grams: grams)
         }
     }
 
@@ -48,142 +98,138 @@ nonisolated enum DemoSeed {
         )
     }
 
-    private static let meals = ["breakfast", "breakfast", "breakfast", "lunch", "lunch", "other", "dinner"]
+    private static let meals: [Meal] = [.breakfast, .breakfast, .breakfast, .lunch, .lunch, .snacks, .dinner]
 
-    static func write(_ scenario: DemoMode.Scenario, uid: String, db: Firestore) {
+    private static let soup: [Component] = [
+        Component("Курка", grams: 700, kcal: 190, protein: 20, fat: 12, carbs: 0, emoji: "🍗"),
+        Component("Картопля", grams: 600, kcal: 77, protein: 2, fat: 0.1, carbs: 17, emoji: "🥔"),
+        Component("Вермішель", grams: 500, kcal: 350, protein: 12, fat: 1.5, carbs: 71, emoji: "🍝")
+    ]
+
+    private static let omelette: [Component] = [
+        Component("Яйце", grams: 120, kcal: 155, protein: 13, fat: 11, carbs: 1.1, emoji: "🥚"),
+        Component("Молоко 2,5%", grams: 50, kcal: 53, protein: 2.9, fat: 2.5, carbs: 4.7, emoji: "🥛")
+    ]
+
+    private static let potTotals = CachedMacros(kcal: 3542.0, p: 212.0, f: 92.1, c: 457.0)
+
+    static func write(_ scenario: DemoMode.Scenario, into store: Store) async throws {
         guard scenario != .new, scenario != .signedOut else { return }
-        let user = FirestorePaths.userDoc(db, uid)
-        writeProfile(user, scenario: scenario)
-        writeWeights(user)
+        defer { DemoMode.pinStoreClock(to: nil) }
+        try await writeProfile(scenario, into: store)
+        try await writeWeights(into: store)
         let library = scenario == .long ? products + longProducts : products
+        DemoMode.pinStoreClock(to: noon(daysBack: 50))
+        var ids: [String: UUID] = [:]
         for product in library {
-            user.collection("foods").document(product.id).setData(food(product))
+            ids[product.id] = try await store.saveProduct(product.newProduct)
         }
-        writeDiary(user, library: scenario == .long ? longProducts : products, scenario: scenario)
-        writeDishes(user, scenario: scenario)
+        try await writeDiary(of: scenario == .long ? longProducts : products, ids: ids, into: store)
+        let soupId = try await writeRecipes(scenario, into: store)
+        let potDay = scenario == .over ? 0 : 1
+        DemoMode.pinStoreClock(to: noon(daysBack: potDay).addingTimeInterval(50))
+        try await store.commitCart(
+            [CartLine(item: .recipe(soupId), grams: 1800, nutrition: potTotals.nutrition)],
+            to: .dinner,
+            on: day(daysBack: potDay)
+        )
     }
 
-    private static func writeProfile(_ user: DocumentReference, scenario: DemoMode.Scenario) {
-        user.setData([
-            "displayName": scenario == .long ? "Олександра-Вікторія Нечуй-Левицька" : "Demo",
-            "profileComplete": true,
-            "createdAt": Timestamp(date: noon(daysBack: 60)),
-            "updatedAt": Timestamp(date: noon(daysBack: 60))
-        ])
-        user.collection("private").document("profile").setData([
-            "sex": "male",
-            "dateOfBirth": Timestamp(date: Date(timeIntervalSince1970: 725_846_400)),
-            "heightCm": 180.0,
-            "activity": "moderate",
-            "goal": "lose",
-            "targetKg": scenario == .reached ? 85.0 : 78.0,
-            "deficitPct": -0.15,
-            "macroSplit": ["p": 0.3, "f": 0.3, "c": 0.4],
-            "targetHistory": [day(daysBack: 40): DayTarget.calculated(kcal: 2800).firestoreMap, day(daysBack: 3): DayTarget.calculated(kcal: 2380).firestoreMap],
-            "updatedAt": Timestamp(date: noon(daysBack: 60))
-        ])
+    private static func writeProfile(_ scenario: DemoMode.Scenario, into store: Store) async throws {
+        let profile = Profile(
+            displayName: scenario == .long ? "Олександра-Вікторія Нечуй-Левицька" : "Demo",
+            sex: .male,
+            dateOfBirth: CaloriestStore.CalendarDay(year: 1993, month: 1, day: 1),
+            heightCm: 180,
+            activity: .moderate,
+            goal: .lose,
+            targetWeightKg: scenario == .reached ? 85 : 78,
+            pacePercent: 15
+        )
+        DemoMode.pinStoreClock(to: noon(daysBack: 60))
+        try await store.finishOnboarding(
+            profile,
+            weightKg: weight(daysBack: 39),
+            target: DayTarget.calculated(kcal: 2800).row,
+            today: day(daysBack: 39)
+        )
+        try await store.recordTarget(DayTarget.calculated(kcal: 2380).row, on: day(daysBack: 3))
     }
 
-    private static func writeWeights(_ user: DocumentReference) {
+    private static func writeWeights(into store: Store) async throws {
         for daysBack in 1..<120 where daysBack % 3 != 1 {
-            let wobble = [0.3, -0.2, 0.1, -0.35, 0.2][daysBack % 5]
-            user.collection("weights").document(day(daysBack: daysBack)).setData([
-                "kg": ((84.0 + Double(daysBack) * 0.05 + wobble) * 10).rounded() / 10,
-                "updatedAt": Timestamp(date: noon(daysBack: daysBack))
-            ])
+            DemoMode.pinStoreClock(to: noon(daysBack: daysBack))
+            try await store.saveWeight(weight(daysBack: daysBack), on: day(daysBack: daysBack))
         }
     }
 
-    private static func writeDiary(_ user: DocumentReference, library: [Product], scenario: DemoMode.Scenario) {
+    private static func weight(daysBack: Int) -> Double {
+        let wobble = [0.3, -0.2, 0.1, -0.35, 0.2][daysBack % 5]
+        return ((84.0 + Double(daysBack) * 0.05 + wobble) * 10).rounded() / 10
+    }
+
+    private static func writeDiary(of library: [Product], ids: [String: UUID], into store: Store) async throws {
         for daysBack in 0..<40 {
+            var run: (meal: Meal, first: Int, lines: [CartLine])?
             for (index, product) in library.enumerated() where (index + daysBack) % 4 != 3 {
-                let grams = product.serving ?? (product.isLiquid ? 10 : 180)
-                user.collection("diary").document("d\(daysBack)-\(index)").setData(
-                    entry(product, grams: grams, meal: meals[index % meals.count], daysBack: daysBack, order: index)
+                guard let id = ids[product.id] else { continue }
+                let meal = meals[index % meals.count]
+                let line = CartLine(
+                    item: .product(id),
+                    grams: product.grams,
+                    nutrition: product.per100g.nutrition.scaled(by: product.grams / 100)
                 )
+                if let open = run, open.meal != meal {
+                    try await commit(open, daysBack: daysBack, into: store)
+                    run = nil
+                }
+                run = (meal, run?.first ?? index, (run?.lines ?? []) + [line])
+            }
+            if let run {
+                try await commit(run, daysBack: daysBack, into: store)
             }
         }
-        let potDay = scenario == .over ? 0 : 1
-        var pot: [String: Any] = [
-            "day": day(daysBack: potDay), "meal": "dinner", "dishId": "dishes/soup", "grams": 1800.0,
-            "cachedMacros": potTotals, "name": "Недільний суп", "emoji": "🍲"
-        ]
-        pot["createdAt"] = Timestamp(date: noon(daysBack: potDay).addingTimeInterval(50))
-        pot["updatedAt"] = pot["createdAt"]
-        user.collection("diary").document("pot").setData(pot)
     }
 
-    private static let potTotals: [String: Any] = ["kcal": 3542.0, "p": 212.0, "f": 92.1, "c": 457.0]
+    private static func commit(
+        _ run: (meal: Meal, first: Int, lines: [CartLine]),
+        daysBack: Int,
+        into store: Store
+    ) async throws {
+        DemoMode.pinStoreClock(to: noon(daysBack: daysBack).addingTimeInterval(Double(run.first)))
+        try await store.commitCart(run.lines, to: run.meal.row, on: day(daysBack: daysBack))
+    }
 
-    private static func writeDishes(_ user: DocumentReference, scenario: DemoMode.Scenario) {
-        let soup: [[String: Any]] = [
-            ingredient("Курка", grams: 700, kcal: 190, protein: 20, fat: 12, carbs: 0, emoji: "🍗"),
-            ingredient("Картопля", grams: 600, kcal: 77, protein: 2, fat: 0.1, carbs: 17, emoji: "🥔"),
-            ingredient("Вермішель", grams: 500, kcal: 350, protein: 12, fat: 1.5, carbs: 71, emoji: "🍝")
-        ]
-        user.collection("dishes").document("soup").setData([
-            "name": "Недільний суп", "emoji": "🍲", "ingredients": soup, "rawWeightG": 1800.0, "totals": potTotals,
-            "per100g": ["kcal": 196.8, "p": 11.8, "f": 5.1, "c": 25.4],
-            "createdAt": Timestamp(date: noon(daysBack: 9)), "updatedAt": Timestamp(date: noon(daysBack: 9))
-        ])
-        user.collection("dishes").document("omelette").setData([
-            "name": "Omelette", "emoji": "🍳",
-            "descriptionText": "Two eggs, a splash of milk, low heat, five minutes under a lid.",
-            "ingredients": [
-                ingredient("Яйце", grams: 120, kcal: 155, protein: 13, fat: 11, carbs: 1.1, emoji: "🥚"),
-                ingredient("Молоко 2,5%", grams: 50, kcal: 53, protein: 2.9, fat: 2.5, carbs: 4.7, emoji: "🥛")
-            ],
-            "rawWeightG": 170.0, "cookedWeightG": 150.0,
-            "totals": ["kcal": 212.5, "p": 17.1, "f": 14.5, "c": 3.7],
-            "per100g": ["kcal": 141.7, "p": 11.4, "f": 9.7, "c": 2.5],
-            "createdAt": Timestamp(date: noon(daysBack: 5)), "updatedAt": Timestamp(date: noon(daysBack: 5))
-        ])
-        guard scenario == .long else { return }
+    private static func writeRecipes(_ scenario: DemoMode.Scenario, into store: Store) async throws -> UUID {
+        DemoMode.pinStoreClock(to: noon(daysBack: 9))
+        let soupId = try await store.saveRecipe(
+            RecipeDraft(name: "Недільний суп", emoji: "🍲", ingredients: soup.map(\.ingredient))
+        )
+        DemoMode.pinStoreClock(to: noon(daysBack: 5))
+        try await store.saveRecipe(RecipeDraft(
+            name: "Omelette",
+            description: "Two eggs, a splash of milk, low heat, five minutes under a lid.",
+            emoji: "🍳",
+            cookedWeightG: 150,
+            ingredients: omelette.map(\.ingredient)
+        ))
+        guard scenario == .long else { return soupId }
         let many = (0..<40).map {
-            ingredient("Дуже довга назва інгредієнта з торговою маркою номер \($0 + 1)", grams: 125, kcal: 210, protein: 9, fat: 8, carbs: 25, emoji: "🥕")
+            Component(
+                "Дуже довга назва інгредієнта з торговою маркою номер \($0 + 1)",
+                grams: 125, kcal: 210, protein: 9, fat: 8, carbs: 25, emoji: "🥕"
+            ).ingredient
         }
+        DemoMode.pinStoreClock(to: noon(daysBack: 20))
         for index in 0..<20 {
-            user.collection("dishes").document("long\(index)").setData([
-                "name": "Святкова запіканка з індичкою, броколі, вершками та трьома видами сиру за бабусиним рецептом \(index + 1)",
-                "emoji": "🥘", "ingredients": many, "rawWeightG": 5000.0,
-                "descriptionText": String(repeating: "Наріжте, змішайте, запікайте сорок хвилин. ", count: 40),
-                "totals": ["kcal": 10500.0, "p": 450.0, "f": 400.0, "c": 1250.0],
-                "per100g": ["kcal": 210.0, "p": 9.0, "f": 8.0, "c": 25.0],
-                "createdAt": Timestamp(date: noon(daysBack: 20)), "updatedAt": Timestamp(date: noon(daysBack: 20 + index))
-            ])
+            try await store.saveRecipe(RecipeDraft(
+                name: "Святкова запіканка з індичкою, броколі, вершками та трьома видами сиру за бабусиним рецептом \(index + 1)",
+                description: String(repeating: "Наріжте, змішайте, запікайте сорок хвилин. ", count: 40),
+                emoji: "🥘",
+                ingredients: many
+            ))
         }
-    }
-
-    private static func food(_ product: Product) -> [String: Any] {
-        var data: [String: Any] = [
-            "name": product.name, "per100g": product.macros(grams: 100), "source": "zakaz", "slug": "zakaz:\(product.id)",
-            "emoji": product.emoji, "isLiquid": product.isLiquid,
-            "createdAt": Timestamp(date: noon(daysBack: 50)), "updatedAt": Timestamp(date: noon(daysBack: 50))
-        ]
-        if let brand = product.brand { data["brand"] = brand }
-        if let serving = product.serving { data["defaultServingG"] = serving }
-        if let package = product.package { data["packageG"] = package }
-        return data
-    }
-
-    private static func entry(_ product: Product, grams: Double, meal: String, daysBack: Int, order: Int) -> [String: Any] {
-        let stamp = Timestamp(date: noon(daysBack: daysBack).addingTimeInterval(Double(order)))
-        var data: [String: Any] = [
-            "day": day(daysBack: daysBack), "meal": meal, "foodId": "foods/\(product.id)", "grams": grams,
-            "cachedMacros": product.macros(grams: grams), "name": product.name, "emoji": product.emoji,
-            "isLiquid": product.isLiquid, "createdAt": stamp, "updatedAt": stamp
-        ]
-        if let brand = product.brand { data["brand"] = brand }
-        return data
-    }
-
-    private static func ingredient(
-        _ name: String, grams: Double, kcal: Double, protein: Double, fat: Double, carbs: Double, emoji: String
-    ) -> [String: Any] {
-        [
-            "name": name, "grams": grams, "source": "zakaz", "emoji": emoji,
-            "per100g": ["kcal": kcal, "p": protein, "f": fat, "c": carbs]
-        ]
+        return soupId
     }
 
     private static func noon(daysBack: Int) -> Date {
@@ -193,8 +239,8 @@ nonisolated enum DemoSeed {
         return calendar.date(byAdding: .day, value: -daysBack, to: base) ?? base
     }
 
-    private static func day(daysBack: Int) -> String {
-        CalendarDay(date: noon(daysBack: daysBack), timeZone: .current).iso
+    private static func day(daysBack: Int) -> CaloriestStore.CalendarDay {
+        CalendarDay.today().adding(days: -daysBack).row
     }
 }
 #endif

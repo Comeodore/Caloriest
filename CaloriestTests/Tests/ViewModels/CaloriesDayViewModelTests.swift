@@ -9,19 +9,19 @@ final class CaloriesDayViewModelTests: BaseTestCase {
     private let testUID = "test-uid-caloriesday"
 
     private typealias StreamPair = (
-        stream: AsyncStream<DiaryEntriesSnapshot>,
-        continuation: AsyncStream<DiaryEntriesSnapshot>.Continuation
+        stream: AsyncStream<[DiaryEntry]>,
+        continuation: AsyncStream<[DiaryEntry]>.Continuation
     )
 
     private func makeStreamPair() -> StreamPair {
-        var cap: AsyncStream<DiaryEntriesSnapshot>.Continuation!
-        let stream = AsyncStream<DiaryEntriesSnapshot> { continuation in
+        var cap: AsyncStream<[DiaryEntry]>.Continuation!
+        let stream = AsyncStream<[DiaryEntry]> { continuation in
             cap = continuation
         }
         return (stream, cap)
     }
 
-    private func makeVM(stream: AsyncStream<DiaryEntriesSnapshot>) -> CaloriesDayViewModel {
+    private func makeVM(stream: AsyncStream<[DiaryEntry]>) -> CaloriesDayViewModel {
         let s = stream
         return CaloriesDayViewModel { _, _ in s }
     }
@@ -46,7 +46,7 @@ final class CaloriesDayViewModelTests: BaseTestCase {
 
         await Task.yield()
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
+        continuation.yield([])
 
         await pollUntil(timeout: 1.0) { vm.phase == .loaded }
 
@@ -71,12 +71,12 @@ final class CaloriesDayViewModelTests: BaseTestCase {
 
         await Task.yield()
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
+        continuation.yield([])
         await pollUntil(timeout: 1.0) { vm.phase == .loaded }
         XCTAssertEqual(vm.phase, .loaded, "New spec: first empty-from-cache snapshot already revealed (offline-first first reveal)")
         XCTAssertTrue(vm.entries.isEmpty, "Pre-condition: first reveal carried zero entries")
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [entry], isFromCache: false))
+        continuation.yield([entry])
 
         await pollUntil(timeout: 1.0) { vm.entries.count == 1 }
 
@@ -98,7 +98,7 @@ final class CaloriesDayViewModelTests: BaseTestCase {
 
         await Task.yield()
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [entry], isFromCache: true))
+        continuation.yield([entry])
 
         await pollUntil(timeout: 1.0) { vm.phase == .loaded }
 
@@ -121,7 +121,7 @@ final class CaloriesDayViewModelTests: BaseTestCase {
 
         await Task.yield()
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: false))
+        continuation.yield([])
 
         await pollUntil(timeout: 1.0) { vm.phase == .loaded }
 
@@ -156,7 +156,7 @@ final class CaloriesDayViewModelTests: BaseTestCase {
 
         await Task.yield()
 
-        continuationA.yield(DiaryEntriesSnapshot(entries: [entryA], isFromCache: false))
+        continuationA.yield([entryA])
         await pollUntil(timeout: 1.0) { vm.phase == .loaded }
 
         XCTContext.runActivity(named: "Pre-condition: day-A loaded with entries=[entryA]") { _ in
@@ -180,7 +180,7 @@ final class CaloriesDayViewModelTests: BaseTestCase {
                            "New spec: entries.first is still day-A breakfast entry until the day-B reveal.")
         }
 
-        continuationB.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
+        continuationB.yield([])
         await pollUntil(timeout: 1.0) { vm.loadedDay == dayB }
 
         XCTContext.runActivity(named: "Assert day-B FIRST empty-from-cache snapshot reveals day-B empty") { _ in
@@ -196,7 +196,7 @@ final class CaloriesDayViewModelTests: BaseTestCase {
                            "New spec: loadedDay is now day-B so the View can swap to the day-B page.")
         }
 
-        continuationB.yield(DiaryEntriesSnapshot(entries: [entryB], isFromCache: false))
+        continuationB.yield([entryB])
         await pollUntil(timeout: 1.0) { vm.entries.first?.meal == .dinner }
 
         XCTContext.runActivity(named: "Assert entries swapped to day-B after authoritative snapshot") { _ in
@@ -220,11 +220,11 @@ final class CaloriesDayViewModelTests: BaseTestCase {
 
         await Task.yield()
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [entryA], isFromCache: false))
+        continuation.yield([entryA])
         await pollUntil(timeout: 1.0) { vm.phase == .loaded }
         XCTAssertEqual(vm.phase, .loaded, "Pre-condition: revealed after first server snapshot")
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [entryA, entryB], isFromCache: false))
+        continuation.yield([entryA, entryB])
         try? await Task.sleep(for: .milliseconds(50))
 
         XCTAssertEqual(vm.phase, .loaded,
@@ -270,9 +270,9 @@ final class CaloriesDayViewModelTests: BaseTestCase {
         let startTask = Task { await vm.start(uid: testUID, day: testDay) }
         defer { startTask.cancel() }
 
-        continuation.yield(DiaryEntriesSnapshot(entries: [.makeMock()], isFromCache: true))
+        continuation.yield([.makeMock()])
         await pollUntil { vm.entries.count == 1 }
-        continuation.yield(DiaryEntriesSnapshot(entries: [], isFromCache: true))
+        continuation.yield([])
         await pollUntil { vm.entries.isEmpty }
     }
 }

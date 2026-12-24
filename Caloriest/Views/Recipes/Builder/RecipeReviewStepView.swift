@@ -412,17 +412,23 @@ struct RecipePreviewCard: View {
                 .font(AppFont.caption1)
                 .kerning(-0.05)
                 .foregroundStyle(AppColor.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                AnimatedNumber(
-                    value: value,
-                    animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipePreviewTween),
-                    font: Font.system(size: 15, weight: .bold, design: .rounded)
-                ) { number in
-                    MacroFormat.grams(number).formatted()
+            if shownMacros.areMacrosUnknown {
+                Text(verbatim: "—")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(AppColor.textPrimary)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    AnimatedNumber(
+                        value: value,
+                        animation: AppMotion.easeOutCubic(duration: AppMotion.Duration.recipePreviewTween),
+                        font: Font.system(size: 15, weight: .bold, design: .rounded)
+                    ) { number in
+                        MacroFormat.grams(number).formatted()
+                    }
+                    Text("g")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(AppColor.textSecondary)
                 }
-                Text("g")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(AppColor.textSecondary)
             }
         }
         .fixedSize()

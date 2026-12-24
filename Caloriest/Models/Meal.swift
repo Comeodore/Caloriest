@@ -5,23 +5,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
     case breakfast
     case lunch
     case dinner
-    case other
-
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let raw = try container.decode(String.self)
-        switch raw {
-        case "breakfast": self = .breakfast
-        case "lunch": self = .lunch
-        case "dinner": self = .dinner
-        case "other", "snack": self = .other
-        default:
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "Unknown Meal rawValue: \(raw)"
-            )
-        }
-    }
+    case snacks
 
     var id: String {
         rawValue
@@ -32,7 +16,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case 4..<11: .breakfast
         case 11..<16: .lunch
         case 17..<22: .dinner
-        default: .other
+        default: .snacks
         }
     }
 
@@ -41,7 +25,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case .breakfast: String(localized: "Breakfast")
         case .lunch: String(localized: "Lunch")
         case .dinner: String(localized: "Dinner")
-        case .other: String(localized: "Snacks")
+        case .snacks: String(localized: "Snacks")
         }
     }
 
@@ -50,7 +34,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case .breakfast: String(localized: "Add to Breakfast")
         case .lunch: String(localized: "Add to Lunch")
         case .dinner: String(localized: "Add to Dinner")
-        case .other: String(localized: "Add to Snacks")
+        case .snacks: String(localized: "Add to Snacks")
         }
     }
 
@@ -59,7 +43,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case .breakfast: String(localized: "Added to Breakfast")
         case .lunch: String(localized: "Added to Lunch")
         case .dinner: String(localized: "Added to Dinner")
-        case .other: String(localized: "Added to Snacks")
+        case .snacks: String(localized: "Added to Snacks")
         }
     }
 
@@ -68,7 +52,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case .breakfast: String(localized: "Recent in Breakfast")
         case .lunch: String(localized: "Recent in Lunch")
         case .dinner: String(localized: "Recent in Dinner")
-        case .other: String(localized: "Recent in Snacks")
+        case .snacks: String(localized: "Recent in Snacks")
         }
     }
 
@@ -77,7 +61,7 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         case .breakfast: 0
         case .lunch: 1
         case .dinner: 2
-        case .other: 3
+        case .snacks: 3
         }
     }
 }

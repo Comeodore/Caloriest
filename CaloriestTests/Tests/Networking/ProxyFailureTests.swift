@@ -1,4 +1,3 @@
-@preconcurrency import FirebaseAuth
 import XCTest
 @testable import Caloriest
 
@@ -111,70 +110,6 @@ final class ProxyFailureTests: BaseTestCase {
         XCTAssertEqual(limits.product, .seconds(12))
         XCTAssertEqual(limits.barcode, .seconds(25))
         XCTAssertEqual(limits.ai, .seconds(30))
-    }
-
-    func test_expiredToken_isRenewedOnce_andTheRequestRepeated() async throws {
-        URLProtocolStub.setHandler { request in
-            let url = try XCTUnwrap(request.url)
-            let fresh = request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh"
-            return (
-                URLProtocolStub.makeResponse(statusCode: fresh ? 200 : 401, url: url),
-                Data(#"{"items":[]}"#.utf8)
-            )
-        }
-        let session = URLProtocolStub.makeStubbedSession { "fresh" }
-        let client = FoodSearchClient(baseURL: base, session: session, tokenProvider: { "old" })
-
-        let hits = try await client.search(query: "milk").items
-
-        XCTAssertEqual(hits, [])
-        XCTAssertEqual(
-            URLProtocolStub.captured().map { $0.value(forHTTPHeaderField: "Authorization") },
-            ["Bearer old", "Bearer fresh"]
-        )
-    }
-
-    func test_serverThatKeepsRefusing_isAskedTwice_only() async {
-        URLProtocolStub.respond(401, json: #"{"error":"unauthorized"}"#)
-        let session = URLProtocolStub.makeStubbedSession { "fresh" }
-        let client = FoodSearchClient(baseURL: base, session: session, tokenProvider: { "old" })
-
-        let error = await failure { try await client.barcode("04820000000017") }
-
-        XCTAssertEqual(error, .signInAgain)
-        XCTAssertEqual(URLProtocolStub.captured().count, 2)
-    }
-
-    func test_requestForAFreshSignIn_isNotRepeated() async {
-        URLProtocolStub.respond(401, json: #"{"error":"reauth_required"}"#)
-        let session = URLProtocolStub.makeStubbedSession { "fresh" }
-        let client = FoodSearchClient(baseURL: base, session: session, tokenProvider: { "old" })
-
-        let error = await failure { try await client.search(query: "milk") }
-
-        XCTAssertEqual(error, .signInAgain)
-        XCTAssertEqual(URLProtocolStub.captured().count, 1)
-    }
-
-    func test_tokenThatCannotBeRenewedWithoutConnection_isOffline() async {
-        URLProtocolStub.respond(401, json: #"{"error":"unauthorized"}"#)
-        let session = URLProtocolStub.makeStubbedSession { throw URLError(.notConnectedToInternet) }
-        let client = FoodSearchClient(baseURL: base, session: session, tokenProvider: { "old" })
-
-        let error = await failure { try await client.search(query: "milk") }
-
-        XCTAssertEqual(error, .offline)
-    }
-
-    func test_onlyAnEndedSession_countsAsSignedOut() {
-        func authError(_ code: AuthErrorCode) -> NSError {
-            NSError(domain: AuthErrorDomain, code: code.rawValue)
-        }
-
-        XCTAssertTrue(IDTokenSource.endsSession(authError(.userTokenExpired)))
-        XCTAssertTrue(IDTokenSource.endsSession(authError(.userDisabled)))
-        XCTAssertFalse(IDTokenSource.endsSession(authError(.networkError)))
-        XCTAssertFalse(IDTokenSource.endsSession(NSError(domain: NSURLErrorDomain, code: AuthErrorCode.userDisabled.rawValue)))
     }
 
     func test_failedEstimate_canBeAskedForAgain() async {

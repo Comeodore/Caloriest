@@ -9,7 +9,7 @@ final nonisolated class CaloriesDayViewModel {
         case loaded
     }
 
-    typealias ObserveEntries = @Sendable (String, CalendarDay) -> AsyncStream<DiaryEntriesSnapshot>
+    typealias ObserveEntries = @Sendable (String, CalendarDay) -> AsyncStream<[DiaryEntry]>
 
     private static let logger: Logger = .caloriest(.diary)
 
@@ -21,7 +21,7 @@ final nonisolated class CaloriesDayViewModel {
     private let safetyTimeout: Duration
 
     init(
-        observe: @escaping ObserveEntries = { DiaryRepository().observeEntries(uid: $0, day: $1) },
+        observe: @escaping ObserveEntries = { _, day in DiaryRepository().observeEntries(day: day) },
         safetyTimeout: Duration = .milliseconds(2500)
     ) {
         self.observe = observe
@@ -45,8 +45,8 @@ final nonisolated class CaloriesDayViewModel {
         }
         defer { timeout.cancel() }
 
-        for await snapshot in observe(uid, day) {
-            entries = snapshot.entries
+        for await latest in observe(uid, day) {
+            entries = latest
             loadedDay = day
             if phase == .loading {
                 phase = .loaded

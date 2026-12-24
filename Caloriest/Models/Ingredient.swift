@@ -1,9 +1,8 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
-struct Ingredient: Codable, Identifiable, Equatable {
+nonisolated struct Ingredient: Identifiable, Equatable {
 
-    @DocumentID var id: String?
+    var id: String?
     var name: String
     var brand: String?
     var barcode: String?
@@ -12,12 +11,12 @@ struct Ingredient: Codable, Identifiable, Equatable {
     var emoji: String?
     var imageURL: String?
     var source: FoodSource
-    @ServerTimestamp var lastUsedAt: Timestamp?
-    @ServerTimestamp var createdAt: Timestamp?
-    @ServerTimestamp var updatedAt: Timestamp?
+    var lastUsedAt: Date?
+    var createdAt: Date?
+    var updatedAt: Date?
 }
 
-extension Ingredient {
+nonisolated extension Ingredient {
 
     var identity: IngredientIdentity {
         IngredientIdentity(barcode: barcode, name: name, brand: brand)

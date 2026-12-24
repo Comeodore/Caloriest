@@ -26,7 +26,7 @@ struct SharedRecipeRepository: SharedRecipeRepositoryProtocol {
 
     nonisolated init(
         client: RecipeShareClientProtocol = RecipeShareClient(),
-        tokenProvider: @escaping @Sendable () async throws -> String? = IDTokenSource.current
+        tokenProvider: @escaping @Sendable () async throws -> String? = SessionToken.current
     ) {
         self.client = client
         self.tokenProvider = tokenProvider

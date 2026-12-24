@@ -1,6 +1,6 @@
 import Foundation
 
-struct MacroTargetsG: Codable, Equatable {
+nonisolated struct MacroTargetsG: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case protein = "p"

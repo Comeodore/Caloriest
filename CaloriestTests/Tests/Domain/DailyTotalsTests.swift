@@ -73,8 +73,8 @@ final class DailyTotalsTests: BaseTestCase {
     }
 
     func test_from_meal_other_aggregatesOtherSlotEntries() {
-        let other = makeEntry(kcal: 100, p: 3, f: 2, c: 15, meal: .other)
-        let totals = DailyTotals.from(entries: [other], meal: .other)
+        let other = makeEntry(kcal: 100, p: 3, f: 2, c: 15, meal: .snacks)
+        let totals = DailyTotals.from(entries: [other], meal: .snacks)
         XCTAssertEqual(totals.consumedKcal, 100, accuracy: 0.001)
     }
 

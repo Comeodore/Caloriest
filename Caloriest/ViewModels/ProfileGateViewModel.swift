@@ -2,25 +2,22 @@ import Foundation
 
 @Observable
 final nonisolated class ProfileGateViewModel {
-
     enum Stage: Equatable {
         case looking
         case noAnswer
-        case unreadable
         case onboarding
         case diary
     }
 
-    typealias ObserveUser = @Sendable (String) -> AsyncStream<UserAnswer>
+    typealias ObserveProfile = @Sendable () -> AsyncStream<ProfileAnswer>
 
     private(set) var stage: Stage = .looking
-    private(set) var user: AppUser?
 
-    private let observe: ObserveUser
+    private let observe: ObserveProfile
     private let patience: Duration
 
     init(
-        observe: @escaping ObserveUser = { ProfileRepository().observeUser(uid: $0) },
+        observe: @escaping ObserveProfile = { ProfileRepository().observeProfile() },
         patience: Duration = .seconds(4)
     ) {
         self.observe = observe
@@ -28,25 +25,22 @@ final nonisolated class ProfileGateViewModel {
     }
 
     @MainActor
-    func start(uid: String) async {
-        if user == nil { stage = .looking }
+    func start() async {
+        if stage != .diary, stage != .onboarding { stage = .looking }
         let impatience = Task {
             try await Task.sleep(for: patience)
             if stage == .looking { stage = .noAnswer }
         }
         defer { impatience.cancel() }
-
-        for await answer in observe(uid) {
+        for await answer in observe() {
             switch answer {
-            case let .found(found):
-                user = found
-                stage = found.profileComplete ? .diary : .onboarding
+            case .found:
+                stage = .diary
             case .missing:
-                user = nil
                 stage = .onboarding
-            case .unreadable where user == nil:
-                stage = .unreadable
-            case .unreadable:
+            case .notDownloadedYet where stage == .diary || stage == .onboarding:
+                stage = .looking
+            case .notDownloadedYet:
                 break
             }
         }

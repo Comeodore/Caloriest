@@ -27,7 +27,7 @@ struct RecipeImageRepository: RecipeImageRepositoryProtocol {
 
     nonisolated init(
         client: RecipeImageClientProtocol = RecipeImageClient(),
-        tokenProvider: @escaping @Sendable () async throws -> String? = IDTokenSource.current
+        tokenProvider: @escaping @Sendable () async throws -> String? = SessionToken.current
     ) {
         self.client = client
         self.tokenProvider = tokenProvider

@@ -1,11 +1,9 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
-struct PrivateProfile: Codable, Equatable {
-
-    @DocumentID var id: String?
+nonisolated struct PrivateProfile: Equatable {
+    var displayName: String?
     var sex: Sex
-    var dateOfBirth: Timestamp
+    var dateOfBirth: CalendarDay
     var heightCm: Double
     var activity: ActivityLevel
     var goal: Goal
@@ -15,20 +13,11 @@ struct PrivateProfile: Codable, Equatable {
     var manualDailyKcal: Int?
     var manualMacrosG: MacroTargetsG?
     var targetHistory: TargetHistory?
-    @ServerTimestamp var updatedAt: Timestamp?
 }
 
-extension PrivateProfile {
-
-    init(from draft: OnboardingDraftViewModel) {
-        let sex = draft.sex ?? .preferNotToSay
-        let dob = draft.dateOfBirth ?? AppClock.now()
-        let heightCm = draft.heightCm ?? 0
-        let activity = draft.activity ?? .moderate
+nonisolated extension PrivateProfile {
+    init(from draft: OnboardingDraftViewModel, displayName: String?) {
         let goal = draft.goal ?? .maintain
-
-        let targetKg: Double? = (goal == .maintain) ? nil : draft.targetKg
-
         let deficitPct: Double? = switch goal {
         case .maintain:
             nil
@@ -39,25 +28,25 @@ extension PrivateProfile {
                 nil
             }
         }
-
         self.init(
-            id: nil,
-            sex: sex,
-            dateOfBirth: Timestamp(date: dob),
-            heightCm: heightCm,
-            activity: activity,
+            displayName: displayName?.trimmedNonEmpty,
+            sex: draft.sex ?? .preferNotToSay,
+            dateOfBirth: CalendarDay(date: draft.dateOfBirth ?? AppClock.now(), timeZone: .current),
+            heightCm: draft.heightCm ?? 0,
+            activity: draft.activity ?? .moderate,
             goal: goal,
-            targetKg: targetKg,
+            targetKg: goal == .maintain ? nil : draft.targetKg,
             deficitPct: deficitPct,
             macroSplit: draft.macroSplit,
             manualDailyKcal: nil,
             manualMacrosG: nil,
-            updatedAt: nil
+            targetHistory: nil
         )
     }
-}
 
-extension PrivateProfile {
+    func age(on day: CalendarDay) -> Int? {
+        dateOfBirth.date().flatMap { Age.years(bornOn: $0, on: day) }
+    }
 
     func calculatedKcal(weightKg: Double?, on day: CalendarDay) -> Int? {
         weightKg
@@ -72,10 +61,9 @@ extension PrivateProfile {
     }
 }
 
-extension DailyTarget.Inputs {
-
+nonisolated extension DailyTarget.Inputs {
     init?(profile: PrivateProfile, weightKg: Double, today: CalendarDay) {
-        guard let age = Age.years(bornOn: profile.dateOfBirth.dateValue(), on: today) else { return nil }
+        guard let age = profile.age(on: today) else { return nil }
         self.init(
             sex: profile.sex,
             weightKg: weightKg,

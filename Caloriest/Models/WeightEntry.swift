@@ -1,9 +1,7 @@
-@preconcurrency import FirebaseFirestore
 import Foundation
 
-struct WeightEntry: Codable, Identifiable, Equatable {
-
-    @DocumentID var id: String?
+nonisolated struct WeightEntry: Identifiable, Equatable {
+    var id: String?
     var kg: Double
-    @ServerTimestamp var updatedAt: Timestamp?
+    var updatedAt: Date?
 }

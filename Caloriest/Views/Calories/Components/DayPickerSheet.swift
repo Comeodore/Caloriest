@@ -48,7 +48,7 @@ struct DayPickerSheet: View {
 
     private func followLoggedDays() async {
         guard let days = month?.wholeMonth else { return }
-        for await logged in DiaryRepository().observeLoggedDays(uid: uid, from: days.lowerBound, through: days.upperBound) {
+        for await logged in DiaryRepository().observeLoggedDays(from: days.lowerBound, through: days.upperBound) {
             loggedDays = loggedDays.filter { !days.contains($0) }.union(logged)
         }
     }

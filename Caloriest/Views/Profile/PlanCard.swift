@@ -1,4 +1,3 @@
-import FirebaseCore
 import SwiftUI
 
 struct PlanCard: View {
@@ -73,7 +72,7 @@ struct PlanCard: View {
     private var aboutYou: String {
         guard let profile else { return "00 years · 000 cm" }
         let height = String(localized: "\(Quantity.number(profile.heightCm)) cm")
-        let age = Age.years(bornOn: profile.dateOfBirth.dateValue(), on: today).map { String(localized: "\($0) years") }
+        let age = profile.age(on: today).map { String(localized: "\($0) years") }
         return [age, height].compactMap(\.self).joined(separator: " · ")
     }
 

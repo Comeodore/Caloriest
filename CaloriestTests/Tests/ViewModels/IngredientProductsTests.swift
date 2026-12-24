@@ -2,7 +2,7 @@ import XCTest
 @testable import Caloriest
 
 @MainActor
-final class IngredientProductsTests: FirestoreTestCase {
+final class IngredientProductsTests: BaseTestCase {
 
     private let rice = Food.makeMock(
         name: "Рис басматі", brand: "Жменька", barcode: "04820000000001",
@@ -66,8 +66,8 @@ final class IngredientProductsTests: FirestoreTestCase {
         )
     }
 
-    func test_product_becomesAnIngredientOldAppsCanRead() throws {
-        let stored = try firestoreRoundTrip(Ingredient(food: rice), documentPath: "users/uid/ingredients/ing-1")
+    func test_product_becomesAnIngredientOldAppsCanRead() {
+        let stored = Ingredient(food: rice)
 
         XCTAssertEqual(stored.name, "Рис басматі")
         XCTAssertEqual(stored.brand, "Жменька")
