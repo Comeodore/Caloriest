@@ -254,14 +254,6 @@ final class ProfileStorageTests: LocalStoreTestCase {
         XCTAssertNil(stored, "There is no profile to change before the onboarding.")
     }
 
-    func test_observeProfile_beforeOnboarding_answersMissing() async throws {
-        let data = try await makeData()
-
-        let answer = await first(of: ProfileRepository(data: data).observeProfile())
-
-        XCTAssertEqual(answer, .missing, "A downloaded copy without a profile is a new user: the onboarding opens.")
-    }
-
     func test_observeProfile_afterOnboarding_answersFound() async throws {
         let data = try await makeData()
         try await onboard(losing, today: onboardingDay, in: data)

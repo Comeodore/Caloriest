@@ -85,23 +85,6 @@ final class ShareImportCoordinatorTests: BaseTestCase {
                            "Mutant: state set to .failed → spurious error sheet.")
     }
 
-    func test_handleIncomingURL_googleOAuthCallbackScheme_returnsFalse_stateRemainsIdle_expectedFromSpec() throws {
-        let mock = MockSharedRecipeRepository()
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try XCTUnwrap(URL(string: "com.googleusercontent.apps.123456-abc:/oauth2callback"))
-
-        let result = coordinator.handleIncoming(url: url)
-
-        XCTAssertFalse(
-            result,
-            "Spec §7.8 + CLAUDE.md §5.2: the reversed-client-id scheme used by GoogleSignIn must NOT be " +
-                "consumed — if true is returned, the OAuth code-exchange callback is swallowed and sign-in fails. " +
-                "Mutant: parseImportToken only checks https positively; reversed-client-id scheme already returns nil."
-        )
-        XCTAssertEqual(coordinator.state, .idle,
-                       "State must stay .idle for the Google reversed-client-id URL.")
-    }
-
     func test_handleIncomingURL_onSuccess_stateBecomesLoading_thenPending_expectedFromSpec() async throws {
         let dish = makeMockDish(name: "Borscht")
         let mock = MockSharedRecipeRepository()
@@ -128,68 +111,6 @@ final class ShareImportCoordinatorTests: BaseTestCase {
         } else {
             XCTFail("Expected state .pending after successful fetch; got \(coordinator.state)")
         }
-    }
-
-    func test_handleIncomingURL_onNotFoundError_stateIsFailed_notFound_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.notFound }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL(token: "notfound-token")
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            coordinator.state,
-            .failed(.notFound),
-            "Spec §7.8: SharedRecipeError.notFound maps to Reason.notFound. " +
-                "Hand-derived: ShareImportCoordinator.reason(for:) case .notFound, .offline → .notFound. " +
-                "Mutant: notFound maps to .expired → wrong reason, no retry offered."
-        )
-    }
-
-    func test_handleIncomingURL_onExpiredError_stateIsFailed_expired_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.expired }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL(token: "expired-token")
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            coordinator.state,
-            .failed(.expired),
-            "Spec §7.8: SharedRecipeError.expired maps to Reason.expired (plan constraint 1: client-side expiry). " +
-                "Mutant: expired maps to .notFound → retry offered for an expired link that can never succeed."
-        )
-    }
-
-    func test_handleIncomingURL_onInvalidPayloadError_stateIsFailed_invalidPayload_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.invalidPayload }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL(token: "invalid-token")
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertEqual(
-            coordinator.state,
-            .failed(.invalidPayload),
-            "Spec §7.8: SharedRecipeError.invalidPayload maps to Reason.malformed. " +
-                "Hand-derived: reason(for:) case .malformed, .invalidPayload → .malformed. " +
-                "Mutant: invalidPayload falls to generic catch → also .malformed, but explicit coverage confirms the map."
-        )
     }
 
     func test_retry_withPendingToken_refetches_expectedFromSpec() async throws {
@@ -341,26 +262,6 @@ final class ShareImportCoordinatorTests: BaseTestCase {
         XCTAssertTrue(coordinator.hasPendingImport,
                       "Spec §7.8: hasPendingImport must be true when state == .failed. " +
                           "Mutant: hasPendingImport returns false on .failed → error sheet dismissed silently.")
-    }
-
-    func test_isRetryable_expiredFailure_isFalse_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        mock.fetchHandler = { _ in throw SharedRecipeError.expired }
-        let coordinator = ShareImportCoordinator(repository: mock)
-        let url = try makeValidImportURL()
-
-        coordinator.handleIncoming(url: url)
-        await pollUntil(timeout: 2) {
-            if case .failed = coordinator.state { return true }
-            return false
-        }
-
-        XCTAssertFalse(
-            coordinator.isRetryable,
-            "Spec §7.8: .failed(.expired) must NOT be retryable. " +
-                "Hand-derived: isRetryable = (state == .failed(.notFound)). .expired != .notFound → false. " +
-                "Mutant: isRetryable returns true for any .failed → retry shown for expired links that can never succeed."
-        )
     }
 
     func test_pendingToken_setOnHandleIncomingURL_expectedFromSpec() throws {

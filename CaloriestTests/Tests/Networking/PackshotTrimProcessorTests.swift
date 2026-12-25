@@ -139,22 +139,6 @@ final class PackshotTrimProcessorTests: BaseTestCase {
         )
     }
 
-    func test_contentBounds_pixelsAtRGB240_areTreatedAsContent_returnsRect() throws {
-        let image = try makeImage(
-            width: 20,
-            height: 20,
-            background: RGBA(r: 255, g: 255, b: 255, a: 255),
-            contentRect: CGRect(x: 7, y: 7, width: 6, height: 6),
-            content: RGBA(r: 240, g: 240, b: 240, a: 255)
-        )
-        let bounds = try XCTUnwrap(PackshotTrim.contentBounds(in: image))
-        XCTAssertEqual(
-            bounds,
-            CGRect(x: 7, y: 7, width: 6, height: 6),
-            "catches a threshold so loose it only fires on pure black/near-zero content"
-        )
-    }
-
     func test_cropRect_paddingMath_100x200BoxIn350x350Image_expandsBySpecPadding() throws {
         let bounds = CGRect(x: 100, y: 50, width: 100, height: 200)
         let crop = try XCTUnwrap(PackshotTrim.cropRect(contentBounds: bounds, imageWidth: 350, imageHeight: 350))

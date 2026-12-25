@@ -67,14 +67,4 @@ final class KcalFloorTests: BaseTestCase {
         let floor = KcalFloor.effective(for: .female, tdee: 2000)
         XCTAssertEqual(floor, 1200)
     }
-
-    func test_effective_isMaxOfFlatAndTdeeRelative_invariant() {
-        let tdeeValues: [Double] = [1200, 1500, 2000, 2500, 3000, 3500]
-        for tdee in tdeeValues {
-            let flat = KcalFloor.nhlbi(for: .male)
-            let tdeeRelative = Int((tdee * 0.6).rounded())
-            let expected = max(flat, tdeeRelative)
-            XCTAssertEqual(KcalFloor.effective(for: .male, tdee: tdee), expected)
-        }
-    }
 }

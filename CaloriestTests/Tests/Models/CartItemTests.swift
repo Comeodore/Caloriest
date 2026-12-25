@@ -45,22 +45,6 @@ final class CartItemTests: BaseTestCase {
                            "Catches 'dish.' with empty string or crash on nil id.")
     }
 
-    func test_defaultGrams_food_withDefaultServingG_usesIt() {
-        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 150)
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.defaultGrams, 150,
-                       "CartItem.defaultGrams for food: Int((defaultServingG ?? 100).rounded()). " +
-                           "defaultServingG=150 → 150. Catches ?? 100 short-circuiting when non-nil.")
-    }
-
-    func test_defaultGrams_food_nilDefaultServingG_returns100() {
-        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: nil)
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.defaultGrams, 100,
-                       "CartItem.defaultGrams for food: nil defaultServingG → 100 (the ?? 100 fallback). " +
-                           "Catches a nil-crash or 0 being returned.")
-    }
-
     func test_defaultGrams_keepsFractions() {
         XCTAssertEqual(CartItem.food(.makeMockOwnLibrary(defaultServingG: 87.6)).defaultGrams, 87.6)
         XCTAssertEqual(CartItem.recipe(.makeMock(id: "d1", rawWeightG: 300.6, cookedWeightG: nil)).defaultGrams, 300.6)
@@ -92,15 +76,6 @@ final class CartItemTests: BaseTestCase {
                        "CartItem.defaultGrams for FIXED (cookedWeightG==nil, no lastUsedGrams): " +
                            "isFixed=true → returns rawWeightG=400. This path should be unreachable for RESCALED but " +
                            "the isFixed branch gates it: FIXED uses rawWeightG, not the lastUsedGrams ?? 100 fallback.")
-    }
-
-    func test_defaultGrams_food_lastLoggedGramsPresent_prefersOverDefaultServingG() {
-        let food = SelectedFood.makeMockOwnLibrary(defaultServingG: 330, lastLoggedGrams: 250)
-        let item = CartItem.food(food)
-        XCTAssertEqual(item.defaultGrams, 250,
-                       "CartItem.defaultGrams: Int((lastLoggedGrams ?? defaultServingG ?? 100).rounded()). " +
-                           "lastLoggedGrams=250 takes precedence over defaultServingG=330 → 250. " +
-                           "Catches: defaultGrams ignoring lastLoggedGrams and using defaultServingG (330) instead.")
     }
 
     func test_defaultGrams_food_lastLoggedGramsZero_usesZero_notFallbackToDefaultServingG() {

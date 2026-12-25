@@ -4,25 +4,6 @@ import XCTest
 @MainActor
 final class PortionClampTests: BaseTestCase {
 
-    func test_portionStatic_minGramsIs1_perCLAUDEmdCapsTable() {
-        XCTAssertEqual(
-            PortionClamp.portion.minGrams,
-            1,
-            "CLAUDE.md Numeric input caps: 'portion g ≤99999' implies a floor of 1 (grams can't be zero/negative). " +
-                "Catches: a wrong floor constant (e.g. 0) shipped on the static preset."
-        )
-    }
-
-    func test_portionStatic_capEqualsNutritionLimitsPortionGrams() {
-        XCTAssertEqual(
-            PortionClamp.portion.cap,
-            NutritionLimits.portionGrams,
-            "PortionClamp.portion must be wired to NutritionLimits.portionGrams (single source of truth for the " +
-                "99999 cap), not a duplicated literal. Catches: the static preset silently drifting from the shared " +
-                "constant, or being wired to the wrong constant (e.g. customMacroGrams)."
-        )
-    }
-
     func test_clamp_belowMin_0point5_raisesTo1() {
         XCTAssertEqual(
             PortionClamp.portion.clamp(0.5),

@@ -209,19 +209,6 @@ extension Dish {
     }
 }
 
-extension WeightEntry {
-
-    static func makeMock(
-        kg: Double = 75.0
-    ) -> WeightEntry {
-        WeightEntry(
-            id: nil,
-            kg: kg,
-            updatedAt: nil
-        )
-    }
-}
-
 extension SelectedFood {
 
     static func makeMockOwnLibrary(

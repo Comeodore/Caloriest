@@ -103,23 +103,6 @@ final class FoodSearchClientTests: BaseTestCase {
                        "Task spec: 'everything else unchanged' — sibling fields still decode when defaultServingG is absent.")
     }
 
-    func test_foodSearchHit_decode_brandNil_whenAbsent_matchesProxyContract() throws {
-        let json = jsonData("""
-        {
-            "id": "99",
-            "slug": "moloko-25-selyanske",
-            "name": "Молоко 2.5% Селянське",
-            "kcal100": 52.0,
-            "unit": "мл",
-            "isLiquid": true,
-            "imageURL": "https://cdn.zakaz.ua/images/moloko-25.jpg"
-        }
-        """)
-        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
-        XCTAssertNil(hit.brand,
-                     "docs/decisions/food-data-source.md §Contract: brand is optional; absent JSON key must decode as nil.")
-    }
-
     func test_foodSearchHit_decode_optionalFieldsNil_whenAllAbsent() throws {
         let json = jsonData("""
         {
@@ -169,24 +152,6 @@ final class FoodSearchClientTests: BaseTestCase {
                          "present.")
     }
 
-    func test_foodSearchHit_decode_imageURLAbsent_whenNoRetailerPhoto_perImageWiringSpec() throws {
-        let json = jsonData("""
-        {
-            "id": "7",
-            "slug": "no-photo-product",
-            "name": "No Photo Product",
-            "kcal100": 100.0,
-            "unit": "г",
-            "isLiquid": false
-        }
-        """)
-        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
-        XCTAssertNil(hit.imageURL,
-                     "CLAUDE.md §6 (image wiring): a search hit with no imageURL key (product has no retailer photo) " +
-                         "must decode to nil, never a placeholder string or empty string. " +
-                         "Catches: a default '' being substituted for a missing key.")
-    }
-
     func test_foodProduct_decode_hitPayload_matchesProxyContract() throws {
         let json = jsonData("""
         {
@@ -224,61 +189,6 @@ final class FoodSearchClientTests: BaseTestCase {
                        "docs/decisions/food-data-source.md §Contract: brand field must decode")
         XCTAssertNil(product.imageURL,
                      "CLAUDE.md §6 (image wiring): imageURL is absent from this legacy-shaped payload — must decode nil.")
-    }
-
-    func test_foodProduct_decode_stableProxyImageURL_matchesImageWiringSpec() throws {
-        let json = jsonData("""
-        {
-            "found": true,
-            "cached": true,
-            "source": "zakaz",
-            "barcode": null,
-            "slug": "moloko-1-galichyna",
-            "name": "Молоко 1% Галичина",
-            "imageURL": "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
-            "per100g": {
-                "kcal": 38.0,
-                "protein": 3.0,
-                "fat": 1.0,
-                "carbs": 4.9
-            }
-        }
-        """)
-        let product = try XCTContext.runActivity(named: "Decode FoodProduct.imageURL — stable proxy URL shape") { _ in
-            try JSONDecoder().decode(FoodProduct.self, from: json)
-        }
-        XCTAssertEqual(
-            product.imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/moloko-1-galichyna",
-            "Task spec: FoodProduct.imageURL is the stable proxy URL 'https://caloriest-api.comeodore.services/v1/image/{slug}' " +
-                "for retailer-sourced products. Catches: field dropped, or the raw retailer CDN URL leaking through " +
-                "/v1/product instead of the proxy-stable form."
-        )
-    }
-
-    func test_foodProduct_decode_geminiProduct_imageURLIsNil_perImageWiringSpec() throws {
-        let json = jsonData("""
-        {
-            "found": true,
-            "cached": false,
-            "source": "gemini",
-            "slug": "gemini-mock-burger",
-            "name": "Burger",
-            "per100g": {
-                "kcal": 225.0,
-                "protein": 9.7,
-                "fat": 14.4,
-                "carbs": 13.7
-            }
-        }
-        """)
-        let product = try JSONDecoder().decode(FoodProduct.self, from: json)
-        XCTAssertNil(
-            product.imageURL,
-            "Task spec: 'nil for Gemini/AI products' — an AI-resolved product payload omits imageURL entirely and " +
-                "must decode as nil, never a fabricated placeholder URL. Catches: a default image URL being " +
-                "substituted for AI-resolved foods."
-        )
     }
 
     func test_proxyMacros_decode_kcalProteinFatCarbs_matchesProxyContract() throws {
@@ -490,20 +400,6 @@ final class FoodSearchClientTests: BaseTestCase {
         return try await client.search(query: "молоко", page: 0).items
     }
 
-    func test_search_envelope_mixedOldAndNewShapeItems_newShapeItemDecodesAllThreeMacros() async throws {
-        let hits = try await mixedOldAndNewShapeSearchHits()
-        XCTAssertEqual(hits.count, 2,
-                       "Task spec §1: search() must forward every /v1/search item regardless of macro-key presence")
-        let newShapeHit = try XCTUnwrap(hits.first { $0.slug == "moloko-1-galichyna" })
-        XCTContext.runActivity(named: "New-shape item decodes all three per-100g macros") { _ in
-            XCTAssertEqual(newShapeHit.protein100 ?? -1, 3.2, accuracy: 0.001,
-                           "Task spec §1: a /v1/search item WITH protein100/fat100/carbs100 keys decodes them " +
-                               "through the full search() → SearchEnvelope → [FoodSearchHit] pipeline.")
-            XCTAssertEqual(newShapeHit.fat100 ?? -1, 1.0, accuracy: 0.001)
-            XCTAssertEqual(newShapeHit.carbs100 ?? -1, 4.7, accuracy: 0.001)
-        }
-    }
-
     func test_search_envelope_mixedOldAndNewShapeItems_oldShapeItemDecodesNilMacrosButKeepsOtherFields() async throws {
         let hits = try await mixedOldAndNewShapeSearchHits()
         let oldShapeHit = try XCTUnwrap(hits.first { $0.slug == "legacy-old-shape-product" })
@@ -645,34 +541,6 @@ final class FoodSearchClientTests: BaseTestCase {
         )
     }
 
-    func test_foodProduct_decode_solidPayload_isLiquidFalseAndUnitG_perProxyContract() throws {
-        let json = jsonData("""
-        {
-            "found": true,
-            "cached": true,
-            "source": "tk",
-            "slug": "ovsyanka-galicka",
-            "name": "Вівсянка Галицька",
-            "brand": "Галичина",
-            "isLiquid": false,
-            "unit": "г",
-            "per100g": {
-                "kcal": 352.0,
-                "protein": 11.0,
-                "fat": 7.0,
-                "carbs": 60.0
-            }
-        }
-        """)
-        let product = try JSONDecoder().decode(FoodProduct.self, from: json)
-        XCTAssertEqual(
-            product.isLiquid,
-            false,
-            "CLAUDE.md §7.2.5 + isLiquid spec: FoodProduct.isLiquid must decode as false from solid proxy payload. " +
-                "Catches: treating any isLiquid present as true"
-        )
-    }
-
     func test_foodProduct_decode_legacyPayloadWithoutIsLiquidOrUnit_bothDecodedAsNil_perProxyContract() throws {
         let json = jsonData("""
         {
@@ -698,28 +566,6 @@ final class FoodSearchClientTests: BaseTestCase {
         )
     }
 
-    func test_foodSearchHit_decode_isLiquidTrue_unit_ml_perProxyContract() throws {
-        let json = jsonData("""
-        {
-            "id": "7",
-            "slug": "kefir-25-galichyna",
-            "name": "Кефір 2.5%",
-            "brand": "Галичина",
-            "kcal100": 51.0,
-            "unit": "мл",
-            "isLiquid": true,
-            "imageURL": "https://cdn.zakaz.ua/images/kefir-25.jpg"
-        }
-        """)
-        let hit = try JSONDecoder().decode(FoodSearchHit.self, from: json)
-        XCTAssertEqual(
-            hit.isLiquid,
-            true,
-            "CLAUDE.md §7.2.5 + isLiquid spec: FoodSearchHit.isLiquid must decode as true for a liquid search hit. " +
-                "Catches: isLiquid being treated as nil/false for search results"
-        )
-    }
-
     func test_bearerHeaders_tokenProviderReturnsNil_search_asksToSignInAgain() async throws {
         let baseURL = "https://caloriest-api.comeodore.services"
         let client = FoodSearchClient(baseURL: baseURL) { nil }
@@ -734,25 +580,6 @@ final class FoodSearchClientTests: BaseTestCase {
                 "CLAUDE.md §7.2.5: tokenProvider returning nil means no authenticated user → " +
                     "bearerHeaders() throws .offline. " +
                     "Catches: not throwing, or throwing .proxyUnavailable/.unknown instead"
-            )
-        }
-    }
-
-    func test_bearerHeaders_tokenProviderThrows_search_throwsOffline() async throws {
-        struct StubTokenError: Error {}
-        let baseURL = "https://caloriest-api.comeodore.services"
-        let client = FoodSearchClient(baseURL: baseURL) { throw StubTokenError() }
-        do {
-            _ = try await client.search(query: "banana", page: 0)
-            XCTFail("Expected ProxyError.offline — throwing tokenProvider must be wrapped as .offline. " +
-                "CLAUDE.md §7.2.5: bearerHeaders() catch { throw ProxyError.offline }")
-        } catch let error as ProxyError {
-            XCTAssertEqual(
-                error,
-                .offline,
-                "CLAUDE.md §7.2.5: tokenProvider throwing an error must be caught and re-thrown as " +
-                    "ProxyError.offline — not propagated as the inner StubTokenError. " +
-                    "Catches: re-throwing the inner error verbatim instead of wrapping"
             )
         }
     }

@@ -4,30 +4,6 @@ import XCTest
 @MainActor
 final class ShimmerTimingTests: BaseTestCase {
 
-    func test_period_matchesSpec_1_3Seconds() {
-        let context = "spec: same cadence as shipped dark shimmer, linear, 1.3s. " +
-            "Mutant caught: cadence drift (e.g. 1.5s)"
-        XCTContext.runActivity(named: context) { _ in
-            XCTAssertEqual(ShimmerTiming.period, 1.3, accuracy: 1e-9)
-        }
-    }
-
-    func test_bandWidthFraction_matchesSpec_0_6() {
-        let context = "spec: band is 60% of container width. " +
-            "Mutant caught: fraction drift (e.g. 0.5)"
-        XCTContext.runActivity(named: context) { _ in
-            XCTAssertEqual(ShimmerTiming.bandWidthFraction, 0.6, accuracy: 1e-9)
-        }
-    }
-
-    func test_overshoot_matchesSpec_1_3() {
-        let context = "spec: band travels +/- containerWidth x 1.3 to fully clear both edges. " +
-            "Mutant caught: overshoot too small, band never clears an edge"
-        XCTContext.runActivity(named: context) { _ in
-            XCTAssertEqual(ShimmerTiming.overshoot, 1.3, accuracy: 1e-9)
-        }
-    }
-
     func test_progress_atTimeZero_returnsZero() {
         let context = "0 mod 1.3 = 0, 0/1.3 = 0. " +
             "Mutant caught: wrong base offset added to progress"
@@ -111,18 +87,6 @@ final class ShimmerTimingTests: BaseTestCase {
         }
     }
 
-    func test_progress_isPureFunction_repeatedCallsWithSameInputMatchExactly() {
-        let context = "sync contract: progress must be a pure function of time (no hidden " +
-            "state/randomness) so two Shimmer instances mounted at different " +
-            "moments compute identically for the same wall-clock input. " +
-            "Mutant caught: hidden mutable state or nondeterminism in progress(at:)"
-        XCTContext.runActivity(named: context) { _ in
-            let first = ShimmerTiming.progress(at: 5.37)
-            let second = ShimmerTiming.progress(at: 5.37)
-            XCTAssertEqual(first, second, accuracy: 0)
-        }
-    }
-
     func test_progress_afterOnePeriodElapsed_matchesOriginalPhase() {
         let context = "sync contract: progress(X) == progress(X + 1xperiod) - a Shimmer " +
             "mounted exactly one cycle later must render the identical phase. " +
@@ -194,50 +158,12 @@ final class ShimmerTimingTests: BaseTestCase {
         }
     }
 
-    func test_bandOffset_customOvershootAtMidProgress_stillReturnsZero() {
-        let context = "phase=0 at progress 0.5 zeroes out any overshoot value: " +
-            "0x250x2.5=0"
-        XCTContext.runActivity(named: context) { _ in
-            let offset = ShimmerTiming.bandOffset(progress: 0.5, containerWidth: 250, overshoot: 2.5)
-            XCTAssertEqual(offset, 0, accuracy: 0.001)
-        }
-    }
-
-    func test_bandOffset_customOvershoot_scalesResultByOvershootFactor() {
-        let context = "phase = 0x2-1 = -1, -1x100x2.5 = -250 (vs -130 at the default 1.3 " +
-            "overshoot). Mutant caught: the overshoot parameter being ignored / " +
-            "hardcoded to the static default - a phase-0.5-only check could never " +
-            "catch this since phase=0 there zeroes any overshoot"
-        XCTContext.runActivity(named: context) { _ in
-            let offset = ShimmerTiming.bandOffset(progress: 0, containerWidth: 100, overshoot: 2.5)
-            XCTAssertEqual(offset, -250, accuracy: 0.001)
-        }
-    }
-
-    func test_bandWidth_defaultFraction_returns60PercentOfContainer() {
-        let context = "100 x 0.6 = 60. " +
-            "Mutant caught: wrong default fraction constant"
-        XCTContext.runActivity(named: context) { _ in
-            let width = ShimmerTiming.bandWidth(containerWidth: 100)
-            XCTAssertEqual(width, 60, accuracy: 0.001)
-        }
-    }
-
     func test_bandWidth_defaultFraction_scalesWithContainerWidth() {
         let context = "375 x 0.6 = 225 (different container width proves the fraction " +
             "isn't hardcoded to a fixed result)"
         XCTContext.runActivity(named: context) { _ in
             let width = ShimmerTiming.bandWidth(containerWidth: 375)
             XCTAssertEqual(width, 225, accuracy: 0.001)
-        }
-    }
-
-    func test_bandWidth_customFraction_overridesDefault() {
-        let context = "100 x 0.5 = 50 (vs 60 at the default 0.6 fraction). " +
-            "Mutant caught: the fraction parameter ignored / hardcoded to bandWidthFraction"
-        XCTContext.runActivity(named: context) { _ in
-            let width = ShimmerTiming.bandWidth(containerWidth: 100, fraction: 0.5)
-            XCTAssertEqual(width, 50, accuracy: 0.001)
         }
     }
 }

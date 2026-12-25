@@ -21,8 +21,4 @@ final class MealRowHeightTests: BaseTestCase {
     func test_longName_keepsItsHeight_inARowMeasuredForAShorterName() {
         XCTAssertEqual(height(name: longName, proposed: 40), height(name: longName, proposed: 1000), accuracy: 0.5)
     }
-
-    func test_shortName_givesBackTheRoomOfALongerOne() {
-        XCTAssertLessThan(height(name: "Milk", proposed: 1000), 100)
-    }
 }

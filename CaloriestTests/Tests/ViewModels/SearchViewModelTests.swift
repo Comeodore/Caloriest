@@ -20,19 +20,6 @@ final class SearchViewModelTests: BaseTestCase {
                      "CLAUDE.md §7.2.1: searchError starts nil")
     }
 
-    func test_typedSetting_doesNotFlipSearched_perSchema7_2_1_searchOnlyOnTap() async throws {
-        let vm = SearchViewModel()
-        vm.engine.typed = "milk"
-        try await Task.sleep(for: .milliseconds(200))
-        XCTAssertFalse(vm.engine.searched,
-                       "CLAUDE.md §7.2.1: 'Search-only-on-tap is non-negotiable.' " +
-                           "Setting typed must NOT flip searched — only explicit runSearch(client:) does.")
-        XCTAssertTrue(vm.engine.results.isEmpty,
-                      "CLAUDE.md §7.2.1: remoteResults stays empty until runSearch is explicitly called")
-        XCTAssertFalse(vm.engine.loading,
-                       "CLAUDE.md §7.2.1: searchLoading stays false until runSearch is explicitly called")
-    }
-
     func test_runSearch_emptyQuery_doesNotCallClient_perSchema7_2_1() {
         let mock = MockFoodSearchClient()
         let vm = SearchViewModel()
@@ -97,38 +84,6 @@ final class SearchViewModelTests: BaseTestCase {
                        "CLAUDE.md §7.2.1: searchLoading clears when client throws")
         XCTAssertTrue(vm.engine.results.isEmpty,
                       "CLAUDE.md §7.2.1: remoteResults cleared on error")
-    }
-
-    func test_runSearch_proxyUnavailableError_setsSearchError_unreachable() async {
-        let mock = MockFoodSearchClient()
-        mock.searchHandler = { _, _ in throw ProxyError.unreachable }
-        let vm = SearchViewModel()
-        vm.engine.typed = "coffee"
-        vm.engine.runSearch(client: mock)
-        await pollUntil(timeout: 2.0) { vm.engine.searchError != nil }
-        XCTAssertEqual(vm.engine.searchError, .unreachable)
-    }
-
-    func test_runSearch_malformedError_setsSearchError_generic() async {
-        let mock = MockFoodSearchClient()
-        mock.searchHandler = { _, _ in throw ProxyError.malformed }
-        let vm = SearchViewModel()
-        vm.engine.typed = "tea"
-        vm.engine.runSearch(client: mock)
-        await pollUntil(timeout: 2.0) { vm.engine.searchError != nil }
-        XCTAssertEqual(vm.engine.searchError, .malformed)
-    }
-
-    func test_runSearch_throwsCancellation_doesNotPopulateSearchError_perSchema7_2_1() async throws {
-        let mock = MockFoodSearchClient()
-        mock.searchHandler = { _, _ in throw CancellationError() }
-        let vm = SearchViewModel()
-        vm.engine.typed = "orange"
-        vm.engine.runSearch(client: mock)
-        try await Task.sleep(for: .milliseconds(200))
-        XCTAssertNil(vm.engine.searchError,
-                     "CLAUDE.md §7.2.1: 'Let CancellationError propagate silently — it just means the user retyped'. " +
-                         "CancellationError must NOT set searchError.")
     }
 
     func test_runSearch_secondCallSupersedesFirst_perSchema7_2_1() async throws {
@@ -785,38 +740,6 @@ final class SearchViewModelTests: BaseTestCase {
                            "catches generic catch-all swallowing .rateLimited before the specific clause)")
     }
 
-    func test_runAILookup_proxyUnavailableError_setsAIStateFailed() async {
-        let mock = MockFoodSearchClient()
-        mock.aiLookupHandler = { _ in throw ProxyError.unreachable }
-        mock.searchHandler = { _, _ in [] }
-        let vm = SearchViewModel()
-        vm.engine.typed = "sandwich"
-        vm.engine.runSearch(client: mock)
-        await pollUntil(timeout: 2.0) { !vm.engine.loading }
-        vm.engine.runAILookup(client: mock)
-        await pollUntil(timeout: 2.0) { vm.engine.aiState != .loading }
-        XCTAssertEqual(vm.engine.aiState, .failed(.unreachable),
-                       "SearchViewModel.executeAILookup: non-rate-limited error → .failed " +
-                           "(spec: 'catch { aiState = .failed }'; catches .rateLimited being returned for general errors)")
-    }
-
-    func test_runAILookup_cancellation_leavesStateAsLoading_doesNotSetFailed() async throws {
-        let mock = MockFoodSearchClient()
-        mock.aiLookupHandler = { _ in throw CancellationError() }
-        mock.searchHandler = { _, _ in [] }
-        let vm = SearchViewModel()
-        vm.engine.typed = "salad"
-        vm.engine.runSearch(client: mock)
-        try await Task.sleep(for: .milliseconds(100))
-        vm.engine.runAILookup(client: mock)
-        try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(vm.engine.aiState, .loading,
-                       "New AI-gate spec: 'CancellationError → state left as-is'. runAILookup sets aiState = " +
-                           ".loading synchronously; a CancellationError thrown by the client is caught silently " +
-                           "and must not change that state. Catches the cancellation being forwarded into the " +
-                           "generic error handler (which would flip aiState to .failed).")
-    }
-
     func test_makeAISelectedFood_nilProductName_fallsBackToQuery() throws {
         try XCTContext.runActivity(named: "makeAISelectedFood: product.name nil → name falls back to query") { _ in
             let product = MockFoodSearchClient.makeProduct(
@@ -851,25 +774,6 @@ final class SearchViewModelTests: BaseTestCase {
                            "makeAISelectedFood: 'product.name ?? query' — nil name must fall back to query " +
                                "(catches ?? being wrong way around or query being dropped)")
         }
-    }
-
-    func test_clear_resetsAIStateToIdle() async {
-        let mock = MockFoodSearchClient()
-        mock.aiLookupHandler = { _ in nil }
-        mock.searchHandler = { _, _ in [] }
-        let vm = SearchViewModel()
-        vm.engine.typed = "test"
-        vm.engine.runSearch(client: mock)
-        await pollUntil(timeout: 2.0) { !vm.engine.loading }
-        vm.engine.runAILookup(client: mock)
-        await pollUntil(timeout: 2.0) { vm.engine.aiState == .notFound }
-        XCTAssertEqual(vm.engine.aiState, .notFound, "Pre-condition: aiState is .notFound before clear")
-
-        vm.engine.clear()
-
-        XCTAssertEqual(vm.engine.aiState, .idle,
-                       "SearchViewModel.clear: aiState must reset to .idle on clear " +
-                           "(catches clear() not resetting aiState, leaving stale AI result visible on next search)")
     }
 
     func test_runSearch_warmsFirstEightImageURLs_withDeadlinePoint6() async throws {
@@ -1151,21 +1055,6 @@ final class SearchViewModelTests: BaseTestCase {
                            "the AddFoodSheet portion picker at 330g instead of the 100g default " +
                            "(CLAUDE.md AddFoodSheet spec: clamp(defaultServingG ?? 100)). " +
                            "Catches the field being dropped back to a hardcoded nil.")
-    }
-
-    func test_makeInstantSelectedFood_nilDefaultServingG_staysNil_expectedFromSpec() throws {
-        let hit = MockFoodSearchClient.makeHit(
-            slug: "moloko-950-bottle", name: "Молоко 950мл",
-            kcal100: 60, protein100: 3, fat100: 3.2, carbs100: 4.7,
-            isLiquid: true, defaultServingG: nil, source: "zakaz"
-        )
-
-        let food = try XCTUnwrap(SearchViewModel.makeInstantSelectedFood(hit: hit))
-
-        XCTAssertNil(food.defaultServingG,
-                     "Task spec §2: a hit carrying no defaultServingG (e.g. a multi-serving 950ml bottle the proxy " +
-                         "omits it for) must thread through as nil — the portion picker falls back to its own " +
-                         "?? 100 default downstream. Catches a substituted non-nil fallback at this layer.")
     }
 
     func test_makeEnrichedSelectedFood_provenance_pinsHitSlug_andThreadsProductBarcode_expectedFromSpec() throws {

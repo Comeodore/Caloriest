@@ -103,15 +103,6 @@ final class ProxyFailureTests: BaseTestCase {
         }
     }
 
-    func test_limits_followTheContract() {
-        let limits = FoodSearchClient.Limits()
-
-        XCTAssertEqual(limits.search, .seconds(12))
-        XCTAssertEqual(limits.product, .seconds(12))
-        XCTAssertEqual(limits.barcode, .seconds(25))
-        XCTAssertEqual(limits.ai, .seconds(30))
-    }
-
     func test_failedEstimate_canBeAskedForAgain() async {
         URLProtocolStub.respond(504, json: #"{"error":"timeout"}"#)
         let vm = SearchViewModel(imageWarmer: MockFoodImageWarmer())

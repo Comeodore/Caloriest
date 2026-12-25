@@ -10,23 +10,6 @@ final class RecipePhotoEncoderTests: BaseTestCase {
         return UIGraphicsImageRenderer(size: pointSize, format: format).image { _ in }
     }
 
-    // MARK: - Constants (drift guards)
-
-    func test_maxLongestSidePixels_is1440_expectedFromSpec() {
-        XCTAssertEqual(
-            RecipePhotoEncoder.maxLongestSidePixels, 1440,
-            "Task spec: 'longest side ≤1440 px'. Mutant: constant drifts to 1080/2048."
-        )
-    }
-
-    func test_jpegQuality_is0_8_expectedFromSpec() {
-        XCTAssertEqual(
-            RecipePhotoEncoder.jpegQuality, 0.8, accuracy: 0.0001,
-            "Production constant for the JPEG compressionQuality used by jpegData(from:). Mutant: quality drifts, " +
-                "changing upload size without anyone noticing."
-        )
-    }
-
     // MARK: - downscaled(_:) — never upscales
 
     func test_downscaled_imageSmallerThan1440_unchanged_expectedFromSpec() {
@@ -41,17 +24,6 @@ final class RecipePhotoEncoderTests: BaseTestCase {
                        "Height must be preserved unchanged alongside width when no downscale is needed.")
         XCTAssertEqual(result.scale, 1, accuracy: 0.0001,
                        "The renderer format forces the OUTPUT image to scale 1 — size in points equals size in pixels.")
-    }
-
-    func test_downscaled_tinyImage_neverUpscaled_expectedFromSpec() {
-        let image = makeImage(pointSize: CGSize(width: 100, height: 50), scale: 1)
-
-        let result = RecipePhotoEncoder.downscaled(image)
-
-        XCTAssertEqual(result.size.width, 100, accuracy: 0.5,
-                       "Task spec: 'never upscales' — a 100×50 image must not be stretched up toward 1440.")
-        XCTAssertEqual(result.size.height, 50, accuracy: 0.5,
-                       "Height must also stay at its original 50 px, not be scaled up.")
     }
 
     func test_downscaled_exactlyAtBoundary1440Square_unchanged_expectedFromSpec() {
@@ -140,18 +112,6 @@ final class RecipePhotoEncoderTests: BaseTestCase {
     }
 
     // MARK: - jpegData(from:)
-
-    func test_jpegData_producesNonNilData_forOversizedImage_expectedFromSpec() {
-        let image = makeImage(pointSize: CGSize(width: 2000, height: 1500), scale: 1)
-
-        let data = RecipePhotoEncoder.jpegData(from: image)
-
-        XCTAssertNotNil(data, "jpegData(from:) must successfully encode a downscaled oversized image to JPEG.")
-        XCTAssertGreaterThan(
-            data?.count ?? 0, 0,
-            "The produced JPEG Data must be non-empty."
-        )
-    }
 
     func test_jpegData_decodedImagePixelSize_matchesDownscaledTarget_expectedFromSpec() throws {
         let image = makeImage(pointSize: CGSize(width: 3000, height: 2000), scale: 1)

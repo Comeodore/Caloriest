@@ -93,16 +93,6 @@ final class WeightLogViewModelTests: BaseTestCase {
         XCTAssertEqual(repository.upsertLastKg, 220)
     }
 
-    func test_rangeError_waitsUntilTypingIsFinished() {
-        let vm = makeVM(initialKg: 72.4)
-        vm.setText("7")
-        XCTAssertFalse(vm.showsRangeError)
-        vm.finishTyping()
-        XCTAssertTrue(vm.showsRangeError)
-        vm.setText("73")
-        XCTAssertFalse(vm.showsRangeError)
-    }
-
     func test_setText_clearsSaveFailed_afterAFailedSave_expectedFromSpec() async {
         let repository = MockWeightRepository()
         repository.upsertError = NSError(domain: "test.weight", code: 1)

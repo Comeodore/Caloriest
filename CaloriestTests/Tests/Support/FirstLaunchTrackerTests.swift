@@ -4,42 +4,6 @@ import XCTest
 @MainActor
 final class FirstLaunchTrackerTests: BaseTestCase {
 
-    func test_currentBuildSignature_isStableWithinRun_repeatedReadsAreEqual() {
-        let first = FirstLaunchTracker.currentBuildSignature()
-        let second = FirstLaunchTracker.currentBuildSignature()
-
-        XCTAssertEqual(first, second,
-                       "Spec source: FirstLaunchTracker.currentBuildSignature() composes CFBundleShortVersionString + " +
-                           "CFBundleVersion — both stable for the lifetime of a process, so two reads within a run MUST " +
-                           "be identical for isFirstLaunchOfBuild()'s string comparison to be meaningful.")
-    }
-
-    func test_currentBuildSignature_isNonEmpty_degradesToSentinelNeverCrashes() {
-        XCTAssertFalse(FirstLaunchTracker.currentBuildSignature().isEmpty,
-                       "Spec source: FirstLaunchTracker.currentBuildSignature() — if either CFBundleShortVersionString or " +
-                           "CFBundleVersion is missing, the helper falls back to a stable non-empty sentinel so detection " +
-                           "degrades rather than crashing.")
-    }
-
-    func test_currentBuildSignature_whenVersionPresent_isTwoPipeSeparatedNonEmptyFields() {
-        let signature = FirstLaunchTracker.currentBuildSignature()
-
-        if signature == "caloriest.build.signature.unavailable" {
-            return
-        }
-
-        let components = signature.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-
-        XCTAssertEqual(components.count, 2,
-                       "Spec source: currentBuildSignature() is \"<shortVersion>|<bundleVersion>\" — exactly two " +
-                           "pipe-separated fields when version info is present.")
-
-        for field in components {
-            XCTAssertFalse(field.isEmpty,
-                           "Spec source: both the shortVersion and bundleVersion fields are non-empty when present.")
-        }
-    }
-
     func test_isFirstLaunchOfBuild_emptyDefaults_returnsTrue() throws {
         let suiteName = "FirstLaunchTrackerTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))

@@ -13,9 +13,6 @@ final nonisolated class MockDiaryRepository: DiaryRepositoryProtocol {
     private(set) var updateEntryLastMeal: Meal?
     private(set) var updateEntryLastGrams: Double?
     private(set) var updateEntryLastMacros: CachedMacros?
-    private(set) var updateEntryLastName: String?
-    private(set) var updateEntryLastBrand: String?
-    private(set) var updateEntryLastUid: String?
 
     func deleteEntry(id: String, uid: String) async throws {
         deleteEntryCallCount += 1
@@ -39,9 +36,6 @@ final nonisolated class MockDiaryRepository: DiaryRepositoryProtocol {
         updateEntryLastMeal = meal
         updateEntryLastGrams = grams
         updateEntryLastMacros = cachedMacros
-        updateEntryLastName = name
-        updateEntryLastBrand = brand
-        updateEntryLastUid = uid
         if let handler = updateEntryHandler {
             try await handler(id, grams, cachedMacros, name, brand, uid)
         }

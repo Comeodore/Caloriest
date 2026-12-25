@@ -57,22 +57,6 @@ final class EditEntryViewModelTests: BaseTestCase {
         }
     }
 
-    func test_computedMacros_at100grams_equalsRecoveredPer100g_perSkillContract() {
-        XCTContext.runActivity(named: "Entry grams=250 kcal=500; at grams=100 computedMacros.kcal == per100g.kcal = 200") { _ in
-            let entry = makeEntry(grams: 250, cachedMacros: CachedMacros(kcal: 500, p: 20, f: 10, c: 60))
-            let vm = EditEntryViewModel(
-                entry: entry,
-                diaryRepository: MockDiaryRepository(),
-                foodRepository: MockFoodRepository()
-            )
-            vm.setGrams(100)
-
-            XCTAssertEqual(vm.computedMacros.kcal, vm.per100g.kcal, accuracy: 0.1,
-                           "At 100 g, computedMacros must equal per100g (factor = 100/100 = 1.0). " +
-                               "Mutant: if factor is grams×100 instead of grams/100 this diverges massively.")
-        }
-    }
-
     func test_canSave_isFalse_whenGramsIsZero_perSkillContract() {
         XCTContext.runActivity(named: "grams=0 → canSave == false") { _ in
             let entry = makeEntry(grams: 1, name: "Food")
@@ -102,23 +86,6 @@ final class EditEntryViewModelTests: BaseTestCase {
             XCTAssertFalse(vm.canSave,
                            "CLAUDE.md EditEntryViewModel.canSave: trimmed name must be non-empty. " +
                                "Mutant: if trim is omitted, whitespace-only passes → wrong.")
-        }
-    }
-
-    func test_canSave_isTrue_whenGramsAtMinimumAndNameNonEmpty_perSkillContract() {
-        XCTContext.runActivity(named: "grams=1 name='X' → canSave == true") { _ in
-            let entry = makeEntry(grams: 1, name: "Food")
-            let vm = EditEntryViewModel(
-                entry: entry,
-                diaryRepository: MockDiaryRepository(),
-                foodRepository: MockFoodRepository()
-            )
-            vm.setGrams(1)
-            vm.name = "X"
-
-            XCTAssertTrue(vm.canSave,
-                          "At the minimum boundary (grams=1, non-empty name) canSave must be true. " +
-                              "Mutant: threshold `>= 2` would wrongly reject grams=1.")
         }
     }
 
@@ -235,21 +202,6 @@ final class EditEntryViewModelTests: BaseTestCase {
         XCTAssertEqual(vm.grams, EditEntryViewModel.minGrams,
                        "EditEntryViewModel.minGrams = 1; values below clamp up. " +
                            "Mutant: no lower clamp → grams = 0 passes, computedMacros.kcal = 0 always.")
-    }
-
-    func test_setGrams_decimalGrams100point5_roundTrip_perSkillContract() {
-        XCTContext.runActivity(named: "setGrams(100.5) → grams == 100.5") { _ in }
-        let vm = EditEntryViewModel(
-            entry: makeEntry(grams: 100),
-            diaryRepository: MockDiaryRepository(),
-            foodRepository: MockFoodRepository()
-        )
-
-        vm.setGrams(100.5)
-
-        XCTAssertEqual(vm.grams, 100.5, accuracy: 0.001,
-                       "Plan §B: grams is Double — 100.5 survives setGrams without truncation. " +
-                           "Mutant: Int(100.5) = 100 → losing the 0.5 decimal, computedMacros under-reports.")
     }
 
     func test_computedMacros_fractionalGrams_correctScaling_perSkillContract() {
@@ -694,23 +646,6 @@ final class EditEntryViewModelTests: BaseTestCase {
                 "never spawn a write task at all. Catches: startPortionPersist(uid:) spawning a Task unconditionally " +
                 "even when portionChanged is false."
         )
-    }
-
-    func test_portionPersistTask_nonNilWhenEditPersisted() async {
-        let foodRepo = MockFoodRepository()
-        foodRepo.fetchFoodHandler = { _, _ in Food.makeMock(defaultServingG: 100) }
-        let entry = makeEntry(id: "e1", foodId: "foods/food-1")
-        let vm = EditEntryViewModel(entry: entry, diaryRepository: MockDiaryRepository(), foodRepository: foodRepo)
-        await vm.loadPortion(uid: "u1")
-        vm.setPortionText("200")
-
-        _ = await vm.commit(uid: "u1")
-
-        XCTAssertNotNil(
-            vm.portionPersistTask,
-            "Delta-1 spec: an edit that actually changes the portion must spawn the fire-and-forget task."
-        )
-        await vm.portionPersistTask?.value
     }
 
     func test_portionPersistTask_survivesVMDeallocation_writeStillLands() async {

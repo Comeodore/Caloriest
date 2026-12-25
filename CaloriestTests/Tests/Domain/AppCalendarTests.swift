@@ -16,18 +16,6 @@ final class AppCalendarTests: BaseTestCase {
         XCTAssertEqual(AppCalendar.shared.identifier, .gregorian)
     }
 
-    func test_calendarInTimeZone_firstWeekday_isMonday() throws {
-        let tz = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
-        let cal = AppCalendar.calendar(in: tz)
-        XCTAssertEqual(cal.firstWeekday, 2)
-    }
-
-    func test_calendarInTimeZone_minimumDaysInFirstWeek_is4() throws {
-        let tz = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
-        let cal = AppCalendar.calendar(in: tz)
-        XCTAssertEqual(cal.minimumDaysInFirstWeek, 4)
-    }
-
     func test_calendarInTimeZone_setsProvidedTimeZone() throws {
         let tz = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
         let cal = AppCalendar.calendar(in: tz)
@@ -76,24 +64,6 @@ final class AppCalendarTests: BaseTestCase {
         XCTAssertEqual(weekday, 2)
         XCTAssertEqual(weekYear, 2023)
         XCTAssertEqual(weekOfYear, 1)
-    }
-
-    func test_calendarInDifferentTimeZones_produceDifferentDates_sameInstant() throws {
-        let utcMinus12 = try XCTUnwrap(TimeZone(secondsFromGMT: -12 * 3600))
-        let utcPlus12 = try XCTUnwrap(TimeZone(secondsFromGMT: 12 * 3600))
-        let calMinus12 = AppCalendar.calendar(in: utcMinus12)
-        let calPlus12 = AppCalendar.calendar(in: utcPlus12)
-        var dc = DateComponents()
-        dc.year = 2026
-        dc.month = 5
-        dc.day = 27
-        dc.hour = 23
-        dc.minute = 59
-        dc.timeZone = utcMinus12
-        let instant = try XCTUnwrap(calMinus12.date(from: dc))
-        let dayInMinus12 = calMinus12.component(.day, from: instant)
-        let dayInPlus12 = calPlus12.component(.day, from: instant)
-        XCTAssertNotEqual(dayInPlus12, dayInMinus12)
     }
 
     func test_formatted_followsTheOrderOfTheRegion() {

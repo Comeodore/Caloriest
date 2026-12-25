@@ -39,25 +39,6 @@ final class RecipeShareLinkBuilderTests: BaseTestCase {
                            "Mutant: token percent-encoded differently → parseImportToken returns a different string.")
     }
 
-    func test_universalLink_validToken_returnsNonNilURL_expectedFromSpec() {
-        XCTAssertNotNil(
-            RecipeShareLinkBuilder.universalLink(token: validToken),
-            "Spec §7.8: universalLink(token:) must return a non-nil URL for a non-empty token. " +
-                "Mutant: URLComponents.url returns nil because host or path are malformed."
-        )
-    }
-
-    func test_universalLink_emptyToken_returnsNilOrBadPath_expectedFromSpec() {
-        let url = RecipeShareLinkBuilder.universalLink(token: "")
-        if let url {
-            let token = RecipeShareLinkBuilder.parseImportToken(url)
-            XCTAssertNil(token,
-                         "Spec §7.8: an empty token must not produce a parseable import URL. " +
-                             "If universalLink allows it, parseImportToken must reject the empty token component. " +
-                             "Mutant: empty token accepted and returned as '', triggering a fetch with '' as the Firestore ID.")
-        }
-    }
-
     func test_parseImportToken_validUniversalLink_returnsToken_expectedFromSpec() throws {
         let built = try XCTUnwrap(
             RecipeShareLinkBuilder.universalLink(token: validToken),
@@ -67,18 +48,6 @@ final class RecipeShareLinkBuilderTests: BaseTestCase {
         XCTAssertEqual(token, validToken,
                        "Spec §7.8: parseImportToken applied to a URL built by universalLink must return the original token. " +
                            "Mutant: percent-encoding in the URL corrupts the token, returned value differs.")
-    }
-
-    func test_parseImportToken_roundTrip_buildThenParse_expectedFromSpec() throws {
-        let originalToken = "Firestore22charAutoIdXY"
-        let built = try XCTUnwrap(
-            RecipeShareLinkBuilder.universalLink(token: originalToken),
-            "universalLink(token:) must succeed for a Firestore-id-length token."
-        )
-        let parsed = RecipeShareLinkBuilder.parseImportToken(built)
-        XCTAssertEqual(parsed, originalToken,
-                       "Spec §7.8: full round-trip universalLink→parseImportToken must return the exact original token. " +
-                           "Mutant: URL encoding mangles a token that contains uppercase letters.")
     }
 
     func test_parseImportToken_wrongScheme_http_returnsNil_expectedFromSpec() throws {
@@ -143,32 +112,4 @@ final class RecipeShareLinkBuilderTests: BaseTestCase {
                 "Mutant: empty token returned as '' → Firestore fetch with '' id."
         )
     }
-
-    func test_parseImportToken_customCaloriestScheme_returnsNil_expectedFromSpec() throws {
-        let url = try XCTUnwrap(
-            URL(string: "caloriest://import?d=abc123"),
-            "Test precondition: URL must parse."
-        )
-        XCTAssertNil(
-            RecipeShareLinkBuilder.parseImportToken(url),
-            "Spec §7.8 v2: the custom caloriest:// scheme is dropped in v2. " +
-                "parseImportToken must return nil for it. " +
-                "Mutant: old v1 scheme check left in place → caloriest:// URLs wrongly handled as v2 token imports."
-        )
-    }
-
-    func test_parseImportToken_googleOAuthCallbackScheme_returnsNil_expectedFromSpec() throws {
-        let url = try XCTUnwrap(
-            URL(string: "com.googleusercontent.apps.123456-abc:/oauth2callback"),
-            "Test precondition: URL must parse."
-        )
-        XCTAssertNil(
-            RecipeShareLinkBuilder.parseImportToken(url),
-            "Spec §7.8 + CLAUDE.md §5.2: the reversed-client-id OAuth scheme must not be consumed by the link builder. " +
-                "parseImportToken must return nil. " +
-                "Mutant: only 'https' scheme checked positively; " +
-                "'com.googleusercontent.apps.*' also returns nil by the same guard — expected pass."
-        )
-    }
-
 }

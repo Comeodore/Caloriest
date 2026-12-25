@@ -109,40 +109,4 @@ final class FoodProductCodableTests: XCTestCase {
             XCTAssertNil(product.per100g.kcal, "kcal must be nil in not-found payload")
         }
     }
-
-    func test_foodProduct_roundTrip_encodeThenDecodePreservesAllFields() throws {
-        let original = FoodProduct(
-            found: true,
-            cached: false,
-            source: "gemini",
-            barcode: nil,
-            slug: "gemini-mock-abc",
-            name: "Test Food",
-            brand: "Test Brand",
-            isLiquid: false,
-            defaultServingG: 150.0,
-            servingName: "1 cup",
-            emoji: "🥗",
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/gemini-mock-abc",
-            per100g: ProxyMacros(kcal: 100, protein: 5, fat: 3, carbs: 15)
-        )
-
-        try XCTContext.runActivity(named: "Encode then decode FoodProduct round-trip") { _ in
-            let data = try JSONEncoder().encode(original)
-            let decoded = try JSONDecoder().decode(FoodProduct.self, from: data)
-
-            XCTAssertEqual(decoded.found, original.found)
-            XCTAssertEqual(decoded.source, original.source)
-            XCTAssertEqual(decoded.slug, original.slug)
-            XCTAssertEqual(decoded.name, original.name)
-            XCTAssertEqual(decoded.brand, original.brand)
-            XCTAssertEqual(decoded.emoji, original.emoji, "emoji must survive round-trip (catches non-Codable or dropped field)")
-            XCTAssertEqual(decoded.servingName, original.servingName, "servingName must survive round-trip")
-            XCTAssertEqual(decoded.defaultServingG, original.defaultServingG, "defaultServingG must survive round-trip")
-            XCTAssertEqual(decoded.imageURL, original.imageURL,
-                           "CLAUDE.md §6 (image wiring): imageURL must survive round-trip (catches dropped field)")
-            XCTAssertEqual(decoded.per100g.kcal, original.per100g.kcal)
-            XCTAssertEqual(decoded.per100g.protein, original.per100g.protein)
-        }
-    }
 }

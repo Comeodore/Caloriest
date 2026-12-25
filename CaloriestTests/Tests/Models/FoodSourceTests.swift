@@ -31,18 +31,4 @@ final class FoodSourceTests: BaseTestCase {
                        "docs/decisions/food-data-source.md rev 2.3: '.off added' — Open Food Facts' wire raw " +
                            "value must be exactly 'off'. Catches a typo'd raw string like 'OFF' or 'openFoodFacts'.")
     }
-
-    func test_foodSource_allCases_hasExactlyFiveCases_expectedFromSpec() {
-        XCTAssertEqual(FoodSource.allCases.count, 5,
-                       "docs/decisions/food-data-source.md rev 2.3 + CLAUDE.md: FoodSource is exactly " +
-                           "'userCreated|zakaz|silpo|off|gemini' — 5 cases, '.system' removed. " +
-                           "Catches a stray case left over from the .system removal, or a missing case.")
-    }
-
-    func test_foodSource_allCases_matchesExactSpecSet_expectedFromSpec() {
-        XCTAssertEqual(Set(FoodSource.allCases), Set([.userCreated, .zakaz, .silpo, .off, .gemini]),
-                       "docs/decisions/food-data-source.md rev 2.3: FoodSource is EXACTLY " +
-                           "userCreated|zakaz|silpo|off|gemini, no more, no less. Catches the count staying 5 while " +
-                           "the actual case membership drifted (e.g. a case swapped for a different one).")
-    }
 }

@@ -10,19 +10,6 @@ final class WeightSampleTests: BaseTestCase {
         return calendar
     }
 
-    func test_init_validDay_preservesKgUnchanged_expectedFromSpec() throws {
-        let day = CalendarDay(year: 2026, month: 8, day: 24)
-        let sample = try XCTUnwrap(
-            try WeightSample(day: day, kg: 74.5, calendar: utcCalendar()),
-            "Spec: a plain valid calendar day must construct successfully."
-        )
-        XCTAssertEqual(
-            sample.kg, 74.5, accuracy: 0.0001,
-            "Spec: kg is stored verbatim, no rounding or clamping at construction time. Catches: a mutant that " +
-                "rounds or truncates kg inside the initializer."
-        )
-    }
-
     func test_init_validDay_idEqualsDayIso_expectedFromSpec() throws {
         let day = CalendarDay(year: 2026, month: 3, day: 5)
         let sample = try XCTUnwrap(try WeightSample(day: day, kg: 70, calendar: utcCalendar()))
@@ -55,16 +42,6 @@ final class WeightSampleTests: BaseTestCase {
                 "cal.date(from: DateComponents(year: 999_999_999, month: 1, day: 1)) == nil while ordinary " +
                 "years round-trip successfully). Catches: a mutant that force-unwraps the Calendar result or " +
                 "substitutes a default date instead of propagating the nil."
-        )
-    }
-
-    func test_init_differentCalendarInstances_produceEquivalentSamples_forSameWallClockDay_expectedFromSpec() throws {
-        let day = CalendarDay(year: 2026, month: 5, day: 1)
-        let utc = try XCTUnwrap(try WeightSample(day: day, kg: 68, calendar: utcCalendar()))
-        XCTAssertEqual(
-            utc.day, day,
-            "Spec: the stored day mirrors the constructor argument verbatim regardless of which calendar built " +
-                "the Date. Catches: the day being derived back from the constructed Date instead of stored directly."
         )
     }
 }

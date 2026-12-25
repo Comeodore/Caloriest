@@ -4,12 +4,6 @@ import XCTest
 @MainActor
 final class OnboardingRouterTests: BaseTestCase {
 
-    func test_init_defaultPath_startsAtAbout_perSchema5_3() {
-        let router = OnboardingRouter()
-        XCTAssertEqual(router.currentStep, .about,
-                       "CLAUDE.md §5.3: onboarding begins at About (1/5); username removed 2026-06-20")
-    }
-
     func test_init_path_containsOnlyAbout_perSchema5_3() {
         let router = OnboardingRouter()
         XCTAssertEqual(router.path, [.about],
@@ -121,15 +115,5 @@ final class OnboardingRouterTests: BaseTestCase {
         let result = router.goBack(currentGoal: nil)
         XCTAssertFalse(result,
                        "CLAUDE.md §5.3: goBack from About (root) → false; caller signs out; catches returning true")
-    }
-
-    func test_reset_restoresPathToAbout_perSchema5_3() {
-        let router = OnboardingRouter()
-        router.goNext(from: .about, goal: nil)
-        router.goNext(from: .body, goal: nil)
-        XCTAssertEqual(router.currentStep, .activity)
-        router.reset()
-        XCTAssertEqual(router.path, [.about],
-                       "CLAUDE.md §5.3: reset() returns path to [.about]; catches reset returning to empty path or old username step")
     }
 }

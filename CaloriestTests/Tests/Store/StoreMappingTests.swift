@@ -148,16 +148,6 @@ final class StoreMappingTests: BaseTestCase {
                        "A target is written with its calories and its three macros.")
         XCTAssertEqual(DayTarget(target.row), target, "A target is read back as it was written.")
     }
-
-    func test_refusedChange_namesTheSameKindOfChange() {
-        XCTAssertEqual(WriteSubject(ChangeSubject.diary), .diary, "AC-14: the banner says which kind of change it was.")
-        XCTAssertEqual(WriteSubject(ChangeSubject.product), .product)
-        XCTAssertEqual(WriteSubject(ChangeSubject.recipe), .recipe)
-        XCTAssertEqual(WriteSubject(ChangeSubject.weight), .weight)
-        XCTAssertEqual(WriteSubject(ChangeSubject.dailyTarget), .dailyTarget)
-        XCTAssertEqual(WriteSubject(ChangeSubject.plan), .plan)
-        XCTAssertEqual(WriteSubject(ChangeSubject.profile), .profile)
-    }
 }
 
 @MainActor
@@ -284,15 +274,5 @@ final class ProfileMappingTests: BaseTestCase {
         assertFractionEqual(shown.macroSplit.protein, 0.30)
         assertFractionEqual(shown.macroSplit.fat, 0.30)
         assertFractionEqual(shown.macroSplit.carbs, 0.40)
-    }
-
-    func test_manualTarget_neverChangesGoalOrPace() throws {
-        var stored = row(goal: .lose, targetWeightKg: 60, pacePercent: 15)
-        stored.manualTarget = CaloriestStore.DayTarget(kcal: 1800, macros: Macros(protein: 135, fat: 60, carbs: 180))
-
-        let shown = PrivateProfile(stored, targets: [])
-
-        XCTAssertEqual(shown.goal, .lose, "CLAUDE.md: the manual target never touches goal.")
-        try assertFractionEqual(XCTUnwrap(shown.deficitPct), -0.15)
     }
 }

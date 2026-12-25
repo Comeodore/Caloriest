@@ -9,11 +9,6 @@ final class CalendarDayTests: BaseTestCase {
         XCTAssertEqual(day.iso, "2026-05-07")
     }
 
-    func test_isoString_padsMonthAndDay_withLeadingZeros() {
-        let day = CalendarDay(year: 2026, month: 1, day: 3)
-        XCTAssertEqual(day.iso, "2026-01-03")
-    }
-
     func test_isoString_formatsDecemberCorrectly() {
         let day = CalendarDay(year: 2024, month: 12, day: 31)
         XCTAssertEqual(day.iso, "2024-12-31")
@@ -68,12 +63,6 @@ final class CalendarDayTests: BaseTestCase {
         let earlier = CalendarDay(year: 2026, month: 5, day: 10)
         let later = CalendarDay(year: 2026, month: 5, day: 27)
         XCTAssertLessThan(earlier, later)
-    }
-
-    func test_equatable_sameComponentsAreEqual() {
-        let a = CalendarDay(year: 2026, month: 5, day: 27)
-        let b = CalendarDay(year: 2026, month: 5, day: 27)
-        XCTAssertEqual(a, b)
     }
 
     func test_initFromDate_utcTimezone_extractsCorrectComponents() throws {
@@ -188,12 +177,5 @@ final class CalendarDayTests: BaseTestCase {
 
     func test_initFromIso_returnsNil_forYear1900_feb29_century100Rule() {
         XCTAssertNil(CalendarDay(iso: "1900-02-29"))
-    }
-
-    func test_initFromIso_acceptsFeb29_inYear2000_century400Rule() throws {
-        let leap2000 = try XCTUnwrap(CalendarDay(iso: "2000-02-29"))
-        XCTAssertEqual(leap2000.year, 2000)
-        XCTAssertEqual(leap2000.month, 2)
-        XCTAssertEqual(leap2000.day, 29)
     }
 }

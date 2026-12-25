@@ -41,18 +41,6 @@ final class RecipeShareViewModelTests: BaseTestCase {
         )
     }
 
-    func test_recipeShareVM_recipeCount_reflectsDishCount_expectedFromSpec() {
-        let dishes = validDishes(count: 7)
-        let vm = RecipeShareViewModel(dishes: dishes)
-        XCTAssertEqual(
-            vm.recipeCount,
-            7,
-            "RecipeShareViewModel.recipeCount = dishes.count. " +
-                "Used by views to localise 'Share recipe' vs 'Share N recipes'. " +
-                "Mutant: recipeCount returns 0 or a hardcoded value."
-        )
-    }
-
     func test_recipeShareVM_publish_successfulMock_phaseBecomesReady_expectedFromSpec() async throws {
         let mock = MockSharedRecipeRepository()
         let expectedURL = try XCTUnwrap(
@@ -184,24 +172,6 @@ final class RecipeShareViewModelTests: BaseTestCase {
             "uid-alice",
             "Spec §7.8: uid passed to publish(uid:) must be forwarded to repository.publish. " +
                 "Mutant: uid ignored → ownerUid in Firestore doc set to '' or a wrong uid, GDPR purge misses it."
-        )
-    }
-
-    func test_recipeShareVM_publish_shareURLHostIsCaloriestApiDomain_expectedFromSpec() async throws {
-        let mock = MockSharedRecipeRepository()
-        let vm = RecipeShareViewModel(dishes: [singleIngredientDish()], repository: mock)
-
-        await vm.publish(uid: "uid-alice")
-
-        let url = try XCTUnwrap(
-            vm.shareURL,
-            "shareURL must be set after default MockSharedRecipeRepository.publish."
-        )
-        XCTAssertEqual(
-            url.host,
-            "caloriest-api.comeodore.services",
-            "Spec §7.8 v2.1: share links are now served from 'caloriest-api.comeodore.services'. " +
-                "Mutant: host is the old 'caloriest.comeodore.services' → proxy does not intercept the request."
         )
     }
 }

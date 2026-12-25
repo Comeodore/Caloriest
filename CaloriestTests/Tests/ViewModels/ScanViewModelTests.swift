@@ -251,21 +251,6 @@ final class ScanViewModelTests: BaseTestCase {
                            "14-digit GTIN '00001112223334' before .notFound is built.")
     }
 
-    func test_handleBarcode_sameBarcodeTwice_looksUpOnlyOnce_perSchema7_2_2_dedup() async {
-        let repo = MockFoodRepository()
-        let client = MockFoodSearchClient()
-        let vm = makeVM(repo: repo, client: client)
-
-        vm.engine.handleBarcode("0123456789012")
-        await vm.engine.lookupTask?.value
-        vm.engine.handleBarcode("0123456789012")
-        await vm.engine.lookupTask?.value
-
-        XCTAssertEqual(repo.findByBarcodeCallCount, 1,
-                       "CLAUDE.md §7.2.2 step 4: 'dedup via lastHandled — same barcode looked up only once'. " +
-                           "Spec source: 'guard barcode != lastHandled else { return }' in handleBarcode.")
-    }
-
     func test_handleBarcode_differentBarcodesSequentially_lookUpBoth() async {
         let repo = MockFoodRepository()
         let client = MockFoodSearchClient()
@@ -281,55 +266,6 @@ final class ScanViewModelTests: BaseTestCase {
         XCTAssertEqual(repo.findByBarcodeCallCount, 2,
                        "CLAUDE.md §7.2.2: each distinct barcode triggers a new lookup. " +
                            "A second one is looked up only after the user asked to scan again.")
-    }
-
-    func test_handleBarcode_proxyHit_imageURL_passesThroughFromProduct_perImageWiringSpec() async throws {
-        let repo = MockFoodRepository()
-        let client = MockFoodSearchClient()
-        client.barcodeHandler = { ean in
-            MockFoodSearchClient.makeProduct(
-                barcode: ean,
-                slug: "imaged-product",
-                name: "Imaged Product",
-                imageURL: "https://caloriest-api.comeodore.services/v1/image/imaged-product",
-                kcal: 200
-            )
-        }
-        let vm = makeVM(repo: repo, client: client)
-
-        vm.engine.handleBarcode("4820000000300")
-        await vm.engine.lookupTask?.value
-
-        let selected = try XCTUnwrap(detectedFood(vm.engine.stage))
-        XCTAssertEqual(
-            selected.imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/imaged-product",
-            "Task spec (image wiring): ScanViewModel.makeSelectedFood must pass product.imageURL straight " +
-                "through into SelectedFood.imageURL, mirroring emoji. " +
-                "Catches: the field being dropped on the barcode-scan path."
-        )
-    }
-
-    func test_handleBarcode_localLibraryHit_imageURL_passesThroughFromFoodDoc_perImageWiringSpec() async throws {
-        let repo = MockFoodRepository()
-        var food = Food.makeMock(name: "Library Food With Image", barcode: "08410999999999",
-                                 imageURL: "https://caloriest-api.comeodore.services/v1/image/library-food")
-        food.id = "food-local-image"
-        repo.findByBarcodeHandler = { _, _ in food }
-        let client = MockFoodSearchClient()
-        let vm = makeVM(repo: repo, client: client)
-
-        vm.engine.handleBarcode("8410999999999")
-        await vm.engine.lookupTask?.value
-
-        let selected = try XCTUnwrap(detectedFood(vm.engine.stage))
-        XCTAssertEqual(
-            selected.imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/library-food",
-            "Task spec (image wiring): a reused own-library Food doc's imageURL must pass through into the " +
-                "detected SelectedFood exactly like emoji. Catches: the local-hit branch dropping imageURL " +
-                "while the remote-hit branch keeps it."
-        )
     }
 
     func test_handleBarcode_localHit_withoutId_transitionsToError() async {

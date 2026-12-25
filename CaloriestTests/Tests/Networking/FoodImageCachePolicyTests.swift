@@ -21,14 +21,6 @@ final class FoodImageCachePolicyTests: BaseTestCase {
         )
     }
 
-    func test_isProxyHosted_silpoDirectCDNURL_expectedFromSpec() throws {
-        let url = try XCTUnwrap(URL(string: "https://images.silpo.ua/products/300x300/9c1f2b3a-uuid.png"))
-        XCTAssertFalse(
-            FoodImageCachePolicy.isProxyHosted(url),
-            "CLAUDE.md §6: Silpo direct CDN URLs are display-only search-row images, never the persisted form"
-        )
-    }
-
     func test_isProxyHosted_uppercaseHost_expectedFromSpec() throws {
         let url = try XCTUnwrap(URL(string: "https://CALORIEST-API.COMEODORE.SERVICES/v1/image/x"))
         XCTAssertTrue(

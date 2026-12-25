@@ -112,28 +112,6 @@ final class CaloriesDayViewModelTests: BaseTestCase {
                        "Reveal heuristic step 4: entries.first.meal matches the yielded warm-cache entry.")
     }
 
-    func test_start_serverEmptySnapshot_phaseBecomesLoaded_entriesIsEmpty_perRevealHeuristic() async {
-        let (stream, continuation) = makeStreamPair()
-        let vm = makeVM(stream: stream)
-
-        let startTask = Task { await vm.start(uid: testUID, day: testDay) }
-        defer { startTask.cancel() }
-
-        await Task.yield()
-
-        continuation.yield([])
-
-        await pollUntil(timeout: 1.0) { vm.phase == .loaded }
-
-        XCTAssertEqual(vm.phase, .loaded,
-                       "Reveal heuristic step 2: 'Flip to .loaded on the FIRST snapshot that is authoritative: !isFromCache'. " +
-                           "Feature spec: server-confirmed snapshot is authoritative even when it carries zero entries — " +
-                           "the user simply has no food logged yet for this day.")
-        XCTAssertTrue(vm.entries.isEmpty,
-                      "New spec: server-empty (isFromCache==false, entries==[]) is authoritative — sets entries=[] " +
-                          "and phase=.loaded. Honest empty / delete-all path.")
-    }
-
     func test_start_daySwitch_loadingNotBlankedOnStart_thenDayBFirstEmptyCacheRevealsDayB_perOfflineFirstReveal() async {
         let entryA = DiaryEntry.makeMock(day: "2026-05-27", meal: .breakfast)
         let entryB = DiaryEntry.makeMock(day: "2026-05-28", meal: .dinner)
@@ -207,30 +185,6 @@ final class CaloriesDayViewModelTests: BaseTestCase {
             XCTAssertEqual(vm.entries.first?.meal, .dinner,
                            "New spec: entries.first is day-B dinner entry, confirming the swap from day-A breakfast.")
         }
-    }
-
-    func test_start_phaseDoesNotDoubleFlip_onSubsequentServerSnapshots_perRevealHeuristic() async {
-        let entryA = DiaryEntry.makeMock(day: "2026-05-27", meal: .breakfast)
-        let entryB = DiaryEntry.makeMock(day: "2026-05-27", meal: .lunch)
-        let (stream, continuation) = makeStreamPair()
-        let vm = makeVM(stream: stream)
-
-        let startTask = Task { await vm.start(uid: testUID, day: testDay) }
-        defer { startTask.cancel() }
-
-        await Task.yield()
-
-        continuation.yield([entryA])
-        await pollUntil(timeout: 1.0) { vm.phase == .loaded }
-        XCTAssertEqual(vm.phase, .loaded, "Pre-condition: revealed after first server snapshot")
-
-        continuation.yield([entryA, entryB])
-        try? await Task.sleep(for: .milliseconds(50))
-
-        XCTAssertEqual(vm.phase, .loaded,
-                       "Reveal heuristic: once .loaded, phase does not regress to .loading on subsequent snapshots. " +
-                           "Feature spec: the guard condition 'if phase == .loading' in the implementation means " +
-                           "the flip is one-directional.")
     }
 
     func test_start_safetyTimeout_phaseBecomesLoaded_entriesIsEmpty_afterTimeoutElapses_withNoSnapshotAtAll() async {

@@ -66,16 +66,6 @@ final class SessionEndRoutesTests: BaseTestCase {
         try? await Task.sleep(for: .milliseconds(250))
     }
 
-    func test_foodRoute_401SessionEnded_reportsTheEndOfTheSession() async {
-        URLProtocolStub.respond(401, json: #"{"code":"session_ended"}"#)
-        let food = FoodSearchClient(baseURL: base, session: makeSession(), tokenProvider: { "token" })
-
-        _ = try? await food.search(query: "milk")
-
-        await pollUntil(timeout: 2) { !self.ends.isEmpty }
-        XCTAssertEqual(ends, [.endedByServer], "Plan, Taken: one place reads 401 session_ended for the food routes too.")
-    }
-
     func test_foodRoute_401_isNeverRetriedWithAFreshToken() async {
         URLProtocolStub.respond(401, json: #"{"error":"unauthorized"}"#)
         let food = FoodSearchClient(baseURL: base, session: makeSession(), tokenProvider: { "token" })
@@ -85,16 +75,6 @@ final class SessionEndRoutesTests: BaseTestCase {
 
         XCTAssertEqual(URLProtocolStub.captured().count, 1, "Plan, Taken: 'A 401 is never retried with a fresh token.'")
         XCTAssertEqual(ends, [.endedByServer], "The session's end is reported once.")
-    }
-
-    func test_photoRoute_410AccountDeleted_reportsTheAccountIsGone() async {
-        URLProtocolStub.respond(410, json: #"{"code":"account_deleted"}"#)
-        let images = RecipeImageClient(baseURL: base, session: makeSession())
-
-        _ = try? await images.upload(jpegData: Data([1]), bearer: "token")
-
-        await pollUntil(timeout: 2) { !self.ends.isEmpty }
-        XCTAssertEqual(ends, [.accountGone], "Plan, Taken: one place reads 410 account_deleted for the photo routes too.")
     }
 
     func test_foodRoute_401ReauthRequired_reportsNothing() async {

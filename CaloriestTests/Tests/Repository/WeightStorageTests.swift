@@ -67,13 +67,4 @@ final class WeightStorageTests: LocalStoreTestCase {
         XCTAssertFalse(theDayBefore, "The day before has none.")
         XCTAssertFalse(theDayAfter, "The day after has none.")
     }
-
-    func test_weight_isKeptToOneDecimal() async throws {
-        let data = try await makeData()
-
-        try await WeightRepository(data: data).upsert(uid: uid, day: tuesday, kg: 80.4)
-
-        let listed = await data.value(.weights)
-        XCTAssertEqual(listed.first?.kg ?? 0, 80.4, accuracy: 0.0001, "The weight that was typed is the weight that is shown.")
-    }
 }

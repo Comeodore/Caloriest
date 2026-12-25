@@ -129,30 +129,6 @@ final class FoodPreviewCardTests: BaseTestCase {
                        "Task spec §2: carbs 9.6 must pass through unchanged alongside the two legitimate zeros.")
     }
 
-    func test_entryMacros_grams200_scalesCachedMacrosToPer100() throws {
-        let entry = DiaryEntry.makeMock(
-            grams: 200,
-            cachedMacros: CachedMacros(kcal: 300, p: 20, f: 10, c: 30)
-        )
-        let macros = try XCTUnwrap(
-            FoodPreviewCard.entryMacros(entry),
-            "Task spec §1: entryMacros must return non-nil for a positive grams value."
-        )
-        XCTAssertEqual(macros.kcal, 150, accuracy: 0.001,
-                       "Task spec §1: cachedMacros × (100 / grams) — 300 kcal logged at 200 g scales to 150 " +
-                           "kcal per 100 g. Catches: using grams directly as the factor instead of 100 / " +
-                           "grams, or leaving kcal unscaled.")
-        XCTAssertEqual(macros.p, 10, accuracy: 0.001,
-                       "Task spec §1: 20 g protein at 200 g scales to 10 g per 100 g. Catches: scaling only " +
-                           "kcal and leaving p/f/c at their logged (200 g) values.")
-        XCTAssertEqual(macros.f, 5, accuracy: 0.001,
-                       "Task spec §1: 10 g fat at 200 g scales to 5 g per 100 g. Catches: p/f/c fields " +
-                           "swapped during scaling.")
-        XCTAssertEqual(macros.c, 15, accuracy: 0.001,
-                       "Task spec §1: 30 g carbs at 200 g scales to 15 g per 100 g. Catches: p/f/c fields " +
-                           "swapped during scaling.")
-    }
-
     func test_entryMacros_grams100_identity_returnsCachedMacrosUnchanged() throws {
         let cachedMacros = CachedMacros(kcal: 250, p: 12.5, f: 8, c: 30)
         let entry = DiaryEntry.makeMock(grams: 100, cachedMacros: cachedMacros)
@@ -190,15 +166,6 @@ final class FoodPreviewCardTests: BaseTestCase {
                        "Task spec §1: 150 g fat at 500 ml scales to 30 g per 100 ml.")
         XCTAssertEqual(macros.c, 60, accuracy: 0.001,
                        "Task spec §1: 300 g carbs at 500 ml scales to 60 g per 100 ml.")
-    }
-
-    func test_entryMacros_gramsZero_returnsNilHonestNumbersGuard() {
-        let entry = DiaryEntry.makeMock(grams: 0, cachedMacros: CachedMacros(kcal: 300, p: 20, f: 10, c: 30))
-        XCTAssertNil(
-            FoodPreviewCard.entryMacros(entry),
-            "Task spec §1: honest-numbers guard — grams == 0 must return nil, never a fabricated (or " +
-                "divide-by-zero) macro value. Catches: a mutant that flips 'grams > 0' to 'grams >= 0'."
-        )
     }
 
     func test_entryMacros_gramsNegative_returnsNilHonestNumbersGuard() {

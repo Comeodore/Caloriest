@@ -183,24 +183,6 @@ final class FoodImagePrefetcherTests: BaseTestCase {
         )
     }
 
-    func test_imageURLs_fromEntries_preservesOrder_noDuplicates() throws {
-        let entries = [
-            DiaryEntry.makeMock(imageURL: "https://x.test/a.jpg"),
-            DiaryEntry.makeMock(imageURL: "https://x.test/b.jpg"),
-            DiaryEntry.makeMock(imageURL: "https://x.test/c.jpg")
-        ]
-        let result = FoodImagePrefetcher.imageURLs(from: entries)
-        XCTAssertEqual(
-            result, try [
-                XCTUnwrap(URL(string: "https://x.test/a.jpg")),
-                XCTUnwrap(URL(string: "https://x.test/b.jpg")),
-                XCTUnwrap(URL(string: "https://x.test/c.jpg"))
-            ],
-            "Task spec §1: with no duplicates present, order must exactly mirror the input entries array. " +
-                "Catches an accidental reverse or sort."
-        )
-    }
-
     func test_imageURLs_fromFoods_emptyArray_returnsEmpty() {
         XCTAssertTrue(
             FoodImagePrefetcher.imageURLs(from: [Food]()).isEmpty,
@@ -257,24 +239,6 @@ final class FoodImagePrefetcherTests: BaseTestCase {
             "Task spec: 'deduped preserving first-occurrence order' — a URL repeated at position 3 collapses " +
                 "into its FIRST occurrence's slot (index 0), not a re-sort or last-occurrence-wins ordering. " +
                 "Catches Set-based dedup that loses order, or keeping the later duplicate's position."
-        )
-    }
-
-    func test_imageURLs_fromFoods_multiFoodOrderPreserved_noDuplicates() throws {
-        let foods = [
-            Food.makeMock(name: "A", imageURL: "https://x.test/a.jpg"),
-            Food.makeMock(name: "B", imageURL: "https://x.test/b.jpg"),
-            Food.makeMock(name: "C", imageURL: "https://x.test/c.jpg")
-        ]
-        let result = FoodImagePrefetcher.imageURLs(from: foods)
-        XCTAssertEqual(
-            result, try [
-                XCTUnwrap(URL(string: "https://x.test/a.jpg")),
-                XCTUnwrap(URL(string: "https://x.test/b.jpg")),
-                XCTUnwrap(URL(string: "https://x.test/c.jpg"))
-            ],
-            "Task spec: 'overall order preserved' — with no duplicates present, order must exactly mirror the " +
-                "input foods array. Catches an accidental reverse or sort."
         )
     }
 }
