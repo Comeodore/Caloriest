@@ -7,13 +7,13 @@ struct AddToMealBar: View {
     let problem: String?
     let isSaving: Bool
     let isTyping: Bool
+    let onBlocked: () -> Void
     let onAdd: () -> Void
 
     var body: some View {
         KeyboardBar(isTyping: isTyping) {
             Button(action: handleTap) { label }
                 .buttonStyle(.main(isReady: problem == nil))
-                .allowsHitTesting(problem == nil)
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.recipeCtaColor), value: problem)
     }
@@ -36,6 +36,10 @@ struct AddToMealBar: View {
 
     private func handleTap() {
         guard !isSaving else { return }
+        guard problem == nil else {
+            onBlocked()
+            return
+        }
         onAdd()
     }
 }

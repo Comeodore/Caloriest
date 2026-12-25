@@ -5,31 +5,23 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
 
     var findByBarcodeHandler: ((String, String) async throws -> Food?)?
     private(set) var findByBarcodeCallCount = 0
-    private(set) var findByBarcodeLastArgs: (barcode: String, uid: String)?
 
-    var applyIdentityEditHandler: ((String, String, String?, String) async throws -> Void)?
     private(set) var applyIdentityEditCallCount = 0
     private(set) var applyIdentityEditLastFoodIdPath: String?
     private(set) var applyIdentityEditLastName: String?
-    private(set) var applyIdentityEditLastBrand: String?
 
     func findByBarcode(_ barcode: String, uid: String) async throws -> Food? {
         findByBarcodeCallCount += 1
-        findByBarcodeLastArgs = (barcode, uid)
         if let handler = findByBarcodeHandler {
             return try await handler(barcode, uid)
         }
         return nil
     }
 
-    var saveCustomFoodError: Error?
     private(set) var saveCustomFoodCallCount = 0
 
     func saveCustomFood(_ food: Food, uid: String) async throws -> String {
         saveCustomFoodCallCount += 1
-        if let saveCustomFoodError {
-            throw saveCustomFoodError
-        }
         return "mock-custom-food-id"
     }
 
@@ -42,29 +34,17 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
         applyIdentityEditCallCount += 1
         applyIdentityEditLastFoodIdPath = foodIdPath
         applyIdentityEditLastName = name
-        applyIdentityEditLastBrand = brand
-        if let handler = applyIdentityEditHandler {
-            try await handler(foodIdPath, name, brand, uid)
-        }
     }
 
-    var updateProductError: Error?
     private(set) var updateProductCalls: [(foodIdPath: String, edit: ProductEdit, updatesPastEntries: Bool)] = []
 
     func updateProduct(foodIdPath: String, to edit: ProductEdit, updatesPastEntries: Bool, uid: String) async throws {
         updateProductCalls.append((foodIdPath, edit, updatesPastEntries))
-        if let updateProductError {
-            throw updateProductError
-        }
     }
 
     var fetchFoodHandler: ((String, String) async throws -> Food?)?
-    private(set) var fetchFoodCallCount = 0
-    private(set) var fetchFoodLastArgs: (foodIdPath: String, uid: String)?
 
     func fetchFood(foodIdPath: String, uid: String) async throws -> Food? {
-        fetchFoodCallCount += 1
-        fetchFoodLastArgs = (foodIdPath, uid)
         if let handler = fetchFoodHandler {
             return try await handler(foodIdPath, uid)
         }
@@ -87,17 +67,7 @@ final nonisolated class MockFoodRepository: FoodRepositoryProtocol {
         }
     }
 
-    var deleteFoodError: Error?
-    private(set) var deleteFoodCallCount = 0
-    private(set) var deleteFoodLastArgs: (foodId: String, uid: String)?
-
-    func deleteFood(foodId: String, uid: String) async throws {
-        deleteFoodCallCount += 1
-        deleteFoodLastArgs = (foodId, uid)
-        if let deleteFoodError {
-            throw deleteFoodError
-        }
-    }
+    func deleteFood(foodId: String, uid: String) async throws {}
 
     var commitCartError: Error?
     var commitCartOutcome = CartCommitOutcome()

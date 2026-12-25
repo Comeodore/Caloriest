@@ -116,6 +116,29 @@
         }
       }
     },
+    "Add %lld ingredients": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %lld ingredient"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %lld ingredients"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld years": {
       "extractionState": "manual",
       "localizations": {
@@ -139,7 +162,7 @@
         }
       }
     },
-    "A recipe can have up to %lld ingredients": {
+    "Up to %lld ingredients": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -148,13 +171,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "A recipe can have up to %lld ingredient"
+                  "value": "Up to %lld ingredient"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "A recipe can have up to %lld ingredients"
+                  "value": "Up to %lld ingredients"
                 }
               }
             }
@@ -254,7 +277,7 @@
         }
       }
     },
-    "You can share up to %lld recipes": {
+    "Up to %lld recipes at a time": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -263,13 +286,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "You can share up to %lld recipe"
+                  "value": "Up to %lld recipe at a time"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "You can share up to %lld recipes"
+                  "value": "Up to %lld recipes at a time"
                 }
               }
             }

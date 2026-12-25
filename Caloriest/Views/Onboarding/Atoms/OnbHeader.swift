@@ -2,52 +2,31 @@ import SwiftUI
 
 struct OnbHeader: View {
 
-    private static let totalCountedSteps: Int = OnboardingStep.countedStepCount
+    static let barHeight: CGFloat = 44
 
     let step: Int
-    let showsCounter: Bool
+    let showsProgress: Bool
     let onBack: () -> Void
     var backDisabled: Bool = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                OnbBackChevron(onTap: handleBack, disabled: backDisabled)
-
-                Spacer(minLength: 0)
-
-                if showsCounter {
-                    stepCounter
-                }
+        HStack(spacing: 16) {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(AppColor.Onb.text)
+                    .frame(width: Self.barHeight, height: Self.barHeight)
+                    .floatingSurface(Circle())
             }
-            .padding(.horizontal, 20)
-            .frame(height: 38)
+            .buttonStyle(.scalePress)
+            .disabled(backDisabled)
+            .opacity(backDisabled ? 0.45 : 1)
 
-            if showsCounter {
-                HStack(spacing: 4) {
-                    ForEach(0..<Self.totalCountedSteps, id: \.self) { i in
-                        Capsule()
-                            .fill(i < step ? AppColor.Onb.accent : AppColor.Onb.tint)
-                            .frame(height: 3)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .animation(AppMotion.ease(duration: 0.36), value: step)
-            }
+            ProgressCapsule(step: step, total: OnboardingStep.countedStepCount)
+                .opacity(showsProgress ? 1 : 0)
         }
-        .padding(.top, 64)
-    }
-
-    private var stepCounter: some View {
-        Text("STEP **\(step)** OF \(Self.totalCountedSteps)")
-            .foregroundStyle(AppColor.Onb.textSec)
-            .font(AppFont.stepCounter)
-            .tracking(1.32)
-            .accessibilityLabel("Step \(step) of \(Self.totalCountedSteps)")
-    }
-
-    private func handleBack() {
-        onBack()
+        .overlay { HintSlot(leading: Self.barHeight, trailing: 0) }
+        .padding(.horizontal, 20)
+        .animation(AppMotion.standard, value: showsProgress)
     }
 }

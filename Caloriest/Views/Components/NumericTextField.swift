@@ -219,6 +219,8 @@ struct NumericTextField: UIViewRepresentable {
 
 final class CaretEndTextField: UITextField {
 
+    private static let handleReach: CGFloat = 8
+
     var contentInsets: UIEdgeInsets = .zero
     var selectsTextOnFocus = false
     var onWindowAttach: (() -> Void)?
@@ -228,6 +230,20 @@ final class CaretEndTextField: UITextField {
     }
 
     private var acquiringFocus = false
+    private var isSettlingEditor = false
+    private var scrollObservation: NSKeyValueObservation?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        let tap = GlideStoppingTap(target: self, action: #selector(showWhole))
+        tap.cancelsTouchesInView = false
+        addGestureRecognizer(tap)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func textRect(forBounds bounds: CGRect) -> CGRect {
         super.textRect(forBounds: bounds.inset(by: contentInsets))
@@ -247,6 +263,7 @@ final class CaretEndTextField: UITextField {
         if became, !wasFirstResponder {
             acquiringFocus = true
             syncPlaceholder()
+            followScrolling()
             Task { @MainActor in
                 self.acquiringFocus = false
                 if self.selectsTextOnFocus, self.isFirstResponder {
@@ -261,6 +278,7 @@ final class CaretEndTextField: UITextField {
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
+            scrollObservation = nil
             syncPlaceholder()
         }
         return resigned
@@ -272,8 +290,41 @@ final class CaretEndTextField: UITextField {
     }
 
     private func keepSelectionHandlesWhole() {
-        guard selectsTextOnFocus, let editor = subviews.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+        guard selectsTextOnFocus, !isSettlingEditor,
+              let editor = subviews.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+        isSettlingEditor = true
+        defer { isSettlingEditor = false }
+        editor.layoutIfNeeded()
         editor.clipsToBounds = editor.contentSize.width > editor.bounds.width
+    }
+
+    private func followScrolling() {
+        guard let list = enclosingScrollView else { return }
+        scrollObservation = list.observe(\.contentOffset) { [weak self] list, _ in
+            MainActor.assumeIsolated {
+                self?.hideSelectionHandles(outside: list)
+            }
+        }
+    }
+
+    private func hideSelectionHandles(outside list: UIScrollView) {
+        let field = convert(bounds, to: list)
+        let visible = list.bounds.inset(by: list.adjustedContentInset)
+        let isWhole = field.minY - Self.handleReach >= visible.minY && field.maxY <= visible.maxY + Self.handleReach
+        for case let selection as UITextSelectionDisplayInteraction in interactions {
+            selection.handleViews.forEach { $0.isHidden = !isWhole }
+        }
+        keepSelectionHandlesWhole()
+    }
+
+    @objc
+    private func showWhole() {
+        guard isFirstResponder, !acquiringFocus, let list = enclosingScrollView else { return }
+        list.scrollRectToVisible(convert(bounds, to: list), animated: true)
+    }
+
+    private var enclosingScrollView: UIScrollView? {
+        sequence(first: self as UIView, next: \.superview).lazy.compactMap { $0 as? UIScrollView }.first
     }
 
     private func syncPlaceholder() {
@@ -292,5 +343,16 @@ final class CaretEndTextField: UITextField {
         if window != nil {
             onWindowAttach?()
         }
+    }
+}
+
+private final class GlideStoppingTap: UITapGestureRecognizer {
+
+    override func canPrevent(_: UIGestureRecognizer) -> Bool {
+        false
+    }
+
+    override func canBePrevented(by _: UIGestureRecognizer) -> Bool {
+        false
     }
 }

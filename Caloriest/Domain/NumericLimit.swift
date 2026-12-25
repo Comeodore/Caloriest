@@ -30,7 +30,7 @@ nonisolated extension NumericLimit {
         NumericLimit(
             range: 0...Double(NutritionLimits.dailyTargetKcal),
             precision: 0,
-            message: String(localized: "The largest is \(KcalFormat.plain(NutritionLimits.dailyTargetKcal)) kcal")
+            message: String(localized: "Up to \(Quantity.kcal(NutritionLimits.dailyTargetKcal))")
         )
     }
 
@@ -42,7 +42,7 @@ nonisolated extension NumericLimit {
         NumericLimit(
             range: 0...NutritionLimits.customMacroGrams,
             precision: 1,
-            message: String(localized: "The largest is \(Int(NutritionLimits.customMacroGrams)) g")
+            message: String(localized: "Up to \(Quantity.amount(NutritionLimits.customMacroGrams, isLiquid: false))")
         )
     }
 
@@ -51,7 +51,7 @@ nonisolated extension NumericLimit {
         return NumericLimit(
             range: PortionClamp.portion.minGrams...NutritionLimits.typedPortionGrams,
             precision: 1,
-            message: String(localized: "The largest amount is \(largest)")
+            message: String(localized: "Up to \(largest)")
         )
     }
 
@@ -69,7 +69,7 @@ nonisolated extension NumericLimit {
         return NumericLimit(
             range: RecipeMath.cookedWeightRange,
             precision: 1,
-            message: String(localized: "The largest weight is \(largest)")
+            message: String(localized: "Up to \(largest)")
         )
     }
 
@@ -86,7 +86,7 @@ nonisolated extension NumericLimit {
         NumericLimit(
             range: range,
             precision: 1,
-            message: String(localized: "Enter \(Int(range.lowerBound))\u{2013}\(Int(range.upperBound)) \(unit)")
+            message: String(localized: "Enter \(Int(range.lowerBound))\u{2013}\(Int(range.upperBound))\u{00A0}\(unit)")
         )
     }
 }

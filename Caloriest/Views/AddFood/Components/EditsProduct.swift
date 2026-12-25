@@ -24,17 +24,18 @@ struct DeleteProductMenuItem: View {
 
 extension View {
 
-    func editsProduct(_ product: Binding<Food?>, uid: String, onSaved: @escaping (SavedProduct) -> Void) -> some View {
-        sheet(item: product) { food in
-            if let foodId = food.id {
+    func editsProduct(_ product: Binding<Presented<Food>?>, uid: String, onSaved: @escaping (SavedProduct) -> Void) -> some View {
+        sheet(item: product) { edited in
+            if let foodId = edited.value.id {
                 ProductFormView(
-                    editing: food,
+                    editing: edited.value,
                     foodId: foodId,
                     uid: uid,
                     onSaved: onSaved,
                     onClose: { product.wrappedValue = nil }
                 )
                 .presentationDetents([.large])
+                .id(edited.id)
             }
         }
     }

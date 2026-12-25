@@ -26,7 +26,7 @@ private struct RecipesTabPrewarmBody: View {
                     RecipeFieldLabel(String(localized: "Your recipes"))
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
-                    GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+                    GlassSurface(radius: Radius.card, padding: 0) {
                         VStack(spacing: 0) {
                             ForEach(dishes.prefix(3), id: \.id) { dish in
                                 RecipeRow(dish: dish, onOpen: {}, onDelete: {})
@@ -65,6 +65,7 @@ private struct RecipesTabBody: View {
     @State private var hint: FormHint?
     @State private var draftKeeper: RecipeDraftKeeper
     @State private var waitingDraft: RecipeDraftViewModel?
+    @Namespace private var zoomSpace
 
     private let dishRepository = RepositoryFactory.dishRepository()
 
@@ -84,7 +85,7 @@ private struct RecipesTabBody: View {
         .hintToast($hint, over: .tabHeader)
         .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
         .onAppear { draftKeeper.reload() }
-        .sheet(item: $shareViewModel) { viewModel in
+        .sheetAfterPrevious(item: $shareViewModel) { viewModel in
             RecipeShareOptionsSheet(viewModel: viewModel, uid: uid) {
                 handleShareCompleted()
             }
@@ -119,7 +120,6 @@ private struct RecipesTabBody: View {
                 .containerRelativeFrame(.vertical, alignment: .top)
             }
         }
-        .swipeToDeleteContainer()
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .tabHeader {
@@ -183,7 +183,7 @@ private struct RecipesTabBody: View {
                 .contentTransition(.opacity)
                 .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
                 .padding(.top, 8)
-            GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+            GlassSurface(radius: Radius.card, padding: 0) {
                 VStack(spacing: 0) {
                     CollapsingRows(items: dishes, isDeleted: isDeleted) { dish in
                         RecipeRow(
@@ -195,7 +195,7 @@ private struct RecipesTabBody: View {
                             onToggleSelect: { toggleSelection(dish) },
                             selectionMode: selectionMode,
                             selected: isSelected(dish),
-                            isDeleted: isDeleted(dish)
+                            zoom: zoomSpace
                         )
                     }
                 }
@@ -211,37 +211,16 @@ private struct RecipesTabBody: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppColor.accentWarn.opacity(0.14))
-                .frame(width: 60, height: 60)
-                .overlay(
-                    Image(systemName: "fork.knife")
-                        .font(.system(size: 30, weight: .medium))
-                        .foregroundStyle(AppColor.accentWarn)
-                )
-                .padding(.bottom, 12)
-            Text("No recipes yet")
-                .font(AppFont.headline)
-                .kerning(-0.43)
-                .foregroundStyle(AppColor.textPrimary)
+        ContentUnavailableView {
+            Label("No recipes yet", systemImage: "fork.knife")
+        } description: {
             Text("Cook something once, log it forever.")
-                .font(AppFont.secondaryNote)
-                .kerning(-0.08)
-                .foregroundStyle(AppColor.textSecondary)
-                .multilineTextAlignment(.center)
-            emptyStateCTA
-                .padding(.top, 20)
+        } actions: {
+            Button(action: handleNewRecipe) {
+                MainButtonLabel(title: String(localized: "New recipe"), systemImage: "plus")
+            }
+            .buttonStyle(.mainCompact)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 32)
-    }
-
-    private var emptyStateCTA: some View {
-        Button(action: handleNewRecipe) {
-            MainButtonLabel(title: String(localized: "New recipe"), systemImage: "plus")
-        }
-        .buttonStyle(.mainCompact)
     }
 
     private var undoToastOverlay: some View {
@@ -290,6 +269,7 @@ private struct RecipesTabBody: View {
                 onShare: { handleShareFromDetail(dishId: dishId) },
                 onMissing: { handleDetailMissing(dishId: dishId) }
             )
+            .zoomsFrom(id: dishId, in: zoomSpace)
         default:
             RecipeBuilderDestination(
                 route: route,
@@ -400,8 +380,8 @@ private struct RecipesTabBody: View {
 
     private static func photoToast(_ outcome: RecipeDraftViewModel.PhotoSaveOutcome) -> String {
         switch outcome {
-        case .dropped: String(localized: "The photo didn't upload, so the recipe was saved without it.")
-        case .keptPrevious: String(localized: "The new photo didn't upload, so the old one stays.")
+        case .dropped: String(localized: "Saved without the photo")
+        case .keptPrevious: String(localized: "Saved with the old photo")
         }
     }
 
@@ -428,7 +408,7 @@ private struct RecipesTabBody: View {
             selectedDishIDs.remove(id)
         } else {
             guard selectedDishIDs.count < RecipeShareCodec.maxRecipes else {
-                hint = .note(String(localized: "You can share up to \(RecipeShareCodec.maxRecipes) recipes"))
+                hint = .note(String(localized: "Up to \(RecipeShareCodec.maxRecipes) recipes at a time"))
                 return
             }
             selectedDishIDs.insert(id)

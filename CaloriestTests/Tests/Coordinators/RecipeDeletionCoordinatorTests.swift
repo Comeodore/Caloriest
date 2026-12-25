@@ -33,27 +33,13 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
                       "Without a dish id there is nothing to key or delete — the schedule is a logged no-op.")
     }
 
-    func test_undo_withinWindow_cancelsCommit_deleteDishNeverCalled_perSpec5_1() async {
-        let repo = MockDishRepository()
-        let coordinator = RecipeDeletionCoordinator()
-        coordinator.scheduleDeletion(of: makeDish(id: "dish-1"), repo: repo, uid: "alice", window: .milliseconds(80))
-
-        coordinator.undo(dishId: "dish-1")
-
-        XCTAssertNil(coordinator.pending["dish-1"],
-                     "recipes.md §5.1: tapping Undo restores the row synchronously by clearing pending.")
-        try? await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(repo.deleteDishCallCount, 0,
-                       "caloriest-undo-delete pattern: undo cancels the scheduled task — the commit must never fire " +
-                           "even after the original window has elapsed.")
-    }
-
     func test_scheduleDeletion_windowExpires_callsDeleteDishOnce_withIdAndUid_perSpec5_1() async {
         let repo = MockDishRepository()
         let coordinator = RecipeDeletionCoordinator()
 
-        coordinator.scheduleDeletion(of: makeDish(id: "dish-1"), repo: repo, uid: "alice", window: .milliseconds(50))
-        try? await Task.sleep(for: .milliseconds(400))
+        coordinator.scheduleDeletion(of: makeDish(id: "dish-1"), repo: repo, uid: "alice", window: .milliseconds(20))
+        let task = coordinator.pending["dish-1"]?.task
+        await task?.value
 
         XCTAssertEqual(repo.deleteDishCallCount, 1,
                        "recipes.md §5.1: after the undo window expires the deletion commits exactly once.")
@@ -71,8 +57,7 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
 
         coordinator.scheduleDeletion(of: makeDish(id: "dish-1", name: "first"),
                                      repo: repo, uid: "alice", window: .milliseconds(60))
-        let firstScheduledAt = try XCTUnwrap(coordinator.pending["dish-1"]?.scheduledAt)
-        try await Task.sleep(for: .milliseconds(10))
+        let first = try XCTUnwrap(coordinator.pending["dish-1"])
         coordinator.scheduleDeletion(of: makeDish(id: "dish-1", name: "second"),
                                      repo: repo, uid: "alice", window: .milliseconds(60))
 
@@ -80,10 +65,11 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
                                     "The second schedule replaces, not drops, the pending entry.")
         XCTAssertEqual(pending.dishName, "second",
                        "Re-scheduling the same dish cancels the first task and re-keys with the fresh snapshot.")
-        XCTAssertGreaterThan(pending.scheduledAt, firstScheduledAt,
-                             "The replacement is a new Pending, not an in-place mutation of the old one.")
+        XCTAssertNotEqual(pending.id, first.id, "The replacement is a new Pending, not an in-place mutation of the old one.")
+        XCTAssertTrue(first.task.isCancelled, "The deletion that was superseded is cancelled.")
 
-        try await Task.sleep(for: .milliseconds(400))
+        await first.task.value
+        await pending.task.value
         XCTAssertEqual(repo.deleteDishCallCount, 1,
                        "Only the superseding task commits — the cancelled first task must not double-delete.")
     }
@@ -126,7 +112,7 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
         coordinator.scheduleDeletion(
             of: makeDish(id: "dish-1", imageURL: photoURL), repo: repo, uid: "alice", window: .milliseconds(30)
         )
-        await pollUntil { imageRepo.deleteCallCount == 1 }
+        await pollUntil(timeout: 10) { imageRepo.deleteCallCount == 1 }
 
         XCTAssertEqual(repo.deleteDishCallCount, 1)
         XCTAssertEqual(imageRepo.deletedIds, ["N3xR7hQ_9mZpT2yLwKd5fA"])
@@ -159,6 +145,8 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
         )
         let task = coordinator.pending["dish-1"]?.task
         coordinator.undo(dishId: "dish-1")
+        XCTAssertNil(coordinator.pending["dish-1"],
+                     "recipes.md §5.1: tapping Undo restores the row synchronously by clearing pending.")
         await task?.value
 
         XCTAssertEqual(repo.deleteDishCallCount, 0)
@@ -189,25 +177,35 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
         let coordinator = RecipeDeletionCoordinator()
 
         coordinator.scheduleDeletion(of: makeDish(id: "dish-1"), repo: repo, uid: "alice", window: .milliseconds(20))
-        await pollUntil { repo.deleteDishCallCount == 1 }
+        await pollUntil(timeout: 10) { repo.deleteDishCallCount == 1 }
 
         XCTAssertNil(coordinator.visibleToast)
         coordinator.undo(dishId: "dish-1")
         XCTAssertNotNil(coordinator.pending["dish-1"])
         await gate.open()
-        await pollUntil { coordinator.pending.isEmpty }
+        await pollUntil(timeout: 10) { coordinator.pending.isEmpty }
     }
 
-    func test_afterTheDelete_theRowStaysHidden_untilTheListHasHadTimeToDropIt() async {
+    func test_afterTheDelete_theRowStaysHidden_untilTheListHasHadTimeToDropIt() async throws {
         let repo = MockDishRepository()
+        let gate = AsyncGate()
+        repo.deleteDishHandler = { _, _ in await gate.wait() }
         let coordinator = RecipeDeletionCoordinator()
 
         coordinator.scheduleDeletion(of: makeDish(id: "dish-1"), repo: repo, uid: "alice", window: .milliseconds(20))
-        await pollUntil { repo.deleteDishCallCount == 1 }
-        for _ in 0..<5 { await Task.yield() }
+        let task = coordinator.pending["dish-1"]?.task
+        await pollUntil(timeout: 10) { repo.deleteDishCallCount == 1 }
+        XCTAssertNotNil(coordinator.pending["dish-1"], "The fixture of this test: the delete is on its way and the row is hidden.")
+        let returned = momentOfNextChange { coordinator.pending }
+        let applied = ContinuousClock.now
+        await gate.open()
+        await task?.value
 
-        XCTAssertNotNil(coordinator.pending["dish-1"], "The list hears about the delete a moment later than the coordinator")
-        await pollUntil { coordinator.pending.isEmpty }
+        XCTAssertTrue(coordinator.pending.isEmpty)
+        let shownAgain = try XCTUnwrap(returned.withLock { $0 }, "The row leaves the list of the pending ones after its delete.")
+        XCTAssertGreaterThanOrEqual(applied.duration(to: shownAgain), .milliseconds(100),
+                                    "CLAUDE.md: a deleted row stays hidden for 100 ms after its delete is applied, because the " +
+                                        "list hears about it a moment later than the coordinator.")
     }
 
     func test_photoIsKept_whenAnotherRecipeShowsTheSameOne() async {
@@ -219,9 +217,10 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
         coordinator.scheduleDeletion(
             of: makeDish(id: "dish-1", imageURL: photoURL), repo: repo, uid: "alice", window: .milliseconds(30)
         )
-        await pollUntil { repo.deleteDishCallCount == 1 }
-        try? await Task.sleep(for: .milliseconds(100))
+        await pollUntil(timeout: 10) { repo.photosAskedAbout == ["N3xR7hQ_9mZpT2yLwKd5fA"] }
+        for _ in 0..<20 { await Task.yield() }
 
+        XCTAssertEqual(repo.deleteDishCallCount, 1)
         XCTAssertEqual(imageRepo.deleteCallCount, 0)
     }
 }

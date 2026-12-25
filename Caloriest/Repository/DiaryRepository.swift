@@ -25,6 +25,10 @@ struct DiaryRepository: DiaryRepositoryProtocol {
         data.stream(.day(day))
     }
 
+    func entries(on day: CalendarDay) async -> [DiaryEntry] {
+        await data.value(.day(day))
+    }
+
     nonisolated func observeLoggedDays(from first: CalendarDay, through last: CalendarDay) -> AsyncStream<Set<CalendarDay>> {
         data.stream(.loggedDays(from: first, through: last))
     }

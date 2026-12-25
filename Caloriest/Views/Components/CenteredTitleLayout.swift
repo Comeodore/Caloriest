@@ -11,18 +11,22 @@ struct CenteredTitleLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        guard subviews.count == 3 else { return }
+        guard subviews.count >= 3 else { return }
+        let last = subviews.count - 1
         let leading = subviews[0].sizeThatFits(.unspecified)
-        let trailing = subviews[2].sizeThatFits(.unspecified)
+        let trailing = subviews[last].sizeThatFits(.unspecified)
         let room = Self.room(in: bounds, leading: leading.width, trailing: trailing.width, gap: gap)
-        let title = subviews[1].sizeThatFits(ProposedViewSize(width: room.width, height: bounds.height))
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: .unspecified)
-        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
-        subviews[1].place(
-            at: CGPoint(x: Self.titleCenter(in: bounds, room: room, titleWidth: title.width), y: bounds.midY),
-            anchor: .center,
-            proposal: ProposedViewSize(width: room.width, height: bounds.height)
-        )
+        subviews[last].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
+        let proposal = ProposedViewSize(width: room.width, height: bounds.height)
+        for title in subviews[1..<last] {
+            let width = title.sizeThatFits(proposal).width
+            title.place(
+                at: CGPoint(x: Self.titleCenter(in: bounds, room: room, titleWidth: width), y: bounds.midY),
+                anchor: .center,
+                proposal: proposal
+            )
+        }
     }
 
     static func room(in bounds: CGRect, leading: CGFloat, trailing: CGFloat, gap: CGFloat) -> CGRect {

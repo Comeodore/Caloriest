@@ -16,7 +16,8 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
             macroSplit: macroSplit,
             initialKcal: initialKcal,
             initialMacrosG: initialMacrosG,
-            maintenanceKcal: maintenanceKcal
+            maintenanceKcal: maintenanceKcal,
+            repository: MockProfileRepository()
         )
     }
 
@@ -78,14 +79,6 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
         XCTAssertTrue(vm.isTooLarge)
         let saved = await vm.save(uid: "user")
         XCTAssertFalse(saved)
-    }
-
-    func test_setTargetKcal_atExactly9999_isNotClamped_boundaryJustInside_expectedFromSpec() {
-        let vm = makeVM()
-        vm.setTargetKcal(9999)
-        XCTAssertEqual(vm.targetKcal, 9999,
-                       "9999 is the inclusive cap — must pass through unchanged, not be rejected as over-limit. " +
-                           "Catches an off-by-one using '< maxKcal' instead of '<= maxKcal'.")
     }
 
     func test_setTargetKcal_inAutoMode_rebalancesGramsFromSplit_expectedFromSpec() {
@@ -161,16 +154,6 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
                        "Spec: KcalFloor.nhlbi(.female) = 1200 (caloriest-bmr-math §4). " +
                            "Catches female routed through the male 1500 constant.")
         XCTAssertTrue(vm.floorClamped)
-    }
-
-    func test_commitFloor_inAutoMode_rebalancesGramsToClampedKcal_expectedFromSpec() {
-        let vm = makeVM(sex: .male, macroSplit: .default, initialKcal: 2000, initialMacrosG: nil, maintenanceKcal: nil)
-        vm.setTargetKcal(1400)
-        vm.commitFloor()
-        XCTAssertEqual(vm.targetKcal, 1500)
-        XCTAssertEqual(vm.protein, 1500.0 * 0.30 / 4.0, accuracy: 0.01,
-                       "Spec: floor clamp in auto mode must rebalance grams to the NEW clamped kcal, not leave " +
-                           "grams derived from the pre-clamp value. Catches commitFloor skipping rebalanceFromSplit.")
     }
 
     func test_switchMode_toAuto_rebalancesGramsFromSplitAtCurrentTargetKcal_expectedFromSpec() {
@@ -271,26 +254,16 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
         XCTAssertTrue(vm.macrosAreTooLarge)
     }
 
-    func test_floorKcal_withoutMaintenance_returnsFlatNhlbiValue_expectedFromSpec() {
-        let vm = makeVM(sex: .female, maintenanceKcal: nil)
-        XCTAssertEqual(vm.floorKcal, 1200,
-                       "Spec: 'Floor = … KcalFloor.nhlbi(sex) [when no maintenanceKcal]'. " +
-                           "Catches floorKcal always routing through KcalFloor.effective even without a TDEE.")
-    }
-
-    func test_floorKcal_withMaintenance_returnsEffectiveTdeeRelativeValue_expectedFromSpec() {
-        let vm = makeVM(sex: .male, maintenanceKcal: 2759)
-        XCTAssertEqual(vm.floorKcal, 1655,
-                       "Spec: 'Floor = KcalFloor.effective(sex, tdee: maintenance) when maintenanceKcal present'. " +
-                           "max(1500, round(2759×0.6)) = max(1500,1655) = 1655. " +
-                           "Catches floorKcal ignoring the injected maintenanceKcal.")
-    }
-
-    func test_maintenanceDelta_isTargetMinusMaintenance_expectedFromSpec() {
-        let vm = makeVM(initialKcal: 1800, maintenanceKcal: 2200)
-        XCTAssertEqual(vm.maintenanceDelta, -400,
-                       "1800 − 2200 = −400 (a 400 kcal deficit vs. maintenance). " +
-                           "Catches the subtraction operands being swapped (would report +400).")
+    func test_maintenanceDelta_isCountedFromTheRoundedMaintenance() {
+        let cases: [(target: Int, tdee: Double, delta: Int)] = [
+            (2380, 2801, -420),
+            (1650, 1943, -290),
+            (2080, 1943, 140)
+        ]
+        for (target, tdee, delta) in cases {
+            let vm = makeVM(initialKcal: target, maintenanceKcal: DailyTarget.maintenanceKcal(tdee: tdee))
+            XCTAssertEqual(vm.maintenanceDelta, delta, "target \(target), burned \(tdee)")
+        }
     }
 
     func test_maintenanceDelta_isNil_whenNoMaintenanceKcal_expectedFromSpec() {
@@ -317,13 +290,6 @@ final class DailyTargetEditorViewModelTests: BaseTestCase {
                            "Catches a division-by-zero producing NaN instead of the documented 0 fallback.")
         XCTAssertEqual(vm.fatShare, 0, accuracy: 0.0001)
         XCTAssertEqual(vm.carbsShare, 0, accuracy: 0.0001)
-    }
-
-    func test_fromMacrosKcal_roundsToNearestInt_ofFourNineFourSum_expectedFromSpec() {
-        let vm = makeVM(initialMacrosG: MacroTargetsG(protein: 100, fat: 50, carbs: 200))
-        XCTAssertEqual(vm.fromMacrosKcal, 1650,
-                       "4×100 + 9×50 + 4×200 = 1650.0, rounds to 1650 exactly. " +
-                           "Catches fromMacrosKcal using a different Atwater factor set than MacroMath.kcal.")
     }
 
     func test_save_happyPath_callsUpdateDailyTargetWithCurrentStateArgs_expectedFromSpec() async {

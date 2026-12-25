@@ -29,9 +29,16 @@ final class PaceOptionTests: BaseTestCase {
 
     func test_rawGain_labels_areLeanBulkSteadyFaster() {
         let stops = PaceOptions.rawGain
-        XCTAssertEqual(stops[0].label, "Lean Bulk")
+        XCTAssertEqual(stops[0].label, "Lean bulk")
         XCTAssertEqual(stops[1].label, "Steady")
         XCTAssertTrue(stops[2].label.contains("Faster"))
+    }
+
+    func test_labels_areInSentenceCase() {
+        for label in (PaceOptions.rawLose + PaceOptions.rawGain).map(\.label) {
+            XCTAssertEqual(label.first?.isUppercase, true, label)
+            XCTAssertEqual(label.filter(\.isUppercase).count, 1, label)
+        }
     }
 
     func test_options_maintain_returnsEmpty() {

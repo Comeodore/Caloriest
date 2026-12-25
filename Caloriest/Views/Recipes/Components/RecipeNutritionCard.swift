@@ -5,7 +5,7 @@ struct RecipeNutritionCard: View {
     let dish: Dish
 
     var body: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 11) {
                 header
                 ForEach(dish.nutritionRows) { row in

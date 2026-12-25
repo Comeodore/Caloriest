@@ -2,6 +2,8 @@ import SwiftUI
 
 struct RecipeShareOptionsSheet: View {
 
+    private static let rowInset: CGFloat = 14
+
     private let shareValidityDays = 30
 
     let viewModel: RecipeShareViewModel
@@ -26,7 +28,7 @@ struct RecipeShareOptionsSheet: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
-        .task {
+        .task(id: viewModel.id) {
             await viewModel.publish(uid: uid)
         }
     }
@@ -68,11 +70,11 @@ struct RecipeShareOptionsSheet: View {
     }
 
     private var optionsCard: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             VStack(spacing: 0) {
                 qrRow
                 HairlineSeparator()
-                    .padding(.leading, 56)
+                    .padding(.leading, Self.rowInset)
                 shareLinkRow
             }
         }
@@ -140,7 +142,7 @@ struct RecipeShareOptionsSheet: View {
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(AppColor.textTertiary)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Self.rowInset)
         .padding(.vertical, 13)
         .contentShape(Rectangle())
     }

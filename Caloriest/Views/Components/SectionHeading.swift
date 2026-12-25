@@ -19,5 +19,6 @@ struct SectionHeading: View {
             .padding(.horizontal, 4)
             .padding(.top, 16)
             .padding(.bottom, 8)
+            .headingAboveBar()
     }
 }

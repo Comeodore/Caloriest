@@ -4,10 +4,12 @@ struct HairlineSeparator: View {
 
     var color: Color = AppColor.separator
 
+    @Environment(\.pixelLength) private var pixelLength
+
     var body: some View {
         Rectangle()
             .fill(color)
-            .frame(height: 0.5)
+            .frame(height: pixelLength)
     }
 }
 

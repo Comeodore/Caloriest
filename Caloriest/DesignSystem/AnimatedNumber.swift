@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct CountingNumber: Animatable, ViewModifier {
 
@@ -7,6 +8,7 @@ struct CountingNumber: Animatable, ViewModifier {
     let font: Font
     let color: Color
     let kerning: CGFloat
+    var opticalFont: UIFont?
 
     var animatableData: Double {
         get { value }
@@ -14,11 +16,13 @@ struct CountingNumber: Animatable, ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        Text(format(value))
+        let text = format(value)
+        Text(text)
             .font(font)
             .kerning(kerning)
             .foregroundStyle(color)
             .monospacedDigit()
+            .offset(x: opticalFont?.opticalShift(of: text) ?? 0)
     }
 }
 
@@ -30,6 +34,7 @@ struct AnimatedNumber: View {
     let font: Font
     let color: Color
     let kerning: CGFloat
+    let opticalFont: UIFont?
 
     init(
         value: Double,
@@ -37,6 +42,7 @@ struct AnimatedNumber: View {
         font: Font,
         color: Color = AppColor.textPrimary,
         kerning: CGFloat = 0,
+        opticalFont: UIFont? = nil,
         format: @escaping (Double) -> String
     ) {
         self.value = value
@@ -44,6 +50,7 @@ struct AnimatedNumber: View {
         self.font = font
         self.color = color
         self.kerning = kerning
+        self.opticalFont = opticalFont
         self.format = format
     }
 
@@ -55,7 +62,8 @@ struct AnimatedNumber: View {
                     format: format,
                     font: font,
                     color: color,
-                    kerning: kerning
+                    kerning: kerning,
+                    opticalFont: opticalFont
                 )
             )
             .fixedSize()

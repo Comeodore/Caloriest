@@ -6,23 +6,18 @@ struct OnbHead: View {
     let sub: LocalizedStringKey
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(AppFont.title1)
-                .tracking(-0.4)
-                .lineSpacing(28 * 0.12)
+                .font(AppFont.largeTitle)
                 .foregroundStyle(AppColor.Onb.text)
                 .fixedSize(horizontal: false, vertical: true)
-
             Text(sub)
-                .font(AppFont.subhead)
-                .tracking(-0.24)
-                .lineSpacing(15 * 0.45)
+                .font(AppFont.body)
                 .foregroundStyle(AppColor.Onb.textSec)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.top, 12)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

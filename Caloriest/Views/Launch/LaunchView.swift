@@ -13,6 +13,7 @@ struct LaunchView: View {
         LaunchSplash(
             ready: launch.appReady,
             motionDisabled: motionDisabled,
+            handsMarkOver: launch.readyReason == .welcome && !reduceMotion,
             logContext: "launch",
             onFinished: launch.dismissOverlay
         )

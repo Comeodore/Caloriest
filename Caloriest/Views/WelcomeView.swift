@@ -11,10 +11,14 @@ struct WelcomeView: View {
 
     @State private var phase: WelcomePhase = .idle
     @State private var brandDotTriggered: Bool = false
+    @State private var shown: Bool = false
 
     var body: some View {
         ZStack {
             OnbBackground()
+                .ignoresSafeArea()
+
+            WelcomeRings(shown: shown)
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
@@ -33,25 +37,19 @@ struct WelcomeView: View {
                 }
 
                 signInWithAppleButton
+                    .staggeredRise(shown, order: 5)
             }
             .padding(.horizontal, 24)
             .padding(.top, 12)
             .padding(.bottom, 14)
-
-            if phase == .signingIn {
-                LaunchSplash(
-                    ready: false,
-                    motionDisabled: true,
-                    logContext: "welcome"
-                ) {}
-                    .transition(.opacity)
-            }
         }
         .animation(AppMotion.ease, value: phase)
         .onAppear {
             brandDotTriggered.toggle()
             launch.markReady(.welcome)
+            start()
         }
+        .onChange(of: launch.markIsTurning) { _, _ in start() }
         .alert(
             "Couldn't sign in",
             isPresented: Binding(
@@ -64,6 +62,11 @@ struct WelcomeView: View {
         } message: { message in
             Text(message)
         }
+    }
+
+    private func start() {
+        guard !launch.markIsTurning else { return }
+        shown = true
     }
 
     private var heroBlock: some View {
@@ -100,6 +103,7 @@ struct WelcomeView: View {
                     .foregroundStyle(AppColor.Onb.textSec)
             }
             .padding(.bottom, 22)
+            .staggeredRise(shown, order: 0)
 
             Text("Track what you eat. Honestly")
                 .font(AppFont.welcomeH1)
@@ -108,11 +112,15 @@ struct WelcomeView: View {
                 .foregroundStyle(AppColor.Onb.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 18)
+                .staggeredRise(shown, order: 1)
 
             VStack(alignment: .leading, spacing: 10) {
                 benefit("Scan a barcode or search the shops", systemImage: "barcode.viewfinder")
+                    .staggeredRise(shown, order: 2)
                 benefit("See what is left for the day", systemImage: "circle.dotted.circle")
+                    .staggeredRise(shown, order: 3)
                 benefit("Follow your weight at your own pace", systemImage: "chart.line.uptrend.xyaxis")
+                    .staggeredRise(shown, order: 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,6 +144,14 @@ struct WelcomeView: View {
         AppleSignInButton(action: handleContinueTap)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
+            .overlay(alignment: .trailing) {
+                if phase == .signingIn {
+                    ProgressView()
+                        .tint(AppColor.Onb.bg)
+                        .padding(.trailing, 20)
+                        .transition(.opacity)
+                }
+            }
             .disabled(phase == .signingIn)
     }
 

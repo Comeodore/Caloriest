@@ -51,6 +51,7 @@ final class RecipeIngredientsProblemTests: BaseTestCase {
         let many = (0..<41).map { Ingredient.makeMock(id: "\($0)", name: "Ingredient \($0)") }
         let draft = makeDraft(many, grams: Array(repeating: "10", count: 41))
         XCTAssertEqual(draft.ingredientsProblem, .tooMany)
+        XCTAssertEqual(draft.ingredientsProblem?.message, "Up to 40 ingredients")
     }
 
     func test_next_afterAFilledRow_goesToTheFollowingEmptyOne() {

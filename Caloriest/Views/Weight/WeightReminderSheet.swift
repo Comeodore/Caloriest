@@ -84,7 +84,7 @@ struct WeightReminderSheet: View {
     }
 
     private var toggleCard: some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             Toggle(isOn: enabledBinding) {
                 Text("Remind me to weigh in")
                     .font(AppFont.headline)
@@ -98,7 +98,7 @@ struct WeightReminderSheet: View {
     }
 
     private var scheduleCard: some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 frequencyRow
                     .hairlineBelow(true)
@@ -123,9 +123,7 @@ struct WeightReminderSheet: View {
             rowLabel(String(localized: "Frequency"))
             SegmentedControl(
                 WeighInReminder.Frequency.allCases.map { (value: $0, label: $0.title) },
-                selection: frequencyBinding,
-                labelKerning: -0.08,
-                showsDividers: true
+                selection: frequencyBinding
             )
         }
         .padding(.horizontal, 16)
@@ -234,7 +232,7 @@ struct WeightReminderSheet: View {
     }
 
     private var deniedCard: some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Notifications are turned off for Caloriest, so reminders can't be delivered.")
                     .font(AppFont.footnote)

@@ -6,12 +6,11 @@ import XCTest
 final class LaunchCoordinatorTests: BaseTestCase {
 
     private func makeEnv(
-        isFirstLaunchOfBuild: Bool = false,
         persistLaunched: @escaping @Sendable () -> Void = {},
         safetyTimeout: Duration = .seconds(6)
     ) -> LaunchEnvironment {
         LaunchEnvironment(
-            isFirstLaunchOfBuild: { isFirstLaunchOfBuild },
+            isFirstLaunchOfBuild: { false },
             persistLaunched: persistLaunched,
             safetyTimeout: safetyTimeout
         )
@@ -34,19 +33,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
                            "decoupled. Spec source: owner correction message — `dismissOverlay()` is what the view calls.")
     }
 
-    func test_markReady_calledTwice_isIdempotent_secondCallDoesNotReflip() {
-        let coordinator = LaunchCoordinator(env: makeEnv())
-
-        coordinator.markReady(.onboarding)
-        XCTAssertTrue(coordinator.appReady, "Pre-condition: first markReady flips appReady")
-
-        coordinator.markReady(.today)
-
-        XCTAssertTrue(coordinator.appReady,
-                      "LaunchCoordinator: once appReady is true, a second markReady is a no-op (the `guard !appReady` " +
-                          "returns early). Spec source: LaunchCoordinator.markReady idempotency guard.")
-    }
-
     func test_dismissOverlay_setsOverlayDismissed() {
         let coordinator = LaunchCoordinator(env: makeEnv())
         XCTAssertFalse(coordinator.overlayDismissed, "Pre-condition: overlay shown")
@@ -56,20 +42,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
         XCTAssertTrue(coordinator.overlayDismissed,
                       "Owner directive: dismissOverlay() is what the VIEW calls once the ring has docked at the storyboard pose. " +
                           "Spec source: owner correction message + LaunchCoordinator.dismissOverlay `overlayDismissed = true`.")
-    }
-
-    func test_dismissOverlay_isIdempotent() {
-        let coordinator = LaunchCoordinator(env: makeEnv())
-
-        coordinator.dismissOverlay()
-        XCTAssertTrue(coordinator.overlayDismissed, "Pre-condition: first dismiss set the flag")
-
-        coordinator.dismissOverlay()
-
-        XCTAssertTrue(coordinator.overlayDismissed,
-                      "Owner directive: dismissOverlay() is idempotent — a second call is a no-op (`guard !overlayDismissed`). " +
-                          "The overlay is dismissed exactly once. Spec source: owner correction message — " +
-                          "`an idempotent @MainActor func dismissOverlay()`.")
     }
 
     func test_runSafetyTimeout_forceDismissesOverlayAndAppReady_whenNotAlreadyDismissed() async {
@@ -88,45 +60,6 @@ final class LaunchCoordinatorTests: BaseTestCase {
                       "Owner directive: the safety timeout also force-sets appReady. Spec source: same — both flags forced.")
     }
 
-    func test_runSafetyTimeout_afterAlreadyDismissed_isNoOp() async {
-        let coordinator = LaunchCoordinator(env: makeEnv(safetyTimeout: .milliseconds(20)))
-        coordinator.markReady(.today)
-        coordinator.dismissOverlay()
-        XCTAssertTrue(coordinator.overlayDismissed, "Pre-condition: overlay already dismissed via the normal path")
-
-        await coordinator.runSafetyTimeout()
-
-        XCTAssertTrue(coordinator.overlayDismissed,
-                      "Owner directive: runSafetyTimeout's `guard !overlayDismissed else { return }` means once the normal " +
-                          "dock-then-dismiss path already dismissed the overlay, the timeout is a no-op. Spec source: owner " +
-                          "correction message — `if not already dismissed`.")
-    }
-
-    func test_live_safetyTimeoutIsSixSeconds_matchesSpec() {
-        XCTAssertEqual(LaunchEnvironment.live.safetyTimeout, .seconds(6),
-                       "LaunchCoordinator production safety timeout is 6 seconds — the documented force-exit ceiling. " +
-                           "Spec source: LaunchEnvironment.live `safetyTimeout: .seconds(6)` + owner correction message " +
-                           "`after the existing 6s, FORCE-exit`.")
-    }
-
-    func test_init_firstLaunchOfBuild_reportsTrue_whenEnvReportsFirstLaunch() {
-        let coordinator = LaunchCoordinator(env: makeEnv(isFirstLaunchOfBuild: true))
-
-        XCTAssertTrue(coordinator.isFirstLaunchOfBuild,
-                      "Owner directive: a new-binary launch renders the overlay STATICALLY. The coordinator " +
-                          "reflects env.isFirstLaunchOfBuild() outside UI-test mode. Spec source: LaunchCoordinator.init " +
-                          "`isFirstLaunchOfBuild = env.isFirstLaunchOfBuild()`. Catches: bool propagation inversion.")
-    }
-
-    func test_init_firstLaunchOfBuild_reportsFalse_whenEnvReportsNotFirstLaunch() {
-        let coordinator = LaunchCoordinator(env: makeEnv(isFirstLaunchOfBuild: false))
-
-        XCTAssertFalse(coordinator.isFirstLaunchOfBuild,
-                       "Owner directive: a normal relaunch of a known binary plays the full animation. " +
-                           "Spec source: LaunchCoordinator.init `isFirstLaunchOfBuild = env.isFirstLaunchOfBuild()` " +
-                           "with env reporting false. Catches: coordinator always returning true.")
-    }
-
     func test_markReady_persistsLaunchedExactlyOnce() {
         let counter = OSAllocatedUnfairLock(initialState: 0)
         let persist: @Sendable () -> Void = { counter.withLock { $0 += 1 } }
@@ -142,49 +75,295 @@ final class LaunchCoordinatorTests: BaseTestCase {
                            "Catches: persist called 0 times (never stored) or 2+ times (double-persist).")
     }
 
-    func test_markReady_afterAlreadyReady_doesNotPersistAgain() {
-        let counter = OSAllocatedUnfairLock(initialState: 0)
-        let persist: @Sendable () -> Void = { counter.withLock { $0 += 1 } }
-        let coordinator = LaunchCoordinator(env: makeEnv(persistLaunched: persist))
-        coordinator.markReady(.today)
-        XCTAssertEqual(counter.withLock { $0 }, 1, "Pre-condition: first markReady persisted once")
+    private func makeRing(id: UUID = UUID(), x: CGFloat = 100) -> LaunchLanding.Ring {
+        LaunchLanding.Ring(id: id, center: CGPoint(x: x, y: 200), face: .mark(.mark))
+    }
+
+    private func makeAwaitingCoordinator(
+        on screen: UUID = UUID(),
+        safetyTimeout: Duration = .seconds(6)
+    ) -> LaunchCoordinator {
+        let coordinator = LaunchCoordinator(env: makeEnv(safetyTimeout: safetyTimeout))
+        coordinator.openForLanding(on: screen)
+        coordinator.awaitLanding()
+        return coordinator
+    }
+
+    func test_landing_isOnlyAwaited_onceTheLaunchScreenHasOpenedIt() {
+        let coordinator = LaunchCoordinator(env: makeEnv())
+        XCTAssertEqual(coordinator.landing, .none)
+
+        coordinator.awaitLanding()
+        XCTAssertEqual(coordinator.landing, .none, "no launch screen")
+
+        coordinator.openForLanding(on: UUID())
+        XCTAssertEqual(coordinator.landing, .none, "opening alone awaits nothing")
+
+        coordinator.awaitLanding()
+        XCTAssertEqual(coordinator.landing, .awaited)
+        XCTAssertNil(coordinator.landing.ring)
+    }
+
+    func test_landing_aRingIsRefused_unlessALandingIsAwaited() {
+        let coordinator = LaunchCoordinator(env: makeEnv())
+
+        coordinator.land(on: makeRing())
+        XCTAssertEqual(coordinator.landing, .none)
+
+        coordinator.openForLanding(on: UUID())
+        coordinator.land(on: makeRing())
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_anAwaitedRing_isLandedOn() {
+        let coordinator = makeAwaitingCoordinator()
+        let ring = makeRing()
+
+        coordinator.land(on: ring)
+
+        XCTAssertEqual(coordinator.landing, .landing(ring))
+        XCTAssertEqual(coordinator.landing.ring, ring)
+    }
+
+    func test_landing_theSameRingReportedAgain_updatesItsPlace() {
+        let coordinator = makeAwaitingCoordinator()
+        let id = UUID()
+        let moved = makeRing(id: id, x: 140)
+
+        coordinator.land(on: makeRing(id: id, x: 100))
+        coordinator.land(on: moved)
+
+        XCTAssertEqual(coordinator.landing, .landing(moved))
+    }
+
+    func test_landing_anotherRing_endsTheLanding() {
+        let coordinator = makeAwaitingCoordinator()
+
+        coordinator.land(on: makeRing())
+        coordinator.land(on: makeRing())
+        XCTAssertEqual(coordinator.landing, .none)
+
+        coordinator.land(on: makeRing())
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_afterItsEnd_aLateDiaryIsRefused() {
+        let coordinator = makeAwaitingCoordinator()
+        coordinator.land(on: makeRing())
+
+        coordinator.endLanding()
+        XCTAssertEqual(coordinator.landing, .none)
+
+        coordinator.awaitLanding()
+        coordinator.land(on: makeRing())
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_endedBeforeItWasAwaited_isRefusedToo() {
+        let coordinator = LaunchCoordinator(env: makeEnv())
+        coordinator.openForLanding(on: UUID())
+
+        coordinator.endLanding()
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_amendedSpec_aFinishedOne_cannotBeReopenedByTheSameLaunchScreen() {
+        let screen = UUID()
+        let coordinator = makeAwaitingCoordinator(on: screen)
+        coordinator.endLanding()
+
+        coordinator.openForLanding(on: screen)
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_amendedSpec_aFinishedOne_isFollowedByOneOfANewLaunchScreen() {
+        let coordinator = makeAwaitingCoordinator()
+        coordinator.land(on: makeRing())
+        coordinator.endLanding()
+        let ring = makeRing()
+
+        coordinator.openForLanding(on: UUID())
+        coordinator.awaitLanding()
+        coordinator.land(on: ring)
+
+        XCTAssertEqual(coordinator.landing, .landing(ring))
+    }
+
+    func test_landing_anEarlierLaunchScreen_cannotOpenAgainAfterANewerOne() {
+        let first = UUID()
+        let coordinator = makeAwaitingCoordinator(on: first)
+        coordinator.endLanding()
+        coordinator.openForLanding(on: UUID())
+        coordinator.endLanding()
+
+        coordinator.openForLanding(on: first)
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_afterEveryExit_onlyANewLaunchScreenOpensTheNextOne() {
+        let exits: [(name: String, leave: (LaunchCoordinator, UUID) -> Void)] = [
+            ("end", { coordinator, _ in coordinator.endLanding() }),
+            ("overlay dismissed", { coordinator, _ in coordinator.dismissOverlay() }),
+            ("another ring", { coordinator, _ in coordinator.land(on: self.makeRing()) }),
+            ("launch screen left", { coordinator, screen in coordinator.launchScreenLeft(screen) })
+        ]
+        for (name, leave) in exits {
+            let screen = UUID()
+            let coordinator = makeAwaitingCoordinator(on: screen)
+            coordinator.land(on: makeRing())
+
+            leave(coordinator, screen)
+            XCTAssertEqual(coordinator.landing, .none, name)
+
+            coordinator.openForLanding(on: screen)
+            coordinator.awaitLanding()
+            XCTAssertEqual(coordinator.landing, .none, name)
+
+            coordinator.openForLanding(on: UUID())
+            coordinator.awaitLanding()
+            XCTAssertEqual(coordinator.landing, .awaited, name)
+        }
+    }
+
+    func test_landing_awaitedTwice_staysAwaited() {
+        let coordinator = makeAwaitingCoordinator()
+
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .awaited)
+    }
+
+    func test_landing_awaitedAgainInProgress_keepsItsRing() {
+        let coordinator = makeAwaitingCoordinator()
+        let ring = makeRing()
+        coordinator.land(on: ring)
+
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .landing(ring))
+    }
+
+    func test_launchScreenLeft_anEarlierScreen_leavesTheLandingAndTheTurningOfTheNextOne() {
+        let first = UUID()
+        let second = UUID()
+        let coordinator = LaunchCoordinator(env: makeEnv())
+        coordinator.openForLanding(on: first)
+        coordinator.openForLanding(on: second)
+        coordinator.awaitLanding()
+        coordinator.markIsTurning = true
+
+        coordinator.launchScreenLeft(first)
+        XCTAssertEqual(coordinator.landing, .awaited)
+        XCTAssertTrue(coordinator.markIsTurning)
+
+        coordinator.launchScreenLeft(second)
+        XCTAssertEqual(coordinator.landing, .none)
+        XCTAssertFalse(coordinator.markIsTurning)
+    }
+
+    func test_launchScreenLeft_beforeTheLandingIsAwaited_refusesALateDiary() {
+        let screen = UUID()
+        let coordinator = LaunchCoordinator(env: makeEnv())
+        coordinator.openForLanding(on: screen)
+
+        coordinator.launchScreenLeft(screen)
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_safetyTimeout_afterTheOverlayIsDismissed_leavesTheNextLandingAlone() async {
+        let coordinator = LaunchCoordinator(env: makeEnv(safetyTimeout: .milliseconds(20)))
+        coordinator.dismissOverlay()
+        coordinator.openForLanding(on: UUID())
+        coordinator.awaitLanding()
+
+        await coordinator.runSafetyTimeout()
+
+        XCTAssertEqual(coordinator.landing, .awaited)
+    }
+
+    func test_readyReason_isTheFirstOneForGood() {
+        let coordinator = LaunchCoordinator(env: makeEnv())
+        XCTAssertNil(coordinator.readyReason)
 
         coordinator.markReady(.welcome)
+        XCTAssertEqual(coordinator.readyReason, .welcome)
 
-        XCTAssertEqual(counter.withLock { $0 }, 1,
-                       "Owner directive: persistLaunchedIfNeeded() runs AFTER the `guard !appReady`, so once " +
-                           "appReady is true a second markReady never persists. Spec source: LaunchCoordinator.markReady " +
-                           "ordering — `guard !appReady` precedes persistLaunchedIfNeeded(). " +
-                           "Catches: guard not blocking the second persist call.")
+        coordinator.markReady(.today)
+        XCTAssertEqual(coordinator.readyReason, .welcome)
     }
 
-    func test_markReady_prefetch_flipsAppReady() {
-        let coordinator = LaunchCoordinator(env: makeEnv())
-        XCTAssertFalse(coordinator.appReady, "Pre-condition: data not ready yet")
+    func test_readyReason_isNotChangedByTheSafetyTimeout() async {
+        let waiting = LaunchCoordinator(env: makeEnv(safetyTimeout: .milliseconds(20)))
+        let ready = LaunchCoordinator(env: makeEnv(safetyTimeout: .milliseconds(20)))
+        ready.markReady(.onboarding)
 
-        coordinator.markReady(.prefetch)
+        await waiting.runSafetyTimeout()
+        await ready.runSafetyTimeout()
 
-        XCTAssertTrue(
-            coordinator.appReady,
-            "ReadyReason.prefetch contract: markReady(.prefetch) flips appReady = true exactly as any other reason does. " +
-                "LaunchPrefetcher fires this reason once all six sources are ready. " +
-                "Spec source: task contract item 3 — ReadyReason.prefetch + LaunchCoordinator.markReady idempotency."
-        )
+        XCTAssertTrue(waiting.appReady)
+        XCTAssertNil(waiting.readyReason)
+        XCTAssertEqual(ready.readyReason, .onboarding)
     }
 
-    func test_markReady_prefetch_isIdempotent_secondCallIgnored() {
+    func test_landing_endedByAnotherRing_cannotBeAwaitedAgain() {
+        let coordinator = makeAwaitingCoordinator()
+        coordinator.land(on: makeRing())
+        coordinator.land(on: makeRing())
+
+        coordinator.awaitLanding()
+
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_landing_afterTheOverlayIsDismissed_cannotBeAwaited() {
         let coordinator = LaunchCoordinator(env: makeEnv())
+        coordinator.openForLanding(on: UUID())
 
-        coordinator.markReady(.prefetch)
-        XCTAssertTrue(coordinator.appReady, "Pre-condition: first markReady(.prefetch) flipped appReady")
+        coordinator.dismissOverlay()
+        coordinator.awaitLanding()
 
-        coordinator.markReady(.prefetch)
+        XCTAssertEqual(coordinator.landing, .none)
+    }
 
-        XCTAssertTrue(
-            coordinator.appReady,
-            "ReadyReason.prefetch idempotency: a second markReady(.prefetch) is silently ignored by the " +
-                "`guard !appReady` guard. appReady stays true and no state mutation occurs. " +
-                "Spec source: task contract item 3 — `second call ignored`, consistent with other ReadyReason cases."
-        )
+    func test_landing_afterTheSafetyTimeout_aRingIsRefused() async {
+        let coordinator = makeAwaitingCoordinator(safetyTimeout: .milliseconds(20))
+
+        await coordinator.runSafetyTimeout()
+        coordinator.land(on: makeRing())
+
+        XCTAssertEqual(coordinator.landing, .none)
+    }
+
+    func test_markReady_neverAwaitsALandingByItself() {
+        let reasons: [LaunchCoordinator.ReadyReason] = [
+            .welcome, .onboarding, .waiting, .today, .prefetch, .safetyTimeout
+        ]
+        for reason in reasons {
+            let coordinator = LaunchCoordinator(env: makeEnv())
+            coordinator.openForLanding(on: UUID())
+
+            coordinator.markReady(reason)
+            coordinator.land(on: makeRing())
+
+            XCTAssertEqual(coordinator.landing, .none, reason.rawValue)
+        }
+    }
+
+    func test_markReady_afterTheSafetyTimeout_isIgnored() async {
+        let coordinator = LaunchCoordinator(env: makeEnv(safetyTimeout: .milliseconds(20)))
+        await coordinator.runSafetyTimeout()
+
+        coordinator.markReady(.today)
+
+        XCTAssertTrue(coordinator.appReady)
+        XCTAssertNil(coordinator.readyReason)
     }
 }

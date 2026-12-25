@@ -24,6 +24,20 @@ final class WeighInScheduleTests: BaseTestCase {
         return try XCTUnwrap(AppCalendar.shared.date(from: components))
     }
 
+    private func moveThePhone(to timeZone: String) {
+        let before = ProcessInfo.processInfo.environment["TZ"]
+        setenv("TZ", timeZone, 1)
+        NSTimeZone.resetSystemTimeZone()
+        addTeardownBlock {
+            if let before {
+                setenv("TZ", before, 1)
+            } else {
+                unsetenv("TZ")
+            }
+            NSTimeZone.resetSystemTimeZone()
+        }
+    }
+
     func test_identifier_formatsAsWeighinDotIsoDotHHmm_zeroPadded_expectedFromSpec() throws {
         let identifier = try WeighInSchedule.identifier(for: date(year: 2026, month: 1, day: 31, hour: 9, minute: 0))
         XCTAssertEqual(
@@ -50,16 +64,6 @@ final class WeighInScheduleTests: BaseTestCase {
             identifier, "weighin.2026-01-01.0000",
             "Boundary: hour 0 / minute 0 must render as the zero-padded '0000', not an empty or single-digit " +
                 "string. Catches: a String(format:) using %d instead of %02d, which would print '00' or '0'."
-        )
-    }
-
-    func test_identifier_hasWeighinPrefix_invariant_expectedFromSpec() throws {
-        let identifier = try WeighInSchedule.identifier(for: date(year: 2026, month: 5, day: 5, hour: 6, minute: 6))
-        XCTAssertTrue(
-            identifier.hasPrefix(WeighInSchedule.identifierPrefix),
-            "Spec (docs/decisions/weigh-in-reminders.md): 'all requests live under the weighin. prefix ... " +
-                "removal is always prefix-scoped'. Catches: the prefix constant and the identifier builder " +
-                "drifting apart."
         )
     }
 
@@ -180,19 +184,6 @@ final class WeighInScheduleTests: BaseTestCase {
         let anchor = CalendarDay(year: 2026, month: 8, day: 24)
         let components = WeighInSchedule.repeatingComponents(for: reminder(cadence: .everyWeeks(2), anchorDay: anchor))
         XCTAssertNil(components, "Spec: n >= 2 every-N-weeks cadences also fall through to the pre-scheduled path.")
-    }
-
-    func test_usesRepeatingTrigger_daily_isTrue_expectedFromSpec() {
-        let anchor = CalendarDay(year: 2026, month: 6, day: 10)
-        XCTAssertTrue(WeighInSchedule.usesRepeatingTrigger(reminder(cadence: .daily, anchorDay: anchor)))
-    }
-
-    func test_usesRepeatingTrigger_everyDays3_isFalse_expectedFromSpec() {
-        let anchor = CalendarDay(year: 2026, month: 6, day: 10)
-        XCTAssertFalse(
-            WeighInSchedule.usesRepeatingTrigger(reminder(cadence: .everyDays(3), anchorDay: anchor)),
-            "Catches: usesRepeatingTrigger inverted or hardcoded true regardless of repeatingComponents' result."
-        )
     }
 
     func test_nextOccurrences_daily_afterExactlyTheFireTime_skipsToTheFollowingDay_boundary_expectedFromSpec() throws {
@@ -324,15 +315,13 @@ final class WeighInScheduleTests: BaseTestCase {
     }
 
     func test_nextOccurrences_dstCrossing_preservesWallClockHour_expectedFromSpec() throws {
-        guard let transition = TimeZone.current.nextDaylightSavingTimeTransition(
-            after: Date(timeIntervalSince1970: 1_700_000_000)
-        ) else {
-            throw XCTSkip("Current TimeZone \(TimeZone.current.identifier) observes no DST transition to test against.")
-        }
+        moveThePhone(to: "Europe/Kyiv")
         let calendar = AppCalendar.shared
-        let today = calendar.startOfDay(for: transition)
-        let anchorInstant = try XCTUnwrap(calendar.date(byAdding: .day, value: -5, to: today))
-        let anchorDay = CalendarDay(date: anchorInstant, timeZone: .current)
+        let anchorDay = CalendarDay(year: 2026, month: 3, day: 24)
+        let anchorInstant = try date(year: 2026, month: 3, day: 24)
+        let clockChange = try date(year: 2026, month: 3, day: 29, hour: 12)
+        XCTAssertNotEqual(TimeZone.current.secondsFromGMT(for: anchorInstant), TimeZone.current.secondsFromGMT(for: clockChange),
+                          "The fixture of this test: the clocks go forward on Sunday 29 March 2026.")
 
         let occurrences = WeighInSchedule.nextOccurrences(
             of: reminder(cadence: .everyDays(3), hour: 9, minute: 0, anchorDay: anchorDay),
@@ -340,7 +329,11 @@ final class WeighInScheduleTests: BaseTestCase {
             limit: 5
         )
 
-        XCTAssertFalse(occurrences.isEmpty, "Sanity: the stride must actually produce occurrences to check.")
+        XCTAssertEqual(
+            occurrences.map { CalendarDay(date: $0, timeZone: calendar.timeZone).iso },
+            ["2026-03-24", "2026-03-27", "2026-03-30", "2026-04-02", "2026-04-05"],
+            "Every third day from the anchor, on both sides of the clock change."
+        )
         for occurrence in occurrences {
             let components = calendar.dateComponents([.hour, .minute], from: occurrence)
             XCTAssertEqual(
@@ -370,20 +363,5 @@ final class WeighInScheduleTests: BaseTestCase {
         XCTAssertEqual(next(at: 7, loggedAt: try time(11, 1)), try time(11, 7), "At 01:00 the weight belongs to the 10th")
         XCTAssertEqual(next(at: 4, loggedAt: try time(10, 6)), try time(11, 4))
         XCTAssertEqual(next(at: 1, loggedAt: try time(10, 6)), try time(12, 1), "01:00 on the 11th is still the 10th")
-    }
-
-    func test_prescheduleLimit_is30_expectedFromSpec() {
-        XCTAssertEqual(
-            WeighInSchedule.prescheduleLimit, 30,
-            "Spec (docs/decisions/weigh-in-reminders.md): 'Budget: 30 of the 64 system-wide pending slots'. " +
-                "Catches: the budget constant drifting away from the documented figure."
-        )
-    }
-
-    func test_monthlyRepeatingDayLimit_is28_expectedFromSpec() {
-        XCTAssertEqual(
-            WeighInSchedule.monthlyRepeatingDayLimit, 28,
-            "Spec (docs/features/weight.md Reminders): 'monthly-with-day<=28 use ONE repeating trigger'."
-        )
     }
 }

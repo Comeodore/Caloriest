@@ -67,43 +67,37 @@ struct HeroCard: View {
             )
             .contentShape(Capsule().inset(by: -8))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.scalePress)
+    }
+
+    private var ring: MorphingRing {
+        MorphingRing(totals: totals, goal: goalMacroBundle, expanded: expanded, size: 128)
     }
 
     private var ringAndMetricRow: some View {
         HStack(alignment: .center, spacing: 18) {
-            MorphingRing(
-                totals: totals,
-                goal: goalMacroBundle,
-                expanded: expanded,
-                size: 128
-            )
-            .redacted(reason: goalPending ? .placeholder : [])
-            .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
+            ring
+                .launchLandingSpot(face: ring.face)
+                .redacted(reason: goalPending ? .placeholder : [])
+                .animation(AppMotion.ease(duration: AppMotion.Duration.backdropFade), value: goalPending)
             metricColumn
         }
     }
 
     private var metricColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Remaining")
+            Text("Kcal left")
                 .font(AppFont.chipLabel)
                 .foregroundStyle(AppColor.textSecondary)
-            KcalValueLabel(
-                value: KcalFormat.plain(balance.remaining),
-                spacing: 6,
-                unitFont: .system(size: 16, weight: .medium),
-                unitKerning: -0.43,
-                valueTransition: AnyView(
-                    AnimatedNumber(
-                        value: balance.remaining,
-                        font: AppFont.heroRemaining,
-                        color: AppColor.textPrimary,
-                        kerning: -0.6
-                    ) { KcalFormat.plain($0) }
-                        .lineLimit(1)
-                )
-            )
+            AnimatedNumber(
+                value: balance.remaining,
+                font: AppFont.measureHero,
+                color: AppColor.textPrimary,
+                kerning: -1,
+                opticalFont: AppUIFont.measureNumber
+            ) { KcalFormat.plain($0) }
+            .lineLimit(1)
+            .frame(height: AppUIFont.heroNumber.lineHeight)
             .redacted(reason: goalPending ? .placeholder : [])
             .padding(.top, 4)
             eatenOfGoalLine

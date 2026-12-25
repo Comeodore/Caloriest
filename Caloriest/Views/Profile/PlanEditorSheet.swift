@@ -17,20 +17,12 @@ struct PlanEditorSheet: View {
 
     let uid: String
     let section: Section
+    @Bindable var vm: PlanEditorViewModel
 
-    @State private var vm: PlanEditorViewModel
-    @State private var targetFocused: Bool = false
-    @State private var heightFocused: Bool = false
     @State private var confirmsLowTarget: Bool = false
     @State private var asksBeforeDiscard: Bool = false
     @State private var hint: FormHint?
     @Environment(\.dismiss) private var dismiss
-
-    init(uid: String, section: Section, viewModel: PlanEditorViewModel) {
-        self.uid = uid
-        self.section = section
-        self._vm = State(initialValue: viewModel)
-    }
 
     var body: some View {
         NavigationStack {
@@ -57,13 +49,12 @@ struct PlanEditorSheet: View {
         .asksBeforeClosing(vm.hasChanges) { asksBeforeDiscard = true }
         .discardAlert(message: "Your plan will stay as it was.", isPresented: $asksBeforeDiscard) { dismiss() }
         .modifier(
-            LowTargetWeightAlert(draft: vm.draft, isPresented: $confirmsLowTarget, onKeep: save) {
-                targetFocused = true
-            }
+            LowTargetWeightAlert(draft: vm.draft, isPresented: $confirmsLowTarget, onKeep: save)
         )
     }
 
     private func handleCancel() {
+        Wheels.settle()
         if vm.hasChanges {
             asksBeforeDiscard = true
         } else {
@@ -85,7 +76,7 @@ struct PlanEditorSheet: View {
             Button("Cancel", action: handleCancel)
         }
         ToolbarItem(placement: .confirmationAction) {
-            SaveToolbarButton(problem: missing, onProblem: focusMissing, onSave: handleSave)
+            SaveToolbarButton(problem: missing, onProblem: {}, onSave: handleSave)
         }
     }
 
@@ -93,15 +84,15 @@ struct PlanEditorSheet: View {
         @Bindable var draft = vm.draft
         switch section {
         case .goal:
-            OnbGoalList(selection: $draft.goal)
+            ChoiceList(options: ChoiceOption<Goal>.all, selection: $draft.goal)
             if draft.goal != .maintain {
-                OnbTargetWeightCard(draft: draft, focused: $targetFocused)
+                OnbTargetWeightCard(draft: draft)
                 if !draft.paceStops.isEmpty {
                     OnbPaceCard(draft: draft)
                 }
             }
         case .activity:
-            OnbActivityList(selection: $draft.activity)
+            ChoiceList(options: ChoiceOption<ActivityLevel>.all, selection: $draft.activity)
         case .aboutYou:
             aboutYou(draft)
         }
@@ -110,11 +101,7 @@ struct PlanEditorSheet: View {
     private func aboutYou(_ draft: OnboardingDraftViewModel) -> some View {
         @Bindable var draft = draft
         return VStack(spacing: 16) {
-            OnbBento {
-                OnbSexSeg(value: $draft.sex)
-                    .padding(.top, 12)
-                    .padding(.bottom, 4)
-            }
+            ChoiceList(options: ChoiceOption<Sex>.all, selection: $draft.sex)
             OnbBento {
                 DatePicker("Birth date", selection: birthDate, in: birthDates, displayedComponents: .date)
                     .font(AppFont.subhead)
@@ -122,14 +109,12 @@ struct PlanEditorSheet: View {
                     .padding(.vertical, 12)
             }
             OnbBento {
-                OnbNumericRow(
-                    label: String(localized: "Height"),
-                    value: $draft.heightCm,
-                    focused: $heightFocused,
-                    unit: String(localized: "cm"),
-                    limit: .height,
-                    hintAsSubtitle: true
-                )
+                MeasureColumn(title: "Height, cm") {
+                    HeightWheel(cm: Binding(
+                        get: { draft.heightCm ?? WheelStart.heightCm },
+                        set: { draft.heightCm = $0 }
+                    ))
+                }
             }
         }
     }
@@ -151,14 +136,14 @@ struct PlanEditorSheet: View {
 
     private var missing: String? {
         if section == .goal, vm.draft.goal != .maintain {
+            if let noTargetText = vm.draft.noTargetText { return noTargetText }
             guard vm.draft.targetKg != nil else { return String(localized: "Enter your target weight") }
-            if let problem = vm.draft.targetProblem { return problem.message }
         }
         return vm.draft.heightCm == nil ? String(localized: "Enter your height") : nil
     }
 
     private var newKcal: String {
-        vm.draft.dailyKcal.map(KcalFormat.plain) ?? "—"
+        vm.draft.dailyKcal.map { Quantity.kcal($0) } ?? "— kcal"
     }
 
     private var dailyTarget: some View {
@@ -166,19 +151,19 @@ struct PlanEditorSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let manualKcal = vm.manualKcal {
                     Toggle(isOn: $vm.usesCalculatedTarget) {
-                        Text("Use the calculated daily target, \(newKcal) kcal")
+                        Text("Use the calculated daily target, \(newKcal)")
                             .font(AppFont.rowTitle)
                             .foregroundStyle(AppColor.textPrimary)
                     }
                     .tint(AppColor.accentSystem)
                     if !vm.usesCalculatedTarget {
-                        note("Your daily target stays at \(KcalFormat.plain(manualKcal)) kcal, because you set it yourself.")
+                        note("Your daily target stays at \(Quantity.kcal(manualKcal)), because you set it yourself.")
                     }
                 } else {
                     HStack(spacing: 8) {
                         Text("Daily target")
                         Spacer(minLength: 0)
-                        Text("\(newKcal) kcal")
+                        Text("\(newKcal)")
                             .contentTransition(.numericText(value: Double(vm.draft.dailyKcal ?? 0)))
                     }
                     .font(AppFont.rowTitle)
@@ -193,14 +178,6 @@ struct PlanEditorSheet: View {
         }
     }
 
-    private func focusMissing() {
-        if section == .goal {
-            targetFocused = true
-        } else {
-            heightFocused = true
-        }
-    }
-
     private func note(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(AppFont.footnote)
@@ -209,8 +186,7 @@ struct PlanEditorSheet: View {
     }
 
     private func handleSave() {
-        targetFocused = false
-        heightFocused = false
+        if section == .goal { vm.acceptShownTarget() }
         if vm.targetNeedsConfirmation {
             confirmsLowTarget = true
         } else {

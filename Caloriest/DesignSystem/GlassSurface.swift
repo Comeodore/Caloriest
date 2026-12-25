@@ -3,20 +3,11 @@ import SwiftUI
 struct GlassSurfaceStyle {
 
     var fill: Color
-    var highlightBorder: Color
-    var shadowBorder: Color
+    var border: Color = AppColor.borderCard
 
-    static let app = GlassSurfaceStyle(
-        fill: AppColor.bgElevated,
-        highlightBorder: AppColor.borderGlass,
-        shadowBorder: AppColor.borderGlassDark
-    )
+    static let app = GlassSurfaceStyle(fill: AppColor.bgElevated)
 
-    static let onb = GlassSurfaceStyle(
-        fill: AppColor.Onb.elevated,
-        highlightBorder: AppColor.Onb.border,
-        shadowBorder: AppColor.Onb.borderDark
-    )
+    static let onb = GlassSurfaceStyle(fill: AppColor.Onb.elevated)
 }
 
 struct GlassSurface<Content: View>: View {
@@ -52,18 +43,13 @@ private struct GlassSurfaceBackground: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(surface)
-            .directionalBevel(
-                cornerRadius: radius,
-                highlight: style.highlightBorder,
-                shadow: style.shadowBorder
-            )
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background(shape.fill(style.fill))
+            .overlay(shape.strokeBorder(style.border, lineWidth: 1).allowsHitTesting(false))
+            .clipShape(shape)
     }
 
-    private var surface: some View {
+    private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(style.fill)
     }
 }
 
@@ -101,16 +87,10 @@ private struct GlassSurfaceRow: ViewModifier {
     }
 
     private var border: some View {
-        ZStack {
-            shape.strokeBorder(style.highlightBorder.opacity(1 - depth), lineWidth: 1)
-            shape.strokeBorder(style.shadowBorder.opacity(depth), lineWidth: 1)
-        }
-        .padding(.top, isFirst ? 0 : -1)
-        .padding(.bottom, isLast ? 0 : -1)
-    }
-
-    private var depth: Double {
-        count > 1 ? Double(index) / Double(count - 1) : 0.5
+        shape.strokeBorder(style.border, lineWidth: 1)
+            .padding(.top, isFirst ? 0 : -1)
+            .padding(.bottom, isLast ? 0 : -1)
+            .allowsHitTesting(false)
     }
 }
 
@@ -119,7 +99,7 @@ extension View {
     func glassSurfaceRow(
         _ index: Int,
         of count: Int,
-        radius: CGFloat = Radius.listGroupCard,
+        radius: CGFloat = Radius.card,
         style: GlassSurfaceStyle = .app
     ) -> some View {
         modifier(GlassSurfaceRow(index: index, count: count, radius: radius, style: style))

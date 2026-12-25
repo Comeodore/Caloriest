@@ -55,6 +55,7 @@ private struct TabTitle<Title: View>: ToolbarContent {
                 .foregroundStyle(AppColor.textPrimary)
                 .lineLimit(1)
                 .fixedSize()
+                .hiddenUnderHint()
         }
     }
 }

@@ -42,7 +42,7 @@ struct AmountsView: View {
             )
             ScrollView {
                 VStack(spacing: 0) {
-                    GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+                    GlassSurface(radius: Radius.card, padding: 0) {
                         VStack(spacing: 0) {
                             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                                 AmountRow(
@@ -58,11 +58,12 @@ struct AmountsView: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, EdgeFade.underHeader)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .edgeFade(top: EdgeFade.underHeader)
             .formBottomBar {
                 AddToMealBar(
                     meal: meal,
@@ -70,6 +71,7 @@ struct AmountsView: View {
                     problem: vm.problem,
                     isSaving: vm.saving,
                     isTyping: focusedItemId != nil,
+                    onBlocked: focusFirstInvalidItem,
                     onAdd: handleConfirm
                 )
             }
@@ -121,6 +123,11 @@ struct AmountsView: View {
                 onCommitted()
             }
         }
+    }
+
+    private func focusFirstInvalidItem() {
+        guard let invalid = items.first(where: { !vm.isValid($0) }) else { return }
+        focusedItemId = invalid.id
     }
 
     private func focusFirstItem() {
@@ -218,7 +225,9 @@ private struct AmountRow: View {
                 .foregroundStyle(AppColor.textPrimary)
                 .contentTransition(.numericText(value: kcal))
                 .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: kcal.wholeNumber)
-                .frame(minWidth: kcalNumberWidth, alignment: .trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: kcalNumberWidth, alignment: .trailing)
             Text("kcal")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AppColor.textTertiary)

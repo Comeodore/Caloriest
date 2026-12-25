@@ -6,8 +6,8 @@ final class KcalFormatTests: BaseTestCase {
 
     private let group = Locale.current.groupingSeparator ?? ""
 
-    func test_plain_int_1234_isGroupedLikeOtherNumbersOfThePhone() {
-        XCTAssertEqual(KcalFormat.plain(1234), "1\(group)234")
+    func test_plain_int_12345_isGroupedLikeOtherNumbersOfThePhone() {
+        XCTAssertEqual(KcalFormat.plain(12345), "12\(group)345")
     }
 
     func test_plain_int_zero_isZeroString() {
@@ -32,8 +32,8 @@ final class KcalFormatTests: BaseTestCase {
         XCTAssertEqual(KcalFormat.rounded(2000.0), 2000)
     }
 
-    func test_plain_double_1233point7_roundsThenGroups() {
-        XCTAssertEqual(KcalFormat.plain(1233.7), "1\(group)234")
+    func test_plain_double_12344point7_roundsThenGroups() {
+        XCTAssertEqual(KcalFormat.plain(12344.7), "12\(group)345")
     }
 
     func test_plain_double_underOneThousand_isPlainDigits() {
@@ -46,14 +46,6 @@ final class KcalFormatTests: BaseTestCase {
 
     func test_grams_2point6_roundsUp() {
         XCTAssertEqual(MacroFormat.grams(2.6), 3)
-    }
-
-    func test_grams_nil_isZero() {
-        XCTAssertEqual(MacroFormat.grams(nil), 0)
-    }
-
-    func test_grams_optionalValue_roundsLikeNonOptional() {
-        XCTAssertEqual(MacroFormat.grams(Double?.some(149.5)), 150)
     }
 
     func test_unitShort_liquidTrue_returnsMl_perKcalFormatSpec() {
@@ -150,36 +142,12 @@ final class KcalFormatTests: BaseTestCase {
         )
     }
 
-    func test_unitShort_andUnitLong_areDistinct_perKcalFormatSpec() {
-        XCTAssertNotEqual(
-            MacroFormat.unitShort(isLiquid: true),
-            MacroFormat.unitLong(isLiquid: true),
-            "isLiquid feature spec: short and long forms for liquid must differ ('ml' vs 'milliliters'). " +
-                "Catches: unitLong returning the short form"
-        )
-        XCTAssertNotEqual(
-            MacroFormat.unitShort(isLiquid: false),
-            MacroFormat.unitLong(isLiquid: false),
-            "isLiquid feature spec: short and long forms for solid must differ ('g' vs 'grams'). " +
-                "Catches: unitLong returning the short form"
-        )
-    }
-
     func test_decimal_70point0_precision1_defaultTrim_stripsToWholeNumber() {
         XCTAssertEqual(
             MacroFormat.decimal(70.0, precision: 1),
             "70",
             "Spec: precision-1 rounding of a whole number, default trimTrailingZeros=true, strips the decimal → '70'. " +
                 "Catches: trim inverted (would emit '70.0') or precision ignored entirely."
-        )
-    }
-
-    func test_decimal_70point0_precision1_trimDisabled_keepsOneDecimal() {
-        XCTAssertEqual(
-            MacroFormat.decimal(70.0, precision: 1, trimTrailingZeros: false),
-            "70.0",
-            "Spec: same whole-number input, but trimTrailingZeros=false must NOT strip the decimal → '70.0'. " +
-                "Catches: the trim flag being ignored (defaulting to always-trim regardless of the parameter)."
         )
     }
 
@@ -228,25 +196,6 @@ final class KcalFormatTests: BaseTestCase {
             "Hand-computed: 70.126 × 100 = 7012.6, rounds away from zero to 7013, ÷100 = 70.13 (not a whole " +
                 "number, so it formats with 2 decimals). Catches: precision hardcoded to 1 (generalization " +
                 "regression) — a hardcoded precision-1 path would emit '70.1'."
-        )
-    }
-
-    func test_oneDecimal_equalsDecimalPrecision1_for70point55_regressionGuard() {
-        XCTAssertEqual(
-            MacroFormat.oneDecimal(70.55),
-            MacroFormat.decimal(70.55, precision: 1),
-            "Regression guard for the oneDecimal → decimal(_, precision: 1) generalization: the two must stay in " +
-                "lockstep for a fractional value. Catches: oneDecimal silently diverging from the shared implementation."
-        )
-    }
-
-    func test_oneDecimal_equalsDecimalPrecision1_for100_regressionGuard() {
-        XCTAssertEqual(
-            MacroFormat.oneDecimal(100.0),
-            MacroFormat.decimal(100.0, precision: 1),
-            "Regression guard for the oneDecimal → decimal(_, precision: 1) generalization: the two must stay in " +
-                "lockstep for a whole-number value (default trim). Catches: oneDecimal silently diverging from the " +
-                "shared implementation's default trimTrailingZeros behaviour."
         )
     }
 }

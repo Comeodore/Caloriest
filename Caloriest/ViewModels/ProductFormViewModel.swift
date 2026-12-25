@@ -17,7 +17,7 @@ final nonisolated class ProductFormViewModel {
         var text: String {
             switch self {
             case .noName: String(localized: "Enter a name")
-            case .noServingSize: String(localized: "Enter the size of a serving")
+            case .noServingSize: String(localized: "Enter the serving size")
             case .noCalories: String(localized: "Enter the calories")
             }
         }

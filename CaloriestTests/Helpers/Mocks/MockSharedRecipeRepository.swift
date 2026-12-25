@@ -10,11 +10,6 @@ final nonisolated class MockSharedRecipeRepository: SharedRecipeRepositoryProtoc
 
     var fetchHandler: ((String) async throws -> [Dish])?
     private(set) var fetchCallCount = 0
-    private(set) var fetchLastToken: String?
-
-    private(set) var deleteOwnedCallCount = 0
-    private(set) var deleteOwnedLastUid: String?
-    var deleteOwnedHandler: ((String) async throws -> Void)?
 
     func publish(dishes: [Dish], uid: String) async throws -> URL {
         publishCallCount += 1
@@ -32,18 +27,11 @@ final nonisolated class MockSharedRecipeRepository: SharedRecipeRepositoryProtoc
 
     func fetch(token: String) async throws -> [Dish] {
         fetchCallCount += 1
-        fetchLastToken = token
         if let handler = fetchHandler {
             return try await handler(token)
         }
         return []
     }
 
-    func deleteOwned(uid: String) async throws {
-        deleteOwnedCallCount += 1
-        deleteOwnedLastUid = uid
-        if let handler = deleteOwnedHandler {
-            try await handler(uid)
-        }
-    }
+    func deleteOwned(uid: String) async throws {}
 }

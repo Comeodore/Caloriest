@@ -1,5 +1,21 @@
 import SwiftUI
-import UIKit
+
+private enum PickList {
+    case recent
+    case products
+}
+
+private struct PickRowID: Hashable {
+    let list: PickList
+    let key: String
+}
+
+private extension Ingredient {
+
+    subscript(list: PickList) -> PickRowID {
+        PickRowID(list: list, key: selectionKey)
+    }
+}
 
 struct IngredientSelectionView: View {
 
@@ -21,27 +37,34 @@ struct IngredientSelectionView: View {
     @FocusState private var filterFocused: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
+        let listing = vm.listing(history: history, foods: foods, draftRows: exclusionRows)
+        return VStack(spacing: 0) {
             SheetHeader(
                 title: String(localized: "Add ingredients"),
-                leading: .back(onTap: handleBack),
-                ctaTitle: String(localized: "Add"),
-                ctaProblem: vm.hasSelection ? nil : String(localized: "Choose an ingredient"),
-                topPadding: SheetHeader.recipeTopPadding,
-                onCta: handleAdd
+                leading: .back(onTap: handleBack)
             )
             filterField
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
-            bodyRegion
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+            bodyRegion(listing)
         }
         .onChange(of: picks.alreadyAddedName, initial: true) { _, name in
-            guard let name else { return }
-            hint = .note(String(localized: "“\(name)” is already in the recipe"))
+            guard name != nil else { return }
+            hint = .alreadyInRecipe
             picks.alreadyAddedName = nil
         }
-        .formBottomBar(isShown: filterFocused) { KeyboardBar(isTyping: true) }
         .background(OnbBackground().ignoresSafeArea())
+        .overlay(alignment: .bottom) {
+            addPill(listing.selected)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(.keyboard, edges: filterFocused ? [] : .bottom)
+        }
+        .overlay(alignment: .bottom) {
+            KeyboardBar(isTyping: filterFocused)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+        }
         .onChange(of: picks.found) { _, _ in
             ingestSessionFound(proxy: nil)
         }
@@ -51,7 +74,7 @@ struct IngredientSelectionView: View {
         .onChange(of: vm.selectedKeys) { _, _ in
             picks.hasTicked = vm.hasSelection
         }
-        .hintToast($hint, over: .recipeHeader)
+        .hintToast($hint)
         .toolbar(.hidden, for: .navigationBar)
         .discardAlert(
             "Discard your selection?",
@@ -76,7 +99,7 @@ struct IngredientSelectionView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(120))
             withAnimation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing)) {
-                proxy.scrollTo(key, anchor: .center)
+                proxy.scrollTo(PickRowID(list: .recent, key: key), anchor: .center)
             }
         }
     }
@@ -91,7 +114,7 @@ struct IngredientSelectionView: View {
 
     private var filterField: some View {
         SearchField(
-            placeholder: "Search your products",
+            placeholder: "Search in your products",
             text: $vm.query,
             isFocused: $filterFocused,
             onSubmit: handleSubmit,
@@ -99,26 +122,36 @@ struct IngredientSelectionView: View {
         )
     }
 
-    private var bodyRegion: some View {
-        let listing = vm.listing(history: history, foods: foods, draftRows: exclusionRows)
-        return ScrollViewReader { proxy in
+    private func addPill(_ selected: [Ingredient]) -> some View {
+        let count = selected.count
+        return ZStack {
+            if count > 0 {
+                CountPill(title: "Add \(count) ingredients", count: count, systemImage: "plus") {
+                    handleAdd(selected)
+                }
+                    .padding(.bottom, 22)
+                    .transition(.offset(y: 26).combined(with: .opacity))
+            }
+        }
+        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: count > 0)
+    }
+
+    private func bodyRegion(_ listing: IngredientSelectionViewModel.Listing) -> some View {
+        ScrollViewReader { proxy in
             ScrollView {
                 ZStack(alignment: .top) {
                     if searchText == nil {
-                        page {
-                            waysOn
-                            found(listing)
-                        }
+                        page { resting(listing) }
+                    } else if listing.isEmpty {
+                        noMatches
+                            .transition(.opacity)
                     } else {
-                        page {
-                            found(listing)
-                            waysOn
-                        }
+                        page { results(listing) }
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
+                .padding(.top, 4)
+                .padding(.bottom, vm.hasSelection || filterFocused ? 96 : 28)
                 .animation(
                     AppMotion.ease(duration: AppMotion.Duration.toastIn),
                     value: [searchText == nil, listing.isEmpty]
@@ -127,6 +160,8 @@ struct IngredientSelectionView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .edgeFade(top: EdgeFade.underHeader, bottom: vm.hasSelection && !filterFocused ? .aboveScreenEdge(96) : .open)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: vm.hasSelection)
             .onChange(of: picks.found) { _, _ in
                 ingestSessionFound(proxy: proxy)
             }
@@ -134,199 +169,121 @@ struct IngredientSelectionView: View {
     }
 
     private func page(@ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 18, content: content)
+        LazyVStack(alignment: .leading, spacing: 0, content: content)
             .transition(.opacity)
     }
 
     @ViewBuilder
-    private func found(_ listing: IngredientSelectionViewModel.Listing) -> some View {
+    private func resting(_ listing: IngredientSelectionViewModel.Listing) -> some View {
+        NewProductChips(onScan: handleScan, onSearchOnline: handleFindNew, onCreate: handleCreate)
+        .padding(.top, 8)
         if listing.isEmpty {
-            emptyNote
-                .transition(.opacity)
+            nothingToPick
         } else {
             lists(listing)
-                .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder
+    private func results(_ listing: IngredientSelectionViewModel.Listing) -> some View {
+        lists(listing)
+        searchOnlineRow
+            .padding(.top, 12)
+        NewProductChips(onScan: handleScan, onCreate: handleCreate)
+        .padding(.top, 9)
+    }
+
+    private var noMatches: some View {
+        AddEmptyStateView(title: String(localized: "Not in your products"), topAnchored: true, systemImage: nil) {
+            VStack(spacing: 9) {
+                searchOnlineRow
+                NewProductChips(onScan: handleScan, onCreate: handleCreate)
+            }
         }
     }
 
     @ViewBuilder
     private func lists(_ listing: IngredientSelectionViewModel.Listing) -> some View {
         if !listing.recent.isEmpty {
-            section(String(localized: "Recent ingredients"), items: listing.recent)
+            SectionHeading("Recent ingredients")
+            selectionRows(listing.recent, in: .recent)
         }
         if !listing.products.isEmpty {
-            section(String(localized: "Your products"), items: listing.products)
+            SectionHeading("Your products")
+            selectionRows(listing.products, in: .products)
         }
         if !listing.inRecipe.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                RecipeFieldLabel(String(localized: "Already in this recipe"))
-                rowsCard(listing.inRecipe, id: \.rowId, row: recipeRow)
+            SectionHeading("Already in this recipe")
+            recipeRows(listing.inRecipe)
+        }
+    }
+
+    private var nothingToPick: some View {
+        Group {
+            if exclusionRows.isEmpty {
+                ContentUnavailableView(
+                    "No products yet",
+                    systemImage: "tray",
+                    description: Text("Ingredients you add are kept here for the next recipe.")
+                )
+            } else {
+                ContentUnavailableView("Everything you have is already in this recipe.", systemImage: "checkmark.circle")
             }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
     }
 
-    private func section(_ title: String, items: [Ingredient]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            RecipeFieldLabel(title)
-            rowsCard(items, id: \.selectionKey, row: selectionRow)
-        }
+    private var searchOnlineRow: some View {
+        DbSearchRow(query: vm.query, onTap: handleFindNew)
     }
 
-    private func rowsCard<Item>(
-        _ items: [Item],
-        id: KeyPath<Item, some Hashable>,
-        row: @escaping (Item) -> some View
-    ) -> some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
-            LazyVStack(spacing: 0) {
-                ForEach(items, id: id) { item in
-                    row(item)
-                        .hairlineBelow(item[keyPath: id] != items.last?[keyPath: id])
-                }
+    private func selectionRows(_ items: [Ingredient], in list: PickList) -> some View {
+        ForEach(Array(items.enumerated()), id: \.element[list]) { index, ingredient in
+            SelectRow(
+                thumb: .food(imageURL: ingredient.imageURL, emoji: ingredient.emoji),
+                name: ingredient.name,
+                brand: ingredient.brand,
+                serving: Quantity.amount(100, isLiquid: ingredient.isLiquid),
+                kcal: ingredient.per100g.kcal,
+                picked: vm.isSelected(ingredient),
+                isEstimate: ingredient.source == .gemini
+            ) {
+                handleToggle(ingredient)
             }
+            .hairlineBelow(index < items.count - 1)
+            .glassSurfaceRow(index, of: items.count)
         }
     }
 
-    private var emptyNote: some View {
-        Text(emptyText)
-            .font(AppFont.footnote)
-            .foregroundStyle(AppColor.textSecondary)
-            .lineLimit(searchText == nil ? nil : 1)
-            .truncationMode(.middle)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-    }
-
-    private var emptyText: String {
-        if let searchText {
-            return String(localized: "None of your products match “\(searchText)”.")
+    private func recipeRows(_ rows: [RecipeDraftViewModel.Row]) -> some View {
+        ForEach(Array(rows.enumerated()), id: \.element.rowId) { index, row in
+            recipeRow(row)
+                .hairlineBelow(index < rows.count - 1)
+                .glassSurfaceRow(index, of: rows.count)
         }
-        if exclusionRows.isEmpty {
-            return String(localized: "Ingredients you add are kept here for the next recipe.")
-        }
-        return String(localized: "Everything you have is already in this recipe.")
-    }
-
-    private var waysOn: some View {
-        VStack(spacing: 0) {
-            entryRow(
-                icon: "plus.magnifyingglass",
-                title: searchText.map { String(localized: "Search online for “\($0)”") }
-                    ?? String(localized: "Search online"),
-                action: handleFindNew
-            )
-            .hairlineBelow(true)
-            entryRow(
-                icon: "barcode.viewfinder",
-                title: String(localized: "Scan barcode"),
-                action: handleScan
-            )
-            .hairlineBelow(true)
-            entryRow(
-                icon: "pencil",
-                title: searchText.map { String(localized: "Create product “\($0)”") }
-                    ?? String(localized: "Create product"),
-                action: handleCreate
-            )
-        }
-        .glassSurfaceBackground(radius: Radius.recipeCta)
-    }
-
-    private func entryRow(
-        icon: String,
-        title: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 11) {
-                RoundedRectangle(cornerRadius: Radius.recipeIconBadge, style: .continuous)
-                    .fill(AppColor.accentSystem.opacity(0.16))
-                    .frame(width: 32, height: 32)
-                    .overlay(
-                        Image(systemName: icon)
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(AppColor.accentSystem)
-                    )
-                Text(title)
-                    .font(AppFont.rowTitle)
-                    .kerning(-0.24)
-                    .foregroundStyle(AppColor.textPrimary)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(AppColor.textTertiary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(ListRowPressStyle())
     }
 
     private func recipeRow(_ row: RecipeDraftViewModel.Row) -> some View {
         Button {
             handleExisting(row)
         } label: {
-            HStack(alignment: .center, spacing: 11) {
-                FoodEmojiChip.recipe(imageURL: row.imageURL, emoji: row.emoji, size: 42, radius: Radius.ingredientRowChip)
-                IngredientRowTitle(name: row.name, brand: row.brand)
+            HStack(alignment: .center, spacing: 10) {
+                FoodEmojiChip(imageURL: row.imageURL, emoji: row.emoji)
+                IngredientRowTitle(
+                    name: row.name,
+                    brand: row.brand,
+                    amount: Quantity.kcalPer100(row.per100g.kcal, isLiquid: row.isLiquid)
+                )
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(AppColor.textTertiary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-    }
-
-    private func selectionRow(_ ingredient: Ingredient) -> some View {
-        let selected = vm.isSelected(ingredient)
-        return Button {
-            handleToggle(ingredient)
-        } label: {
-            HStack(alignment: .center, spacing: 11) {
-                FoodEmojiChip.recipe(imageURL: ingredient.imageURL, emoji: ingredient.emoji, size: 42, radius: Radius.ingredientRowChip)
-                IngredientRowTitle(name: ingredient.name, brand: ingredient.brand)
-                kcalCaption(for: ingredient)
-                selectionIndicator(selected: selected)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(selected ? AppColor.accentCarbs.opacity(0.08) : Color.clear)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: selected)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func selectionIndicator(selected: Bool) -> some View {
-        ZStack {
-            if selected {
-                Circle()
-                    .fill(AppColor.accentCarbs)
-                    .frame(width: 23, height: 23)
-                    .overlay(
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.white)
-                    )
-            } else {
-                Circle()
-                    .strokeBorder(AppColor.separator, lineWidth: 1.5)
-                    .frame(width: 21, height: 21)
-            }
-        }
-        .frame(width: 24, height: 24)
-    }
-
-    private func kcalCaption(for ingredient: Ingredient) -> some View {
-        Text(Quantity.kcalPer100(ingredient.per100g.kcal, isLiquid: ingredient.isLiquid))
-            .font(.system(size: 12.5).monospacedDigit())
-            .foregroundStyle(AppColor.textSecondary)
-            .lineLimit(1)
+        .buttonStyle(.rowHighlight)
     }
 
     private func handleToggle(_ ingredient: Ingredient) {
@@ -370,11 +327,10 @@ struct IngredientSelectionView: View {
         onScan()
     }
 
-    private func handleAdd() {
-        let selection = vm.selectedIngredients(history: history, foods: foods, draftRows: exclusionRows)
-        guard !selection.isEmpty else { return }
+    private func handleAdd(_ selected: [Ingredient]) {
+        guard !selected.isEmpty else { return }
         dismissKeyboard()
-        onAdd(selection)
+        onAdd(selected)
     }
 
     private func handleBack() {

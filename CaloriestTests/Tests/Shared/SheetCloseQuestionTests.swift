@@ -12,6 +12,8 @@ final class SheetCloseQuestionTests: BaseTestCase {
         var showsInner = false
         var questions = 0
         var innerQuestions = 0
+        var showsWheel = false
+        var kg = 80.0
     }
 
     private struct Host: View {
@@ -24,8 +26,11 @@ final class SheetCloseQuestionTests: BaseTestCase {
                     if model.showsInner {
                         Text("Inner").asksBeforeClosing(true) { model.innerQuestions += 1 }
                     }
+                    if model.showsWheel {
+                        WeightWheel(kg: $model.kg)
+                    }
                 }
-                .asksBeforeClosing(model.hasUnsavedWork) { model.questions += 1 }
+                .asksBeforeClosing(model.hasUnsavedWork || model.kg != 80) { model.questions += 1 }
             }
         }
     }
@@ -71,6 +76,41 @@ final class SheetCloseQuestionTests: BaseTestCase {
 
     private func waitForGuard() async {
         await pollUntil(timeout: 5) { self.sheet?.delegate.map { String(describing: type(of: $0)).contains("SheetCloseRelay") } == true }
+    }
+
+    private func showWheelWithNothingChanged() async throws -> WheelPickerView {
+        await waitForGuard()
+        model.hasUnsavedWork = false
+        model.showsWheel = true
+        await pollUntil(timeout: 5) {
+            self.sheet?.presentedViewController.isModalInPresentation == false && self.wheel?.textInTheMiddle.isEmpty == false
+        }
+        return try XCTUnwrap(wheel)
+    }
+
+    private var wheel: WheelPickerView? {
+        sheet?.presentedViewController.view.descendants(of: WheelPickerView.self).first
+    }
+
+    func test_swipeDown_whileAWheelStandsBetweenRows_onANewValue_asks() async throws {
+        let wheel = try await showWheelWithNothingChanged()
+        wheel.roll(byRows: 3.3, inComponent: 1)
+        XCTAssertEqual(model.kg, 80, "the wheel has not come to rest yet")
+
+        XCTAssertFalse(swipeDown())
+
+        XCTAssertEqual(model.kg, 83, accuracy: 0.0001)
+        XCTAssertEqual(model.questions, 1)
+    }
+
+    func test_swipeDown_whileAWheelStandsBetweenRows_nearestToTheOldValue_closes() async throws {
+        let wheel = try await showWheelWithNothingChanged()
+        wheel.roll(byRows: 0.3, inComponent: 1)
+
+        XCTAssertTrue(swipeDown())
+
+        XCTAssertEqual(model.kg, 80, accuracy: 0.0001)
+        XCTAssertEqual(model.questions, 0)
     }
 
     func test_swipeDown_withUnsavedWork_asksInsteadOfClosing() async {

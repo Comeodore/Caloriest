@@ -19,6 +19,7 @@ struct MealRow: View {
     @Environment(\.diaryFoodRefreshTick) private var foodRefreshTick
 
     @State private var swipe = RowSwipe()
+    @State private var taps: Int = 0
     @State private var foodResolution: DiaryFoodResolver.Resolution = .unresolved
     @State private var previewBasis: NutritionBasis = .eaten
 
@@ -26,14 +27,13 @@ struct MealRow: View {
 
     var body: some View {
         rowContent
-            .background(AppColor.rowSolid)
-            .overlay {
-                if #unavailable(iOS 27.0) {
-                    RowSwipeRecognizer(onChanged: $swipe.follow, onEnded: $swipe.settle)
-                }
-            }
+            .background(AppColor.bgElevated)
+            .tapHighlight(taps: taps)
             .onTapGesture {
-                $swipe.tap { onEdit(entry) }
+                $swipe.tap {
+                    taps += 1
+                    onEdit(entry)
+                }
             }
             .contextMenuLiftShape()
             .contextMenu {

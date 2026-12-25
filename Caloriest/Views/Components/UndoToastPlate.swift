@@ -26,9 +26,11 @@ struct UndoToastPlate: View {
                     .kerning(-0.24)
                     .foregroundStyle(AppColor.textLink)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
+                    .frame(minWidth: 60, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.scalePress)
+            .padding(.vertical, -4)
         }
         .toastPlate()
     }

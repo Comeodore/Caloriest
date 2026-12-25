@@ -12,7 +12,7 @@ final class DishTests: BaseTestCase {
             per100g: CachedMacros(kcal: 999, p: 1, f: 1, c: 1)
         )
         XCTAssertEqual(
-            dish.summaryLine, "Whole recipe · 269 kcal",
+            dish.summaryLine, "Whole recipe · 269\(nbsp)kcal",
             "recipes.md §4 Раф fixture (Espresso 40g@5=2, Cream 100g@207=207, Vanilla sugar 15g@400=60): a FIXED " +
                 "recipe (cookedWeightG nil) reads 'Whole recipe · totals.kcal kcal' using totals (269), never " +
                 "per100g (999). Catches: totals/per100g swapped in the isFixed branch."
@@ -28,7 +28,7 @@ final class DishTests: BaseTestCase {
             isLiquid: false
         )
         XCTAssertEqual(
-            dish.summaryLine, "206 kcal / 100 g",
+            dish.summaryLine, "206\(nbsp)kcal / 100\(nbsp)g",
             "recipes.md §4 Sheet-Pan fixture: cookedWeightG set (1100) ≡ RESCALED, so the line reads " +
                 "'per100g.kcal kcal / 100 g'. KcalFormat.plain rounds 206.0363636 to 206 (already tested in " +
                 "KcalFormatTests). isLiquid false → unit 'g'. Catches: reading totals.kcal (2266.4→2266) instead " +
@@ -45,7 +45,7 @@ final class DishTests: BaseTestCase {
             isLiquid: true
         )
         XCTAssertEqual(
-            dish.summaryLine, "143 kcal / 100 ml",
+            dish.summaryLine, "143\(nbsp)kcal / 100\(nbsp)ml",
             "CLAUDE.md wire invariant: isLiquid true → unit 'ml', never 'g'. KcalFormat.plain(142.6) rounds half " +
                 "away from zero to 143 (0.6 rounds up), not a truncating 142. Catches: unit hardcoded to 'g' " +
                 "regardless of isLiquid, and truncation instead of rounding."
@@ -61,7 +61,7 @@ final class DishTests: BaseTestCase {
             isLiquid: nil
         )
         XCTAssertEqual(
-            dish.summaryLine, "100 kcal / 100 g",
+            dish.summaryLine, "100\(nbsp)kcal / 100\(nbsp)g",
             "CLAUDE.md wire invariant: Dish.isLiquid is optional — 'absent decodes nil (≡ solid, g)'. A nil " +
                 "isLiquid must default to the 'g' unit exactly like an explicit false. KcalFormat.plain(100.4) " +
                 "rounds down to 100. Catches: force-unwrapping isLiquid (would crash) or defaulting nil to true."
@@ -76,7 +76,7 @@ final class DishTests: BaseTestCase {
             isLiquid: true
         )
         XCTAssertEqual(
-            dish.summaryLine, "Whole recipe · 150 kcal",
+            dish.summaryLine, "Whole recipe · 150\(nbsp)kcal",
             "recipes.md §4: a FIXED recipe's summary never carries a '/ 100 g|ml' suffix, regardless of " +
                 "isLiquid. Catches: a mutant that always appends the unit suffix even when isFixed is true."
         )

@@ -11,15 +11,6 @@ nonisolated enum Meal: String, Codable, CaseIterable, Identifiable {
         rawValue
     }
 
-    static func usual(atHour hour: Int) -> Meal {
-        switch hour {
-        case 4..<11: .breakfast
-        case 11..<16: .lunch
-        case 17..<22: .dinner
-        default: .snacks
-        }
-    }
-
     var displayName: String {
         switch self {
         case .breakfast: String(localized: "Breakfast")

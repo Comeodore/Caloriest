@@ -27,10 +27,8 @@ struct MacroDetail: View {
             Circle()
                 .fill(color)
                 .frame(width: 8, height: 8)
-            Text(label.uppercased())
-                .font(AppFont.eyebrow)
-                .kerning(0.4)
-                .foregroundStyle(AppColor.textSecondary)
+            Text(label)
+                .eyebrowStyle()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -45,7 +43,7 @@ struct MacroDetail: View {
                 color: AppColor.textPrimary,
                 kerning: -0.4
             ) { MacroFormat.grams($0).formatted() }
-            Text("of \(MacroFormat.grams(goalGrams)) g")
+            Text("of \(Quantity.wholeGrams(goalGrams))")
                 .font(.system(size: 15, weight: .medium))
                 .kerning(-0.08)
                 .foregroundStyle(AppColor.textSecondary)

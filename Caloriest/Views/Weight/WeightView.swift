@@ -8,6 +8,7 @@ struct WeightView: View {
         let latest: WeightSample?
         let targetKg: Double?
         let progress: WeightProgress
+        let journey: WeightJourney?
         let plot: WeightChartCard.Plot
     }
 
@@ -25,7 +26,7 @@ struct WeightView: View {
     ]
     private static let saveRevealAnimation: Animation = AppMotion
         .ease(duration: AppMotion.Duration.weightRangeSwitch)
-        .delay(AppMotion.Duration.weightSaveReveal)
+        .delay(AppMotion.Duration.sheetClears)
     private static let disabledOpacity: Double = 0.5
 
     let uid: String
@@ -40,7 +41,7 @@ struct WeightView: View {
     @AppStorage(WeighInReminder.storageKey) private var reminder: WeighInReminder = .default
 
     @State private var range: WeightRange = .month
-    @State private var logging: Bool = false
+    @State private var weighIn: Presented<WeightLogViewModel>?
     @State private var pendingWeighInLog: Bool = false
     @State private var pendingLogDeadlinePassed: Bool = false
     @State private var editingReminder: Bool = false
@@ -71,7 +72,6 @@ struct WeightView: View {
             .padding(.bottom, 46)
         }
         .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .tabHeader("Weight") {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(
@@ -81,7 +81,10 @@ struct WeightView: View {
                 )
             }
         }
-        .sheet(isPresented: $logging) { logSheet(frame.latest?.kg) }
+        .sheetAfterPrevious(item: $weighIn) { weighIn in
+            WeightLogSheet(uid: uid, viewModel: weighIn.value)
+                .presentationDetents([.height(Self.logSheetHeight)])
+        }
         .sheet(isPresented: $editingReminder, onDismiss: handleReminderSheetDismiss) { reminderSheet }
         .task { await refreshAuthorization() }
         .task(id: pendingWeighInLog) { await runPendingLogDeadline() }
@@ -106,6 +109,13 @@ struct WeightView: View {
                     .padding(.top, 14)
             }
 
+            if let journey = frame.journey, case let .toGo(remainingKg) = frame.progress.target {
+                WeightJourneyCard(journey: journey, remainingKg: remainingKg)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .transition(.opacity)
+            }
+
             rangePicker(frame)
                 .padding(.horizontal, 16)
                 .padding(.top, 18)
@@ -122,6 +132,12 @@ struct WeightView: View {
             logButton
                 .padding(.horizontal, 16)
                 .padding(.top, 18)
+
+            if frame.samples.count > 1 {
+                WeightHistoryList(samples: frame.samples, today: dayClock.today) { edit($0) }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+            }
         }
     }
 
@@ -148,7 +164,7 @@ struct WeightView: View {
         pendingWeighInLog = false
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(AppMotion.Duration.weighInRoutePresent))
-            logging = true
+            logWeight()
         }
     }
 
@@ -168,18 +184,17 @@ struct WeightView: View {
     private func statsBlock(_ frame: Frame) -> some View {
         if let latest = frame.latest {
             VStack(alignment: .leading, spacing: 3) {
-                Text("CURRENT")
-                    .font(AppFont.chipLabel)
-                    .kerning(0.4)
-                    .foregroundStyle(AppColor.textSecondary)
+                Text("Current")
+                    .eyebrowStyle()
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     AnimatedNumber(
                         value: latest.kg,
-                        animation: AppMotion.countTween.delay(AppMotion.Duration.weightSaveReveal),
+                        animation: AppMotion.countTweenShort.delay(AppMotion.Duration.sheetClears),
                         font: AppFont.heroRemaining,
                         color: AppColor.textPrimary,
-                        kerning: -0.6
-                    ) { Quantity.number($0) }
+                        kerning: -0.6,
+                        opticalFont: AppUIFont.heroNumber
+                    ) { Quantity.tenths($0) }
                     Text("kg")
                         .font(AppFont.unitLabel)
                         .foregroundStyle(AppColor.textSecondary)
@@ -190,13 +205,14 @@ struct WeightView: View {
                             .foregroundStyle(AppColor.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
-                            .contentTransition(.opacity)
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: frame.progress.deltaKg ?? 0))
                     }
                 }
                 Text(dayCaption(latest.day))
                     .font(AppFont.footnote)
                     .foregroundStyle(AppColor.textSecondary)
-                if let targetText = targetText(frame) {
+                if frame.journey == nil, let targetText = targetText(frame) {
                     Text(targetText)
                         .font(AppFont.footnote)
                         .foregroundStyle(AppColor.textSecondary)
@@ -210,21 +226,15 @@ struct WeightView: View {
     private func rangePicker(_ frame: Frame) -> some View {
         SegmentedControl(
             WeightRange.allCases.map { (value: $0, label: $0.title) },
-            selection: rangeBinding,
-            labelKerning: -0.08
+            selection: rangeBinding
         )
         .disabled(frame.samples.isEmpty)
         .opacity(frame.samples.isEmpty ? Self.disabledOpacity : 1)
     }
 
     private var logButton: some View {
-        Button("Log weight", action: handleLogTap)
+        Button("Log weight", action: logWeight)
             .buttonStyle(.main)
-    }
-
-    private func logSheet(_ latestKg: Double?) -> some View {
-        WeightLogSheet(uid: uid, viewModel: WeightLogViewModel(initialKg: latestKg))
-            .presentationDetents([.height(Self.logSheetHeight)])
     }
 
     private var reminderSheet: some View {
@@ -243,8 +253,12 @@ struct WeightView: View {
         )
     }
 
-    private func handleLogTap() {
-        logging = true
+    private func logWeight() {
+        weighIn = Presented(WeightLogViewModel(initialKg: makeFrame().latest?.kg))
+    }
+
+    private func edit(_ sample: WeightSample) {
+        weighIn = Presented(WeightLogViewModel(initialKg: sample.kg, day: sample.day))
     }
 
     private func handleReminderTap() {
@@ -310,6 +324,12 @@ struct WeightView: View {
             targetKg: targetKg,
             progress: WeightProgress.make(
                 visible: visible,
+                currentKg: latest?.kg,
+                goal: profile?.goal,
+                targetKg: profile?.targetKg
+            ),
+            journey: WeightJourney(
+                startKg: samples.first?.kg,
                 currentKg: latest?.kg,
                 goal: profile?.goal,
                 targetKg: profile?.targetKg

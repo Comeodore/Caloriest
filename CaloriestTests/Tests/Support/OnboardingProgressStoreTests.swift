@@ -43,6 +43,25 @@ final class OnboardingProgressStoreTests: BaseTestCase {
         XCTAssertEqual(OnboardingRouter(path: restored.steps).currentStep, .activity)
     }
 
+    func test_anUntouchedTarget_staysUnchosenAfterARestart_andFollowsTheWeight() throws {
+        let defaults = try makeDefaults()
+        let before = OnboardingDraftViewModel()
+        before.goal = .lose
+        before.currentKg = 84
+        XCTAssertEqual(try XCTUnwrap(before.targetKg), 79, accuracy: 0.0001)
+        OnboardingProgressStore(uid: "ann", defaults: defaults)
+            .save(OnboardingProgressStore.Progress(answers: before.answers, steps: [.about, .body]))
+
+        let restored = try XCTUnwrap(OnboardingProgressStore(uid: "ann", defaults: defaults).load())
+        XCTAssertNil(restored.answers.targetKg)
+        let after = OnboardingDraftViewModel()
+        after.answers = restored.answers
+        XCTAssertEqual(try XCTUnwrap(after.targetKg), 79, accuracy: 0.0001)
+
+        after.currentKg = 90
+        XCTAssertEqual(try XCTUnwrap(after.targetKg), 85, accuracy: 0.0001)
+    }
+
     func test_answersOfOneAccount_areNotShownToAnother() throws {
         let defaults = try makeDefaults()
         OnboardingProgressStore(uid: "ann", defaults: defaults).save(makeProgress())

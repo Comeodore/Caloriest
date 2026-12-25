@@ -29,22 +29,11 @@ struct DbSearchRow: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+            .background(AppColor.accentCarbs.opacity(0.12))
+            .glassSurfaceBackground(radius: Radius.actionChip)
             .contentShape(RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous)
-                .fill(AppColor.bgElevated)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.actionChip, style: .continuous)
-                        .fill(AppColor.accentCarbs.opacity(0.12))
-                )
-                .directionalBevel(
-                    cornerRadius: Radius.actionChip,
-                    highlight: AppColor.borderGlass,
-                    shadow: AppColor.borderGlassDark
-                )
-        )
+        .buttonStyle(.scalePress)
     }
 
     private var title: Text {

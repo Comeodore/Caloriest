@@ -23,7 +23,7 @@ nonisolated enum RecipeIngredientsProblem: Equatable {
         case let .amountOutOfRange(_, isLiquid):
             return NumericLimit.ingredient(isLiquid: isLiquid).message
         case .tooMany:
-            return String(localized: "A recipe can have up to \(RecipeMath.ingredientCountRange.upperBound) ingredients")
+            return String(localized: "Up to \(RecipeMath.ingredientCountRange.upperBound) ingredients")
         }
     }
 }

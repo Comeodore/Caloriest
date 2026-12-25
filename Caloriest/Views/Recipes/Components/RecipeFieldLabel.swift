@@ -14,5 +14,6 @@ struct RecipeFieldLabel: View {
             .lineLimit(2)
             .padding(.horizontal, 4)
             .padding(.bottom, 7)
+            .headingAboveBar()
     }
 }

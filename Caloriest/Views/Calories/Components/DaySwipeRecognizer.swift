@@ -15,9 +15,7 @@ struct DaySwipeRecognizer: UIViewRepresentable {
     func makeUIView(context: Context) -> PassthroughAnchorView {
         let recognizer = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
         recognizer.delegate = context.coordinator
-        let view = PassthroughAnchorView(recognizer: recognizer)
-        context.coordinator.anchorView = view
-        return view
+        return PassthroughAnchorView(recognizer: recognizer)
     }
 
     func updateUIView(_ uiView: PassthroughAnchorView, context: Context) {
@@ -32,10 +30,8 @@ struct DaySwipeRecognizer: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
 
         private static let minimumDistance: CGFloat = 60
-        private static let minimumSpeed: CGFloat = 500
 
         var parent: DaySwipeRecognizer
-        weak var anchorView: PassthroughAnchorView?
 
         init(parent: DaySwipeRecognizer) {
             self.parent = parent
@@ -57,31 +53,44 @@ struct DaySwipeRecognizer: UIViewRepresentable {
         }
 
         private func finish(distance: CGFloat, speed: CGFloat) {
-            guard abs(distance) >= Self.minimumDistance || abs(speed) >= Self.minimumSpeed,
+            guard abs(distance) >= Self.minimumDistance || abs(speed) >= SwipeGeometry.flickSpeed,
                   distance * speed >= 0 else {
                 parent.onCancel()
                 return
             }
-            parent.onSwipe(distance < 0 ? 1 : -1)
+            parent.onSwipe(distance + speed < 0 ? 1 : -1)
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIPanGestureRecognizer,
-                  let host = pan.view,
-                  let anchor = anchorView, anchor.window != nil,
-                  anchor.bounds.contains(pan.location(in: anchor)) else { return false }
-            let velocity = pan.velocity(in: host)
-            guard abs(velocity.x) > abs(velocity.y) * 1.5 else { return false }
-            return !startsOnSwipeableRow(pan, in: host)
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y) * SwipeGeometry.sidewaysRatio
         }
 
-        private func startsOnSwipeableRow(_ pan: UIPanGestureRecognizer, in host: UIView) -> Bool {
-            var view = host.hitTest(pan.location(in: host), with: nil)
-            while let current = view, current !== host {
-                if current.gestureRecognizers?.contains(where: { $0 is UIPanGestureRecognizer }) == true { return true }
-                view = current.superview
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let host = gestureRecognizer.view else { return false }
+            return !lands(touch, onRowsIn: host)
+        }
+
+        private func lands(_ touch: UITouch, onRowsIn view: UIView) -> Bool {
+            if view is SwipeableRowsArea.AreaView {
+                return view.bounds.contains(touch.location(in: view))
             }
-            return false
+            return view.subviews.contains { lands(touch, onRowsIn: $0) }
         }
     }
+}
+
+@MainActor
+struct SwipeableRowsArea: UIViewRepresentable {
+
+    final class AreaView: UIView {}
+
+    func makeUIView(context _: Context) -> AreaView {
+        let view = AreaView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_: AreaView, context _: Context) {}
 }

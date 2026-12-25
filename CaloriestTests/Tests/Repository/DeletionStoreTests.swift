@@ -48,8 +48,12 @@ final class DeletionStoreTests: LocalStoreTestCase {
         XCTAssertEqual(past.map(\.name), ["Rye bread", "Rye bread"], "The past rows still show the product's name.")
         XCTAssertEqual(past.map(\.brand), ["Kyivkhlib", "Kyivkhlib"])
         XCTAssertEqual(past.map(\.emoji), ["🍞", "🍞"])
-        XCTAssertEqual(past.map(\.cachedMacros), [slice, twoSlices], "The past rows keep their calories and macros.")
-        XCTAssertEqual(past.map(\.grams), [40, 80])
+        let breakfast = try XCTUnwrap(past.first { $0.meal == .breakfast })
+        let dinner = try XCTUnwrap(past.first { $0.meal == .dinner })
+        XCTAssertEqual(breakfast.cachedMacros, slice, "The past rows keep their calories and macros.")
+        XCTAssertEqual(breakfast.grams, 40)
+        XCTAssertEqual(dinner.cachedMacros, twoSlices, "The past rows keep their calories and macros.")
+        XCTAssertEqual(dinner.grams, 80)
     }
 
     func test_deletingAProductThatARecipeUses_keepsTheRecipeWhole() async throws {

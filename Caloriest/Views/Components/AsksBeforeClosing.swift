@@ -3,15 +3,18 @@ import UIKit
 
 extension View {
 
-    func asksBeforeClosing(_ hasUnsavedWork: Bool, onAttempt: @escaping () -> Void) -> some View {
-        interactiveDismissDisabled(hasUnsavedWork)
-            .background(SheetCloseGuard(isActive: hasUnsavedWork, onAttempt: onAttempt))
+    func asksBeforeClosing(
+        _ hasUnsavedWork: @autoclosure @escaping () -> Bool,
+        onAttempt: @escaping () -> Void
+    ) -> some View {
+        interactiveDismissDisabled(hasUnsavedWork())
+            .background(SheetCloseGuard(hasUnsavedWork: hasUnsavedWork, onAttempt: onAttempt))
     }
 }
 
 private struct SheetCloseGuard: UIViewControllerRepresentable {
 
-    let isActive: Bool
+    let hasUnsavedWork: () -> Bool
     let onAttempt: () -> Void
 
     func makeUIViewController(context: Context) -> SheetCloseGuardController {
@@ -19,7 +22,7 @@ private struct SheetCloseGuard: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: SheetCloseGuardController, context: Context) {
-        controller.relay.isActive = isActive
+        controller.relay.hasUnsavedWork = hasUnsavedWork
         controller.relay.onAttempt = onAttempt
     }
 
@@ -59,17 +62,18 @@ private final class SheetCloseGuardController: UIViewController {
 
 private final class SheetCloseRelay: NSObject, UIAdaptivePresentationControllerDelegate {
 
-    var isActive = false
+    var hasUnsavedWork: () -> Bool = { false }
     var onAttempt: () -> Void = {}
     weak var next: UIAdaptivePresentationControllerDelegate?
 
     func presentationControllerShouldDismiss(_ presentationController: UIPresentationController) -> Bool {
-        guard !isActive else { return false }
+        Wheels.settle()
+        guard !hasUnsavedWork() else { return false }
         return next?.presentationControllerShouldDismiss?(presentationController) ?? true
     }
 
     func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
-        guard isActive else {
+        guard hasUnsavedWork() else {
             next?.presentationControllerDidAttemptToDismiss?(presentationController)
             return
         }

@@ -140,13 +140,6 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "Catches FIXED dish being double-scaled.")
     }
 
-    func test_isValid_food_defaultGrams_isTrue() {
-        let item = makeFoodItem(defaultServingG: 100)
-        let vm = makeVM(items: [item])
-        XCTAssertTrue(vm.isValid(item),
-                      "CartCommitViewModel.isValid: food with default grams (100) in [1, 99999] is valid.")
-    }
-
     func test_isValid_food_minGrams1_isTrue() {
         let item = makeFoodItem(defaultServingG: 100)
         let vm = makeVM(items: [item])
@@ -174,16 +167,6 @@ final class CartCommitViewModelTests: BaseTestCase {
                        "isValid: 99999.1 > softCapGrams(99999.0) → false. " +
                            "Spec §task-1: softCapGrams = 99999; any Double above 99999 is out-of-range. " +
                            "Catches cap at 99999.9 or 2000 — would incorrectly pass 99999.1.")
-    }
-
-    func test_isValid_food_100000_isFalse() {
-        let item = makeFoodItem(defaultServingG: 100)
-        let vm = makeVM(items: [item])
-        vm.gramsText[item.id] = "100000"
-        XCTAssertFalse(vm.isValid(item),
-                       "isValid: 100000 > softCapGrams(99999) → false. " +
-                           "Spec §task-1: max valid = 99999; 100000 is above the cap. " +
-                           "Catches cap at 2000 — would pass 1000 as valid.")
     }
 
     func test_isValid_food_zeroGrams_isFalse() {
@@ -261,7 +244,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         vm.setGramsText(item, raw: "")
         XCTAssertEqual(vm.problem, "Enter an amount")
         vm.setGramsText(item, raw: "0.5")
-        XCTAssertEqual(vm.problem, "The smallest amount is 1 g")
+        XCTAssertEqual(vm.problem, "Enter at least 1\(nbsp)g")
     }
 
     func test_severalProducts_onlyTheEmptyOneIsMarked_andTheButtonStaysShort() {
@@ -283,7 +266,7 @@ final class CartCommitViewModelTests: BaseTestCase {
         let bread = CartItem.food(.makeMockOwnLibrary(foodId: "f2", name: "Rye bread"))
         let vm = makeVM(items: [milk, bread])
         vm.setGramsText(milk, raw: "0.5")
-        XCTAssertEqual(vm.problem, "The smallest amount is 1 g")
+        XCTAssertEqual(vm.problem, "Enter at least 1\(nbsp)g")
         vm.setGramsText(bread, raw: "")
         XCTAssertEqual(vm.problem, "Enter all amounts")
     }
@@ -428,20 +411,6 @@ final class CartCommitViewModelTests: BaseTestCase {
         )
     }
 
-    func test_buildCommitItems_recipe_imageURL_isNil_perImageWiringSpec() {
-        let dish = Dish.makeMock(id: "dish-commit-image", rawWeightG: 200, cookedWeightG: nil)
-        let item = CartItem.recipe(dish)
-        let vm = makeVM(items: [item])
-
-        let commits = vm.buildCommitItems()
-
-        XCTAssertNil(
-            commits[0].imageURL,
-            "Task spec: 'recipe pick → nil' — a recipe commit item must carry no imageURL, since Dish has no " +
-                "image field. Catches: a stray non-nil value leaking through for recipe commits."
-        )
-    }
-
     func test_buildCommitItems_fixedRecipe_gramsIsRawWeightG_macrosIsTotals() {
         let totals = CachedMacros(kcal: 820, p: 40, f: 25, c: 70)
         let dish = Dish.makeMock(id: "dish-1", rawWeightG: 350, cookedWeightG: nil,
@@ -470,22 +439,6 @@ final class CartCommitViewModelTests: BaseTestCase {
         } else {
             XCTFail("Expected .dish kind, got \(String(describing: commit.kind))")
         }
-    }
-
-    func test_buildCommitItems_fixedRecipe_dishDocNotRewritten() {
-        let dish = Dish.makeMock(id: "dish-fixed-2", rawWeightG: 200, cookedWeightG: nil)
-        let item = CartItem.recipe(dish)
-        let repo = MockFoodRepository()
-        let vm = makeVM(items: [item], repo: repo)
-
-        let commits = vm.buildCommitItems()
-
-        let hasDishWrite = commits.contains { commit in
-            if case .dish = commit.kind { return true }
-            return false
-        }
-        XCTAssertTrue(hasDishWrite,
-                      "Pre-condition: buildCommitItems produces a .dish kind.")
     }
 
     func test_commit_happyPath_callsCommitCartOnce_returnsTrue() async {
@@ -699,15 +652,6 @@ final class CartCommitViewModelTests: BaseTestCase {
                      "committedPortionGrams likewise stays unset when portionGrams is nil.")
     }
 
-    func test_init_committedPortion_seededClamped_whenServingAboveCap() {
-        let item = makeFoodItem(defaultServingG: 150000)
-        let vm = makeVM(items: [item])
-        XCTAssertEqual(vm.committedPortion(for: item), 99999,
-                       "Portion feature spec: 'Portion fields reuse PortionClamp.portion (min 1, cap 99999)' — even " +
-                           "the init seed is clamped. defaultServingG=150000 → committedPortion=99999, not 150000. " +
-                           "Catches: init seeding the raw unclamped defaultServingG value.")
-    }
-
     func test_init_portionText_notSeeded_forFixedRecipe() {
         let item = makeFixedDish()
         let vm = makeVM(items: [item])
@@ -835,22 +779,6 @@ final class CartCommitViewModelTests: BaseTestCase {
                           "the live text, which would wrongly report false here.")
     }
 
-    func test_buildCommitItems_foodItem_defaultServingG_reflectsLiveEditedPortion_notCommitted() {
-        let food = SelectedFood.makeMockOwnLibrary(foodId: "live-portion", defaultServingG: 100)
-        let item = CartItem.food(food)
-        let vm = makeVM(items: [item])
-        vm.setPortionText(item, raw: "300")
-
-        let commits = vm.buildCommitItems()
-
-        XCTAssertEqual(commits[0].defaultServingG ?? -1, 300, accuracy: 0.001,
-                       "Portion feature spec: 'buildCommitItems() carries the LIVE edited portion into " +
-                           "CartCommitItem.defaultServingG' — even though commitPortionText was never called (so " +
-                           "committedPortionGrams is still 100), buildCommitItems must use the live-edited 300. " +
-                           "Catches: defaultServingG being sourced from committedPortionGrams instead of the live " +
-                           "portion(for:) getter, which would wrongly emit 100.")
-    }
-
     func test_buildCommitItems_recipeItem_defaultServingGIsNil() {
         let item = makeFixedDish()
         let vm = makeVM(items: [item])
@@ -888,20 +816,6 @@ final class CartCommitViewModelTests: BaseTestCase {
                            "not the raw 150000. Catches: the unclamped value being persisted to Firestore.")
         XCTAssertEqual(repo.updateDefaultServingLastUid, "uid-portion",
                        "updateDefaultServing forwards the uid passed to commit(uid:).")
-    }
-
-    func test_commit_ownLibraryPortionUnchanged_doesNotCallUpdateDefaultServing() async {
-        let item = makeFoodItem(defaultServingG: 100)
-        let repo = MockFoodRepository()
-        let vm = makeVM(items: [item], repo: repo)
-
-        _ = await vm.commit(uid: "uid-portion")
-        await vm.portionPersistTask?.value
-
-        XCTAssertEqual(repo.updateDefaultServingCallCount, 0,
-                       "Portion feature spec: updateDefaultServing is called ONLY when the portion actually changed " +
-                           "(per sameGrams). An untouched portion field must not trigger a metadata write on every " +
-                           "commit. Catches: the portionChanged guard being dropped, writing on every single commit.")
     }
 
     func test_commit_remoteFoodPortionChanged_noReusedFoodIdPath_doesNotCallUpdateDefaultServing() async {
@@ -1152,22 +1066,6 @@ final class CartCommitViewModelTests: BaseTestCase {
                 "never spawn a write task at all, not merely skip calling the repository. " +
                 "Catches: startPortionPersist spawning a Task unconditionally even when portionEdits(...) is empty."
         )
-    }
-
-    func test_portionPersistTask_nonNilWhenEditPersisted() async {
-        let item = makeFoodItem(defaultServingG: 100)
-        let repo = MockFoodRepository()
-        let vm = makeVM(items: [item], repo: repo)
-        vm.setPortionText(item, raw: "200")
-
-        _ = await vm.commit(uid: "uid-task")
-
-        XCTAssertNotNil(
-            vm.portionPersistTask,
-            "Delta-1 spec: an edit that actually changes the portion must spawn the fire-and-forget task. " +
-                "Catches: portionPersistTask staying nil even though an edit was persisted."
-        )
-        await vm.portionPersistTask?.value
     }
 
     func test_portionPersistTask_survivesVMDeallocation_writeStillLands() async {

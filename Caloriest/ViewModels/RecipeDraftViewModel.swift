@@ -53,7 +53,7 @@ final nonisolated class RecipeDraftViewModel {
         var errorDescription: String? {
             switch self {
             case .commitFailed:
-                String(localized: "Couldn't save the recipe. Please try again.")
+                String(localized: "Couldn't save. Try again.")
             }
         }
     }

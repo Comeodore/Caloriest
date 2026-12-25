@@ -15,7 +15,8 @@ final class IngredientScanViewModelTests: BaseTestCase {
             ownProducts: OwnProducts(foods: ownProducts),
             ingredientRepository: repo,
             client: client,
-            imageWarmer: warmer
+            imageWarmer: warmer,
+            camera: MockScannerCamera()
         )
         vm.engine.stage = .scanning
         return vm
@@ -135,28 +136,6 @@ final class IngredientScanViewModelTests: BaseTestCase {
                            "Catches the proxy source being ignored in favour of a fixed case.")
     }
 
-    func test_handleBarcode_historyHit_imageURL_passesThroughFromIngredientDoc_perImageWiringSpec() async throws {
-        let repo = MockIngredientRepository()
-        let existing = Ingredient.makeMock(
-            id: "ing-history-image", name: "Imaged Ingredient", barcode: "04820000000020",
-            imageURL: "https://caloriest-api.comeodore.services/v1/image/imaged-ingredient"
-        )
-        repo.findByBarcodeHandler = { _, _ in existing }
-        let client = MockFoodSearchClient()
-        let vm = makeScanningVM(repo: repo, client: client)
-
-        vm.engine.handleBarcode("4820000000020")
-        await vm.engine.lookupTask?.value
-
-        let detected = try XCTUnwrap(detectedIngredient(vm.engine.stage))
-        XCTAssertEqual(
-            detected.imageURL,
-            "https://caloriest-api.comeodore.services/v1/image/imaged-ingredient",
-            "Task spec (image wiring): a reused history Ingredient doc's imageURL survives the history-hit path " +
-                "unchanged (the doc itself is returned, no remapping needed)."
-        )
-    }
-
     func test_handleBarcode_proxyFoundFalse_transitionsToNotFound() async {
         let repo = MockIngredientRepository()
         let client = MockFoodSearchClient()
@@ -273,13 +252,10 @@ final class IngredientScanViewModelTests: BaseTestCase {
 
         await vm.engine.resumeScanning()
 
-        if case .scanning = vm.engine.stage {
-        } else if case .unsupported = vm.engine.stage {
-        } else {
-            XCTFail("resumeScanning must transition to .scanning (or .unsupported on Simulator); got \(String(describing: vm.engine.stage))")
+        guard case .scanning = vm.engine.stage else {
+            return XCTFail("resumeScanning must transition to .scanning; got \(String(describing: vm.engine.stage))")
         }
 
-        vm.engine.stage = .scanning
         vm.engine.handleBarcode("1234567890123")
         await vm.engine.lookupTask?.value
 

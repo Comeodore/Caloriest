@@ -75,7 +75,8 @@ final nonisolated class IngredientSelectionViewModel {
         return Listing(
             recent: everything.recent.filter { words.matches($0.name, $0.brand) },
             products: everything.products.filter { words.matches($0.name, $0.brand) },
-            inRecipe: draftRows.filter { words.matches($0.name, $0.brand) }
+            inRecipe: draftRows.filter { words.matches($0.name, $0.brand) },
+            selected: everything.selected
         )
     }
 
@@ -84,8 +85,7 @@ final nonisolated class IngredientSelectionViewModel {
         foods: [Food],
         draftRows: [RecipeDraftViewModel.Row]
     ) -> [Ingredient] {
-        let everything = everythingAvailable(history: history, foods: foods, draftRows: draftRows)
-        return (everything.recent + everything.products).filter { isSelected($0) }
+        everythingAvailable(history: history, foods: foods, draftRows: draftRows).selected
     }
 
     private func everythingAvailable(
@@ -97,10 +97,13 @@ final nonisolated class IngredientSelectionViewModel {
         for row in draftRows {
             known.insert(row.identity)
         }
+        let recent = (sessionFound + history).filter { known.insert($0.identity) }
+        let products = foods.map(Ingredient.init(food:)).filter { known.insert($0.identity) }
         return Listing(
-            recent: (sessionFound + history).filter { known.insert($0.identity) },
-            products: foods.map(Ingredient.init(food:)).filter { known.insert($0.identity) },
-            inRecipe: []
+            recent: recent,
+            products: products,
+            inRecipe: [],
+            selected: hasSelection ? (recent + products).filter(isSelected) : []
         )
     }
 }
@@ -112,6 +115,7 @@ extension IngredientSelectionViewModel {
         let recent: [Ingredient]
         let products: [Ingredient]
         let inRecipe: [RecipeDraftViewModel.Row]
+        let selected: [Ingredient]
 
         var isEmpty: Bool {
             recent.isEmpty && products.isEmpty && inRecipe.isEmpty

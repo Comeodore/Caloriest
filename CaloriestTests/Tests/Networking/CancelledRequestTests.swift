@@ -55,10 +55,11 @@ final class CancelledRequestTests: BaseTestCase {
         }
     }
 
-    private func waitForRequest(about query: String, path: String = "/v1/search") async {
+    private func waitForRequest(about query: String? = nil, path: String = "/v1/search") async {
         await pollUntil {
             URLProtocolStub.captured().contains { request in
-                request.url?.path() == path && request.url?.query()?.contains(query) == true
+                guard request.url?.path() == path else { return false }
+                return query.map { request.url?.query()?.contains($0) == true } ?? true
             }
         }
     }
@@ -116,7 +117,7 @@ final class CancelledRequestTests: BaseTestCase {
         )
         let vm = RecipeShareViewModel(dishes: [Dish.makeMock(name: "Soup")], repository: repository)
         let publishing = Task { await vm.publish(uid: "u") }
-        await pollUntil { URLProtocolStub.captured().count == 1 }
+        await waitForRequest(path: "/v1/recipe-share")
 
         publishing.cancel()
         await publishing.value

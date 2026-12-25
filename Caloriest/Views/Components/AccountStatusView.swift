@@ -17,9 +17,6 @@ struct AccountStatusView: View {
                 Text(message)
                     .font(AppFont.callout)
                     .foregroundStyle(AppColor.Onb.textSec)
-                ProgressView()
-                    .opacity(isBusy ? 1 : 0)
-                    .padding(.top, 8)
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 32)

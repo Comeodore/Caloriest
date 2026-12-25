@@ -94,7 +94,7 @@ struct RecipeDetailView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: Self.photoHeight)
-            .clipShape(RoundedRectangle(cornerRadius: Radius.recipeListCard, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.top, Self.photoTopPadding)
         }
@@ -141,7 +141,7 @@ struct RecipeDetailView: View {
     private func ingredientsBlock(_ dish: Dish) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             RecipeFieldLabel(String(localized: "Ingredients"))
-            GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+            GlassSurface(radius: Radius.card, padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(dish.ingredients.enumerated()), id: \.offset) { index, ingredient in
                         RecipeDetailIngredientRow(ingredient: ingredient)

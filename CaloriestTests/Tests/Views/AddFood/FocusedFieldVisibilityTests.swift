@@ -8,6 +8,8 @@ final class FocusedFieldVisibilityTests: BaseTestCase {
     private static let barWithRoundButtons: CGFloat = 72
     private static let barWithAddButton: CGFloat = 76
 
+    private static var keyboardHasComeUp = false
+
     private var window: UIWindow!
     private var keyboardTop: CGFloat?
     private var timesKeyboardLeft = 0
@@ -57,11 +59,15 @@ final class FocusedFieldVisibilityTests: BaseTestCase {
         center.addObserver(self, selector: #selector(keyboardShown), name: UIResponder.keyboardDidShowNotification, object: nil)
         center.addObserver(self, selector: #selector(keyboardHidden), name: UIResponder.keyboardDidHideNotification, object: nil)
         center.addObserver(self, selector: #selector(keyboardLeaves), name: UIResponder.keyboardWillHideNotification, object: nil)
+        try await waitForTheFirstKeyboardOfThePhone()
     }
 
     override func tearDown() async throws {
-        NotificationCenter.default.removeObserver(self)
         window?.endEditing(true)
+        if keyboardTop != nil {
+            await pollUntil(timeout: 10) { self.keyboardTop == nil }
+        }
+        NotificationCenter.default.removeObserver(self)
         window?.isHidden = true
         window = nil
         try await super.tearDown()
@@ -100,14 +106,32 @@ final class FocusedFieldVisibilityTests: BaseTestCase {
         _ = field.delegate?.textFieldShouldReturn?(field)
     }
 
+    private func waitForTheFirstKeyboardOfThePhone() async throws {
+        guard !Self.keyboardHasComeUp else { return }
+        try show(TwoNumbers(focus: FocusedRow()))
+        await pollUntil(timeout: 90) { self.keyboardTop != nil }
+        _ = try XCTUnwrap(keyboardTop, "The keyboard does not come up on this simulator. Run scripts/prepare-simulator.sh " +
+            "with its UDID: a new simulator takes the Mac's keyboard for its own and hides the one on the screen.")
+        Self.keyboardHasComeUp = true
+        window.endEditing(true)
+        await pollUntil(timeout: 10) { self.keyboardTop == nil }
+        window.isHidden = true
+        timesKeyboardLeft = 0
+    }
+
+    private func waitForTheKeyboard() async throws {
+        await pollUntil(timeout: 10) { self.keyboardTop != nil }
+        _ = try XCTUnwrap(keyboardTop, "The keyboard did not come up.")
+    }
+
     private func showNumbersOfAProduct() async throws {
         try show(ProductFormView(prefill: ProductPrefill(name: "Cookies"), uid: "u", onSaved: { _ in }, onLeave: {}, onClose: {}))
-        await pollUntil(timeout: 10) { self.keyboardTop != nil }
+        try await waitForTheKeyboard()
         let name = try XCTUnwrap(textFields(in: window).first(where: \.isFirstResponder))
         try pressReturn()
-        await pollUntil(timeout: 3) { !name.isFirstResponder }
+        await pollUntil(timeout: 10) { !name.isFirstResponder }
         try pressReturn()
-        await pollUntil(timeout: 3) { self.fields(in: self.window).first?.isFirstResponder == true }
+        await pollUntil(timeout: 10) { self.fields(in: self.window).first?.isFirstResponder == true }
     }
 
     private func bottom(of field: UIView) -> CGFloat {
@@ -121,7 +145,7 @@ final class FocusedFieldVisibilityTests: BaseTestCase {
 
     private func type(in field: UIView, above height: CGFloat) async {
         field.becomeFirstResponder()
-        await pollUntil(timeout: 3) { self.isAboveTheBar(field, height: height) }
+        await pollUntil(timeout: 10) { self.isAboveTheBar(field, height: height) }
         XCTAssertTrue(isAboveTheBar(field, height: height), "bottom \(bottom(of: field)), keyboard \(keyboardTop ?? -1)")
     }
 
@@ -143,23 +167,23 @@ final class FocusedFieldVisibilityTests: BaseTestCase {
     func test_keyboardStays_whenFocusMovesToAnotherNumber() async throws {
         let focus = FocusedRow()
         try show(TwoNumbers(focus: focus))
-        await pollUntil(timeout: 10) { self.keyboardTop != nil }
+        try await waitForTheKeyboard()
 
         focus.index = 1
-        await pollUntil(timeout: 3) { self.fields(in: self.window)[1].isFirstResponder }
+        await pollUntil(timeout: 10) { self.fields(in: self.window)[1].isFirstResponder }
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertTrue(fields(in: window)[1].isFirstResponder)
         XCTAssertEqual(timesKeyboardLeft, 0)
 
         focus.index = nil
-        await pollUntil(timeout: 3) { self.timesKeyboardLeft == 1 }
+        await pollUntil(timeout: 10) { self.timesKeyboardLeft == 1 }
         XCTAssertEqual(timesKeyboardLeft, 1)
     }
 
     func test_lowAmountInALongList_staysAboveTheBar_whileItIsTyped() async throws {
         let items = (0..<14).map { CartItem.food(.makeMockOwnLibrary(foodId: "f\($0)", name: "Product \($0)")) }
         try show(AmountsView(items: items, meal: .lunch, uid: "u", day: .today(at: .now), route: .constant([.amounts(items)])) {})
-        await pollUntil(timeout: 10) { self.keyboardTop != nil }
+        try await waitForTheKeyboard()
         await type(in: fields(in: window)[13], above: Self.barWithAddButton)
 
         window.endEditing(true)

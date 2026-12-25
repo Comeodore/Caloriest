@@ -39,9 +39,9 @@ struct MainButtonStyle: ButtonStyle {
             .pressTransform(
                 isPressed: configuration.isPressed && role != .inactive,
                 restingOpacity: 1,
-                pressedOpacity: 0.88,
-                pressedScale: 0.985,
-                duration: 0.14
+                pressedOpacity: 0.9,
+                pressedScale: 0.97,
+                duration: AppMotion.Duration.pressScale
             )
             .animation(AppMotion.ease(duration: AppMotion.Duration.recipeCtaColor), value: role)
     }

@@ -76,15 +76,14 @@ struct DailyTargetEditorView: View {
     }
 
     private static let calorieHeaderHeight: CGFloat = 28
+    private static let kcalStep: Int = 10
 
     private var calorieCard: some View {
         CaloriesCardSurface(padding: 20) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
-                    Text("DAILY CALORIE TARGET")
-                        .font(AppFont.eyebrow)
-                        .kerning(0.6)
-                        .foregroundStyle(AppColor.textSecondary)
+                    Text("Daily calorie target")
+                        .eyebrowStyle()
                     Spacer()
                     calorieChip
                 }
@@ -126,8 +125,7 @@ struct DailyTargetEditorView: View {
     }
 
     private var kcalFieldWidth: CGFloat {
-        let typed = kcalText.isEmpty ? "0" : kcalText
-        return kcalFont.width(of: editingKcal ? typed : KcalFormat.plain(vm.targetKcal), kerning: -1.4) + 8
+        kcalFont.width(of: .dailyKcal, kerning: -1.4) + 8
     }
 
     private var kcalLineHeight: CGFloat {
@@ -135,9 +133,10 @@ struct DailyTargetEditorView: View {
     }
 
     private var kcalRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                ZStack(alignment: .leading) {
+        HStack(spacing: 10) {
+            StepButton(systemImage: "minus") { step(by: -Self.kcalStep) }
+            VStack(spacing: 2) {
+                ZStack {
                     AnimatedNumber(
                         value: Double(vm.targetKcal),
                         animation: AppMotion.countTween,
@@ -145,7 +144,7 @@ struct DailyTargetEditorView: View {
                         color: AppColor.textPrimary,
                         kerning: -1.4
                     ) { KcalFormat.plain($0) }
-                        .frame(width: kcalFieldWidth, height: kcalLineHeight, alignment: .leading)
+                        .frame(height: kcalLineHeight)
                         .opacity(editingKcal ? 0 : 1)
                         .allowsHitTesting(false)
                     NumericTextField(
@@ -156,30 +155,34 @@ struct DailyTargetEditorView: View {
                         textColor: UIColor(kcalIsTooLarge ? AppColor.destructive : AppColor.textPrimary),
                         tintColor: UIColor(AppColor.accentSystem),
                         width: kcalFieldWidth,
-                        alignment: .left,
+                        alignment: .center,
                         placeholder: "0",
                         kerning: -1.4,
                         onChange: { vm.setTargetKcal(Int($0) ?? 0) },
                         onCommit: { vm.commitFloor() }
                     )
-                    .frame(width: kcalFieldWidth, height: kcalLineHeight, alignment: .leading)
+                    .frame(width: kcalFieldWidth, height: kcalLineHeight)
                     .opacity(editingKcal ? 1 : 0)
                     .allowsHitTesting(editingKcal)
                 }
-                .frame(width: kcalFieldWidth, height: kcalLineHeight, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .frame(height: kcalLineHeight)
                 .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: editingKcal)
                 .contentShape(Rectangle())
                 .onTapGesture { editingKcal = true }
                 .unredacted()
-                RoundedRectangle(cornerRadius: 1, style: .continuous)
-                    .fill(AppColor.accentSystem.opacity(0.35))
-                    .frame(width: kcalFieldWidth, height: 2)
+                Text("kcal a day")
+                    .font(AppFont.unitLabel)
+                    .foregroundStyle(AppColor.textSecondary)
             }
-            Text("kcal")
-                .font(AppFont.unitLabel)
-                .foregroundStyle(AppColor.textSecondary)
-            Spacer()
+            StepButton(systemImage: "plus") { step(by: Self.kcalStep) }
         }
+    }
+
+    private func step(by delta: Int) {
+        let stepped = (vm.targetKcal + delta) / Self.kcalStep * Self.kcalStep
+        vm.setTargetKcal(min(max(stepped, 0), DailyTargetEditorViewModel.maxKcal))
+        vm.commitFloor()
     }
 
     private var sourceRow: some View {
@@ -190,7 +193,7 @@ struct DailyTargetEditorView: View {
             Spacer(minLength: 0)
             if let calculatedKcal = vm.calculatedKcalOnOffer {
                 Button(action: handleUseCalculated) {
-                    Text("Use calculated \(KcalFormat.plain(calculatedKcal)) kcal")
+                    Text("Use calculated \(Quantity.kcal(calculatedKcal))")
                         .font(AppFont.footnote.weight(.semibold))
                         .foregroundStyle(AppColor.textLink)
                         .contentShape(Rectangle().inset(by: -14))
@@ -236,13 +239,13 @@ struct DailyTargetEditorView: View {
     private var maintenanceCaption: String {
         guard let maintenance = vm.maintenanceKcal, let delta = vm.maintenanceDelta else { return "" }
         let maintenanceText = KcalFormat.plain(maintenance)
-        let difference = KcalFormat.plain(abs(delta))
+        let difference = Quantity.kcal(abs(delta))
         if delta == 0 {
-            return String(localized: "As much as you burn, about \(maintenanceText) kcal")
+            return String(localized: "As much as you burn, about \(Quantity.kcal(maintenance))")
         }
         return delta < 0
-            ? String(localized: "\(difference) kcal less than you burn (about \(maintenanceText))")
-            : String(localized: "\(difference) kcal more than you burn (about \(maintenanceText))")
+            ? String(localized: "\(difference) less than you burn (about \(maintenanceText))")
+            : String(localized: "\(difference) more than you burn (about \(maintenanceText))")
     }
 
     private var macrosSection: some View {
@@ -254,8 +257,7 @@ struct DailyTargetEditorView: View {
                 Spacer()
                 SegmentedControl(
                     [(.auto, String(localized: "Auto")), (.custom, String(localized: "Custom"))],
-                    selection: modeBinding,
-                    labelKerning: -0.08
+                    selection: modeBinding
                 )
                 .frame(width: 168)
             }

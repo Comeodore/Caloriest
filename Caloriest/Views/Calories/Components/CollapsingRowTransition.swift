@@ -11,7 +11,7 @@ private struct CollapsingLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let natural = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: natural.width, height: natural.height * openness)
+        return CGSize(width: natural.width, height: natural.height * min(max(openness, 0), 1))
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
@@ -34,24 +34,15 @@ extension View {
     func collapsibleHeight(collapsed: Bool) -> some View {
         CollapsingLayout(openness: collapsed ? 0 : 1) { self }
             .clipped()
-            .opacity(collapsed ? 0 : 1)
             .animation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse), value: collapsed)
     }
 
     func sectionCollapse(collapsed: Bool, duration: Double = AppMotion.Duration.rowCollapse) -> some View {
         CollapsingLayout(openness: collapsed ? 0 : 1) {
             opacity(collapsed ? 0 : 1)
-                .animation(
-                    AppMotion.ease(duration: AppMotion.Duration.sectionContentOpacity)
-                        .delay(AppMotion.Duration.sectionContentOpacityDelay),
-                    value: collapsed
-                )
+                .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentOpacity), value: collapsed)
                 .offset(y: collapsed ? -4 : 0)
-                .animation(
-                    AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate)
-                        .delay(AppMotion.Duration.sectionContentTranslateDelay),
-                    value: collapsed
-                )
+                .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: collapsed)
         }
         .clipped()
         .animation(AppMotion.ease(duration: duration), value: collapsed)

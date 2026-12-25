@@ -10,7 +10,7 @@ struct OnlineSearchSkeleton: View {
     ]
 
     var body: some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             VStack(spacing: 0) {
                 ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, spec in
                     row(titleWidth: spec.title, subWidth: spec.sub)

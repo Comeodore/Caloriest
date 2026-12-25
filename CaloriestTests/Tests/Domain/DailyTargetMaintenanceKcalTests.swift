@@ -97,6 +97,14 @@ final class DailyTargetMaintenanceKcalTests: BaseTestCase {
         )
     }
 
+    func test_maintenanceKcal_fromWhatIsBurned_isRoundedToTheNearestTen() {
+        XCTAssertEqual(DailyTarget.maintenanceKcal(tdee: 2801), 2800)
+        XCTAssertEqual(DailyTarget.maintenanceKcal(tdee: 2224), 2220)
+        XCTAssertEqual(DailyTarget.maintenanceKcal(tdee: 1943), 1940)
+        XCTAssertEqual(DailyTarget.maintenanceKcal(tdee: 1626), 1630)
+        XCTAssertEqual(DailyTarget.maintenanceKcal(tdee: 2805), 2810, "half goes up, as in the daily target")
+    }
+
     func test_maintenanceKcal_resultIsMultipleOf10_expectedFromSpec() {
         let inputs = DailyTarget.Inputs(
             sex: .preferNotToSay,

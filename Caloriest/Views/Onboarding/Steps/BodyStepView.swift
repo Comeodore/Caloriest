@@ -5,90 +5,54 @@ struct BodyStepView: View {
     @Bindable var draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
-    @State private var heightFocused: Bool = false
-    @State private var weightFocused: Bool = false
-
-    private var missing: String? {
-        if draft.heightCm == nil { return String(localized: "Enter your height") }
-        return draft.currentKg == nil ? String(localized: "Enter your weight") : nil
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             OnbContent {
                 OnbHead(
-                    title: "Height and current weight",
-                    sub: "They show how much your body burns. Today's weight is also your first entry"
+                    title: "Height and weight",
+                    sub: "Today's weight becomes the first entry of your weight log"
                 )
-
-                bodyBento
-                    .padding(.top, 14)
-
+                OnbBento {
+                    HStack(alignment: .top, spacing: 0) {
+                        MeasureColumn(title: "Height, cm") {
+                            HeightWheel(cm: Binding(
+                                get: { draft.heightCm ?? WheelStart.heightCm },
+                                set: { draft.heightCm = $0 }
+                            ))
+                        }
+                        MeasureColumn(title: "Weight, kg") {
+                            WeightWheel(kg: Binding(
+                                get: { draft.currentKg ?? WheelStart.weightKg },
+                                set: { draft.currentKg = $0 }
+                            ))
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                }
+                .padding(.top, 14)
                 Spacer(minLength: 0)
-
-                OnbWhy("You can correct your height later in your profile and log your weight any time")
+                OnbWhy("You can correct both later in your profile")
             }
-
-            OnbCta("Continue", missing: missing, onMissing: focusMissing, onTap: handleContinue)
+            OnbCta("Continue", onTap: onNext)
         }
-        .onAppear {
-            heightFocused = draft.heightCm == nil
+        .onAppear(perform: draft.startBodyIfMissing)
+    }
+}
+
+struct MeasureColumn<Wheel: View>: View {
+
+    let title: LocalizedStringKey
+    @ViewBuilder var wheel: () -> Wheel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(AppFont.headline)
+                .foregroundStyle(AppColor.Onb.text)
+                .padding(.top, 16)
+            wheel()
+                .frame(height: WheelPicker.height)
         }
-    }
-
-    private var bodyBento: some View {
-        OnbBento {
-            VStack(alignment: .leading, spacing: 0) {
-                heightRow
-
-                rowSeparator
-
-                weightRow
-            }
-            .padding(.vertical, 4)
-        }
-    }
-
-    private var rowSeparator: some View {
-        Rectangle()
-            .fill(AppColor.Onb.separator)
-            .frame(height: 0.5)
-            .padding(.horizontal, 18)
-    }
-
-    private var heightRow: some View {
-        OnbNumericRow(
-            label: String(localized: "Height"),
-            value: $draft.heightCm,
-            focused: $heightFocused,
-            unit: String(localized: "cm"),
-            limit: .height,
-            hintAsSubtitle: true
-        )
-    }
-
-    private var weightRow: some View {
-        OnbNumericRow(
-            label: String(localized: "Weight today"),
-            value: $draft.currentKg,
-            focused: $weightFocused,
-            unit: String(localized: "kg"),
-            limit: .weight,
-            hintAsSubtitle: true
-        )
-    }
-
-    private func focusMissing() {
-        if draft.heightCm == nil {
-            heightFocused = true
-        } else {
-            weightFocused = true
-        }
-    }
-
-    private func handleContinue() {
-        heightFocused = false
-        weightFocused = false
-        onNext()
+        .frame(maxWidth: .infinity)
     }
 }

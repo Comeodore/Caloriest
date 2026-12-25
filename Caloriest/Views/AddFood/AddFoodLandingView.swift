@@ -17,11 +17,6 @@ struct AddFoodLandingView: View {
         }
     }
 
-    private struct RecipeSeed: Identifiable {
-        let id = UUID()
-        let name: String
-    }
-
     @Binding var meal: Meal
     let uid: String
     let day: CalendarDay
@@ -36,11 +31,12 @@ struct AddFoodLandingView: View {
 
     @Environment(DayClock.self) private var dayClock
     @State private var tab: AddCartTab = .products
-    @State private var recipeBuilder: RecipeSeed?
-    @State private var editedProduct: Food?
+    @State private var recipeBuilder: Presented<String>?
+    @State private var editedProduct: Presented<Food>?
     @State private var foodRepository: FoodRepositoryProtocol = RepositoryFactory.foodRepository()
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var cartInteractionToken = 0
+    @State private var unpicksInStrip = false
     @State private var shownPhases = Phases(products: .resting, recipes: .resting)
     @State private var cache = AddFoodLists()
     @State private var rowActions = PickRowActions()
@@ -70,7 +66,8 @@ struct AddFoodLandingView: View {
                 .padding(.bottom, 10)
         }
         .fullScreenCover(item: $recipeBuilder) { seed in
-            RecipeBuilderCover(uid: uid, seedName: seed.name)
+            RecipeBuilderCover(uid: uid, seedName: seed.value)
+                .id(seed.id)
         }
         .editsProduct($editedProduct, uid: uid, onSaved: handleProductEdited)
         .onAppear {
@@ -95,8 +92,7 @@ struct AddFoodLandingView: View {
         VStack(spacing: 0) {
             SegmentedControl(
                 AddCartTab.allCases.map { ($0, $0.displayName) },
-                selection: tabBinding,
-                extraThumbShadow: true
+                selection: tabBinding
             )
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -114,26 +110,56 @@ struct AddFoodLandingView: View {
         return ZStack(alignment: .top) {
             tabRegion(for: .products)
             tabRegion(for: .recipes)
+            pickedStrip
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: tab)
+    }
+
+    private var pickedStrip: some View {
+        PickedStrip(items: cart) { item in
+            pickedToken(item)
+        }
+    }
+
+    @ViewBuilder
+    private func pickedToken(_ item: CartItem) -> some View {
+        let token = PickedToken(thumb: SelectRow.Thumb(item), name: item.displayName) { toggle(item, inStrip: true) }
+        if let card = FoodPreviewCard(cartItem: item) {
+            token.contextMenu {
+                Button {
+                    toggle(item, inStrip: true)
+                } label: {
+                    Label("Remove", systemImage: "minus.circle")
+                }
+            } preview: {
+                card
+            }
+        } else {
+            token
+        }
+    }
+
+    private var stripHeight: CGFloat {
+        cart.isEmpty ? 0 : PickedStripMetrics.height
     }
 
     private func tabRegion(for regionTab: AddCartTab) -> some View {
         let active = tab == regionTab
         let phase = shownPhases.value(for: regionTab)
         return ZStack(alignment: .top) {
-            scroll { restingContent(for: regionTab) }
+            scroll(isInFront: active && phase == .resting) { restingContent(for: regionTab) }
                 .opacity(phase == .resting ? 1 : 0)
                 .allowsHitTesting(phase == .resting)
             if phase == .results, active {
-                scroll { searchContent(for: regionTab) }
+                scroll(isInFront: true) { searchContent(for: regionTab) }
                     .transition(.opacity)
             }
             if phase == .empty {
                 emptyRegion(for: regionTab)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.horizontal, 16)
+                    .padding(.top, stripHeight)
                     .transition(.opacity)
             }
         }
@@ -152,18 +178,23 @@ struct AddFoodLandingView: View {
         }
     }
 
-    private func scroll(@ViewBuilder content: () -> some View) -> some View {
-        ScrollView {
+    private func scroll(isInFront: Bool, @ViewBuilder content: @escaping () -> some View) -> some View {
+        SteadyScrollView(room: ListRoom(top: stripHeight, bottom: cart.isEmpty ? 0 : 68), isInFront: isInFront, closesAtOnce: unpicksInStrip) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 content()
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, cart.isEmpty ? 28 : 96)
+            .padding(.bottom, 28)
             .animation(nil, value: extraRecentsKey)
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(.hidden)
+        .edgeFade(
+            covered: stripHeight,
+            top: EdgeFade.underHeader,
+            bottom: cart.isEmpty || searchFocused ? .open : .aboveScreenEdge(96)
+        )
     }
 
     @ViewBuilder
@@ -225,31 +256,7 @@ struct AddFoodLandingView: View {
             }
             .padding(.horizontal, 4)
             .padding(.top, 16)
-            HStack(spacing: 9) {
-                scanChip
-                ActionChip(label: String(localized: "Search online"), tint: AppColor.accentCarbs, onTap: handleSearchDbTap) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(AppColor.accentCarbs)
-                }
-                createChip
-            }
-        }
-    }
-
-    private var scanChip: some View {
-        ActionChip(label: String(localized: "Scan"), tint: AppColor.accentSystem, onTap: handleScanTap) {
-            Image(systemName: "barcode.viewfinder")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.accentSystem)
-        }
-    }
-
-    private var createChip: some View {
-        ActionChip(label: String(localized: "Create"), tint: AppColor.accentCarbs, onTap: handleCustomTap) {
-            Image(systemName: "pencil")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AppColor.accentCarbs)
+            NewProductChips(onScan: handleScanTap, onSearchOnline: handleSearchDbTap, onCreate: handleCustomTap)
         }
     }
 
@@ -282,7 +289,7 @@ struct AddFoodLandingView: View {
                 SectionHeading(title: meal.recentTitle)
                 foodRows(recent)
             }
-            let rest = pickedFirst(lists.restProducts.filter { !isJustPicked($0) }, isPicked: isPickedFood)
+            let rest = lists.restProducts.filter { !isJustPicked($0) }
             if !rest.isEmpty {
                 SectionHeading("Recently used")
                 foodRows(rest)
@@ -314,10 +321,7 @@ struct AddFoodLandingView: View {
         AddEmptyStateView(title: String(localized: "Not in your products"), topAnchored: true, systemImage: nil) {
             VStack(spacing: 9) {
                 DbSearchRow(query: query, onTap: handleSearchDbTap)
-                HStack(spacing: 9) {
-                    scanChip
-                    createChip
-                }
+                NewProductChips(onScan: handleScanTap, onCreate: handleCustomTap)
             }
         }
     }
@@ -336,7 +340,7 @@ struct AddFoodLandingView: View {
                 SectionHeading(title: meal.recentTitle)
                 recipeRows(recent)
             }
-            let rest = pickedFirst(lists.restRecipes, isPicked: isPickedRecipe)
+            let rest = lists.restRecipes
             if !rest.isEmpty {
                 SectionHeading("Recently used")
                 recipeRows(rest)
@@ -448,7 +452,7 @@ struct AddFoodLandingView: View {
                 sessionBasisPicker(item)
                 if let foodId = libraryFoodId(of: item) {
                     if let live = sessionLiveFood(item) {
-                        EditProductMenuItem { editedProduct = live }
+                        EditProductMenuItem { editedProduct = Presented(live) }
                     }
                     DeleteProductMenuItem { deleteFromLibrary(foodId: foodId) }
                 } else {
@@ -541,7 +545,7 @@ struct AddFoodLandingView: View {
 
     private func bindRowActions() {
         rowActions.toggleFood = { toggleFood($0) }
-        rowActions.editFood = { editedProduct = $0 }
+        rowActions.editFood = { editedProduct = Presented($0) }
         rowActions.deleteFood = { deleteFromLibrary(foodId: $0) }
         rowActions.toggleRecipe = { toggleRecipe($0) }
     }
@@ -570,13 +574,8 @@ struct AddFoodLandingView: View {
         toggle(item)
     }
 
-    private func pickedFirst<T>(_ items: [T], isPicked: (T) -> Bool) -> [T] {
-        let picked = items.filter(isPicked)
-        guard !picked.isEmpty else { return items }
-        return picked + items.filter { !isPicked($0) }
-    }
-
-    private func toggle(_ item: CartItem) {
+    private func toggle(_ item: CartItem, inStrip: Bool = false) {
+        unpicksInStrip = inStrip
         cartInteractionToken += 1
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
             if let index = cart.firstIndex(where: { $0.id == item.id }) {
@@ -637,7 +636,7 @@ struct AddFoodLandingView: View {
 
     private func handleCreateRecipe() {
         searchFocused = false
-        recipeBuilder = RecipeSeed(name: query.trimmed.raisedInitial)
+        recipeBuilder = Presented(query.trimmed.raisedInitial)
     }
 
     private func handleCommitBarTap() {

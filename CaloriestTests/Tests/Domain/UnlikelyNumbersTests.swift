@@ -66,19 +66,21 @@ final class UnlikelyNumbersTests: BaseTestCase {
         XCTAssertFalse(NumericEntry.isWrong(180, in: height, finished: true))
     }
 
-    func test_targetWeight_directionAndHealthyRange() {
+    func test_targetWeight_directionAndHealthyRange() throws {
         let draft = OnboardingDraftViewModel()
         draft.heightCm = 180
         draft.currentKg = 84
         draft.goal = .lose
         draft.targetKg = 84
-        XCTAssertEqual(draft.targetProblem, .mustBeBelow(kg: 84))
+        XCTAssertEqual(try XCTUnwrap(draft.targetKg), 79, accuracy: 0.0001, "84 is not below 84: the default, 84 - 5")
+        XCTAssertFalse(draft.targetIsBelowHealthy)
         draft.targetKg = 59.9
-        XCTAssertNil(draft.targetProblem)
+        XCTAssertEqual(try XCTUnwrap(draft.targetKg), 59.9, accuracy: 0.0001)
         XCTAssertTrue(draft.targetIsBelowHealthy)
         draft.targetKg = 78
+        XCTAssertEqual(try XCTUnwrap(draft.targetKg), 78, accuracy: 0.0001)
         XCTAssertFalse(draft.targetIsBelowHealthy)
         draft.goal = .gain
-        XCTAssertEqual(draft.targetProblem, .mustBeAbove(kg: 84))
+        XCTAssertEqual(try XCTUnwrap(draft.targetKg), 87, accuracy: 0.0001, "78 is not above 84: the default, 84 + 3")
     }
 }

@@ -10,16 +10,13 @@ struct ActivityStepView: View {
             OnbContent {
                 OnbHead(
                     title: "How active are you?",
-                    sub: "Most days, on average"
+                    sub: "On most days. If you are not sure, choose the lower one"
                 )
 
-                OnbActivityList(selection: $draft.activity)
+                ChoiceList(options: ChoiceOption<ActivityLevel>.all, selection: $draft.activity)
                     .padding(.top, 14)
 
-                Spacer(minLength: 0)
-
-                OnbWhy("Not sure? Choose the lower one. You can change it later in your profile")
-            }
+                Spacer(minLength: 0)            }
 
             OnbCta("Continue", missing: draft.activity == nil ? String(localized: "Choose how active you are") : nil, onTap: onNext)
         }

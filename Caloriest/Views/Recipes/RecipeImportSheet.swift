@@ -133,7 +133,7 @@ private struct RecipeImportSheetBody: View {
 
     private var recipeList: some View {
         ScrollView {
-            GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+            GlassSurface(radius: Radius.card, padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(Array(dishes.enumerated()), id: \.offset) { index, dish in
                         RecipeImportRow(dish: dish)

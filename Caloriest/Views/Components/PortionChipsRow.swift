@@ -31,9 +31,7 @@ struct PortionChipsRow: View {
         chip(grams: grams, fill: fill) {
             VStack(spacing: 1) {
                 Text(name)
-                    .font(.system(size: 10, weight: .semibold))
-                    .kerning(0.6)
-                    .textCase(.uppercase)
+                    .font(AppFont.caption2)
                     .foregroundStyle(nameColor)
                 Text(verbatim: NutritionBasis.amountLabel(grams: grams, isLiquid: isLiquid))
                     .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
@@ -63,6 +61,6 @@ struct PortionChipsRow: View {
                 .background(Capsule(style: .continuous).fill(fill))
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.scalePress)
     }
 }

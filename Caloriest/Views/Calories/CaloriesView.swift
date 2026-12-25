@@ -23,13 +23,9 @@ struct CaloriesView: View {
         }
     }
 
-    private struct AddTarget: Identifiable {
+    private struct AddTarget {
         let meal: Meal
         let day: CalendarDay
-
-        var id: String {
-            day.iso + meal.rawValue
-        }
     }
 
     static let fallbackDailyKcal: Int = 2000
@@ -52,8 +48,8 @@ struct CaloriesView: View {
 
     @State private var selection = DiaryDaySelection(today: .today(), at: AppClock.now())
     @State private var datePickerOpen = false
-    @State private var addTarget: AddTarget?
-    @State private var editingEntry: DiaryEntry?
+    @State private var addTarget: Presented<AddTarget>?
+    @State private var editingEntry: Presented<DiaryEntry>?
     @State private var isCoveredBySheet = false
     @State private var entryToDelete: DiaryEntry?
     @State private var dayViewModel = CaloriesDayViewModel()
@@ -67,7 +63,6 @@ struct CaloriesView: View {
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var foodRefreshTick: Int = 0
     @State private var recordedChange: TargetHistory.Change?
-    @AppStorage private var hasLoggedFood: Bool
 
     init(
         uid: String,
@@ -77,7 +72,6 @@ struct CaloriesView: View {
         self.uid = uid
         self.freshlyOnboarded = freshlyOnboarded
         self.onDiaryReady = onDiaryReady
-        self._hasLoggedFood = AppStorage(wrappedValue: false, "hasLoggedFood.\(uid)")
         self._didInitialLoad = State(initialValue: freshlyOnboarded)
         self._displayedContent = State(initialValue: freshlyOnboarded ? .loaded([]) : .loading)
     }
@@ -116,7 +110,6 @@ struct CaloriesView: View {
                 )
                 .padding(.bottom, 4)
         }
-        .swipeToDeleteContainer()
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .tabHeader { dayTitle } actions: { headerActions }
@@ -128,18 +121,20 @@ struct CaloriesView: View {
         }
         .sheet(item: $addTarget, onDismiss: handleFoodSheetDismiss) { target in
             AddFoodSheet(
-                meal: target.meal,
+                meal: target.value.meal,
                 uid: uid,
-                day: target.day,
+                day: target.value.day,
                 libraryFoods: libraryFoods,
                 dishes: dishes,
                 recentDiary: recentDiary.filter { $0.id.flatMap { deletions.pending[$0] } == nil }
             )
             .presentationDetents([.large])
+            .id(target.id)
         }
-        .sheet(item: $editingEntry, onDismiss: handleFoodSheetDismiss) { entry in
-            EditEntryView(entry: entry, uid: uid) { entryToDelete = entry }
+        .sheet(item: $editingEntry, onDismiss: handleFoodSheetDismiss) { editing in
+            EditEntryView(entry: editing.value, uid: uid) { entryToDelete = editing.value }
                 .presentationDetents([.large])
+                .id(editing.id)
         }
         .sheet(isPresented: $datePickerOpen) {
             DayPickerSheet(uid: uid, selected: selectedDay, onSelect: chooseDay)
@@ -149,9 +144,6 @@ struct CaloriesView: View {
         }
         .task(id: selectedDay) {
             await dayViewModel.start(uid: uid, day: selectedDay)
-        }
-        .onChange(of: isFirstMeal, initial: true) { _, isFirst in
-            if !isFirst { hasLoggedFood = true }
         }
         .onChange(of: selectedDay) { oldDay, newDay in
             slideToTappedDay(from: oldDay, to: newDay)
@@ -183,10 +175,6 @@ struct CaloriesView: View {
         guard let change, change != recordedChange else { return }
         recordedChange = change
         ProfileRepository().recordTarget(change.target, on: todayDay)
-    }
-
-    private var isFirstMeal: Bool {
-        !hasLoggedFood && recentDiary.isEmpty && displayedContent.entries.isEmpty
     }
 
     @ViewBuilder private var dayContent: some View {
@@ -226,8 +214,6 @@ struct CaloriesView: View {
                     goalKcal: target.kcal,
                     goalMacros: target.macros,
                     goalPending: known == nil,
-                    isFirstMeal: isFirstMeal,
-                    onAddFirstMeal: handleFirstMealTap,
                     onAddToMeal: handleAddTap,
                     onEditEntry: handleEditTap
                 )
@@ -250,13 +236,35 @@ struct CaloriesView: View {
             return
         }
         slideForward = newDay > oldDay
-        let cached = entriesByDay[newDay]
-        let slide = slidesFromFinger ? AppMotion.standard(duration: AppMotion.Duration.dayPageSlide) : AppMotion.dayPage
+        let fromFinger = slidesFromFinger
         slidesFromFinger = false
-        withAnimation(slide) {
+        if let cached = entriesByDay[newDay] {
+            slide(to: newDay, showing: cached, fromFinger: fromFinger)
+            return
+        }
+        Task {
+            let entries = await DiaryRepository().entries(on: newDay)
+            guard selectedDay == newDay else { return }
+            slide(to: newDay, showing: entriesByDay[newDay] ?? entries, fromFinger: fromFinger)
+        }
+    }
+
+    private func slide(to day: CalendarDay, showing entries: [DiaryEntry], fromFinger: Bool) {
+        entriesByDay[day] = entries
+        withAnimation(fromFinger ? AppMotion.dayPageFromFinger : AppMotion.dayPage) {
             dayDrag.release()
-            displayedDay = newDay
-            displayedContent = cached.map(DayContent.loaded) ?? .loading
+            displayedDay = day
+            displayedContent = .loaded(entries)
+        }
+        cacheNeighbours(of: day)
+    }
+
+    private func cacheNeighbours(of day: CalendarDay) {
+        for neighbour in [day.adding(days: -1), day.adding(days: 1)] where entriesByDay[neighbour] == nil {
+            Task {
+                let entries = await DiaryRepository().entries(on: neighbour)
+                if entriesByDay[neighbour] == nil { entriesByDay[neighbour] = entries }
+            }
         }
     }
 
@@ -267,8 +275,9 @@ struct CaloriesView: View {
         if !didInitialLoad {
             displayedDay = loadedDay
             displayedContent = .loaded(dayViewModel.entries)
+            cacheNeighbours(of: loadedDay)
             onDiaryReady()
-            withAnimation(AppMotion.ease(duration: AppMotion.Duration.ringDashoffset)) {
+            withAnimation(launch.landing == .none ? AppMotion.ease(duration: AppMotion.Duration.ringDashoffset) : nil) {
                 didInitialLoad = true
             }
             return
@@ -344,20 +353,16 @@ struct CaloriesView: View {
         chooseDay(selectedDay.adding(days: offset))
     }
 
-    private func handleFirstMealTap() {
-        handleAddTap(.usual(atHour: AppCalendar.shared.component(.hour, from: AppClock.now())))
-    }
-
     private func handleAddTap(_ meal: Meal) {
         selection.noteUse(at: AppClock.now())
         isCoveredBySheet = true
-        addTarget = AddTarget(meal: meal, day: selectedDay)
+        addTarget = Presented(AddTarget(meal: meal, day: selectedDay))
     }
 
     private func handleEditTap(_ entry: DiaryEntry) {
         selection.noteUse(at: AppClock.now())
         isCoveredBySheet = true
-        editingEntry = entry
+        editingEntry = Presented(entry)
     }
 
     private func handleFoodSheetDismiss() {
@@ -368,7 +373,7 @@ struct CaloriesView: View {
 
     private func refreshFoodsOnceRowsSettle() {
         Task {
-            try? await Task.sleep(for: .seconds(AppMotion.Duration.rowCollapse))
+            try? await Task.sleep(for: .seconds(AppMotion.Duration.rowsSettle))
             foodRefreshTick += 1
         }
     }

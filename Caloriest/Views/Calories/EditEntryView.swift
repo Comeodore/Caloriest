@@ -14,7 +14,7 @@ struct EditEntryView: View {
     @State private var portionFocused = false
     @State private var asksBeforeDiscard = false
     @State private var hint: FormHint?
-    @State private var editedProduct: Food?
+    @State private var editedProduct: Presented<Food>?
     @Environment(\.dismiss) private var dismiss
 
     init(entry: DiaryEntry, uid: String, onDelete: @escaping () -> Void) {
@@ -63,10 +63,10 @@ struct EditEntryView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .formBottomBar(isShown: anyFieldFocused) { KeyboardBar(isTyping: true) }
+            .edgeFade(top: EdgeFade.underHeader)
+            .floatingBar(isShown: anyFieldFocused) { KeyboardBar(isTyping: true) }
         }
         .background(KeyboardDismissLayer(backdrop: SheetBackground()))
-        .onChange(of: vm.problem) { _, _ in hint = nil }
         .hintToast($hint)
         .task { await vm.loadPortion(uid: uid) }
         .sensoryFeedback(.warning, trigger: invalidPulseCount)
@@ -141,7 +141,7 @@ struct EditEntryView: View {
         CaloriesCardSurface(padding: 0) {
             Button {
                 Keyboard.dismiss()
-                editedProduct = product
+                editedProduct = Presented(product)
             } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {

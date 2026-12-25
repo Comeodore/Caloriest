@@ -25,12 +25,7 @@ struct RecipeNameStepView: View {
         VStack(spacing: 0) {
             SheetHeader(
                 title: draft.isEditing ? String(localized: "Edit recipe") : String(localized: "New recipe"),
-                leading: .cancel(onTap: handleCancel),
-                ctaTitle: String(localized: "Next"),
-                ctaProblem: draft.canProceedFromName ? nil : String(localized: "Give the recipe a name"),
-                topPadding: SheetHeader.recipeTopPadding,
-                onCta: handleNext,
-                onBlockedCta: { nameFocused = true }
+                leading: .cancel(onTap: handleCancel)
             )
             RecipeStepProgress(step: 1)
             ScrollView {
@@ -45,7 +40,6 @@ struct RecipeNameStepView: View {
                     photoCard
                     liquidSection
                         .padding(.top, 22)
-                    liquidFooter
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, RecipeStepProgress.gapBelow)
@@ -54,19 +48,25 @@ struct RecipeNameStepView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .formBottomBar(isShown: nameFocused || descriptionFocused) { KeyboardBar(isTyping: true) }
+            .formBottomBar {
+                KeyboardBar(isTyping: nameFocused || descriptionFocused) {
+                    FormMainButton(
+                        title: String(localized: "Next"),
+                        problem: draft.canProceedFromName ? nil : String(localized: "Give the recipe a name"),
+                        onBlocked: { nameFocused = true },
+                        onTap: handleNext
+                    )
+                }
+            }
         }
         .background(KeyboardDismissLayer(backdrop: OnbBackground()))
-        .hintToast($hint, over: .recipeHeader)
-        .focusAfterPush { nameFocused = true }
+        .hintToast($hint)
+        .focusAfterPush(focusName)
         .toolbar(.hidden, for: .navigationBar)
         .photosPicker(isPresented: $showLibrary, selection: $libraryItem, matching: .images)
         .fullScreenCover(isPresented: $showCamera) {
             CameraPhotoPicker(onCapture: handleCapture, onDismiss: dismissCamera)
                 .ignoresSafeArea()
-        }
-        .onChange(of: draft.canProceedFromName) { _, _ in
-            hint = nil
         }
         .onChange(of: libraryItem) { _, item in
             handleLibraryPick(item)
@@ -80,7 +80,7 @@ struct RecipeNameStepView: View {
     }
 
     private var nameCard: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             HStack(spacing: 11) {
                 QuickAddNameField(
                     text: $draft.name,
@@ -100,7 +100,7 @@ struct RecipeNameStepView: View {
     }
 
     private var descriptionCard: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             descriptionField
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -131,7 +131,7 @@ struct RecipeNameStepView: View {
     }
 
     private var photoCard: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             RecipePhotoRow(photo: draft.photo, onTap: handlePhotoTap)
                 .confirmationDialog("Recipe photo", isPresented: $showPhotoDialog, titleVisibility: .hidden) {
                     photoDialogActions
@@ -162,14 +162,14 @@ struct RecipeNameStepView: View {
     }
 
     private var liquidSection: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             HStack(spacing: 11) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Liquid")
                         .font(AppFont.rowTitle)
                         .kerning(-0.24)
                         .foregroundStyle(AppColor.textPrimary)
-                    Text("Measure this recipe in ml")
+                    Text("Measured in ml, like a latte or a soup")
                         .font(AppFont.caption1)
                         .kerning(-0.05)
                         .foregroundStyle(AppColor.textSecondary)
@@ -182,16 +182,6 @@ struct RecipeNameStepView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 11)
         }
-    }
-
-    private var liquidFooter: some View {
-        Text("A liquid recipe — like a latte or a soup — shows ml wherever its quantity appears.")
-            .font(.system(size: 12.5))
-            .kerning(-0.05)
-            .foregroundStyle(AppColor.textTertiary)
-            .lineSpacing(3)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
     }
 
     private var liquidBinding: Binding<Bool> {
@@ -210,6 +200,11 @@ struct RecipeNameStepView: View {
                 draft.setDescriptionText(newValue)
             }
         )
+    }
+
+    private func focusName() {
+        guard !descriptionFocused else { return }
+        nameFocused = true
     }
 
     private func handleReturn() {

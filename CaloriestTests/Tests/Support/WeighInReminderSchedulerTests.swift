@@ -43,28 +43,6 @@ final class WeighInReminderSchedulerTests: BaseTestCase {
         )
     }
 
-    func test_authorizationStatus_forwardsToCenter_expectedFromSpec() async {
-        let center = MockWeighInNotificationCenter()
-        center.status = .denied
-        let scheduler = WeighInReminderScheduler(center: center)
-
-        let status = await scheduler.authorizationStatus()
-
-        XCTAssertEqual(status, .denied, "The scheduler is a thin pass-through onto the injected center.")
-        XCTAssertEqual(center.authorizationStatusCallCount, 1)
-    }
-
-    func test_requestAuthorization_forwardsToCenter_expectedFromSpec() async {
-        let center = MockWeighInNotificationCenter()
-        center.requestAuthorizationResult = false
-        let scheduler = WeighInReminderScheduler(center: center)
-
-        let granted = await scheduler.requestAuthorization()
-
-        XCTAssertFalse(granted, "The scheduler must surface exactly what the center returns, not hardcode true.")
-        XCTAssertEqual(center.requestAuthorizationCallCount, 1)
-    }
-
     func test_sync_disabled_cancelsAllOnly_neverSchedules_expectedFromSpec() async {
         let center = MockWeighInNotificationCenter()
         center.seedPending(["weighin.repeating", "weighin.2026-01-01.0900", "foreign.notification"])

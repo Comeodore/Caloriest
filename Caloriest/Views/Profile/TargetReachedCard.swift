@@ -30,7 +30,7 @@ struct TargetReachedCard: View {
                         .font(AppFont.headline)
                         .foregroundStyle(AppColor.textPrimary)
                     if let kcal = keepingWeight.draft.dailyKcal {
-                        Text("Your daily target is still set to change your weight. To stay where you are, eat about \(KcalFormat.plain(kcal)) kcal a day.")
+                        Text("Your daily target is still set to change your weight. To stay where you are, eat about \(Quantity.kcal(kcal)) a day.")
                             .font(AppFont.subhead)
                             .foregroundStyle(AppColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)

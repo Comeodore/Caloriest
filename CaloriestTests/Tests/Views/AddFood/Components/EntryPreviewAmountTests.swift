@@ -11,21 +11,21 @@ final class EntryPreviewAmountTests: BaseTestCase {
 
     func test_longPress_showsTheEatenAmountFirst() {
         let card = FoodPreviewCard(entry: entry)
-        XCTAssertEqual(card.displayedServing, "150 g")
+        XCTAssertEqual(card.displayedServing, "150\(nbsp)g")
         XCTAssertEqual(card.displayedKcal, 300)
     }
 
     func test_otherAmounts_stayAvailable() {
         let hundred = FoodPreviewCard(entry: entry, resolvedFood: food, basis: .per100)
-        XCTAssertEqual(hundred.displayedServing, "100 g")
+        XCTAssertEqual(hundred.displayedServing, "100\(nbsp)g")
         XCTAssertEqual(hundred.displayedKcal, 200)
         let serving = FoodPreviewCard(entry: entry, resolvedFood: food, basis: .perPortion)
-        XCTAssertEqual(serving.displayedServing, "Serving 40 g")
+        XCTAssertEqual(serving.displayedServing, "Serving 40\(nbsp)g")
         XCTAssertEqual(serving.displayedKcal, 80)
     }
 
     func test_servingThatIsNotKnown_fallsBackToTheEatenAmount() {
-        XCTAssertEqual(FoodPreviewCard(entry: entry, basis: .perPortion).displayedServing, "150 g")
+        XCTAssertEqual(FoodPreviewCard(entry: entry, basis: .perPortion).displayedServing, "150\(nbsp)g")
     }
 
     func test_choices_nameEveryAmountOnce() {
@@ -34,11 +34,5 @@ final class EntryPreviewAmountTests: BaseTestCase {
         XCTAssertEqual(NutritionBasis.entryChoices(eatenGrams: 40, portionGrams: 40), [.eaten, .per100])
         XCTAssertEqual(NutritionBasis.entryChoices(eatenGrams: 100, portionGrams: nil), [.eaten])
         XCTAssertEqual(NutritionBasis.entryChoices(eatenGrams: 0, portionGrams: nil), [.per100])
-    }
-
-    func test_libraryProduct_keepsTheSwitchTheUserChose() {
-        let card = FoodPreviewCard(food: food)
-        XCTAssertNil(card.eaten)
-        XCTAssertNil(card.chosenBasis)
     }
 }

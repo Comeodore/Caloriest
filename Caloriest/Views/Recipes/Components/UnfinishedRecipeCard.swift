@@ -9,7 +9,7 @@ struct UnfinishedRecipeCard: View {
     @State private var asksToDiscard = false
 
     var body: some View {
-        GlassSurface(radius: Radius.recipeListCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Continue your recipe?")
                     .font(AppFont.headline)

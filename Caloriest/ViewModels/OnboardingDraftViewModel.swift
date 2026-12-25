@@ -3,26 +3,25 @@ import Foundation
 @Observable
 final nonisolated class OnboardingDraftViewModel {
 
-    enum TargetProblem: Equatable {
-        case mustBeBelow(kg: Double)
-        case mustBeAbove(kg: Double)
-
-        var message: String {
-            switch self {
-            case let .mustBeBelow(kg): String(localized: "Enter less than \(kg.formatted()) kg")
-            case let .mustBeAbove(kg): String(localized: "Enter more than \(kg.formatted()) kg")
-            }
-        }
-    }
-
     var sex: Sex?
     var dateOfBirth: Date?
     var heightCm: Double?
     var currentKg: Double?
     var activity: ActivityLevel?
     var goal: Goal?
-    var targetKg: Double?
+    private var chosenTargetKg: Double?
     private var chosenPace: Double = 0.10
+
+    var targetKg: Double? {
+        get {
+            guard let goal, goal != .maintain, let currentKg else { return chosenTargetKg }
+            if let chosenTargetKg, let targetRange, targetRange.contains(chosenTargetKg) { return chosenTargetKg }
+            return WheelStart.targetKg(goal: goal, currentKg: currentKg)
+        }
+        set {
+            chosenTargetKg = newValue
+        }
+    }
 
     var paceFraction: Double {
         get {
@@ -48,12 +47,29 @@ final nonisolated class OnboardingDraftViewModel {
         return targetKg - currentKg
     }
 
-    var targetProblem: TargetProblem? {
-        guard let currentKg, let targetDeltaKg else { return nil }
-        switch goal {
-        case .lose where targetDeltaKg >= 0: return .mustBeBelow(kg: currentKg)
-        case .gain where targetDeltaKg <= 0: return .mustBeAbove(kg: currentKg)
-        default: return nil
+    var targetRange: ClosedRange<Double>? {
+        guard let goal, let currentKg else { return nil }
+        return TargetWeight.range(goal: goal, currentKg: currentKg)
+    }
+
+    var noTargetText: String? {
+        guard let goal, goal != .maintain, currentKg != nil, targetRange == nil else { return nil }
+        return goal == .lose
+            ? String(localized: "The lowest target is \(Quantity.kilograms(WeightLimits.minKg))")
+            : String(localized: "The highest target is \(Quantity.kilograms(WeightLimits.maxKg))")
+    }
+
+    func startBodyIfMissing() {
+        heightCm = heightCm ?? WheelStart.heightCm
+        currentKg = currentKg ?? WheelStart.weightKg
+    }
+
+    var birthYear: Int? {
+        get {
+            dateOfBirth.map { AppCalendar.shared.component(.year, from: $0) }
+        }
+        set {
+            dateOfBirth = newValue.flatMap { AppCalendar.shared.date(from: DateComponents(year: $0, month: 1, day: 1)) }
         }
     }
 
@@ -105,9 +121,18 @@ final nonisolated class OnboardingDraftViewModel {
         return KcalFloor.effective(for: sex, tdee: tdee)
     }
 
+    var maintenanceKcal: Int? {
+        tdee.map(DailyTarget.maintenanceKcal(tdee:))
+    }
+
     var maintenanceDeltaKcal: Int? {
-        guard let dailyKcal, let tdee else { return nil }
-        return dailyKcal - Int(tdee.rounded())
+        guard let dailyKcal, let maintenanceKcal else { return nil }
+        return dailyKcal - maintenanceKcal
+    }
+
+    var shareOverMaintenance: Double {
+        guard floorEngaged, let maintenanceDeltaKcal, let maintenanceKcal, maintenanceKcal > 0 else { return deficitPct ?? 0 }
+        return Double(maintenanceDeltaKcal) / Double(maintenanceKcal)
     }
 
     var forecast: PlanForecast? {
@@ -161,7 +186,7 @@ extension OnboardingDraftViewModel {
                 currentKg: currentKg,
                 activity: activity,
                 goal: goal,
-                targetKg: targetKg,
+                targetKg: chosenTargetKg,
                 pace: chosenPace
             )
         }
@@ -172,7 +197,7 @@ extension OnboardingDraftViewModel {
             currentKg = newValue.currentKg
             activity = newValue.activity
             goal = newValue.goal
-            targetKg = newValue.targetKg
+            chosenTargetKg = newValue.targetKg
             chosenPace = newValue.pace ?? chosenPace
         }
     }

@@ -17,6 +17,9 @@ struct RevealStepView: View {
     @State private var showsMethod: Bool = false
     @State private var startTrackingTaps: Int = 0
     @State private var isCommitting: Bool = false
+    @State private var revealed: Bool = false
+    @State private var counted: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var goal: Goal? {
         draft.goal
@@ -30,42 +33,43 @@ struct RevealStepView: View {
         }
         .sensoryFeedback(.warning, trigger: announcesFloor) { _, announces in announces }
         .sensoryFeedback(.impact(weight: .heavy), trigger: startTrackingTaps)
+        .sensoryFeedback(.success, trigger: counted) { _, counted in counted && !reduceMotion }
+        .task { await reveal() }
         .onAppear { announcesFloor = draft.floorEngaged }
         .onChange(of: draft.floorEngaged) { _, engaged in announcesFloor = engaged }
-        .sheet(isPresented: $showsMethod) { PlanMethodSheet(draft: draft) }
+        .planMethodSheet(draft: draft, isPresented: $showsMethod)
     }
 
     private var heroBlock: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            Text("YOUR DAILY TARGET")
-                .font(AppFont.eyebrow)
-                .tracking(1.10)
-                .textCase(.uppercase)
+            Text("Your daily target")
+                .font(AppFont.title3)
                 .foregroundStyle(AppColor.Onb.textSec)
 
             kcalHero
                 .padding(.top, 18)
-                .padding(.bottom, 14)
-
-            if draft.floorEngaged, let floorKcal = draft.floorKcal {
-                Text("Raised to \(KcalFormat.plain(floorKcal)) kcal, the safe minimum for you")
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.Onb.text)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 8)
-            }
 
             methodButton
 
-            if let goal, goal != .maintain {
+            if hasPace {
                 OnbPaceCard(draft: draft, showsForecast: false)
-                    .padding(.top, 12)
+                    .padding(.top, 24)
             }
 
             macroLine
                 .padding(.top, 22)
+
+            if hasPace || draft.floorEngaged {
+                Text("Raised to \(Quantity.kcal(draft.floorKcal ?? 0)), the safe minimum for you")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.Onb.text)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                    .opacity(draft.floorEngaged ? 1 : 0)
+                    .animation(AppMotion.ease, value: draft.floorEngaged)
+            }
 
             Spacer(minLength: 0)
         }
@@ -73,19 +77,28 @@ struct RevealStepView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private var hasPace: Bool {
+        goal != nil && goal != .maintain
+    }
+
+    private var targetKcal: Double {
+        Double(draft.dailyKcal ?? 0)
+    }
+
+    private var countStartKcal: Double {
+        let sameDigits = pow(10, floor(log10(max(targetKcal, 1))))
+        return max((targetKcal * 0.62).rounded(), sameDigits)
+    }
+
     private var kcalHero: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(KcalFormat.plain(draft.dailyKcal ?? 0))
-                .font(AppFont.revealHero)
-                .tracking(-3)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(AppColor.Onb.text)
-                .contentTransition(.numericText())
-                .animation(
-                    AppMotion.standard(duration: AppMotion.Duration.onbRise),
-                    value: draft.dailyKcal
-                )
+            AnimatedNumber(
+                value: revealed || reduceMotion ? targetKcal : countStartKcal,
+                animation: counted ? AppMotion.countTweenShort : AppMotion.revealCount,
+                font: AppFont.revealHero,
+                color: AppColor.Onb.text,
+                kerning: -3
+            ) { KcalFormat.plain($0) }
 
             Text("kcal")
                 .font(.system(size: 22, weight: .medium))
@@ -134,6 +147,19 @@ struct RevealStepView: View {
             .foregroundStyle(AppColor.Onb.textTer)
     }
 
+    private func reveal() async {
+        guard !revealed else { return }
+        guard !reduceMotion else {
+            revealed = true
+            counted = true
+            return
+        }
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.revealLead))
+        revealed = true
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.revealCount))
+        counted = true
+    }
+
     private func handleStartTracking() {
         guard !isCommitting else { return }
         startTrackingTaps &+= 1
@@ -167,6 +193,6 @@ struct RevealStepView: View {
     }
 
     private func askToRetry() {
-        formHint.wrappedValue = .problem(String(localized: "Couldn't save just now. Try again."))
+        formHint.wrappedValue = .problem(String(localized: "Couldn't save. Try again."))
     }
 }

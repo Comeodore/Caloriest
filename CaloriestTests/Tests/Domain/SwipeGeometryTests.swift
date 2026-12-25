@@ -4,130 +4,91 @@ import XCTest
 @MainActor
 final class SwipeGeometryTests: BaseTestCase {
 
-    func test_visibleOffset_closedNoDrag_returnsZero() {
-        XCTContext.runActivity(named: "base=0 drag=0: combined=0, no rubber, min(0,0)=0") { _ in
-            let result = SwipeGeometry.visibleOffset(base: 0, drag: 0)
-            XCTAssertEqual(result, 0, accuracy: 0.001)
+    private static let width: CGFloat = 400
+
+    private func release(
+        _ travel: CGFloat, speed: CGFloat = 0, width: CGFloat = SwipeGeometryTests.width, isOpen: Bool = false
+    ) -> SwipeGeometry.Release {
+        SwipeGeometry.release(travel: travel, speed: speed, width: width, isOpen: isOpen)
+    }
+
+    func test_button_isAPillOf68_withEightOnBothSides_inARowOpenedBy84() {
+        XCTAssertEqual(SwipeGeometry.openWidth, 84)
+        XCTAssertEqual(SwipeGeometry.buttonMargin, 8)
+        XCTAssertEqual(SwipeGeometry.buttonWidth(forOffset: -84), 68)
+    }
+
+    func test_button_isAbsentUpTo44_andWholeAt84() {
+        for offset: CGFloat in [0, -20, -44] {
+            XCTAssertEqual(SwipeGeometry.buttonScale(forOffset: offset), 0, "\(offset)")
+            XCTAssertEqual(SwipeGeometry.buttonOpacity(forOffset: offset), 0, "\(offset)")
+        }
+        XCTAssertGreaterThan(SwipeGeometry.buttonScale(forOffset: -45), 0)
+        XCTAssertGreaterThan(SwipeGeometry.buttonOpacity(forOffset: -45), 0)
+        XCTAssertLessThan(SwipeGeometry.buttonScale(forOffset: -83), 1)
+        for offset: CGFloat in [-84, -200] {
+            XCTAssertEqual(SwipeGeometry.buttonScale(forOffset: offset), 1, "\(offset)")
+            XCTAssertEqual(SwipeGeometry.buttonOpacity(forOffset: offset), 1, "\(offset)")
         }
     }
 
-    func test_visibleOffset_closedDragWithinReveal_returnsExactDelta() {
-        XCTContext.runActivity(named: "base=0 drag=-50: combined=-50 < -92 false, min(0,-50)=-50") { _ in
-            let result = SwipeGeometry.visibleOffset(base: 0, drag: -50)
-            XCTAssertEqual(result, -50, accuracy: 0.001)
-        }
+    func test_button_fillsTheUncoveredWidth_whenTheRowGoesFurther() {
+        XCTAssertEqual(SwipeGeometry.buttonWidth(forOffset: -200), 184)
     }
 
-    func test_visibleOffset_closedDragExactlyAtReveal_returnsNegativeReveal() {
-        XCTContext.runActivity(named: "base=0 drag=-92: combined=-92, -92 < -92 is false, min(0,-92)=-92") { _ in
-            let result = SwipeGeometry.visibleOffset(base: 0, drag: -92)
-            XCTAssertEqual(result, -92, accuracy: 0.001)
-        }
+    func test_fingerTravelFromRest_opensAfter28_andNotAt26() {
+        XCTAssertEqual(release(SwipeGeometry.travel(from: 300, to: 272)), .open)
+        XCTAssertEqual(release(SwipeGeometry.travel(from: 300, to: 274)), .close)
+        XCTAssertEqual(SwipeGeometry.travel(from: 300, to: 291), 0)
+        XCTAssertEqual(SwipeGeometry.travel(from: 300, to: 309), 0)
     }
 
-    func test_visibleOffset_closedDragPastReveal_appliesRubberBand() {
-        XCTContext.runActivity(named: "base=0 drag=-150: beyond=58, 58*0.14=8.12 < 14, result=-92-8.12=-100.12") { _ in
-            let result = SwipeGeometry.visibleOffset(base: 0, drag: -150)
-            XCTAssertEqual(result, -100.12, accuracy: 0.01)
-        }
+    func test_slowRelease_isDecidedBySeventeenPoints_bothWays() {
+        XCTAssertEqual(release(-17), .open)
+        XCTAssertEqual(release(-16), .close)
+        XCTAssertEqual(release(17, isOpen: true), .close)
+        XCTAssertEqual(release(16, isOpen: true), .open)
     }
 
-    func test_visibleOffset_closedDragFarPastReveal_capsRubberBandAtOver() {
-        XCTContext.runActivity(named: "base=0 drag=-300: beyond=208, 208*0.14=29.12 capped at 14, result=-92-14=-106") { _ in
-            let result = SwipeGeometry.visibleOffset(base: 0, drag: -300)
-            XCTAssertEqual(result, -106, accuracy: 0.001)
-        }
+    func test_flick_isDecidedBy500PointsASecond_bothWays() {
+        XCTAssertEqual(release(0, speed: -500), .open)
+        XCTAssertEqual(release(0, speed: -499), .close)
+        XCTAssertEqual(release(-100, speed: 500), .close)
+        XCTAssertEqual(release(-100, speed: 499), .open)
+        XCTAssertEqual(release(0, speed: 500, isOpen: true), .close)
+        XCTAssertEqual(release(0, speed: 499, isOpen: true), .open)
     }
 
-    func test_visibleOffset_positiveOrZeroDragFromClosed_clampedToZero() {
-        XCTContext.runActivity(named: "base=0 drag=+40: combined=40, min(0,40)=0") { _ in
-            let closedResult = SwipeGeometry.visibleOffset(base: 0, drag: 40)
-            XCTAssertEqual(closedResult, 0, accuracy: 0.001)
-        }
-        XCTContext.runActivity(named: "base=-92 drag=+200: combined=108, min(0,108)=0") { _ in
-            let revealedResult = SwipeGeometry.visibleOffset(base: -92, drag: 200)
-            XCTAssertEqual(revealedResult, 0, accuracy: 0.001)
-        }
+    func test_fullSwipe_deletesFrom70PercentOfTheWidth() {
+        XCTAssertEqual(release(-280), .delete)
+        XCTAssertEqual(release(-279), .open)
+        XCTAssertEqual(release(-196, isOpen: true), .delete, "84 of an open row count too")
+        XCTAssertEqual(release(-195, isOpen: true), .open)
+        XCTAssertEqual(release(-210, width: 300), .delete)
+        XCTAssertEqual(release(-209, width: 300), .open)
     }
 
-    func test_visibleOffset_partiallyClosingFromRevealedBase_returnsPartialOffset() {
-        XCTContext.runActivity(named: "base=-92 drag=+50: combined=-42, -42 < -92 false, min(0,-42)=-42") { _ in
-            let result = SwipeGeometry.visibleOffset(base: -92, drag: 50)
-            XCTAssertEqual(result, -42, accuracy: 0.001)
-        }
+    func test_fullSwipe_stillMovingAt2000PointsASecond_onlyOpens() {
+        XCTAssertEqual(release(-300, speed: -2000), .open)
+        XCTAssertEqual(release(-400, speed: -9000), .open)
+        XCTAssertEqual(release(-300, speed: -1999), .delete)
     }
 
-    func test_revealForOffset_fullyRevealedOffset_returns92() {
-        XCTContext.runActivity(named: "max(0, -(-92)) = 92") { _ in
-            let result = SwipeGeometry.reveal(forOffset: -92)
-            XCTAssertEqual(result, 92, accuracy: 0.001)
-        }
+    func test_row_followsTheFinger_andMoreSlowlyPastTheLine() {
+        XCTAssertEqual(SwipeGeometry.follow(finger: -100, width: Self.width), -100)
+        XCTAssertEqual(SwipeGeometry.follow(finger: -280, width: Self.width), -280, accuracy: 0.001)
+        let past = SwipeGeometry.follow(finger: -330, width: Self.width)
+        XCTAssertLessThan(past, -280)
+        XCTAssertGreaterThan(past, -330)
     }
 
-    func test_revealForOffset_closedOffset_returnsZero() {
-        XCTContext.runActivity(named: "max(0, -(0)) = 0") { _ in
-            let result = SwipeGeometry.reveal(forOffset: 0)
-            XCTAssertEqual(result, 0, accuracy: 0.001)
-        }
+    func test_closedRow_doesNotGoToTheRight() {
+        XCTAssertEqual(SwipeGeometry.finger(travel: 40, isOpen: false), 0)
+        XCTAssertEqual(SwipeGeometry.finger(travel: 200, isOpen: true), 0)
+        XCTAssertEqual(SwipeGeometry.finger(travel: 40, isOpen: true), -44)
     }
 
-    func test_revealForOffset_positiveOffset_returnsZero() {
-        XCTContext.runActivity(named: "max(0, -(+10)) = max(0, -10) = 0") { _ in
-            let result = SwipeGeometry.reveal(forOffset: 10)
-            XCTAssertEqual(result, 0, accuracy: 0.001)
-        }
-    }
-
-    func test_actionContentOpacity_zeroReveal_returnsZero() {
-        XCTContext.runActivity(named: "min(1, 0/(92*0.55)) = 0") { _ in
-            let result = SwipeGeometry.actionContentOpacity(reveal: 0)
-            XCTAssertEqual(result, 0, accuracy: 0.001)
-        }
-    }
-
-    func test_actionContentOpacity_revealAtFullThreshold_returnsOne() {
-        XCTContext.runActivity(named: "reveal=92*0.55=50.6: min(1, 50.6/50.6) = 1.0") { _ in
-            let threshold: CGFloat = 92 * 0.55
-            let result = SwipeGeometry.actionContentOpacity(reveal: threshold)
-            XCTAssertEqual(result, 1.0, accuracy: 0.001)
-        }
-    }
-
-    func test_actionContentOpacity_fullReveal_clampedToOne() {
-        XCTContext.runActivity(named: "reveal=92: 92/(92*0.55)=1.818, min(1,1.818)=1.0") { _ in
-            let result = SwipeGeometry.actionContentOpacity(reveal: 92)
-            XCTAssertEqual(result, 1.0, accuracy: 0.001)
-        }
-    }
-
-    func test_actionContentOpacity_halfThreshold_returnsHalf() {
-        XCTContext.runActivity(named: "reveal=25.3: 25.3/(92*0.55)=25.3/50.6=0.5") { _ in
-            let result = SwipeGeometry.actionContentOpacity(reveal: 25.3)
-            XCTAssertEqual(result, 0.5, accuracy: 0.01)
-        }
-    }
-
-    func test_settlesOpen_dragExactlyAtSnap_returnsTrue() {
-        XCTContext.runActivity(named: "-38 <= -38 is true (inclusive boundary)") { _ in
-            XCTAssertTrue(SwipeGeometry.settlesOpen(drag: -38))
-        }
-    }
-
-    func test_settlesOpen_dragOneShortOfSnap_returnsFalse() {
-        XCTContext.runActivity(named: "-37 <= -38 is false") { _ in
-            XCTAssertFalse(SwipeGeometry.settlesOpen(drag: -37))
-        }
-    }
-
-    func test_settlesOpen_fullyRevealedDrag_returnsTrue() {
-        XCTContext.runActivity(named: "-92 <= -38 is true") { _ in
-            XCTAssertTrue(SwipeGeometry.settlesOpen(drag: -92))
-        }
-    }
-
-    func test_settlesOpen_zeroDrag_returnsFalse() {
-        XCTContext.runActivity(named: "0 <= -38 is false") { _ in
-            XCTAssertFalse(SwipeGeometry.settlesOpen(drag: 0))
-        }
+    func test_beforeTheWidthIsKnown_nothingIsDeleted() {
+        XCTAssertEqual(release(-300, width: 0), .open)
     }
 }

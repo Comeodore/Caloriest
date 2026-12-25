@@ -10,17 +10,17 @@ struct RecipeRow: View {
     var onToggleSelect: () -> Void = {}
     var selectionMode: Bool = false
     var selected: Bool = false
-    var isDeleted: Bool = false
+    var zoom: Namespace.ID?
 
     var body: some View {
         RecipeSwipeDeleteRow(
             onDelete: onDelete,
             onTap: selectionMode ? onToggleSelect : onOpen,
             swipeEnabled: !selectionMode,
-            isDeleted: isDeleted
+            highlightsTap: !selectionMode
         ) {
             rowContent
-                .background(AppColor.rowSolid)
+                .background(AppColor.bgElevated)
                 .contextMenuLiftShape()
                 .contextMenu { menuItems }
         }
@@ -40,12 +40,11 @@ struct RecipeRow: View {
 
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 12) {
-            FoodEmojiChip.recipe(imageURL: dish.imageURL, emoji: dish.emoji)
+            chip
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .center, spacing: 5) {
                     Text(dish.name)
-                        .font(AppFont.rowTitle)
-                        .kerning(-0.24)
+                        .font(AppFont.headline)
                         .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(2)
                     if dish.isLiquid == true {
@@ -66,6 +65,15 @@ struct RecipeRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var chip: some View {
+        let chip = FoodEmojiChip.recipe(imageURL: dish.imageURL, emoji: dish.emoji)
+        if let zoom, let id = dish.id {
+            chip.zoomSource(id: id, in: zoom)
+        } else {
+            chip
+        }
     }
 
     private var trailingAffordance: some View {

@@ -6,6 +6,8 @@ struct SignedInGate: View {
 
     @Environment(AuthCoordinator.self) private var auth
     @Environment(LaunchCoordinator.self) private var launch
+    @Environment(NotificationRouter.self) private var notifications
+    @Environment(ShareImportCoordinator.self) private var shareImport
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var profile = ProfileGateViewModel()
     @State private var attempt = 0
@@ -44,19 +46,21 @@ struct SignedInGate: View {
             }
             .animation(AppMotion.smooth(duration: AppMotion.Duration.authRoute), value: profile.stage)
 
-            if splashVisible {
-                LaunchSplash(
-                    ready: splashReady,
-                    motionDisabled: splashMotionDisabled,
-                    logContext: "gate",
-                    onFinished: handleSplashFinished
-                )
-                .transition(.opacity)
-                .zIndex(1)
+            ZStack {
+                if splashVisible {
+                    LaunchSplash(
+                        ready: splashReady,
+                        motionDisabled: splashMotionDisabled,
+                        logContext: "gate",
+                        onFinished: handleSplashFinished
+                    )
+                    .transition(.opacity)
+                }
             }
+            .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: revealed)
+            .zIndex(1)
         }
         .environment(diaryDeletionCoordinator)
-        .animation(AppMotion.standard(duration: AppMotion.Duration.onbFwd), value: revealed)
         .onAppear(perform: handleAppear)
         .unsentChangesAlert(isPresented: $showUnsentChanges) { signOut(losingUnsentChanges: true) }
         .alert("Couldn't sign out", isPresented: $signOutFailed) {
@@ -75,7 +79,10 @@ struct SignedInGate: View {
         case .looking, .noAnswer:
             AccountStatusView(
                 title: "We can't reach your diary yet",
-                message: "Check your internet connection. Your data is safe, and this screen goes away as soon as we get an answer.",
+                message: """
+                Check your internet connection. Your data is safe, \
+                and this screen goes away as soon as we get an answer.
+                """,
                 isBusy: profile.stage == .looking,
                 onRetry: retry,
                 onSignOut: { signOut(losingUnsentChanges: false) }
@@ -105,6 +112,9 @@ struct SignedInGate: View {
 
     private func handleStage(_ stage: ProfileGateViewModel.Stage) {
         guard stage == .diary, !freshlyOnboarded else { return }
+        if !notifications.weighInRequested, !shareImport.hasPendingImport {
+            launch.awaitLanding()
+        }
         launch.markReady(.prefetch)
     }
 

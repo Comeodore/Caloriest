@@ -42,15 +42,15 @@ extension PlanForecast {
         let isVisible = abs(kgPerWeek) >= Self.smallestShownKgPerWeek
         if leads(towards: goal) {
             return isVisible
-                ? String(localized: "About \(amount) kg a week")
+                ? String(localized: "About \(amount)\u{00A0}kg a week")
                 : String(localized: "Less than \(Quantity.kilograms(0.1)) a week")
         }
         guard isVisible else {
             return String(localized: "Your weight would hardly change")
         }
         return kgPerWeek > 0
-            ? String(localized: "You would gain about \(amount) kg a week")
-            : String(localized: "You would lose about \(amount) kg a week")
+            ? String(localized: "You would gain about \(amount)\u{00A0}kg a week")
+            : String(localized: "You would lose about \(amount)\u{00A0}kg a week")
     }
 
     func arrivalMonth(from today: CalendarDay) -> String? {

@@ -28,9 +28,7 @@ struct MainTabView: View {
         ZStack {
             tabView
 
-            if !launch.overlayDismissed {
-                prewarmLayer
-            }
+            TabsPrewarm(isNeeded: selected == .calories) { prewarmLayer }
 
             if auth.isDeletingAccount {
                 deletingOverlay
@@ -42,6 +40,7 @@ struct MainTabView: View {
         .task { await dayClock.run() }
         .onAppear { routeWeighInRequestIfNeeded() }
         .onChange(of: notifications.weighInRequested) { _, _ in routeWeighInRequestIfNeeded() }
+        .onChange(of: selected) { _, _ in launch.endLanding() }
         .onChange(of: shareImport.finishedImports) { _, _ in selected = .recipes }
     }
 
@@ -164,5 +163,33 @@ private struct TabBarMinimizeOnScroll: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+private struct TabsPrewarm<Tabs: View>: View {
+
+    let isNeeded: Bool
+    @ViewBuilder let tabs: Tabs
+
+    @Environment(LaunchCoordinator.self) private var launch
+    @State private var isPrewarming: Bool = false
+    @State private var isDone: Bool = false
+
+    var body: some View {
+        ZStack {
+            if isPrewarming { tabs }
+        }
+        .task(id: launch.landing == .none) { await prewarm() }
+    }
+
+    private func prewarm() async {
+        guard launch.landing == .none, !isDone else { return }
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.tabsPrewarmLead))
+        guard !Task.isCancelled else { return }
+        isDone = true
+        guard isNeeded else { return }
+        isPrewarming = true
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.tabsPrewarm))
+        isPrewarming = false
     }
 }

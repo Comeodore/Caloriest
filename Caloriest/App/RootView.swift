@@ -15,14 +15,16 @@ struct RootView: View {
         ZStack {
             routeContent
 
-            if !launch.overlayDismissed {
-                LaunchView()
-                    .transition(.opacity)
-                    .zIndex(1)
+            ZStack {
+                if !launch.overlayDismissed {
+                    LaunchView()
+                        .transition(.opacity)
+                }
             }
+            .animation(AppMotion.Launch.overlayFade, value: launch.overlayDismissed)
+            .zIndex(1)
         }
         .overlay(alignment: .top) { WriteFailureBanner() }
-        .animation(AppMotion.Launch.overlayFade, value: launch.overlayDismissed)
         .preferredColorScheme(preferredColorScheme)
         .sheet(isPresented: importSheetPresented, onDismiss: handleImportDismiss) {
             importSheetContent

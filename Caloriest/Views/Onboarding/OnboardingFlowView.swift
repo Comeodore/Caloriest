@@ -5,7 +5,7 @@ import UIKit
 struct OnboardingFlowView: View {
 
     private static let logger: Logger = .caloriest(.onboarding)
-    private static let minYearWheelYear: Int = 1940
+    private static let headerTop: CGFloat = 62
 
     let uid: String
     let onFinished: () -> Void
@@ -14,8 +14,6 @@ struct OnboardingFlowView: View {
 
     @State private var draft: OnboardingDraftViewModel
     @State private var router: OnboardingRouter
-    @State private var yearWheelOpen: Bool = false
-    @State private var yearWheelWorkingYear: Int = OnboardingFlowView.defaultBirthYear()
     @State private var isSigningOut: Bool = false
     @State private var asksToSignOut: Bool = false
     @State private var signOutFailed: Bool = false
@@ -42,46 +40,29 @@ struct OnboardingFlowView: View {
         OnboardingProgressStore.Progress(answers: draft.answers, steps: router.path)
     }
 
-    private var yearWheelRange: ClosedRange<Int> {
-        let currentYear = CalendarDay.today().year
-        return Self.minYearWheelYear...(currentYear - 13)
-    }
-
     var body: some View {
         @Bindable var router = router
         return ZStack {
-            ZStack {
-                NavigationStack(path: $router.path) {
-                    OnbBackground()
-                        .ignoresSafeArea()
-                        .toolbar(.hidden, for: .navigationBar)
-                        .navigationDestination(for: OnboardingStep.self) { step in
-                            stepScreen(step)
-                        }
-                }
-
-                OnbHeader(
-                    step: stepNum,
-                    showsCounter: router.currentStep.isCounted,
-                    onBack: handleBack,
-                    backDisabled: isSigningOut
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            NavigationStack(path: $router.path) {
+                OnbBackground()
+                    .ignoresSafeArea()
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: OnboardingStep.self) { step in
+                        stepScreen(step)
+                    }
             }
-            .ignoresSafeArea(edges: .top)
 
-            if yearWheelOpen {
-                OnbYearWheel(
-                    value: $yearWheelWorkingYear,
-                    range: yearWheelRange,
-                    onClose: handleYearWheelClose,
-                    onDone: handleYearWheelDone
-                )
-            }
+            OnbHeader(
+                step: stepNum,
+                showsProgress: router.currentStep.isCounted,
+                onBack: handleBack,
+                backDisabled: isSigningOut
+            )
+            .padding(.top, Self.headerTop)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .hintToast($hint, over: .onboardingHeader)
+        .hintToast($hint)
         .ignoresSafeArea(edges: .top)
-        .animation(nil, value: yearWheelOpen)
         .onChange(of: router.path) { _, _ in hint = nil }
         .onChange(of: progress) { _, progress in store.save(progress) }
         .alert("Sign out?", isPresented: $asksToSignOut) {
@@ -96,7 +77,7 @@ struct OnboardingFlowView: View {
     private func stepScreen(_ step: OnboardingStep) -> some View {
         stepContent(for: step)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, step.isCounted ? 118 : 54)
+            .padding(.top, step.isCounted ? Self.headerTop + OnbHeader.barHeight + 8 : 54)
             .background(OnbBackground().ignoresSafeArea())
             .ignoresSafeArea(edges: .top)
             .toolbar(.hidden, for: .navigationBar)
@@ -107,11 +88,7 @@ struct OnboardingFlowView: View {
     private func stepContent(for step: OnboardingStep) -> some View {
         switch step {
         case .about:
-            AboutStepView(
-                draft: draft,
-                onNext: { handleNext(from: .about) },
-                onYearTap: handleYearWheelOpen
-            )
+            AboutStepView(draft: draft) { handleNext(from: .about) }
         case .body:
             BodyStepView(draft: draft) { handleNext(from: .body) }
         case .activity:
@@ -133,7 +110,7 @@ struct OnboardingFlowView: View {
     }
 
     private var stepNum: Int {
-        router.currentStep.counterIndex ?? 0
+        router.path.last(where: \.isCounted)?.counterIndex ?? 0
     }
 
     private func handleNext(from step: OnboardingStep) {
@@ -142,6 +119,7 @@ struct OnboardingFlowView: View {
     }
 
     private func handleBack() {
+        Wheels.settle()
         if router.currentStep == .about {
             asksToSignOut = !isSigningOut
             return
@@ -162,33 +140,5 @@ struct OnboardingFlowView: View {
                 signOutFailed = true
             }
         }
-    }
-
-    private func handleYearWheelOpen() {
-        let seed = currentDraftYear() ?? Self.defaultBirthYear()
-        yearWheelWorkingYear = seed
-        yearWheelOpen = true
-    }
-
-    private func handleYearWheelClose() {
-        yearWheelOpen = false
-    }
-
-    private func handleYearWheelDone() {
-        let components = DateComponents(year: yearWheelWorkingYear, month: 1, day: 1)
-        if let date = AppCalendar.shared.date(from: components) {
-            draft.dateOfBirth = date
-        }
-        yearWheelOpen = false
-    }
-
-    private func currentDraftYear() -> Int? {
-        guard let dob = draft.dateOfBirth else { return nil }
-        return AppCalendar.shared.component(.year, from: dob)
-    }
-
-    private static func defaultBirthYear() -> Int {
-        let currentYear = CalendarDay.today().year
-        return currentYear - 30
     }
 }

@@ -20,15 +20,14 @@ struct CaloriesSkeleton: View {
                     .stroke(AppColor.bgTint, lineWidth: 12)
                     .frame(width: 128, height: 128)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Remaining")
+                    Text("Kcal left")
                         .font(AppFont.chipLabel)
                         .foregroundStyle(AppColor.textSecondary)
-                    KcalValueLabel(
-                        value: "0 000",
-                        spacing: 6,
-                        valueFont: AppFont.heroRemaining,
-                        unitFont: .system(size: 16, weight: .medium)
-                    )
+                    Text(verbatim: "0 000")
+                        .font(AppFont.measureHero)
+                        .kerning(-1)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .frame(height: AppUIFont.heroNumber.lineHeight)
                     .padding(.top, 4)
                     Text(verbatim: "Eaten 000 of 0 000")
                         .font(AppFont.footnote)

@@ -183,7 +183,7 @@ final nonisolated class CartCommitViewModel {
         if blocked.contains(where: { (grams(for: $0) ?? 0) <= 0 }) {
             return items.count == 1 ? String(localized: "Enter an amount") : String(localized: "Enter all amounts")
         }
-        return first.isLiquid ? String(localized: "The smallest amount is 1 ml") : String(localized: "The smallest amount is 1 g")
+        return first.isLiquid ? String(localized: "Enter at least 1\u{00A0}ml") : String(localized: "Enter at least 1\u{00A0}g")
     }
 
     func buildCommitItems() -> [CartCommitItem] {

@@ -44,8 +44,8 @@ struct OnbForecastLines: View {
     }
 
     private var arrivalText: String? {
-        guard leadsToTheGoal else { return nil }
-        guard let targetKg = draft.targetKg, draft.targetProblem == nil else {
+        guard leadsToTheGoal, draft.noTargetText == nil else { return nil }
+        guard let targetKg = draft.targetKg else {
             return String(localized: "Enter a target weight to see the date")
         }
         return draft.forecast?.arrivalText(targetKg: targetKg, from: .today())
@@ -53,9 +53,9 @@ struct OnbForecastLines: View {
 
     private var energyText: String? {
         guard let delta = draft.maintenanceDeltaKcal, delta != 0 else { return nil }
-        let amount = KcalFormat.plain(abs(delta))
+        let amount = Quantity.kcal(abs(delta))
         return delta < 0
-            ? String(localized: "\(amount) kcal a day less than you burn")
-            : String(localized: "\(amount) kcal a day more than you burn")
+            ? String(localized: "\(amount) a day less than you burn")
+            : String(localized: "\(amount) a day more than you burn")
     }
 }

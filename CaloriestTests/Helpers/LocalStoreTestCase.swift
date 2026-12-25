@@ -16,6 +16,7 @@ class LocalStoreTestCase: BaseTestCase {
 
     override func setUp() {
         super.setUp()
+        SyncScheduler.shared.stop()
         URLProtocolStub.reset()
     }
 

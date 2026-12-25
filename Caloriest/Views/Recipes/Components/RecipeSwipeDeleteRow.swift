@@ -5,23 +5,22 @@ struct RecipeSwipeDeleteRow<Content: View>: View {
     let onDelete: () -> Void
     let onTap: () -> Void
     var swipeEnabled: Bool = true
-    let isDeleted: Bool
+    var highlightsTap: Bool = false
     @ViewBuilder let content: () -> Content
 
     @State private var swipe = RowSwipe()
+    @State private var taps: Int = 0
 
     var body: some View {
         content()
-            .background(AppColor.rowSolid)
-            .overlay {
-                if #unavailable(iOS 27.0), swipeEnabled, !isDeleted {
-                    PassthroughRowSwipeRecognizer(onChanged: $swipe.follow, onEnded: $swipe.settle)
-                        .allowsHitTesting(false)
-                }
-            }
+            .background(AppColor.bgElevated)
+            .tapHighlight(taps: taps)
             .simultaneousGesture(
                 TapGesture().onEnded {
-                    $swipe.tap(onTap)
+                    $swipe.tap {
+                        if highlightsTap { taps += 1 }
+                        onTap()
+                    }
                 }
             )
             .swipeToDelete($swipe, isEnabled: swipeEnabled, onDelete: onDelete)

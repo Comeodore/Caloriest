@@ -5,41 +5,26 @@ struct TargetWeightStepView: View {
     let draft: OnboardingDraftViewModel
     let onNext: () -> Void
 
-    @State private var targetFocused: Bool = false
     @State private var confirmsLowTarget: Bool = false
-
-    private var missing: String? {
-        guard draft.targetKg != nil else { return String(localized: "Enter your target weight") }
-        return draft.targetProblem?.message
-    }
 
     var body: some View {
         VStack(spacing: 0) {
             OnbContent {
                 OnbHead(
-                    title: "Where do you want to land?",
-                    sub: "You can change it any time"
+                    title: "Your target weight",
+                    sub: "Next you choose how fast you want to get there"
                 )
-
-                OnbTargetWeightCard(draft: draft, focused: $targetFocused)
+                OnbTargetWeightCard(draft: draft)
                     .padding(.top, 14)
-
                 Spacer(minLength: 0)
-
-                OnbWhy("Next you choose how fast you want to get there")
+                OnbWhy("You can change it any time")
             }
-
-            OnbCta("Continue", missing: missing, onMissing: { targetFocused = true }, onTap: handleContinue)
+            OnbCta("Continue", missing: draft.noTargetText, onTap: handleContinue)
         }
-        .modifier(
-            LowTargetWeightAlert(draft: draft, isPresented: $confirmsLowTarget, onKeep: onNext) {
-                targetFocused = true
-            }
-        )
+        .modifier(LowTargetWeightAlert(draft: draft, isPresented: $confirmsLowTarget, onKeep: onNext))
     }
 
     private func handleContinue() {
-        targetFocused = false
         if draft.targetIsBelowHealthy {
             confirmsLowTarget = true
         } else {

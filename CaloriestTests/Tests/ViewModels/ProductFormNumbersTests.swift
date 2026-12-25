@@ -58,7 +58,7 @@ final class ProductFormNumbersTests: BaseTestCase {
         XCTAssertEqual(form.problem?.text, "Enter a name")
         form.details.name = "Granola"
         form.setBasis(.serving)
-        XCTAssertEqual(form.problem?.text, "Enter the size of a serving")
+        XCTAssertEqual(form.problem?.text, "Enter the serving size")
         form.setServingSize("0.5")
         XCTAssertEqual(form.problem, .noServingSize)
         form.setServingSize("40")

@@ -11,6 +11,7 @@ nonisolated struct LaunchRingGeometry: Equatable {
     static let defaultSweep: CGFloat = 0.64
     static let nudgeDegrees: Double = 2
     static let groupRotationDegrees: Double = -90
+    static let mark = LaunchRingGeometry(size: 130)
 
     let size: CGFloat
     let sweep: CGFloat

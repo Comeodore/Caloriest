@@ -8,6 +8,7 @@ struct SaveToolbarButton: View {
     let onSave: () -> Void
 
     @Environment(\.formHint) private var hint
+    @Environment(\.hintLine) private var hintLine
 
     var body: some View {
         Button {
@@ -18,5 +19,7 @@ struct SaveToolbarButton: View {
                 .foregroundStyle(problem == nil ? AppColor.textLink : AppColor.textTertiary)
         }
         .disabled(isBusy)
+        .withdrawsHint(of: problem)
+        .background { HintLineReader { hintLine?.barButton = $0 } }
     }
 }

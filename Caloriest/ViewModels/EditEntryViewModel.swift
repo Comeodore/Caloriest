@@ -93,7 +93,7 @@ final nonisolated class EditEntryViewModel {
     var problem: String? {
         if !hasAmount {
             guard grams > 0 else { return String(localized: "Enter an amount") }
-            return isLiquid ? String(localized: "The smallest amount is 1 ml") : String(localized: "The smallest amount is 1 g")
+            return isLiquid ? String(localized: "Enter at least 1\u{00A0}ml") : String(localized: "Enter at least 1\u{00A0}g")
         }
         return hasName ? nil : String(localized: "Enter a name")
     }

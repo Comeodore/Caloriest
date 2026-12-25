@@ -122,32 +122,6 @@ final class IngredientSelectionViewModelTests: BaseTestCase {
                           "ingredient is in this recipe.")
     }
 
-    func test_clearQuery_resetsFilterText() {
-        let vm = IngredientSelectionViewModel()
-        vm.query = "chicken"
-        vm.clearQuery()
-        XCTAssertEqual(vm.query, "",
-                       "The × clear affordance resets the live filter so the full history reappears.")
-    }
-
-    func test_selectionKey_delegatesToIngredientSelectionKey() {
-        let vm = IngredientSelectionViewModel()
-        let withId = Ingredient.makeMock(id: "ing-onion", name: "Yellow Onion")
-        let withoutId = Ingredient.makeMock(id: nil, name: "Espresso", brand: nil)
-        XCTAssertEqual(
-            vm.selectionKey(for: withId),
-            withId.selectionKey,
-            "IngredientSelectionViewModel.selectionKey(for:) must equal ingredient.selectionKey (Bug B fix) — " +
-                "catches the VM computing a divergent key from the Model property, which would break ForEach identity."
-        )
-        XCTAssertEqual(
-            vm.selectionKey(for: withoutId),
-            withoutId.selectionKey,
-            "IngredientSelectionViewModel.selectionKey(for:) must equal ingredient.selectionKey for nil-id ingredients — " +
-                "catches divergence on the identity branch."
-        )
-    }
-
     func test_toggle_twoNilIdSessionIngredients_areIndependentlyToggleable_bugBRegression() {
         let vm = IngredientSelectionViewModel()
         let espresso = Ingredient.makeMock(id: nil, name: "Espresso", brand: nil)
@@ -198,5 +172,19 @@ final class IngredientSelectionViewModelTests: BaseTestCase {
             "Bug B regression: untogggling espresso must NOT deselect cappuccino — " +
                 "catches the case where both share a key and one untoggle removes both."
         )
+    }
+
+    func test_listing_selected_isNotNarrowedByTheSearch() {
+        let vm = IngredientSelectionViewModel()
+        let history = sheetPanHistory()
+        XCTAssertEqual(vm.listing(history: history, foods: [], draftRows: []).selected.map(\.name), [])
+
+        vm.toggle(history[0])
+        vm.toggle(history[2])
+        vm.query = "onion"
+
+        let listing = vm.listing(history: history, foods: [], draftRows: [])
+        XCTAssertEqual(listing.recent.map(\.name), ["Yellow Onion"])
+        XCTAssertEqual(listing.selected.map(\.name), ["Chicken Thigh Raw", "Cream 20%"])
     }
 }

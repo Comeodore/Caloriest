@@ -56,6 +56,15 @@ struct MealSection: View {
     }
 
     private var header: some View {
+        Button(action: toggleOpen) {
+            headerLabel
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.dimPress)
+        .disabled(!hasItems)
+    }
+
+    private var headerLabel: some View {
         ViewThatFits(in: .horizontal) {
             headerRow(showsMacros: showMacros) {
                 title.fixedSize()
@@ -71,8 +80,6 @@ struct MealSection: View {
             }
         }
         .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: showMacros)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: toggleOpen)
     }
 
     private func headerRow(showsMacros: Bool, @ViewBuilder title: () -> some View) -> some View {
@@ -182,7 +189,7 @@ struct MealSection: View {
                 .padding(.leading, 16)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.scalePress)
         }
         .padding(.horizontal, 16)
         .overlay(alignment: .bottom) {
@@ -204,6 +211,7 @@ struct MealSection: View {
         entryRows
             .frame(maxWidth: .infinity, alignment: .top)
             .sectionCollapse(collapsed: !open)
+            .background(SwipeableRowsArea())
     }
 
     private var entryRows: some View {

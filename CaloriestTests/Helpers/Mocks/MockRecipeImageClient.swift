@@ -8,14 +8,9 @@ final nonisolated class MockRecipeImageClient: RecipeImageClientProtocol {
     private(set) var uploadLastBearer: String?
     private(set) var uploadLastDataSize: Int?
 
-    var deleteHandler: ((String, String) async throws -> Bool)?
     private(set) var deleteCallCount = 0
     private(set) var deleteLastId: String?
     private(set) var deleteLastBearer: String?
-
-    var deleteAllOwnedHandler: ((String) async throws -> Int)?
-    private(set) var deleteAllOwnedCallCount = 0
-    private(set) var deleteAllOwnedLastBearer: String?
 
     func upload(jpegData: Data, bearer: String) async throws -> UploadedRecipeImage {
         uploadCallCount += 1
@@ -35,18 +30,10 @@ final nonisolated class MockRecipeImageClient: RecipeImageClientProtocol {
         deleteCallCount += 1
         deleteLastId = id
         deleteLastBearer = bearer
-        if let deleteHandler {
-            return try await deleteHandler(id, bearer)
-        }
         return true
     }
 
     func deleteAllOwned(bearer: String) async throws -> Int {
-        deleteAllOwnedCallCount += 1
-        deleteAllOwnedLastBearer = bearer
-        if let deleteAllOwnedHandler {
-            return try await deleteAllOwnedHandler(bearer)
-        }
-        return 0
+        0
     }
 }

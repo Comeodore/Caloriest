@@ -30,7 +30,7 @@ nonisolated enum PaceOptions {
     static let rawGain: [PaceOption] = [
         PaceOption(
             fraction: 0.05,
-            label: String(localized: "Lean Bulk"),
+            label: String(localized: "Lean bulk"),
             description: String(localized: "Prioritises muscle growth while minimising fat gain. Best for advanced lifters.")
         ),
         PaceOption(

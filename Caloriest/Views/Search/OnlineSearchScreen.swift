@@ -22,18 +22,19 @@ struct OnlineSearchScreen: View {
             searchField
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 12)
+                .padding(.bottom, 4)
             ScrollView {
                 content
                     .padding(.horizontal, 16)
-                    .padding(.top, 4)
+                    .padding(.top, EdgeFade.underHeader)
                     .padding(.bottom, 28)
                     .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: phase)
                     .animation(AppMotion.ease(duration: AppMotion.Duration.geminiPhase), value: engine.aiState)
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
-            .formBottomBar(isShown: searchFocused) { KeyboardBar(isTyping: true) }
+            .edgeFade(top: EdgeFade.underHeader)
+            .floatingBar(isShown: searchFocused) { KeyboardBar(isTyping: true) }
         }
         .background(
             SheetBackground()
@@ -134,7 +135,7 @@ struct OnlineSearchScreen: View {
     }
 
     private var resultList: some View {
-        GlassSurface(radius: Radius.listGroupCard, padding: 0) {
+        GlassSurface(radius: Radius.card, padding: 0) {
             LazyVStack(spacing: 0) {
                 ForEach(Array(engine.results.enumerated()), id: \.element) { index, hit in
                     row(hit)
@@ -180,20 +181,20 @@ struct OnlineSearchScreen: View {
             systemImage: nil
         ) {
             if engine.partial {
-                ActionChip(label: String(localized: "Try again"), tint: AppColor.accentSystem, onTap: retry) {
-                    chipIcon("arrow.clockwise", tint: AppColor.accentSystem)
-                }
+                ActionChip(
+                    label: String(localized: "Try again"),
+                    systemImage: "arrow.clockwise",
+                    tint: AppColor.accentSystem,
+                    onTap: retry
+                )
             }
-            ActionChip(label: String(localized: "Create product"), tint: AppColor.accentCarbs, onTap: createTyped) {
-                chipIcon("pencil", tint: AppColor.accentCarbs)
-            }
+            ActionChip(
+                label: String(localized: "Create product"),
+                systemImage: "pencil",
+                tint: AppColor.accentCarbs,
+                onTap: createTyped
+            )
         }
-    }
-
-    private func chipIcon(_ name: String, tint: Color) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 18, weight: .medium))
-            .foregroundStyle(tint)
     }
 
     private var phase: [AnyHashable] {

@@ -7,6 +7,8 @@ struct AnimatedCountLabel: View {
     let color: Color
     var kerning: CGFloat = 0
 
+    private static let halfSwap = AppMotion.standard(duration: AppMotion.Duration.countLabelSlide / 2)
+
     var body: some View {
         Text(text)
             .kerning(kerning)
@@ -18,8 +20,10 @@ struct AnimatedCountLabel: View {
                         .id(text)
                         .transition(
                             .asymmetric(
-                                insertion: .offset(y: 9).combined(with: .opacity),
+                                insertion: .offset(y: 9).combined(with: .opacity)
+                                    .animation(Self.halfSwap.delay(AppMotion.Duration.countLabelSlide / 2)),
                                 removal: .offset(y: -9).combined(with: .opacity)
+                                    .animation(Self.halfSwap)
                             )
                         )
                 }

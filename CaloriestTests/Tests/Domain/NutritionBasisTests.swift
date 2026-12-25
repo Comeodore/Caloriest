@@ -199,7 +199,7 @@ final class NutritionBasisTests: BaseTestCase {
     func test_amountLabel_120grams_notLiquid_returns120g() {
         XCTAssertEqual(
             NutritionBasis.amountLabel(grams: 120, isLiquid: false),
-            "120 g",
+            "120\(nbsp)g",
             "Spec: amountLabel composes MacroFormat.oneDecimal(120)=\"120\" with unitShort(isLiquid:false)=\"g\". " +
                 "Catches: the unit swapped to \"ml\" for a non-liquid food."
         )
@@ -208,7 +208,7 @@ final class NutritionBasisTests: BaseTestCase {
     func test_amountLabel_120grams_liquid_returns120ml() {
         XCTAssertEqual(
             NutritionBasis.amountLabel(grams: 120, isLiquid: true),
-            "120 ml",
+            "120\(nbsp)ml",
             "Spec: liquid unit is \"ml\". Catches: the isLiquid flag being ignored (always \"g\")."
         )
     }
@@ -216,7 +216,7 @@ final class NutritionBasisTests: BaseTestCase {
     func test_amountLabel_99point9_notLiquid_returns99point9g() {
         XCTAssertEqual(
             NutritionBasis.amountLabel(grams: 99.9, isLiquid: false),
-            "\(DecimalText.shown("99.9")) g",
+            "\(DecimalText.shown("99.9"))\(nbsp)g",
             "Spec: one decimal place is preserved when the value isn't a whole number. Catches: a mutant that " +
                 "rounds to the nearest whole gram before labelling, which would read \"100 g\" here."
         )
@@ -225,7 +225,7 @@ final class NutritionBasisTests: BaseTestCase {
     func test_amountLabel_100point04_liquid_formatsGramsTo100_returns100ml() {
         XCTAssertEqual(
             NutritionBasis.amountLabel(grams: 100.04, isLiquid: true),
-            "100 ml",
+            "100\(nbsp)ml",
             "Spec: MacroFormat.oneDecimal(100.04) trims to \"100\" (rounds to 100.0, trailing zero stripped). " +
                 "Catches: a label formatter that prints the raw untrimmed value (\"100.0 ml\") instead of the " +
                 "shared display format."
@@ -247,14 +247,6 @@ final class NutritionBasisTests: BaseTestCase {
         let basis = try XCTUnwrap(NutritionBasis(rawValue: "perPortion"))
         XCTAssertEqual(basis, .perPortion,
                        "Catches: the raw value string drifting from the case name.")
-    }
-
-    func test_rawValue_unknown_returnsNil() {
-        XCTAssertNil(
-            NutritionBasis(rawValue: "bogus"),
-            "Spec: an unrecognised raw value must fail the initializer (returns nil), never silently coerce to " +
-                "a default case. Catches: a custom init that maps unknown strings to .per100 instead of failing."
-        )
     }
 
     func test_storageKey_equalsPreviewNutritionBasis() {

@@ -23,10 +23,15 @@ final class NumericLimitTests: BaseTestCase {
     }
 
     func test_message_saysWhatIsAllowed() {
-        XCTAssertEqual(NumericLimit.weight.message, "Enter 30\u{2013}220 kg")
-        XCTAssertEqual(NumericLimit.height.message, "Enter 120\u{2013}220 cm")
+        XCTAssertEqual(NumericLimit.weight.message, "Enter 30\u{2013}220\(nbsp)kg")
+        XCTAssertEqual(NumericLimit.height.message, "Enter 120\u{2013}220\(nbsp)cm")
         XCTAssertEqual(NumericLimit.ingredient(isLiquid: true).message, "Enter 1 to \(Quantity.amount(5000, isLiquid: true))")
-        XCTAssertEqual(NumericLimit.amount(isLiquid: false).message, "The largest amount is \(Quantity.amount(9999, isLiquid: false))")
+        XCTAssertEqual(NumericLimit.amount(isLiquid: false).message, "Up to \(Quantity.amount(9999, isLiquid: false))")
+        XCTAssertEqual(NumericLimit.amount(isLiquid: true).message, "Up to \(Quantity.amount(9999, isLiquid: true))")
+        XCTAssertEqual(NumericLimit.dailyKcal.message, "Up to \(Quantity.kcal(9999))")
+        XCTAssertEqual(NumericLimit.productKcal.message, "Up to \(Quantity.kcal(9999))")
+        XCTAssertEqual(NumericLimit.macroGrams.message, "Up to \(Quantity.amount(999.9, isLiquid: false))")
+        XCTAssertEqual(NumericLimit.cookedWeight(isLiquid: false).message, "Up to \(Quantity.amount(20000, isLiquid: false))")
     }
 
     func test_wholeDigits_ignoreLeadingZerosAndDecimals() {
@@ -61,7 +66,7 @@ final class NumericFieldLimitTests: BaseTestCase {
 
     func test_oneDigitTooMany_isNotTaken_andTheReasonIsTold() {
         XCTAssertFalse(typing("0", into: "150", limit: .weight))
-        XCTAssertEqual(hint?.text, "Enter 30\u{2013}220 kg")
+        XCTAssertEqual(hint?.text, "Enter 30\u{2013}220\(nbsp)kg")
     }
 
     func test_aDigitThatFits_isTakenSilently() {

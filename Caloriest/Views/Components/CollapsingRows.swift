@@ -12,6 +12,7 @@ struct CollapsingRows<Item: Identifiable, Row: View>: View {
         ForEach(items) { item in
             let collapsed = isDeleted(item)
             row(item)
+                .environment(\.isRowDeleted, collapsed)
                 .hairlineBelow(!collapsed && (hasContentBelow || item.id != lastShown))
                 .collapsibleHeight(collapsed: collapsed)
                 .transition(.collapsingRow)

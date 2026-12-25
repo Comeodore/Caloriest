@@ -5,6 +5,24 @@ struct SelectRow: View {
     enum Thumb {
         case food(imageURL: String?, emoji: String?)
         case recipe(imageURL: String?, emoji: String?)
+
+        init(_ item: CartItem) {
+            self = switch item {
+            case let .food(food):
+                .food(imageURL: food.imageURL, emoji: food.emoji)
+            case let .recipe(dish, _):
+                .recipe(imageURL: dish.imageURL, emoji: dish.emoji)
+            }
+        }
+
+        func chip(size: CGFloat = 48, radius: CGFloat = Radius.recipeEmojiChip) -> FoodEmojiChip {
+            switch self {
+            case let .food(imageURL, emoji):
+                FoodEmojiChip(imageURL: imageURL, emoji: emoji, size: size, radius: radius)
+            case let .recipe(imageURL, emoji):
+                FoodEmojiChip.recipe(imageURL: imageURL, emoji: emoji, size: size, radius: radius)
+            }
+        }
     }
 
     let thumb: Thumb
@@ -37,14 +55,8 @@ struct SelectRow: View {
     }
 
     init(cartItem: CartItem, picked: Bool, onToggle: @escaping () -> Void) {
-        let thumb: Thumb = switch cartItem {
-        case let .food(food):
-            .food(imageURL: food.imageURL, emoji: food.emoji)
-        case let .recipe(dish, _):
-            .recipe(imageURL: dish.imageURL, emoji: dish.emoji)
-        }
         self.init(
-            thumb: thumb,
+            thumb: Thumb(cartItem),
             name: cartItem.displayName,
             brand: cartItem.brand,
             serving: Quantity.amount(100, isLiquid: cartItem.isLiquid),
@@ -58,7 +70,7 @@ struct SelectRow: View {
     var body: some View {
         Button(action: onToggle) {
             HStack(alignment: .center, spacing: 10) {
-                thumbView
+                thumb.chip()
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name)
                         .font(AppFont.rowTitle)
@@ -79,45 +91,20 @@ struct SelectRow: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(RowHighlightPressStyle())
-    }
-
-    @ViewBuilder
-    private var thumbView: some View {
-        switch thumb {
-        case let .food(imageURL, emoji):
-            FoodEmojiChip(imageURL: imageURL, emoji: emoji)
-        case let .recipe(imageURL, emoji):
-            FoodEmojiChip.recipe(imageURL: imageURL, emoji: emoji)
-        }
+        .buttonStyle(.rowHighlight)
+        .shownWholeWhenPicked(picked)
     }
 
     private var toggle: some View {
-        Group {
-            if picked {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 25))
-                    .foregroundStyle(AppColor.accentCarbs)
-            } else {
-                Image(systemName: "plus.circle")
-                    .font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(AppColor.textTertiary)
-            }
-        }
+        Image(systemName: picked ? "checkmark.circle.fill" : "plus.circle")
+            .font(.system(size: 25, weight: .medium))
+            .foregroundStyle(picked ? AppColor.accentCarbs : AppColor.textTertiary)
+            .contentTransition(.symbolEffect(.replace.downUp.byLayer))
+            .frame(width: 30, height: 30)
     }
 
     private var amount: String {
         guard let kcal else { return serving }
         return "\(serving) · \(Quantity.kcal(kcal))"
-    }
-}
-
-struct RowHighlightPressStyle: ButtonStyle {
-
-    var held: Bool = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(AppColor.bgTint.opacity(configuration.isPressed || held ? 1 : 0))
     }
 }

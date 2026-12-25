@@ -20,77 +20,43 @@ struct MorphingRing: View {
         )
     }
 
-    var body: some View {
-        ZStack {
-            ringPair(
+    var face: RingFace {
+        RingFace(
+            calories: RingFace.Ring(
                 radius: ringSpec.kcalRadius,
                 stroke: ringSpec.kcalStroke,
-                trackColor: AppColor.ringTintCalories,
-                fillColor: AppColor.accentCalories,
-                balance: balances.kcal,
-                opacity: 1.0
-            )
-            ringPair(
-                radius: ringSpec.proteinRadius,
-                stroke: ringSpec.macroStroke,
-                trackColor: AppColor.ringTintProtein,
-                fillColor: AppColor.accentProtein,
-                balance: balances.protein,
-                opacity: expanded ? 1.0 : 0.0
-            )
-            ringPair(
-                radius: ringSpec.fatRadius,
-                stroke: ringSpec.macroStroke,
-                trackColor: AppColor.ringTintFat,
-                fillColor: AppColor.accentFat,
-                balance: balances.fat,
-                opacity: expanded ? 1.0 : 0.0
-            )
-            ringPair(
-                radius: ringSpec.carbsRadius,
-                stroke: ringSpec.macroStroke,
-                trackColor: AppColor.ringTintCarbs,
-                fillColor: AppColor.accentCarbs,
-                balance: balances.carbs,
-                opacity: expanded ? 1.0 : 0.0
-            )
-        }
-        .frame(width: size, height: size)
-        .animation(
-            AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
-            value: ringSpec
-        )
-        .animation(
-            AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
-            value: balances
-        )
-        .animation(
-            AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
-            value: expanded
+                sweep: balances.kcal.fillFraction
+            ),
+            protein: macroRing(radius: ringSpec.proteinRadius, balance: balances.protein),
+            fat: macroRing(radius: ringSpec.fatRadius, balance: balances.fat),
+            carbs: macroRing(radius: ringSpec.carbsRadius, balance: balances.carbs)
         )
     }
 
-    private func ringPair(
-        radius: CGFloat,
-        stroke: CGFloat,
-        trackColor: Color,
-        fillColor: Color,
-        balance: DayBalance,
-        opacity: Double
-    ) -> some View {
-        ZStack {
-            ArcShape(radius: radius, sweepFraction: 1.0)
-                .stroke(
-                    trackColor,
-                    style: StrokeStyle(lineWidth: stroke, lineCap: .butt)
-                )
-            ArcShape(radius: radius, sweepFraction: balance.fillFraction)
-                .stroke(
-                    fillColor,
-                    style: StrokeStyle(lineWidth: stroke, lineCap: .round)
-                )
-        }
-        .opacity(opacity)
+    var body: some View {
+        RingFigure(face: face)
+            .frame(width: size, height: size)
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
+                value: ringSpec
+            )
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.ringDashoffset),
+                value: balances
+            )
+            .animation(
+                AppMotion.ease(duration: AppMotion.Duration.heroDetailsHeight),
+                value: expanded
+            )
+    }
+
+    private func macroRing(radius: CGFloat, balance: DayBalance) -> RingFace.Ring {
+        RingFace.Ring(
+            radius: radius,
+            stroke: ringSpec.macroStroke,
+            sweep: balance.fillFraction,
+            opacity: expanded ? 1 : 0
+        )
     }
 }
 
@@ -144,36 +110,4 @@ private struct Balances: Equatable {
     let protein: DayBalance
     let fat: DayBalance
     let carbs: DayBalance
-}
-
-private struct ArcShape: Shape {
-
-    var radius: CGFloat
-    var sweepFraction: Double
-
-    var animatableData: AnimatablePair<CGFloat, Double> {
-        get { AnimatablePair(radius, sweepFraction) }
-        set {
-            radius = newValue.first
-            sweepFraction = newValue.second
-        }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let safeFraction = max(0, min(sweepFraction, 1))
-        guard safeFraction > 0 else { return path }
-        let base = -90 + LaunchRingGeometry.nudgeDegrees
-        let startAngle = Angle.degrees(base)
-        let endAngle = Angle.degrees(base + 360 * safeFraction)
-        path.addArc(
-            center: center,
-            radius: radius,
-            startAngle: startAngle,
-            endAngle: endAngle,
-            clockwise: false
-        )
-        return path
-    }
 }

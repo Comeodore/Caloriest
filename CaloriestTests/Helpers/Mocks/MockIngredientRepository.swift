@@ -18,19 +18,8 @@ final nonisolated class MockIngredientRepository: IngredientRepositoryProtocol {
         return nil
     }
 
-    var upsertHandler: ((Ingredient, [Ingredient], String) async throws -> Ingredient)?
-    private(set) var upsertCallCount = 0
-    private(set) var upsertLastIngredient: Ingredient?
-    private(set) var upsertLastUid: String?
-
     @discardableResult
     func upsert(_ ingredient: Ingredient, matching existing: [Ingredient], uid: String) async throws -> Ingredient {
-        upsertCallCount += 1
-        upsertLastIngredient = ingredient
-        upsertLastUid = uid
-        if let handler = upsertHandler {
-            return try await handler(ingredient, existing, uid)
-        }
-        return ingredient
+        ingredient
     }
 }

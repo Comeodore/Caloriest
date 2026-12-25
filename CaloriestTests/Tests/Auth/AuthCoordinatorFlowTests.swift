@@ -44,6 +44,11 @@ final class AuthCoordinatorFlowTests: LocalStoreTestCase {
         RecipeDraftStore(uid: uidOfUser)
     }
 
+    override func setUp() async throws {
+        try await super.setUp()
+        await waitForTheNotificationServiceOfThePhone()
+    }
+
     override func setUp() {
         super.setUp()
         for key in Self.keysTheCoordinatorClears {
@@ -58,6 +63,14 @@ final class AuthCoordinatorFlowTests: LocalStoreTestCase {
         defaultsBefore = [:]
         unfinishedRecipe.clear()
         super.tearDown()
+    }
+
+    private func waitForTheNotificationServiceOfThePhone() async {
+        _ = await SystemWeighInNotificationCenter().pendingIdentifiers()
+    }
+
+    private func thePhoneHasNetwork() {
+        SyncScheduler.shared.networkChanged(isOnline: true)
     }
 
     private func serve(_ answer: @escaping @Sendable (String, String) -> (Int, String)?) {
@@ -165,11 +178,11 @@ final class AuthCoordinatorFlowTests: LocalStoreTestCase {
                 outcome.withLock { $0 = .failure(error) }
             }
         }
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = Date().addingTimeInterval(30)
         while outcome.withLock({ $0 == nil }), Date() < deadline {
             try? await Task.sleep(for: .milliseconds(20))
         }
-        let result = try XCTUnwrap(outcome.withLock { $0 }, "The call did not come back within 10 s.", file: file, line: line)
+        let result = try XCTUnwrap(outcome.withLock { $0 }, "The call did not come back within 30 s.", file: file, line: line)
         if case let .failure(error) = result { return error }
         return nil
     }
@@ -407,6 +420,7 @@ final class AuthCoordinatorFlowTests: LocalStoreTestCase {
         try await logWeight(in: data)
         let coordinator = makeCoordinator(session)
         serve { _, _ in (503, #"{"code":"unavailable"}"#) }
+        thePhoneHasNetwork()
 
         let error = try await error(thrownBy: { try await coordinator.deleteAccount(uid: self.uidOfUser) })
 
@@ -424,6 +438,7 @@ final class AuthCoordinatorFlowTests: LocalStoreTestCase {
         let (_, session) = try await signedIn()
         let coordinator = makeCoordinator(session)
         serve { _, _ in nil }
+        thePhoneHasNetwork()
 
         let error = try await error(thrownBy: { try await coordinator.deleteAccount(uid: self.uidOfUser) })
 

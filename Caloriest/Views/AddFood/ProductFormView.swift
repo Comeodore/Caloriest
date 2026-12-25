@@ -73,10 +73,9 @@ struct ProductFormView: View {
                         .transition(pageTransition(edge: .trailing))
                 }
             }
-            .formBottomBar(isShown: focusedField != nil) { keyboardBar }
+            .floatingBar(isShown: focusedField != nil) { keyboardBar }
         }
         .background(KeyboardDismissLayer(backdrop: SheetBackground(), onTap: dismissKeyboard))
-        .onChange(of: blockingProblem) { _, _ in hint = nil }
         .hintToast($hint)
         .toolbar(.hidden, for: .navigationBar)
         .focusAfterPush(focusName)
@@ -142,6 +141,7 @@ struct ProductFormView: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(.hidden)
+        .edgeFade(top: EdgeFade.underHeader)
     }
 
     private func pageTransition(edge: Edge) -> AnyTransition {
@@ -227,14 +227,14 @@ struct ProductFormView: View {
                 .frame(minHeight: 52)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(ListRowPressStyle())
+            .buttonStyle(.rowHighlight)
         }
     }
 
     private var kcalPer100: String {
         let amount = NutritionBasis.amountLabel(grams: 100, isLiquid: vm.details.isLiquid)
         guard vm.problem != .noCalories, vm.problem != .noServingSize else { return String(localized: "— per \(amount)") }
-        return String(localized: "\(KcalFormat.plain(vm.per100g.kcal)) kcal per \(amount)")
+        return String(localized: "\(Quantity.kcal(vm.per100g.kcal)) per \(amount)")
     }
 
     private var basisPicker: some View {
@@ -328,14 +328,14 @@ struct ProductFormView: View {
     private func explanation(of doubt: FoodNumbersCheck.Doubt) -> LocalizedStringKey {
         let share = vm.basisGrams / 100
         let amount = NutritionBasis.amountLabel(grams: vm.basisGrams, isLiquid: vm.details.isLiquid)
-        let kcal = KcalFormat.plain(vm.per100g.kcal * share)
+        let kcal = Quantity.kcal(vm.per100g.kcal * share)
         switch doubt {
         case .moreThanPureFat:
-            return "\(kcal) kcal in \(amount) is more than pure fat has (\(KcalFormat.plain(FoodNumbersCheck.pureFatKcal * share)) kcal)."
+            return "\(kcal) in \(amount) is more than pure fat has (\(Quantity.kcal(FoodNumbersCheck.pureFatKcal * share)))."
         case let .macrosOverHundred(grams):
-            return "Protein, fat and carbs add up to \(Quantity.number(grams * share)) g, more than the \(amount) they are in."
+            return "Protein, fat and carbs add up to \(Quantity.amount(grams * share, isLiquid: false)), more than the \(amount) they are in."
         case let .caloriesDisagree(expectedKcal):
-            return "These macros give about \(KcalFormat.plain(Double(expectedKcal) * share)) kcal, but you entered \(kcal) kcal."
+            return "These macros give about \(Quantity.kcal(Double(expectedKcal) * share)), but you entered \(kcal)."
         }
     }
 

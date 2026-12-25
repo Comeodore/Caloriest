@@ -57,7 +57,7 @@ struct FoodRowDisplay: View {
         } else if let kcalPer100g {
             VStack(alignment: .trailing, spacing: 2) {
                 KcalValueLabel(value: KcalFormat.plain(kcalPer100g))
-                caption(isLiquid ? Text("per 100 ml") : Text("per 100 g"))
+                caption(isLiquid ? Text("per 100\u{00A0}ml") : Text("per 100\u{00A0}g"))
             }
             .fixedSize()
         }

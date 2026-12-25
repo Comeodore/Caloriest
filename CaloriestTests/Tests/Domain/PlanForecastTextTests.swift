@@ -13,13 +13,13 @@ final class PlanForecastTextTests: BaseTestCase {
     }
 
     func test_paceText_saysHowMuchPerWeek() throws {
-        XCTAssertEqual(try forecast(daily: 2380, tdee: 2797.75).paceText(for: .lose), "About \(shown(0.4)) kg a week")
-        XCTAssertEqual(try forecast(daily: 2770, tdee: 2797.75).paceText(for: .lose), "Less than \(shown(0.1)) kg a week")
+        XCTAssertEqual(try forecast(daily: 2380, tdee: 2797.75).paceText(for: .lose), "About \(shown(0.4))\(nbsp)kg a week")
+        XCTAssertEqual(try forecast(daily: 2770, tdee: 2797.75).paceText(for: .lose), "Less than \(shown(0.1))\(nbsp)kg a week")
     }
 
     func test_paceText_isHonest_whenTheTargetLeadsAwayFromTheGoal() throws {
-        XCTAssertEqual(try forecast(daily: 3460, tdee: 2797.75).paceText(for: .lose), "You would gain about \(shown(0.6)) kg a week")
-        XCTAssertEqual(try forecast(daily: 2380, tdee: 2797.75).paceText(for: .gain), "You would lose about \(shown(0.4)) kg a week")
+        XCTAssertEqual(try forecast(daily: 3460, tdee: 2797.75).paceText(for: .lose), "You would gain about \(shown(0.6))\(nbsp)kg a week")
+        XCTAssertEqual(try forecast(daily: 2380, tdee: 2797.75).paceText(for: .gain), "You would lose about \(shown(0.4))\(nbsp)kg a week")
         XCTAssertEqual(try forecast(daily: 2800, tdee: 2797.75).paceText(for: .lose), "Your weight would hardly change")
     }
 

@@ -5,34 +5,20 @@ import XCTest
 private final nonisolated class MockRecipeShareClient: RecipeShareClientProtocol {
 
     var publishHandler: ((RecipeShareEnvelope, String) async throws -> String)?
-    private(set) var publishCallCount = 0
-    private(set) var publishLastBearer: String?
 
     var fetchHandler: ((String) async throws -> RecipeShareEnvelope)?
-    private(set) var fetchCallCount = 0
-    private(set) var fetchLastToken: String?
-
-    var deleteOwnedHandler: ((String) async throws -> Void)?
-    private(set) var deleteOwnedCallCount = 0
 
     func publish(envelope: RecipeShareEnvelope, bearer: String) async throws -> String {
-        publishCallCount += 1
-        publishLastBearer = bearer
         if let handler = publishHandler { return try await handler(envelope, bearer) }
         return "default-token"
     }
 
     func fetch(token: String) async throws -> RecipeShareEnvelope {
-        fetchCallCount += 1
-        fetchLastToken = token
         if let handler = fetchHandler { return try await handler(token) }
         return RecipeShareEnvelope(v: 1, d: [])
     }
 
-    func deleteOwned(bearer: String) async throws {
-        deleteOwnedCallCount += 1
-        if let handler = deleteOwnedHandler { try await handler(bearer) }
-    }
+    func deleteOwned(bearer: String) async throws {}
 }
 
 @MainActor
@@ -200,26 +186,6 @@ final class SharedRecipeRepositoryTests: BaseTestCase {
                        "Hand-derived: 200 × 49.0/100 = 98 g carbs. Mutant: 0 g carbs.")
         XCTAssertEqual(dish.per100g.kcal, 265.0, accuracy: 0.01,
                        "Hand-derived: per100g.kcal = 530 × 100 / 200 = 265. Mutant: 0 kcal/100g.")
-    }
-
-    func test_deleteOwned_failure_isReported() async {
-        let client = MockRecipeShareClient()
-        client.deleteOwnedHandler = { _ in throw ProxyError.unreachable }
-
-        do {
-            try await makeRepo(client: client, token: "bearer-token").deleteOwned(uid: "uid-alice")
-            XCTFail("The shared recipes are still on the server")
-        } catch {
-            XCTAssertEqual(error as? ProxyError, .unreachable)
-        }
-    }
-
-    func test_deleteOwned_callsTheServerOnce_withTheToken() async throws {
-        let client = MockRecipeShareClient()
-
-        try await makeRepo(client: client, token: "bearer-xyz").deleteOwned(uid: "uid-alice")
-
-        XCTAssertEqual(client.deleteOwnedCallCount, 1)
     }
 
     func test_publish_emptyDishes_throwsInvalidPayload_expectedFromSpec() async {

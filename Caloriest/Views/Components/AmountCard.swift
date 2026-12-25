@@ -12,7 +12,7 @@ struct AmountCard: View {
         CaloriesCardSurface(padding: 20) {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    stepButton(.less, systemImage: "minus")
+                    StepButton(systemImage: "minus") { onStep(.less) }
                     NumericTextField(
                         text: $text,
                         isFocused: $isFocused,
@@ -27,31 +27,14 @@ struct AmountCard: View {
                         onChange: onChange
                     )
                     .frame(maxWidth: .infinity)
-                    stepButton(.more, systemImage: "plus")
+                    StepButton(systemImage: "plus") { onStep(.more) }
                 }
                 Text(MacroFormat.unitLong(isLiquid: isLiquid))
                     .font(AppFont.caption1)
-                    .kerning(0.4)
                     .foregroundStyle(AppColor.textTertiary)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
             }
         }
-    }
-
-    private func stepButton(_ step: AmountStep, systemImage: String) -> some View {
-        Button {
-            onStep(step)
-        } label: {
-            ZStack {
-                Circle().fill(AppColor.bgTint)
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(AppColor.textPrimary)
-            }
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
     }
 }

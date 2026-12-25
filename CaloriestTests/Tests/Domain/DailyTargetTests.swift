@@ -195,7 +195,7 @@ final class DailyTargetTests: BaseTestCase {
         )
     }
 
-    func test_kcal_male_tdee3500_lose50pct_clampedToTdeeRelativeFloor() {
+    func test_kcal_male_tdee4130_lose50pct_clampedToTdeeRelativeFloor() {
         let inputs = DailyTarget.Inputs(
             sex: .male,
             weightKg: 110,
@@ -206,12 +206,11 @@ final class DailyTargetTests: BaseTestCase {
             deficitPct: -0.50
         )
         let result = DailyTarget.kcal(inputs)
-        let bmr = BMR.mifflinStJeor(sex: .male, kg: 110, cm: 195, age: 30)
-        let tdee = TDEE.tdee(bmr: bmr, activity: .veryActive)
-        let expectedFloor = KcalFloor.effective(for: .male, tdee: tdee)
         XCTAssertEqual(
-            result, expectedFloor,
-            "A 50 % deficit for a high-TDEE male triggers the TDEE-relative floor (0.6×TDEE), " +
+            result, 2478,
+            "BMR 10×110 + 6.25×195 − 5×30 + 5 = 2173.75; TDEE ×1.9 = 4130.125; half of it is 2065, " +
+                "the floor 0.6×TDEE is 2478.075. " +
+                "A 50 % deficit for a high-TDEE male triggers the TDEE-relative floor (0.6×TDEE), " +
                 "not the flat NHLBI 1500. " +
                 "Spec: caloriest-bmr-math §4 'max(NHLBI, 0.6×TDEE)'; CLAUDE.md §7.4 'tall/athletic edge case'."
         )

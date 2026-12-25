@@ -76,6 +76,7 @@ struct AmountOneView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .edgeFade(top: EdgeFade.underHeader)
             .formBottomBar {
                 AddToMealBar(
                     meal: meal,
@@ -83,6 +84,7 @@ struct AmountOneView: View {
                     problem: vm.problem,
                     isSaving: vm.saving,
                     isTyping: anyFieldFocused,
+                    onBlocked: { gramsFocused = true },
                     onAdd: handleAdd
                 )
             }

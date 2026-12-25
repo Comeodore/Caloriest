@@ -48,7 +48,7 @@ final class EditEntryChangesTests: BaseTestCase {
         vm.setGramsFromText(0)
         XCTAssertEqual(vm.problem, "Enter an amount")
         vm.setGramsFromText(0.5)
-        XCTAssertEqual(vm.problem, "The smallest amount is 1 g")
+        XCTAssertEqual(vm.problem, "Enter at least 1\(nbsp)g")
         vm.setGrams(20)
         vm.name = "  "
         XCTAssertEqual(vm.problem, "Enter a name")
@@ -57,7 +57,7 @@ final class EditEntryChangesTests: BaseTestCase {
     func test_drink_saysMillilitres() {
         let vm = makeVM(isLiquid: true)
         vm.setGramsFromText(0.5)
-        XCTAssertEqual(vm.problem, "The smallest amount is 1 ml")
+        XCTAssertEqual(vm.problem, "Enter at least 1\(nbsp)ml")
     }
 
     func test_save_movesTheEntryToTheChosenMeal() async {

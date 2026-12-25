@@ -17,6 +17,12 @@ struct RecipeBuilderDestination: View {
     private let ingredientRepository = RepositoryFactory.ingredientRepository()
 
     var body: some View {
+        screen
+            .environment(\.sheetHeaderTopPadding, SheetHeader.fullScreenTopPadding)
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch route {
         case .detail:
             EmptyView()

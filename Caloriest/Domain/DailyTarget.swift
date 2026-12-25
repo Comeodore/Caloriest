@@ -22,7 +22,11 @@ nonisolated enum DailyTarget {
     }
 
     static func maintenanceKcal(_ inputs: Inputs) -> Int {
-        Int((tdee(inputs) / 10.0).rounded()) * 10
+        maintenanceKcal(tdee: tdee(inputs))
+    }
+
+    static func maintenanceKcal(tdee: Double) -> Int {
+        Int((tdee / 10.0).rounded()) * 10
     }
 
     static func tdee(_ inputs: Inputs) -> Double {

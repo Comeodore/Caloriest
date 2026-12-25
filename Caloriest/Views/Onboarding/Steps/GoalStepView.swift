@@ -9,11 +9,11 @@ struct GoalStepView: View {
         VStack(spacing: 0) {
             OnbContent {
                 OnbHead(
-                    title: "What are you here for?",
-                    sub: "Choose the direction. The pace comes later"
+                    title: "What is your goal?",
+                    sub: "Choose the direction. You set the pace at the end"
                 )
 
-                OnbGoalList(selection: $draft.goal)
+                ChoiceList(options: ChoiceOption<Goal>.all, selection: $draft.goal)
                     .padding(.top, 14)
 
                 Spacer(minLength: 0)

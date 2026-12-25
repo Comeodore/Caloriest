@@ -13,7 +13,7 @@ struct PlanCard: View {
     }
 
     var body: some View {
-        GlassSurface(radius: Radius.listGroupCard) {
+        GlassSurface(radius: Radius.card) {
             row("Goal", value: goal) { onEdit(.goal) }
             separator
             row("Activity", value: (profile?.activity ?? .moderate).title) { onEdit(.activity) }
@@ -60,7 +60,7 @@ struct PlanCard: View {
             .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
-        .buttonStyle(ListRowPressStyle())
+        .buttonStyle(.rowHighlight)
     }
 
     private var goal: String {
@@ -71,12 +71,12 @@ struct PlanCard: View {
 
     private var aboutYou: String {
         guard let profile else { return "00 years · 000 cm" }
-        let height = String(localized: "\(Quantity.number(profile.heightCm)) cm")
+        let height = String(localized: "\(Quantity.number(profile.heightCm))\u{00A0}cm")
         let age = profile.age(on: today).map { String(localized: "\($0) years") }
         return [age, height].compactMap(\.self).joined(separator: " · ")
     }
 
     private var dailyTarget: String {
-        String(localized: "\(KcalFormat.plain(target?.kcal ?? 0)) kcal")
+        Quantity.kcal(target?.kcal ?? 0)
     }
 }

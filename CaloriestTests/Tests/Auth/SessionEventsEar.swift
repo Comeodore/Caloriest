@@ -14,7 +14,7 @@ nonisolated enum SessionEventsEar {
 
     static func skipWhenTheHostAppIsSignedIn() throws {
         try XCTSkipIf(
-            AccountSession().signedInUid != nil,
+            SessionVault.keychain.token != nil,
             "The app that hosts the tests is signed in on this simulator and listens to the same session events: " +
                 "an event of a test would sign it out or erase its copy. Run on a simulator where the app is signed out."
         )

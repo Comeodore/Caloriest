@@ -2,15 +2,10 @@ import SwiftUI
 
 struct RecipeDiaryButton: View {
 
-    private struct AmountRequest: Identifiable {
-
+    private struct AmountRequest {
         let meal: Meal
         let day: CalendarDay
         let lastUsedGrams: Double?
-
-        var id: Meal {
-            meal
-        }
     }
 
     let dish: Dish
@@ -18,7 +13,7 @@ struct RecipeDiaryButton: View {
 
     @Stored(.recentDiary) private var recentDiary: [DiaryEntry]
     @State private var adder = RecipeDiaryAdder()
-    @State private var amountRequest: AmountRequest?
+    @State private var amountRequest: Presented<AmountRequest>?
     @Environment(DayClock.self) private var dayClock
 
     init(dish: Dish, uid: String) {
@@ -45,16 +40,17 @@ struct RecipeDiaryButton: View {
         .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: adder.addedMeal)
         .sheet(item: $amountRequest) { request in
             AmountOneView(
-                item: .recipe(dish, lastUsedGrams: request.lastUsedGrams),
-                meal: request.meal,
+                item: .recipe(dish, lastUsedGrams: request.value.lastUsedGrams),
+                meal: request.value.meal,
                 uid: uid,
-                day: request.day,
+                day: request.value.day,
                 opensTheSheet: true,
                 route: .constant([])
             ) {
                 amountRequest = nil
-                adder.confirm(request.meal)
+                adder.confirm(request.value.meal)
             }
+            .id(request.id)
         }
         .failureAlert("Couldn't add to the diary", message: adder.failure ?? "", isPresented: $adder.failure.isPresent())
     }
@@ -80,7 +76,7 @@ struct RecipeDiaryButton: View {
         dayClock.refresh()
         let day = dayClock.today
         guard isWholeOnly else {
-            amountRequest = AmountRequest(meal: meal, day: day, lastUsedGrams: lastUsedGrams)
+            amountRequest = Presented(AmountRequest(meal: meal, day: day, lastUsedGrams: lastUsedGrams))
             return
         }
         Task {

@@ -9,6 +9,7 @@ struct ScannerScreen<Detected, Card: View>: View {
     @ViewBuilder let card: (Detected) -> Card
 
     @State private var torchOn = false
+    @State private var showsPreparing = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -21,11 +22,8 @@ struct ScannerScreen<Detected, Card: View>: View {
         }
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
-        .task {
-            try? await Task.sleep(for: .seconds(AppMotion.Duration.scannerWarmup))
-            guard !Task.isCancelled else { return }
-            await engine.start()
-        }
+        .task { await engine.start() }
+        .task(id: isPreparing) { await updatePreparing() }
         .onDisappear {
             setTorch(false)
             Task { await engine.tearDown() }
@@ -61,6 +59,11 @@ struct ScannerScreen<Detected, Card: View>: View {
         case .error: 7
         case .incomplete: 8
         }
+    }
+
+    private var isPreparing: Bool {
+        if case .checkingPermission = engine.stage { return true }
+        return false
     }
 
     private var isScanning: Bool {
@@ -170,7 +173,10 @@ struct ScannerScreen<Detected, Card: View>: View {
             ScannerCornersOverlay()
                 .offset(y: -40)
         case .checkingPermission:
-            progress("Preparing camera…")
+            if showsPreparing {
+                progress("Preparing camera…")
+                    .transition(.opacity)
+            }
         case .incomplete:
             EmptyView()
         case let .detected(product):
@@ -255,6 +261,18 @@ struct ScannerScreen<Detected, Card: View>: View {
                 .progressViewStyle(.circular)
                 .tint(.white)
             hint(text)
+        }
+    }
+
+    private func updatePreparing() async {
+        guard isPreparing else {
+            showsPreparing = false
+            return
+        }
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.searchDebounce))
+        guard !Task.isCancelled else { return }
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.backdropFade)) {
+            showsPreparing = true
         }
     }
 

@@ -32,7 +32,7 @@ struct OnlineSearchNotice: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(
-            RoundedRectangle(cornerRadius: Radius.listGroupCard, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(AppColor.bgTint)
         )
     }

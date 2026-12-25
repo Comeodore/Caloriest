@@ -54,7 +54,7 @@ extension Dish {
 
     var summaryLine: String {
         if RecipeMath.isFixed(cookedWeightG: cookedWeightG) {
-            return String(localized: "Whole recipe · \(KcalFormat.plain(totals.kcal)) kcal")
+            return String(localized: "Whole recipe · \(Quantity.kcal(totals.kcal))")
         }
         return Quantity.kcalPer100(per100g.kcal, isLiquid: isLiquid)
     }

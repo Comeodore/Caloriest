@@ -30,7 +30,7 @@ struct RecipePhotoRow: View {
             .padding(.vertical, 9)
             .contentShape(Rectangle())
         }
-        .buttonStyle(RowHighlightPressStyle())
+        .buttonStyle(.rowHighlight)
     }
 
     private var title: String {

@@ -110,10 +110,33 @@ final class ScannerHostViewController: UIViewController {
         view.backgroundColor = .black
     }
 
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        guard scannerController == nil, Self.canScan else { return }
+        do {
+            try attachScanner()
+        } catch {
+            Self.logger.info("[Scan] early start failed, trying again on screen: \(error.localizedDescription, privacy: .public)")
+            tearDown()
+        }
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         guard scannerController == nil else { return }
-        attachScanner()
+        guard Self.canScan else {
+            Self.logger.warning("[Scan] DataScannerViewController unsupported/unavailable on this device")
+            #if DEBUG
+            reportDemoBarcode()
+            #endif
+            return
+        }
+        do {
+            try attachScanner()
+        } catch {
+            Self.logger.error("[Scan] startScanning failed: \(error.localizedDescription, privacy: .public)")
+            coordinator?.onScannerFailure()
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -121,14 +144,11 @@ final class ScannerHostViewController: UIViewController {
         tearDown()
     }
 
-    private func attachScanner() {
-        guard DataScannerViewController.isSupported, DataScannerViewController.isAvailable else {
-            Self.logger.warning("[Scan] DataScannerViewController unsupported/unavailable on this device")
-            #if DEBUG
-            reportDemoBarcode()
-            #endif
-            return
-        }
+    private static var canScan: Bool {
+        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+    }
+
+    private func attachScanner() throws {
         let controller = DataScannerViewController(
             recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce, .code128])],
             qualityLevel: .balanced,
@@ -147,12 +167,7 @@ final class ScannerHostViewController: UIViewController {
         controller.didMove(toParent: self)
         scannerController = controller
 
-        do {
-            try controller.startScanning()
-        } catch {
-            Self.logger.error("[Scan] startScanning failed: \(error.localizedDescription, privacy: .public)")
-            coordinator?.onScannerFailure()
-        }
+        try controller.startScanning()
     }
 
     #if DEBUG

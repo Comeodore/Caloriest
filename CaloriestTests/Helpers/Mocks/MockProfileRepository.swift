@@ -3,14 +3,6 @@ import Foundation
 
 final nonisolated class MockProfileRepository: ProfileRepositoryProtocol {
 
-    var commitOnboardingError: Error?
-    private(set) var commitOnboardingCallCount = 0
-    private(set) var commitOnboardingLastUid: String?
-    private(set) var commitOnboardingLastDisplayName: String?
-    private(set) var commitOnboardingLastProfile: PrivateProfile?
-    private(set) var commitOnboardingLastCurrentWeightKg: Double?
-    private(set) var commitOnboardingLastToday: CalendarDay?
-
     var updateDailyTargetError: Error?
     private(set) var updateDailyTargetCallCount = 0
     private(set) var updateDailyTargetLastUid: String?
@@ -27,17 +19,7 @@ final nonisolated class MockProfileRepository: ProfileRepositoryProtocol {
         profile: PrivateProfile,
         currentWeightKg: Double,
         today: CalendarDay
-    ) async throws {
-        commitOnboardingCallCount += 1
-        commitOnboardingLastUid = uid
-        commitOnboardingLastDisplayName = displayName
-        commitOnboardingLastProfile = profile
-        commitOnboardingLastCurrentWeightKg = currentWeightKg
-        commitOnboardingLastToday = today
-        if let commitOnboardingError {
-            throw commitOnboardingError
-        }
-    }
+    ) async throws {}
 
     func updateDailyTarget(
         uid: String,

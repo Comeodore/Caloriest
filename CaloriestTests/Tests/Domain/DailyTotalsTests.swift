@@ -4,11 +4,11 @@ import XCTest
 @MainActor
 final class DailyTotalsTests: BaseTestCase {
 
-    private func makeEntry(kcal: Double, p: Double, f: Double, c: Double, meal: Meal = .breakfast) -> DiaryEntry {
+    private func makeEntry(kcal: Double, p: Double, f: Double, c: Double) -> DiaryEntry {
         DiaryEntry(
             id: nil,
             day: "2026-05-27",
-            meal: meal,
+            meal: .breakfast,
             foodId: nil,
             dishId: nil,
             grams: 100,
@@ -21,14 +21,6 @@ final class DailyTotalsTests: BaseTestCase {
             createdAt: nil,
             updatedAt: nil
         )
-    }
-
-    func test_zero_constant_allFieldsAreZero() {
-        let totals = DailyTotals.zero
-        XCTAssertEqual(totals.consumedKcal, 0, accuracy: 0.001)
-        XCTAssertEqual(totals.consumedProtein, 0, accuracy: 0.001)
-        XCTAssertEqual(totals.consumedFat, 0, accuracy: 0.001)
-        XCTAssertEqual(totals.consumedCarbs, 0, accuracy: 0.001)
     }
 
     func test_from_emptyEntries_returnsAllZeros_spec7_1() {
@@ -58,26 +50,6 @@ final class DailyTotalsTests: BaseTestCase {
         XCTAssertEqual(totals.consumedCarbs, 50, accuracy: 0.001)
     }
 
-    func test_from_meal_filtersToOnlySpecifiedMeal() {
-        let breakfast = makeEntry(kcal: 300, p: 20, f: 10, c: 40, meal: .breakfast)
-        let lunch = makeEntry(kcal: 500, p: 30, f: 20, c: 60, meal: .lunch)
-        let totals = DailyTotals.from(entries: [breakfast, lunch], meal: .breakfast)
-        XCTAssertEqual(totals.consumedKcal, 300, accuracy: 0.001)
-        XCTAssertEqual(totals.consumedProtein, 20, accuracy: 0.001)
-    }
-
-    func test_from_meal_returnsZero_whenNoEntriesForThatMeal() {
-        let breakfast = makeEntry(kcal: 300, p: 20, f: 10, c: 40, meal: .breakfast)
-        let totals = DailyTotals.from(entries: [breakfast], meal: .dinner)
-        XCTAssertEqual(totals.consumedKcal, 0, accuracy: 0.001)
-    }
-
-    func test_from_meal_other_aggregatesOtherSlotEntries() {
-        let other = makeEntry(kcal: 100, p: 3, f: 2, c: 15, meal: .snacks)
-        let totals = DailyTotals.from(entries: [other], meal: .snacks)
-        XCTAssertEqual(totals.consumedKcal, 100, accuracy: 0.001)
-    }
-
     func test_dailyMacroTotals_emptyEntries_returnsAllNil() {
         let totals = DailyMacroTotals.from(entries: [])
         XCTAssertNil(totals.consumedProtein)
@@ -100,12 +72,5 @@ final class DailyTotalsTests: BaseTestCase {
         XCTAssertEqual(totals.consumedProtein ?? 0, 15, accuracy: 0.001)
         XCTAssertEqual(totals.consumedFat ?? 0, 7, accuracy: 0.001)
         XCTAssertEqual(totals.consumedCarbs ?? 0, 40, accuracy: 0.001)
-    }
-
-    func test_dailyMacroTotals_allNil_constant_allNil() {
-        let totals = DailyMacroTotals.allNil
-        XCTAssertNil(totals.consumedProtein)
-        XCTAssertNil(totals.consumedFat)
-        XCTAssertNil(totals.consumedCarbs)
     }
 }

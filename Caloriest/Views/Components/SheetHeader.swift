@@ -1,9 +1,16 @@
 import SwiftUI
 
+extension EnvironmentValues {
+
+    @Entry var sheetHeaderTopPadding: CGFloat = SheetHeader.topPadding
+}
+
 struct SheetHeader: View {
 
     static let topPadding: CGFloat = 14
-    static let recipeTopPadding: CGFloat = 6
+    static let fullScreenTopPadding: CGFloat = 6
+    static let barHeight: CGFloat = 44
+    static let titleGap: CGFloat = 4
 
     enum LeadingControl {
         case cancel(onTap: () -> Void)
@@ -12,26 +19,29 @@ struct SheetHeader: View {
 
     let title: String
     var subtitle: String?
-    let leading: LeadingControl
+    var leading: LeadingControl?
     var ctaTitle: String?
     var ctaProblem: String?
     var ctaIsBusy: Bool = false
-    var topPadding: CGFloat = SheetHeader.topPadding
     var mealChoice: Binding<Meal>?
     var onCta: () -> Void = {}
     var onBlockedCta: () -> Void = {}
 
     @Environment(\.formHint) private var hint
+    @Environment(\.sheetHeaderTopPadding) private var topPadding
 
     var body: some View {
-        CenteredTitleLayout(gap: 4) {
+        CenteredTitleLayout(gap: Self.titleGap) {
             leadingButton
             titleControl
+                .hiddenUnderHint()
+            HintCapsule()
             trailingControl
         }
-        .frame(height: 44)
-        .padding(.horizontal, 8)
+        .frame(height: Self.barHeight)
+        .padding(.horizontal, 16)
         .padding(.top, topPadding)
+        .withdrawsHint(of: ctaProblem)
     }
 
     @ViewBuilder
@@ -85,28 +95,29 @@ struct SheetHeader: View {
             Button(action: onTap) {
                 Text("Cancel")
                     .font(AppFont.body)
-                    .foregroundStyle(AppColor.textLink)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(AppColor.textPrimary)
+                    .padding(.horizontal, 14)
+                    .frame(height: 44)
+                    .floatingSurface(Capsule())
             }
             .buttonStyle(.plain)
         case let .back(onTap):
             Button(action: onTap) {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(AppColor.textLink)
-                    Text("Back")
-                        .font(AppFont.body)
-                        .foregroundStyle(AppColor.textLink)
-                }
-                .padding(.horizontal, 8)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(AppColor.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .floatingSurface(Circle())
             }
             .buttonStyle(.plain)
+        case nil:
+            emptySide
         }
+    }
+
+    private var emptySide: some View {
+        Color.clear
+            .frame(width: 0, height: Self.barHeight)
     }
 
     @ViewBuilder
@@ -120,8 +131,7 @@ struct SheetHeader: View {
             .buttonStyle(.plain)
             .disabled(ctaIsBusy)
         } else {
-            Color.clear
-                .frame(width: 0, height: 44)
+            emptySide
         }
     }
 
@@ -132,10 +142,10 @@ struct SheetHeader: View {
     private func ctaLabel(_ title: String) -> some View {
         Text(title)
             .font(AppFont.headline)
-            .foregroundStyle(ctaIsReady ? AppColor.textLink : AppColor.textTertiary)
+            .foregroundStyle(ctaIsReady ? AppColor.textPrimary : AppColor.textTertiary)
             .animation(AppMotion.ease(duration: AppMotion.Duration.recipeCtaColor), value: ctaIsReady)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .floatingSurface(Capsule())
     }
 }

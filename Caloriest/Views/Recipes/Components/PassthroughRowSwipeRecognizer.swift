@@ -12,11 +12,12 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> PassthroughAnchorView {
-        let recognizer = UIPanGestureRecognizer(
+        let recognizer = SidewaysPanRecognizer(
             target: context.coordinator,
             action: #selector(Coordinator.handlePan(_:))
         )
         recognizer.delegate = context.coordinator
+        recognizer.onTouchGone = context.coordinator.handleTouchGone
         let view = PassthroughAnchorView(recognizer: recognizer)
         context.coordinator.anchorView = view
         return view
@@ -46,21 +47,51 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
         }
 
         @objc
-        func handlePan(_ recognizer: UIPanGestureRecognizer) {
-            let translationX = recognizer.translation(in: recognizer.view).x
+        func handlePan(_ recognizer: SidewaysPanRecognizer) {
+            guard !recognizer.isOver else { return }
+            let travel = SwipeGeometry.travel(from: recognizer.touchDown.x, to: recognizer.location(in: nil).x)
             switch recognizer.state {
             case .began:
                 lockEnclosingScroll()
-                onChanged(translationX)
+                onChanged(travel)
             case .changed:
-                onChanged(translationX)
-            case .ended, .cancelled, .failed:
+                onChanged(travel)
+            case .ended:
+                recognizer.isOver = true
                 unlockEnclosingScroll()
-                let velocityX = recognizer.velocity(in: recognizer.view).x
-                onEnded(translationX, velocityX)
+                onEnded(travel, recognizer.velocity(in: recognizer.view).x)
+            case .cancelled, .failed:
+                recognizer.isOver = true
+                unlockEnclosingScroll()
+                onEnded(0, 0)
             default:
                 break
             }
+        }
+
+        func handleTouchGone(_ recognizer: SidewaysPanRecognizer) {
+            guard !recognizer.isOver else { return }
+            recognizer.isOver = true
+            if let touchUp = recognizer.touchUp {
+                handleFlick(from: recognizer.touchDown, to: touchUp, duration: recognizer.duration)
+            } else if lockedScrollView != nil {
+                unlockEnclosingScroll()
+                onEnded(0, 0)
+            }
+        }
+
+        func handleFlick(from start: CGPoint, to end: CGPoint, duration: TimeInterval) {
+            let hasBegun = lockedScrollView != nil
+            unlockEnclosingScroll()
+            guard hasBegun || isSwipe(from: start, to: end) else { return }
+            onEnded(SwipeGeometry.travel(from: start.x, to: end.x), (end.x - start.x) / max(duration, 0.001))
+        }
+
+        private func isSwipe(from start: CGPoint, to end: CGPoint) -> Bool {
+            guard let anchor = anchorView,
+                  anchor.bounds.contains(anchor.convert(start, from: nil)) else { return false }
+            return abs(end.x - start.x) > abs(end.y - start.y) * SwipeGeometry.sidewaysRatio
+                && SwipeGeometry.travel(from: start.x, to: end.x) != 0
         }
 
         private func lockEnclosingScroll() {
@@ -87,14 +118,59 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
             let locationInAnchor = pan.location(in: anchor)
             guard anchor.bounds.insetBy(dx: -2, dy: -2).contains(locationInAnchor) else { return false }
             let velocity = pan.velocity(in: pan.view)
-            return abs(velocity.x) > abs(velocity.y)
+            return abs(velocity.x) > abs(velocity.y) * SwipeGeometry.sidewaysRatio
         }
+    }
+}
 
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            !(otherGestureRecognizer is UIPanGestureRecognizer && otherGestureRecognizer.view is UIScrollView)
+class SidewaysPanRecognizer: UIPanGestureRecognizer {
+
+    var onTouchGone: ((SidewaysPanRecognizer) -> Void)?
+    var isOver = false
+    private(set) var touchDown: CGPoint = .zero
+    private(set) var touchUp: CGPoint?
+    private(set) var duration: TimeInterval = 0
+
+    private weak var finger: UITouch?
+    private var touchDownTime: TimeInterval = 0
+    private var touchCount = 0
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if numberOfTouches == 0, let touch = touches.first {
+            finger = touch
+            touchDown = touch.location(in: nil)
+            touchDownTime = touch.timestamp
+            touchUp = nil
+            touchCount += 1
+            isOver = false
+        }
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let finger, touches.contains(finger), [.possible, .began, .changed].contains(state) {
+            touchUp = finger.location(in: nil)
+            duration = finger.timestamp - touchDownTime
+        }
+        super.touchesEnded(touches, with: event)
+        reportTouchGone()
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        reportTouchGone()
+    }
+
+    override func reset() {
+        super.reset()
+        reportTouchGone()
+    }
+
+    private func reportTouchGone() {
+        let gone = touchCount
+        Task { @MainActor in
+            guard gone == self.touchCount else { return }
+            self.onTouchGone?(self)
         }
     }
 }
@@ -102,10 +178,10 @@ struct PassthroughRowSwipeRecognizer: UIViewRepresentable {
 @MainActor
 final class PassthroughAnchorView: UIView {
 
-    private let recognizer: UIPanGestureRecognizer
+    private let recognizer: UIGestureRecognizer
     private weak var hostView: UIView?
 
-    init(recognizer: UIPanGestureRecognizer) {
+    init(recognizer: UIGestureRecognizer) {
         self.recognizer = recognizer
         super.init(frame: .zero)
         isUserInteractionEnabled = false

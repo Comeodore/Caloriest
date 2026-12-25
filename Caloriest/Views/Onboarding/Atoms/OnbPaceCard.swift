@@ -5,6 +5,7 @@ struct OnbPaceCard: View {
     private static let dotSize: CGFloat = 10
     private static let thumbSize: CGFloat = 26
     private static let trackHeight: CGFloat = 44
+    private static let stopLabelWidth: CGFloat = 44
 
     let draft: OnboardingDraftViewModel
     var showsForecast: Bool = true
@@ -12,11 +13,19 @@ struct OnbPaceCard: View {
     @State private var dragStart: CGFloat?
 
     private var endsWithSlider: Bool {
-        !showsForecast && !draft.cannotLoseSafely
+        !showsForecast && !draft.cannotLoseSafely && hasChoice
     }
 
     private var stops: [PaceOption] {
         draft.paceStops
+    }
+
+    private var hasChoice: Bool {
+        stops.count > 1
+    }
+
+    private var paceLabel: String {
+        draft.floorEngaged ? String(localized: "Safe minimum") : draft.activePace?.label ?? ""
     }
 
     private var activeIndex: Int {
@@ -28,10 +37,12 @@ struct OnbPaceCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 header
 
-                track
-                    .padding(.top, 8)
+                if hasChoice {
+                    track
+                        .padding(.top, 8)
 
-                stopLabels
+                    stopLabels
+                }
 
                 if showsForecast {
                     forecast
@@ -43,6 +54,7 @@ struct OnbPaceCard: View {
             .padding(.top, 16)
             .padding(.bottom, endsWithSlider ? 0 : 18)
         }
+        .sensoryFeedback(.selection, trigger: activeIndex)
     }
 
     @ViewBuilder
@@ -50,8 +62,13 @@ struct OnbPaceCard: View {
         OnbForecastLines(draft: draft)
             .padding(.top, 10)
 
-        if let active = draft.activePace {
-            note(active.description)
+        if !draft.floorEngaged {
+            ZStack(alignment: .topLeading) {
+                ForEach(stops, id: \.fraction) { stop in
+                    note(stop.description)
+                        .opacity(stop == draft.activePace ? 1 : 0)
+                }
+            }
         }
     }
 
@@ -61,32 +78,33 @@ struct OnbPaceCard: View {
             .foregroundStyle(AppColor.Onb.textSec)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentTransition(.opacity)
             .padding(.top, 10)
     }
 
+    private var shareText: String {
+        abs(draft.shareOverMaintenance).formatted(.percent.precision(.fractionLength(0)))
+    }
+
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(draft.paceFraction.formatted(.percent.precision(.fractionLength(0))))
-                .font(AppFont.paceBig)
-                .foregroundStyle(AppColor.Onb.text)
-                .contentTransition(.numericText())
+        VStack(alignment: .leading, spacing: 2) {
+            Text(paceLabel)
+                .font(AppFont.chipLabel.weight(.semibold))
+                .foregroundStyle(AppColor.Onb.accent)
+                .contentTransition(.opacity)
 
-            Text(draft.goal == .gain ? "more than you burn" : "less than you burn")
-                .font(AppFont.chipLabel)
-                .foregroundStyle(AppColor.Onb.textSec)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(shareText)
+                    .font(AppFont.paceBig)
+                    .foregroundStyle(AppColor.Onb.text)
+                    .contentTransition(.numericText())
 
-            Spacer(minLength: 8)
-
-            if let active = draft.activePace {
-                Text(active.label)
-                    .font(AppFont.chipLabel.weight(.semibold))
-                    .foregroundStyle(AppColor.Onb.accent)
-                    .multilineTextAlignment(.trailing)
-                    .contentTransition(.opacity)
+                Text(draft.shareOverMaintenance > 0 ? "more than you burn" : "less than you burn")
+                    .font(AppFont.chipLabel)
+                    .foregroundStyle(AppColor.Onb.textSec)
             }
+            .opticalLeading(shareText, font: AppUIFont.paceNumber, animation: AppMotion.ease)
         }
+        .lineLimit(1)
     }
 
     private var track: some View {
@@ -146,10 +164,12 @@ struct OnbPaceCard: View {
                         .font(index == activeIndex ? AppFont.eyebrow : AppFont.caption2)
                         .monospacedDigit()
                         .foregroundStyle(index == activeIndex ? AppColor.Onb.text : AppColor.Onb.textSec)
+                        .frame(width: Self.stopLabelWidth)
                         .frame(minHeight: 32, alignment: .top)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.horizontal, (Self.dotSize - Self.stopLabelWidth) / 2)
             }
         }
     }

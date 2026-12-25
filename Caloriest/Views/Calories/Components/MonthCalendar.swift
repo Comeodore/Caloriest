@@ -54,8 +54,8 @@ struct MonthCalendar: View {
             monthButton
             Spacer(minLength: 0)
             HStack(spacing: 16) {
-                StepButton(systemImage: "chevron.left") { turnPage(by: -1) }
-                StepButton(systemImage: "chevron.right") { turnPage(by: 1) }
+                StepButton(systemImage: "chevron.left", kind: .page) { turnPage(by: -1) }
+                StepButton(systemImage: "chevron.right", kind: .page) { turnPage(by: 1) }
             }
             .opacity(isChoosingMonth ? 0 : 1)
             .allowsHitTesting(!isChoosingMonth)
