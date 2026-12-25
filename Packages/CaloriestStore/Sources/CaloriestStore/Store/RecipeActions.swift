@@ -79,7 +79,7 @@ public nonisolated extension Store {
                 inLibrary: true,
                 name: draft.name,
                 description: draft.description?.trimmedNonEmpty,
-                emoji: draft.emoji,
+                emoji: old == nil ? draft.emoji : old?.emoji,
                 photoId: draft.photoId,
                 isLiquid: draft.isLiquid,
                 cookedWeightG: draft.cookedWeightG,

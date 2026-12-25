@@ -83,7 +83,7 @@ final class NextVersionTests: StoreTestCase {
         let network = FaultyTransport(real)
         let client = SyncClient(store: store, transport: network, token: handover.account)
         let report = try await client.sendChanges()
-        XCTAssertEqual(report, SyncReport(stop: .finished, undone: []))
+        XCTAssertEqual(report, SyncReport(stop: .finished, undone: [], expectsEmoji: true))
         XCTAssertEqual(network.refusals, [])
         guard case .download(_, nil)? = network.requests.first else { return XCTFail("no full download") }
         XCTAssertEqual(network.requests.count, handover.waiting + 1, "one download, and each change once")

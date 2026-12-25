@@ -121,6 +121,107 @@ final class ActionTests: StoreTestCase {
         try await syncAndCompare()
     }
 
+    private func sentSoup(_ name: String = "Soup", emoji: String?) async throws -> (id: UUID, milk: UUID, line: UUID) {
+        let milk = try await store.saveProduct(NewProduct(name: "Milk for \(name)", emoji: "🥛", per100: nutrition(60)))
+        let id = try await store.saveRecipe(RecipeDraft(name: name, emoji: emoji, ingredients: [
+            .init(item: .product(milk), grams: 50)
+        ]))
+        let report = try await client.sendChanges()
+        XCTAssertEqual(report.stop, .finished, "The fixture: the recipe is on the server.")
+        let card = try await store.read(.recipe(id))
+        XCTAssertEqual(card?.recipe.emoji, emoji, "The fixture: the recipe has the emoji it was created with.")
+        return try (id, milk, XCTUnwrap(card?.lines.first?.id))
+    }
+
+    private func recipeUpdates() async throws -> [WireObject] {
+        let waiting = try await queue()
+        XCTAssertEqual(waiting.flatMap { $0.change.inserts[.recipes] ?? [] }, [], "Saving an existing recipe inserts none.")
+        return waiting.flatMap { $0.change.updates[.recipes] ?? [] }
+    }
+
+    func testANewRecipeTakesTheEmojiOfItsDraft() async throws {
+        let bread = try await addProduct("Bread")
+        let line = RecipeDraft.Ingredient(item: .product(bread), grams: 50)
+
+        let imported = try await store.saveRecipe(RecipeDraft(name: "Stew", emoji: "🥘", ingredients: [line]))
+        let created = try await store.saveRecipe(RecipeDraft(name: "Toast", emoji: nil, ingredients: [line]))
+
+        let stew = try await store.read(.recipe(imported))
+        let toast = try await store.read(.recipe(created))
+        let inserted = try await queue().flatMap { $0.change.inserts[.recipes] ?? [] }
+        XCTAssertEqual(stew?.recipe.emoji, "🥘", "Decisions: only a new recipe takes the draft's emoji (an import, the demo seed).")
+        XCTAssertNil(toast?.recipe.emoji, "AC-1: a recipe created without an emoji is saved without one.")
+        XCTAssertEqual(inserted.map { $0["emoji"] }, [.text("🥘"), .null], "Data: a new recipe row is sent with the draft's emoji, else null.")
+        try await syncAndCompare()
+    }
+
+    func testSavingARecipeKeepsThePickThatArrivedWhileTheEditorWasOpen() async throws {
+        let soup = try await sentSoup(emoji: nil)
+        let opened = try await store.read(.recipe(soup.id))
+        let editor = try RecipeDraft(id: soup.id, name: "Cream soup", emoji: XCTUnwrap(opened).recipe.emoji, ingredients: [
+            .init(id: soup.line, item: .product(soup.milk), grams: 60)
+        ])
+        XCTAssertNil(editor.emoji, "The fixture: the editor's copy was made before the pick, so it holds no emoji.")
+        try await writeOnTheServer(updates: [.recipes: [["id": .text(soup.id.wire), "emoji": .text("🍲")]]])
+        try await client.refresh()
+        let picked = try await store.read(.recipe(soup.id))
+        XCTAssertEqual(picked?.recipe.emoji, "🍲", "The fixture: the server's pick arrived by a download.")
+
+        try await store.saveRecipe(editor)
+
+        let saved = try await store.read(.recipe(soup.id))
+        XCTAssertEqual(saved?.recipe.name, "Cream soup", "The edit itself is saved.")
+        XCTAssertEqual(saved?.lines.map(\.ingredient.grams), [60], "The edit itself is saved.")
+        XCTAssertEqual(saved?.recipe.emoji, "🍲", "AC-8: a recipe opened before the pick arrived and saved after it keeps the pick.")
+        let updates = try await recipeUpdates()
+        XCTAssertEqual(updates.count, 1, "The fixture: the save updates the recipe once.")
+        XCTAssertEqual(updates.first?["name"], .text("Cream soup"))
+        XCTAssertNil(updates.first?["emoji"], "Decisions: the update never sends emoji null over the pick; it has no emoji column at all.")
+        try await client.sendChanges()
+        let copy = try await assertPhoneEqualsServer()
+        XCTAssertEqual(copy.data[.recipes]?.map { $0["emoji"] }, [.text("🍲")], "AC-8: the pick is still on the server after the save.")
+    }
+
+    func testSavingAnExistingRecipeNeverChangesItsEmojiWhateverTheEditorHolds() async throws {
+        let cases: [(row: String?, editor: String?)] = [("🍲", "🥘"), ("🍲", nil), (nil, "🥘")]
+        for (number, emoji) in cases.enumerated() {
+            let note = "the row has \(emoji.row ?? "no emoji"), the editor holds \(emoji.editor ?? "none")"
+            let soup = try await sentSoup("Soup \(number)", emoji: emoji.row)
+
+            try await store.saveRecipe(RecipeDraft(id: soup.id, name: "Better soup \(number)", emoji: emoji.editor, ingredients: [
+                .init(id: soup.line, item: .product(soup.milk), grams: 70)
+            ]))
+
+            let saved = try await store.read(.recipe(soup.id))
+            XCTAssertEqual(saved?.recipe.name, "Better soup \(number)", "The edit itself is saved: \(note).")
+            XCTAssertEqual(saved?.recipe.emoji, emoji.row, "AC-8: saving an existing recipe never changes its emoji: \(note).")
+            let updates = try await recipeUpdates()
+            XCTAssertEqual(updates.count, 1, "The fixture: the save updates the recipe once: \(note).")
+            XCTAssertNil(updates.first?["emoji"], "AC-8: the update's change does not carry the emoji column: \(note).")
+            try await client.sendChanges()
+            let copy = try await assertPhoneEqualsServer(note)
+            let onTheServer = copy.data[.recipes]?.first { $0["id"] == .text(soup.id.wire) }?["emoji"]
+            XCTAssertEqual(onTheServer, emoji.row.map { .text($0) } ?? .null, "AC-8: the server's row keeps its emoji: \(note).")
+        }
+    }
+
+    func testASaveThatDiffersOnlyInTheEditorsEmojiDoesNotTouchTheRecipe() async throws {
+        let soup = try await sentSoup(emoji: "🍲")
+
+        try await store.saveRecipe(RecipeDraft(id: soup.id, name: "Soup", emoji: "🥘", ingredients: [
+            .init(id: soup.line, item: .product(soup.milk), grams: 50)
+        ]))
+
+        let saved = try await store.read(.recipe(soup.id))
+        let updates = try await recipeUpdates()
+        XCTAssertEqual(saved?.recipe.emoji, "🍲", "AC-8: whatever emoji the editor holds, the recipe keeps its own.")
+        XCTAssertEqual(updates, [], "AC-8: another emoji in the editor is no change of the recipe, so no recipe row is sent.")
+        let report = try await client.sendChanges()
+        XCTAssertEqual(report.stop, .finished)
+        XCTAssertFalse(report.expectsEmoji, "AC-7: a save that changed neither name nor ingredients of the recipe asks nothing more.")
+        try await assertPhoneEqualsServer()
+    }
+
     func testDeletingAProductHidesItOnlyWhenSomethingUsesIt() async throws {
         let unused = try await addProduct("Unused")
         let eaten = try await addProduct("Eaten", barcode: "4820000000003", slug: "zakaz:1")

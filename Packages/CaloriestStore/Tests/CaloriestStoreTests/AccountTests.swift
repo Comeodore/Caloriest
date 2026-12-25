@@ -237,7 +237,7 @@ final class AccountTests: ExtraServerTestCase {
         let bread = try await addProduct("Bread")
         let id = try await store.saveRecipe(RecipeDraft(name: "Toast", photoId: photo.id, ingredients: [.init(item: .product(bread), grams: 50)]))
         let report = try await client.refresh()
-        XCTAssertEqual(report, SyncReport(stop: .finished, undone: []))
+        XCTAssertEqual(report, SyncReport(stop: .finished, undone: [], expectsEmoji: true))
         XCTAssertEqual(network.refusals, [])
         let recipe = try await store.read(.recipe(id))
         XCTAssertEqual(recipe?.recipe.photoId, photo.id)
@@ -401,7 +401,7 @@ final class VersionTests: ExtraServerTestCase {
         try await store.database.write { try $0.execute(sql: "UPDATE foods SET name = 'Milk' WHERE id = ?", arguments: [id]) }
         try killAndReopen()
         let report = try await client.refresh()
-        XCTAssertEqual(report, SyncReport(stop: .finished, undone: []))
+        XCTAssertEqual(report, SyncReport(stop: .finished, undone: [], expectsEmoji: true))
         try await assertPhoneEqualsServer()
     }
 
@@ -509,7 +509,7 @@ final class TwoVersionTests: StoreTestCase {
         try await store.updatePlan(profile, clearsManualTarget: false, target: DayTarget(kcal: 2000, macros: .zero), today: today)
         try await log(theirs.id)
         var report = try await client.sendChanges()
-        XCTAssertEqual(report, SyncReport(stop: .finished, undone: []))
+        XCTAssertEqual(report, SyncReport(stop: .finished, undone: [], expectsEmoji: true))
         var rows = try await newer.newerRows()
         var stored = rows["foods"]?.first { $0["id"] == .text(theirs.id.wire) }
         XCTAssertEqual(stored?["name"], .text("Renamed"))

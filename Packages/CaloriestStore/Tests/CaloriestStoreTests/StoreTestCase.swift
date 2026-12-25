@@ -172,7 +172,8 @@ class StoreTestCase: XCTestCase {
     func syncAndCompare(file: StaticString = #filePath, line: UInt = #line) async throws {
         let before = try await local()
         let report = try await client.refresh()
-        XCTAssertEqual(report, SyncReport(stop: .finished, undone: []), file: file, line: line)
+        XCTAssertEqual(report.stop, .finished, file: file, line: line)
+        XCTAssertEqual(report.undone, [], file: file, line: line)
         let after = try await local()
         XCTAssertEqual(before, after, file: file, line: line)
         try await assertPhoneEqualsServer(file: file, line: line)

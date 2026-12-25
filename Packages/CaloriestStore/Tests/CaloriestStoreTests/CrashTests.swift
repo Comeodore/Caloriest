@@ -44,7 +44,7 @@ final class CrashTests: StoreTestCase {
         try await checkIntegrity(of: store)
         let waiting = try await unsent()
         let report = try await client.refresh()
-        XCTAssertEqual(report, SyncReport(stop: .finished, undone: []))
+        XCTAssertEqual(report, SyncReport(stop: .finished, undone: [], expectsEmoji: waiting > 0))
         let copy = try await assertPhoneEqualsServer()
         XCTAssertEqual(copy.data[.diaryEntries]?.count, copy.revision * Self.linesOfACart, "one revision for one cart")
         XCTAssertTrue((saved...possiblySaved).contains(copy.revision), "\(saved) reported, \(copy.revision) on the server")

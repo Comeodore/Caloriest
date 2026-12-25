@@ -599,8 +599,11 @@ final class RecipeDraftViewModelTests: BaseTestCase {
                        "recipes.md §4 Раф fixture: totals.kcal = 2 + 207 + 60 = 269, hand-computed from the spec.")
         XCTAssertEqual(dish?.per100g.kcal ?? -1, 173.5483871, accuracy: 0.001,
                        "recipes.md §4 Раф fixture: per100g.kcal = 269 × 100 / 155.")
-        XCTAssertEqual(dish?.emoji, "☕️",
-                       "RecipeDraftViewModel.buildDish: a create-mode dish inherits the FIRST row's emoji as its chip.")
+        XCTAssertEqual(dish?.ingredients.first?.emoji, "☕️",
+                       "The fixture of AC-1: the first ingredient of the new recipe has an emoji.")
+        XCTAssertNil(dish?.emoji,
+                     "AC-1: a new recipe whose first ingredient has an emoji is saved without an emoji; " +
+                         "the server chooses it.")
         XCTAssertEqual(dish?.ingredients.map(\.name), ["Espresso", "Cream 20%", "Vanilla Sugar"],
                        "recipes.md §3: embedded snapshots preserve the draft row order.")
         XCTAssertEqual(dish?.ingredients.map(\.grams) ?? [], [40, 100, 15],
@@ -650,7 +653,50 @@ final class RecipeDraftViewModelTests: BaseTestCase {
         XCTAssertEqual(repo.saveDishLastDish?.totals.kcal ?? -1, 2.5, accuracy: 0.001,
                        "recipes.md §5.2: 'Save recomputes totals/per100g' — 50 g @ 5 kcal/100 g = 2.5 kcal.")
         XCTAssertEqual(repo.saveDishLastDish?.emoji, "☕️",
-                       "Edit mode keeps the dish's existing emoji seed.")
+                       "AC-2: an edited recipe is saved with the emoji it had.")
+    }
+
+    func test_save_editMode_keepsTheRecipesOwnEmoji_notTheFirstIngredients() async {
+        let repo = MockDishRepository()
+        let original = Dish.makeMock(
+            id: "dish-existing",
+            name: "Раф",
+            emoji: "☕️",
+            ingredients: [DishIngredient.makeMock(name: "Cream 20%", grams: 100, emoji: "🥛")],
+            rawWeightG: 100
+        )
+        let vm = RecipeDraftViewModel(dish: original, dishRepository: repo)
+        vm.name = "Raf with vanilla"
+        vm.setGrams(rowId: vm.rows[0].rowId, text: "120")
+
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(saved, "A valid edit commits.")
+        XCTAssertEqual(repo.saveDishLastDish?.ingredients.first?.emoji, "🥛",
+                       "The fixture of AC-2: the first ingredient has another emoji than the recipe.")
+        XCTAssertEqual(repo.saveDishLastDish?.emoji, "☕️",
+                       "AC-2: an edited recipe is saved with the emoji it had, also after a new name and " +
+                           "new grams, never with the emoji of its first ingredient.")
+    }
+
+    func test_save_editMode_ofARecipeWithoutEmoji_savesItWithoutOne() async {
+        let repo = MockDishRepository()
+        let original = Dish.makeMock(
+            id: "dish-existing",
+            name: "Раф",
+            emoji: nil,
+            ingredients: [DishIngredient.makeMock(name: "Cream 20%", grams: 100, emoji: "🥛")],
+            rawWeightG: 100
+        )
+        let vm = RecipeDraftViewModel(dish: original, dishRepository: repo)
+        vm.setGrams(rowId: vm.rows[0].rowId, text: "120")
+
+        let saved = await vm.save(uid: "uid-recipes", history: [])
+
+        XCTAssertTrue(saved, "A valid edit commits.")
+        XCTAssertNil(repo.saveDishLastDish?.emoji,
+                     "AC-2: an edited recipe is saved with the emoji it had; one that waits for the server's " +
+                         "pick had none and takes none from its first ingredient (AC-1).")
     }
 
     // MARK: - descriptionText

@@ -21,10 +21,12 @@ public nonisolated enum AccountDeletion: Equatable, Sendable {
 public nonisolated struct SyncReport: Equatable, Sendable {
     public var stop: SyncStop
     public var undone: [ChangeSubject]
+    public var expectsEmoji: Bool
 
-    public init(stop: SyncStop, undone: [ChangeSubject] = []) {
+    public init(stop: SyncStop, undone: [ChangeSubject] = [], expectsEmoji: Bool = false) {
         self.stop = stop
         self.undone = undone
+        self.expectsEmoji = expectsEmoji
     }
 }
 
@@ -46,6 +48,7 @@ public actor SyncClient {
     private var step = Step.send
     private var nextEpoch: String?
     private var undone: [ChangeSubject] = []
+    private var expectsEmoji = false
     private var standstill: SyncStop?
 
     public init(store: Store, transport: any SyncTransport, token: String?) {
@@ -134,6 +137,7 @@ public actor SyncClient {
 
     private func run(refreshing: Bool) async throws -> SyncReport {
         undone = []
+        expectsEmoji = false
         if let standstill { return report(standstill) }
         var isFresh = !refreshing
         var detours = 0
@@ -159,7 +163,7 @@ public actor SyncClient {
     }
 
     private func report(_ stop: SyncStop) -> SyncReport {
-        SyncReport(stop: stop, undone: undone)
+        SyncReport(stop: stop, undone: undone, expectsEmoji: expectsEmoji)
     }
 
     private func request(_ state: SyncState, _ head: PendingChange?) async throws -> SyncRequest {
@@ -187,6 +191,7 @@ public actor SyncClient {
         case let .applied(revision):
             guard let head, let known = state.knownRevision else { return .unavailable }
             try await accepted(head, at: revision, known: known)
+            expectsEmoji = expectsEmoji || head.leavesAnEmojiToTheServer
         case let .copy(copy):
             try await undone += store.replaceQueue(over: copy)
             step = .send
@@ -255,5 +260,15 @@ private nonisolated extension PendingChange {
 
     var showsPhoto: Bool {
         ((change.inserts[.recipes] ?? []) + (change.updates[.recipes] ?? [])).contains { $0["photoId"]?.text != nil }
+    }
+
+    var leavesAnEmojiToTheServer: Bool {
+        let withoutPicture = (change.inserts[.foods] ?? []).contains { product in
+            product["emoji"]?.text == nil && product["hasImage"] != .bool(true)
+        }
+        let renamed = ((change.updates[.recipes] ?? []) + (change.updates[.foods] ?? [])).contains { row in
+            ["name", "brand", "ingredients"].contains { row[$0] != nil }
+        }
+        return change.inserts[.recipes]?.isEmpty == false || withoutPicture || renamed
     }
 }

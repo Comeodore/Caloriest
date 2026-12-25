@@ -28,6 +28,8 @@ final nonisolated class SyncScheduler {
     @MainActor static let shared = SyncScheduler()
 
     private(set) var standstill: Standstill? = SyncScheduler.rehearsedStandstill
+    @ObservationIgnored private let data: @Sendable () -> LocalData
+    @ObservationIgnored private let emojiWait: Duration
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var network: NWPathMonitor?
     @ObservationIgnored private(set) var isOnline = true
@@ -40,6 +42,11 @@ final nonisolated class SyncScheduler {
         #endif
     }
 
+    init(data: @autoclosure @escaping @Sendable () -> LocalData = .shared, emojiWait: Duration = .seconds(8)) {
+        self.data = data
+        self.emojiWait = emojiWait
+    }
+
     @MainActor
     var isRunning: Bool {
         heartbeat != nil
@@ -49,14 +56,7 @@ final nonisolated class SyncScheduler {
     func start() {
         guard heartbeat == nil else { return }
         standstill = nil
-        heartbeat = Task { [weak self] in
-            await self?.refresh()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: Self.retryEvery)
-                guard !Task.isCancelled, await LocalData.shared.value(.unsentChanges) > 0 else { continue }
-                await self?.send()
-            }
-        }
+        beat(after: .zero)
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { path in
             let isOnline = path.status == .satisfied
@@ -64,6 +64,22 @@ final nonisolated class SyncScheduler {
         }
         monitor.start(queue: .global(qos: .utility))
         network = monitor
+    }
+
+    @MainActor
+    private func beat(after wait: Duration) {
+        heartbeat?.cancel()
+        heartbeat = Task { [weak self, data] in
+            try? await Task.sleep(for: wait)
+            if !Task.isCancelled, self?.isOnline == true {
+                await self?.refresh()
+            }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.retryEvery)
+                guard !Task.isCancelled, await data().value(.unsentChanges) > 0 else { continue }
+                await self?.send()
+            }
+        }
     }
 
     @MainActor
@@ -102,7 +118,7 @@ final nonisolated class SyncScheduler {
     }
 
     @MainActor
-    private func networkChanged(isOnline: Bool) {
+    func networkChanged(isOnline: Bool) {
         let cameBack = isOnline && !self.isOnline
         self.isOnline = isOnline
         guard cameBack, isRunning else { return }
@@ -113,7 +129,7 @@ final nonisolated class SyncScheduler {
     private func run(_ step: @Sendable (SyncClient) async throws -> SyncReport) async -> SyncReport? {
         guard isRunning else { return nil }
         do {
-            let report = try await step(LocalData.shared.sync)
+            let report = try await step(data().sync)
             guard isRunning else { return nil }
             receive(report)
             return report
@@ -128,6 +144,9 @@ final nonisolated class SyncScheduler {
         for subject in report.undone {
             Self.logger.notice("[Sync] a change was undone subject=\(subject.rawValue, privacy: .public)")
             WriteFailureCenter.shared.report(WriteSubject(subject))
+        }
+        if report.expectsEmoji, isRunning {
+            beat(after: emojiWait)
         }
         switch report.stop {
         case .finished, .unavailable:

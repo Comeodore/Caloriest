@@ -511,7 +511,7 @@ final nonisolated class RecipeDraftViewModel {
             id: editingDish?.id,
             name: name.trimmed,
             descriptionText: descriptionText.trimmedNonEmpty,
-            emoji: emojiSeed ?? rows.first?.emoji,
+            emoji: emojiSeed,
             imageURL: resolvedImageURL,
             ingredients: snapshots,
             rawWeightG: rawWeight,
