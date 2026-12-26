@@ -18,8 +18,6 @@ nonisolated enum SwipeGeometry {
     static let sidewaysRatio: CGFloat = 1.5
     static let fullSwipeShare: CGFloat = 0.7
     static let fullSwipeTopSpeed: CGFloat = 2000
-    static let fullSwipePull: CGFloat = 0.22
-    static let fullSwipeLeavesVisible: CGFloat = 30
 
     static func travel(from start: CGFloat, to end: CGFloat) -> CGFloat {
         let distance = end - start
@@ -35,13 +33,11 @@ nonisolated enum SwipeGeometry {
     }
 
     static func follow(finger: CGFloat, width: CGFloat) -> CGFloat {
-        guard isFullSwipe(finger: finger, width: width) else { return finger }
-        let threshold = -width * fullSwipeShare
-        return threshold + (finger - threshold) * fullSwipePull
+        isFullSwipe(finger: finger, width: width) ? -width * fullSwipeShare : finger
     }
 
     static func stretch(width: CGFloat) -> CGFloat {
-        min(0, fullSwipeLeavesVisible - width * (1 - fullSwipeShare))
+        -width * (1 - fullSwipeShare)
     }
 
     static func release(travel: CGFloat, speed: CGFloat, width: CGFloat, isOpen: Bool) -> Release {

@@ -74,12 +74,13 @@ final class SwipeGeometryTests: BaseTestCase {
         XCTAssertEqual(release(-300, speed: -1999), .delete)
     }
 
-    func test_row_followsTheFinger_andMoreSlowlyPastTheLine() {
+    func test_row_followsTheFinger_andLeavesWholePastTheLine() {
         XCTAssertEqual(SwipeGeometry.follow(finger: -100, width: Self.width), -100)
-        XCTAssertEqual(SwipeGeometry.follow(finger: -280, width: Self.width), -280, accuracy: 0.001)
-        let past = SwipeGeometry.follow(finger: -330, width: Self.width)
-        XCTAssertLessThan(past, -280)
-        XCTAssertGreaterThan(past, -330)
+        XCTAssertEqual(SwipeGeometry.follow(finger: -279, width: Self.width), -279)
+        for finger: CGFloat in [-280, -330, -400] {
+            let row = SwipeGeometry.follow(finger: finger, width: Self.width) + SwipeGeometry.stretch(width: Self.width)
+            XCTAssertEqual(row, -Self.width, accuracy: 0.001, "No piece of the row stays beside the button")
+        }
     }
 
     func test_closedRow_doesNotGoToTheRight() {
