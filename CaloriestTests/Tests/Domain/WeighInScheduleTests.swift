@@ -1,0 +1,276 @@
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class WeighInScheduleTests: BaseTestCase {
+
+    private func reminder(
+        enabled: Bool = true,
+        cadence: WeighInReminder.Cadence,
+        hour: Int = 9,
+        minute: Int = 0,
+        anchorDay: CalendarDay
+    ) -> WeighInReminder {
+        WeighInReminder(enabled: enabled, cadence: cadence, hour: hour, minute: minute, anchorDay: anchorDay)
+    }
+
+    private func date(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0) throws -> Date {
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = hour
+        components.minute = minute
+        return try XCTUnwrap(AppCalendar.shared.date(from: components))
+    }
+
+    private func moveThePhone(to timeZone: String) {
+        let before = ProcessInfo.processInfo.environment["TZ"]
+        setenv("TZ", timeZone, 1)
+        NSTimeZone.resetSystemTimeZone()
+        addTeardownBlock {
+            if let before {
+                setenv("TZ", before, 1)
+            } else {
+                unsetenv("TZ")
+            }
+            NSTimeZone.resetSystemTimeZone()
+        }
+    }
+
+    func test_triggerComponents_carriesOnlyYearMonthDayHourMinute() throws {
+        let components = try WeighInSchedule.triggerComponents(for: date(year: 2026, month: 3, day: 15, hour: 8, minute: 45))
+        XCTAssertEqual(components.year, 2026)
+        XCTAssertEqual(components.month, 3)
+        XCTAssertEqual(components.day, 15)
+        XCTAssertEqual(components.hour, 8)
+        XCTAssertEqual(components.minute, 45)
+        XCTAssertNil(
+            components.second,
+            "triggerComponents carries y/m/d/h/min only. Requesting exactly those five fields from " +
+                "Calendar.dateComponents(_:from:) leaves every unrequested field (second, weekday, ...) nil. " +
+                "Catches: over-fetching components that a UNCalendarNotificationTrigger would then over-constrain " +
+                "against (e.g. pinning to today's specific second)."
+        )
+        XCTAssertNil(components.weekday)
+    }
+
+    func test_repeatingComponents_daily_setsHourMinuteOnly() {
+        let anchor = CalendarDay(year: 2026, month: 6, day: 10)
+        let components = WeighInSchedule.repeatingComponents(for: reminder(cadence: .daily, hour: 7, minute: 15, anchorDay: anchor))
+        XCTAssertEqual(components?.hour, 7)
+        XCTAssertEqual(components?.minute, 15)
+        XCTAssertNil(components?.day, ".daily fires every day, so no day/weekday constraint is set.")
+        XCTAssertNil(components?.weekday)
+    }
+
+    func test_repeatingComponents_weekly_addsWeekdayConstraint() {
+        let anchor = CalendarDay(year: 2026, month: 6, day: 10)
+        let components = WeighInSchedule.repeatingComponents(
+            for: reminder(cadence: .weekly(weekday: 4), hour: 7, minute: 15, anchorDay: anchor)
+        )
+        XCTAssertEqual(components?.weekday, 4, "Catches: the weekday from the cadence not reaching the trigger components.")
+        XCTAssertNil(components?.day)
+    }
+
+    func test_repeatingComponents_monthlyOnThe28th_repeats() {
+        let anchor = CalendarDay(year: 2026, month: 6, day: 28)
+        let components = WeighInSchedule.repeatingComponents(for: reminder(cadence: .monthly, anchorDay: anchor))
+        XCTAssertEqual(
+            components?.day, 28,
+            "Monthly reminders with day <= 28 use ONE repeating trigger. 28 is the inclusive boundary that still " +
+                "qualifies. Catches: an off-by-one that excludes day 28."
+        )
+    }
+
+    func test_repeatingComponents_monthlyOnThe29th_doesNotRepeat_becauseShortMonthsWouldBeSkipped() {
+        let anchor = CalendarDay(year: 2026, month: 6, day: 29)
+        let components = WeighInSchedule.repeatingComponents(for: reminder(cadence: .monthly, anchorDay: anchor))
+        XCTAssertNil(
+            components,
+            "day >= 29 must fall through to the pre-scheduled one-shot path because a repeating calendar trigger " +
+                "with day 31 skips short months. Catches: the monthlyRepeatingDayLimit boundary drifting to 29, " +
+                "which would wrongly still use the single repeating trigger for a day that can be skipped."
+        )
+    }
+
+    func test_repeatingComponents_everyThreeDays_doesNotRepeat() {
+        let anchor = CalendarDay(year: 2026, month: 6, day: 10)
+        let components = WeighInSchedule.repeatingComponents(for: reminder(cadence: .everyDays(3), anchorDay: anchor))
+        XCTAssertNil(
+            components,
+            "n >= 2 every-N-days cadences cannot be expressed as calendar triggers and must fall through to the " +
+                "pre-scheduled one-shot path. Catches: the guard incorrectly admitting n > 1."
+        )
+    }
+
+    func test_repeatingComponents_everyWeek_repeatsOnTheWeekdayOfTheAnchor() {
+        let anchor = CalendarDay(year: 2026, month: 8, day: 24)
+        let components = WeighInSchedule.repeatingComponents(for: reminder(cadence: .everyWeeks(1), anchorDay: anchor))
+        XCTAssertEqual(
+            components?.weekday, 2,
+            ".everyWeeks(1) IS weekly, anchored to the day the settings were saved (2026-08-24, a Monday, weekday " +
+                "2). Catches: the collapse path forgetting to set the weekday constraint, which would silently fire " +
+                "daily instead of weekly."
+        )
+        XCTAssertNil(components?.day)
+    }
+
+    func test_nextOccurrences_daily_afterExactlyTheFireTime_skipsToTheFollowingDay() throws {
+        let anchor = CalendarDay(year: 2026, month: 8, day: 24)
+        let after = try date(year: 2026, month: 8, day: 24, hour: 9, minute: 30)
+        let occurrences = WeighInSchedule.nextOccurrences(
+            of: reminder(cadence: .daily, hour: 9, minute: 30, anchorDay: anchor),
+            after: after,
+            limit: 5
+        )
+        XCTAssertEqual(occurrences.count, 5, "The count of occurrences equals the limit.")
+        let first = AppCalendar.shared.dateComponents([.year, .month, .day, .hour, .minute], from: occurrences[0])
+        XCTAssertEqual(
+            first.day, 25,
+            "nextOccurrences returns only instants strictly > after. 'after' is exactly 2026-08-24 09:30, the same " +
+                "instant as a would-be same-day fire, so the first result must be the FOLLOWING day, not today. " +
+                "Catches: an inclusive '>=' search that would return today's already-passed instant."
+        )
+        XCTAssertEqual(first.hour, 9)
+        XCTAssertEqual(first.minute, 30)
+        for occurrence in occurrences {
+            let components = AppCalendar.shared.dateComponents([.hour, .minute], from: occurrence)
+            XCTAssertEqual(components.hour, 9, "Every daily occurrence must preserve the configured hour.")
+            XCTAssertEqual(components.minute, 30)
+        }
+    }
+
+    func test_nextOccurrences_weekly_afterExactlyTheFireTime_skipsToTheFollowingWeek() throws {
+        let anchor = CalendarDay(year: 2026, month: 8, day: 24)
+        let after = try date(year: 2026, month: 8, day: 24, hour: 9, minute: 0)
+        let occurrences = WeighInSchedule.nextOccurrences(
+            of: reminder(cadence: .weekly(weekday: 2), hour: 9, minute: 0, anchorDay: anchor),
+            after: after,
+            limit: 1
+        )
+        let first = try XCTUnwrap(occurrences.first)
+        let components = AppCalendar.shared.dateComponents([.year, .month, .day], from: first)
+        XCTAssertEqual(
+            components.day, 31,
+            "'after' is exactly on a matching Monday at the exact fire time; strict '>' search must skip to " +
+                "the FOLLOWING Monday, 7 days later (2026-08-31), not return today's already-passed instant."
+        )
+        XCTAssertEqual(components.month, 8)
+        XCTAssertEqual(components.year, 2026)
+    }
+
+    func test_nextOccurrences_everyThreeDays_afterTheAnchor_startThreeDaysLater() throws {
+        let anchor = CalendarDay(year: 2026, month: 8, day: 1)
+        let after = try date(year: 2026, month: 8, day: 1, hour: 9, minute: 0)
+        let occurrences = WeighInSchedule.nextOccurrences(
+            of: reminder(cadence: .everyDays(3), hour: 9, minute: 0, anchorDay: anchor),
+            after: after,
+            limit: 3
+        )
+        XCTAssertEqual(occurrences.count, 3)
+        let days = occurrences.map { AppCalendar.shared.component(.day, from: $0) }
+        XCTAssertEqual(
+            days, [4, 7, 10],
+            "everyDays(3) strides off anchorDay. Hand-derived: dayGap from anchor to 'after' (the anchor instant " +
+                "itself) is 0, so the stride index starts at 0; the candidate AT the anchor itself is not '> after' " +
+                "(equal, excluded), so results begin at anchor + 1x3 = Aug 4, then Aug 7, Aug 10. Catches: an " +
+                "off-by-one stride index that would start at Aug 1 (re-firing at the anchor) or Aug 7 (skipping Aug " +
+                "4)."
+        )
+    }
+
+    func test_nextOccurrences_everyThreeDays_betweenTwoReminders_goOnWithTheNextOne() throws {
+        let anchor = CalendarDay(year: 2026, month: 8, day: 1)
+        let after = try date(year: 2026, month: 8, day: 5, hour: 9, minute: 0)
+        let occurrences = WeighInSchedule.nextOccurrences(
+            of: reminder(cadence: .everyDays(3), hour: 9, minute: 0, anchorDay: anchor),
+            after: after,
+            limit: 2
+        )
+        let days = occurrences.map { AppCalendar.shared.component(.day, from: $0) }
+        XCTAssertEqual(
+            days, [7, 10],
+            "Hand-derived: dayGap from anchor (Aug 1) to 'after' (Aug 5) is 4 days; ceil(4/3) = 2, so the " +
+                "stride starts at anchor + 2x3 = Aug 7 (skipping the un-elapsed Aug 4 occurrence entirely, " +
+                "never generating and discarding it). Catches: a floor instead of a ceiling in the initial " +
+                "index computation, which would wrongly re-derive and then filter out Aug 4."
+        )
+    }
+
+    func test_nextOccurrences_monthlyOnThe31st_comeOnTheLastDayOfFebruary() throws {
+        let anchor = CalendarDay(year: 2026, month: 1, day: 31)
+        let after = try date(year: 2026, month: 1, day: 31, hour: 8, minute: 0)
+        let occurrences = WeighInSchedule.nextOccurrences(
+            of: reminder(cadence: .monthly, hour: 9, minute: 0, anchorDay: anchor),
+            after: after,
+            limit: 3
+        )
+        let days = occurrences.map { AppCalendar.shared.dateComponents([.month, .day], from: $0) }
+        XCTAssertEqual(occurrences.count, 3)
+        XCTAssertEqual(days[0].month, 1)
+        XCTAssertEqual(days[0].day, 31, "January (31 days) needs no clamp.")
+        XCTAssertEqual(
+            days[1].month, 2
+        )
+        XCTAssertEqual(
+            days[1].day, 28,
+            "The Domain math clamps to the month length where a repeating trigger would skip the month. 2026 is not " +
+                "a leap year, so Feb clamps anchor day 31 down to 28. Catches: an unclamped day 31 rolling over into " +
+                "March 3, or a hardcoded clamp to 28 that would be wrong in a leap year."
+        )
+        XCTAssertEqual(days[2].month, 3)
+        XCTAssertEqual(days[2].day, 31, "March (31 days) needs no clamp, sandwiched between the two clamped-or-not months.")
+    }
+
+    func test_nextOccurrences_keepTheirHour_acrossTheClockChange() throws {
+        moveThePhone(to: "Europe/Kyiv")
+        let calendar = AppCalendar.shared
+        let anchorDay = CalendarDay(year: 2026, month: 3, day: 24)
+        let anchorInstant = try date(year: 2026, month: 3, day: 24)
+        let clockChange = try date(year: 2026, month: 3, day: 29, hour: 12)
+        XCTAssertNotEqual(TimeZone.current.secondsFromGMT(for: anchorInstant), TimeZone.current.secondsFromGMT(for: clockChange),
+                          "The fixture of this test: the clocks go forward on Sunday 29 March 2026.")
+
+        let occurrences = WeighInSchedule.nextOccurrences(
+            of: reminder(cadence: .everyDays(3), hour: 9, minute: 0, anchorDay: anchorDay),
+            after: anchorInstant,
+            limit: 5
+        )
+
+        XCTAssertEqual(
+            occurrences.map { CalendarDay(date: $0, timeZone: calendar.timeZone).iso },
+            ["2026-03-24", "2026-03-27", "2026-03-30", "2026-04-02", "2026-04-05"],
+            "Every third day from the anchor, on both sides of the clock change."
+        )
+        for occurrence in occurrences {
+            let components = calendar.dateComponents([.hour, .minute], from: occurrence)
+            XCTAssertEqual(
+                components.hour, 9,
+                "UNTimeIntervalNotificationTrigger was rejected: it anchors to the schedule time and drifts across " +
+                    "DST. The strided occurrences must keep the configured wall-clock hour even for an occurrence " +
+                    "that falls on the far side of a DST transition. Catches: computing occurrences via a raw " +
+                    "addingTimeInterval(n * 86400) instead of calendar.date(byAdding: .day, ...), which would drift " +
+                    "the hour by the DST offset."
+            )
+            XCTAssertEqual(components.minute, 0)
+        }
+    }
+
+    func test_afterALoggedWeight_theNextReminderBelongsToTheNextDay_whichStartsAtFour() throws {
+        let calendar = AppCalendar.shared
+        func time(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour)))
+        }
+        func next(at hour: Int, loggedAt now: Date) -> Date? {
+            let anchor = CalendarDay(year: 2026, month: 6, day: 1)
+            let reminder = WeighInReminder(enabled: true, cadence: .daily, hour: hour, minute: 0, anchorDay: anchor)
+            return WeighInSchedule.nextFireDate(of: reminder, after: WeighInSchedule.start(loggedToday: true, now: now))
+        }
+
+        XCTAssertEqual(next(at: 7, loggedAt: try time(10, 6)), try time(11, 7))
+        XCTAssertEqual(next(at: 7, loggedAt: try time(11, 1)), try time(11, 7), "At 01:00 the weight belongs to the 10th")
+        XCTAssertEqual(next(at: 4, loggedAt: try time(10, 6)), try time(11, 4))
+        XCTAssertEqual(next(at: 1, loggedAt: try time(10, 6)), try time(12, 1), "01:00 on the 11th is still the 10th")
+    }
+}
