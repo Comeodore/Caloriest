@@ -1,0 +1,52 @@
+{
+  "configurations" : [
+    {
+      "id" : "7B1D6C0E-3C0B-4C2E-9D55-6B8E2F1A9A01",
+      "name" : "Demo",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "commandLineArgumentEntries" : [
+      {
+        "argument" : "-demo"
+      },
+      {
+        "argument" : "full"
+      }
+    ],
+    "environmentVariableEntries" : [
+      {
+        "key" : "TZ",
+        "value" : "Europe\/Kyiv"
+      }
+    ],
+    "language" : "en",
+    "maximumTestExecutionTimeAllowance" : 600,
+    "region" : "UA",
+    "testTimeoutsEnabled" : true,
+    "userAttachmentLifetime" : "keepAlways"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "selectedTests" : [
+        "AddFoodSnapshotTests",
+        "CaloriesSnapshotTests",
+        "OnboardingSnapshotTests",
+        "ProfileSnapshotTests",
+        "RecipesSnapshotTests",
+        "WeightSnapshotTests"
+      ],
+      "target" : {
+        "containerPath" : "container:Caloriest.xcodeproj",
+        "identifier" : "A1B7770004000000000000A1",
+        "name" : "CaloriestTests"
+      }
+    }
+  ],
+  "version" : 1
+}
