@@ -1,0 +1,144 @@
+@preconcurrency import Alamofire
+import os
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class SessionEndRoutesTests: BaseTestCase {
+
+    private let base = "https://stub.test"
+    private let heard = OSAllocatedUnfairLock<[SessionEnd]>(initialState: [])
+    private let tokenOnThePhone = OSAllocatedUnfairLock<String?>(initialState: nil)
+    private let sessionBefore = "token-of-the-session"
+    private let sessionNow = "token-of-the-session-after-it"
+
+    override func setUp() {
+        super.setUp()
+        URLProtocolStub.reset()
+    }
+
+    override func tearDown() {
+        URLProtocolStub.reset()
+        super.tearDown()
+    }
+
+    private var ends: [SessionEnd] {
+        heard.withLock { $0 }
+    }
+
+    private func makeSession(of currentToken: (@Sendable () -> String?)? = nil) -> Session {
+        let heard = heard
+        return ProxyAPI.makeSession(protocolClasses: [URLProtocolStub.self], sessionToken: currentToken) { end in
+            heard.withLock { $0.append(end) }
+        }
+    }
+
+    private func makeSessionOfThePhone() -> Session {
+        let tokenOnThePhone = tokenOnThePhone
+        return makeSession { tokenOnThePhone.withLock { $0 } }
+    }
+
+    private func signIn(with token: String?) {
+        tokenOnThePhone.withLock { $0 = token }
+    }
+
+    private func foodClient(sentWith token: String, over session: Session) -> FoodSearchClient {
+        FoodSearchClient(baseURL: base, session: session, tokenProvider: { token })
+    }
+
+    private func holdTheAnswer(_ status: Int, json: String) -> DispatchSemaphore {
+        let release = DispatchSemaphore(value: 0)
+        URLProtocolStub.setHandler { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+            _ = release.wait(timeout: .now() + 5)
+            return (URLProtocolStub.makeResponse(statusCode: status, url: url), Data(json.utf8))
+        }
+        return release
+    }
+
+    private func requestOnItsWay(with token: String) async {
+        await pollUntil(timeout: 2) { URLProtocolStub.captured().count == 1 }
+        XCTAssertEqual(URLProtocolStub.captured().first?.value(forHTTPHeaderField: "Authorization"), "Bearer \(token)",
+                       "The fixture of this test: the request left with the token that was the current one then.")
+    }
+
+    private func settle() async {
+        try? await Task.sleep(for: .milliseconds(250))
+    }
+
+    func test_foodRoute_401_isNeverRetriedWithAFreshToken() async {
+        URLProtocolStub.respond(401, json: #"{"error":"unauthorized"}"#)
+        let food = FoodSearchClient(baseURL: base, session: makeSession(), tokenProvider: { "token" })
+
+        _ = try? await food.search(query: "milk")
+        await settle()
+
+        XCTAssertEqual(URLProtocolStub.captured().count, 1, "A 401 is never retried with a fresh token.")
+        XCTAssertEqual(ends, [.endedByServer], "The session's end is reported once.")
+    }
+
+    func test_foodRoute_410ToARequestOfTheSessionBefore_reportsNothing_andThe401OfTheCurrentOneIsStillBelieved() async {
+        signIn(with: sessionNow)
+        let session = makeSessionOfThePhone()
+
+        URLProtocolStub.respond(410, json: #"{"code":"account_deleted"}"#)
+        _ = try? await foodClient(sentWith: sessionBefore, over: session).search(query: "milk")
+        URLProtocolStub.respond(401, json: #"{"code":"session_ended"}"#)
+        _ = try? await foodClient(sentWith: sessionNow, over: session).search(query: "milk")
+
+        await pollUntil(timeout: 2) { !self.ends.isEmpty }
+        await settle()
+        XCTAssertEqual(ends, [.endedByServer],
+                       "A session end is believed only from a request of the current session: the 410 to the token " +
+                           "of the session before reports nothing, the 401 to the current token reports once.")
+    }
+
+    func test_foodRoute_401ToARequestOfTheSessionBefore_reportsNothing_andThe410OfTheCurrentOneIsStillBelieved() async {
+        signIn(with: sessionNow)
+        let session = makeSessionOfThePhone()
+
+        URLProtocolStub.respond(401, json: #"{"code":"session_ended"}"#)
+        _ = try? await foodClient(sentWith: sessionBefore, over: session).search(query: "milk")
+        URLProtocolStub.respond(410, json: #"{"code":"account_deleted"}"#)
+        _ = try? await foodClient(sentWith: sessionNow, over: session).search(query: "milk")
+
+        await pollUntil(timeout: 2) { !self.ends.isEmpty }
+        await settle()
+        XCTAssertEqual(ends, [.accountGone],
+                       "A session end is believed only from a request of the current session: the 401 to the token " +
+                           "of the session before reports nothing, the 410 to the current token reports once.")
+    }
+
+    func test_foodAndPhotoRoutes_401And410WithoutACurrentSession_reportNothing() async {
+        signIn(with: nil)
+        let session = makeSessionOfThePhone()
+
+        URLProtocolStub.respond(401, json: #"{"code":"session_ended"}"#)
+        _ = try? await foodClient(sentWith: sessionBefore, over: session).search(query: "milk")
+        URLProtocolStub.respond(410, json: #"{"code":"account_deleted"}"#)
+        _ = try? await foodClient(sentWith: sessionBefore, over: session).search(query: "milk")
+        _ = try? await RecipeImageClient(baseURL: base, session: session).upload(jpegData: Data([1]), bearer: sessionBefore)
+        await settle()
+
+        XCTAssertEqual(URLProtocolStub.captured().count, 3, "The fixture of this test: the three requests were answered.")
+        XCTAssertTrue(ends.isEmpty, "When there is no current token nobody is signed in, so no answer can end a session.")
+    }
+
+    func test_photoRoute_slowRequest_answered410AfterANewSignIn_reportsNothing() async {
+        signIn(with: sessionBefore)
+        let release = holdTheAnswer(410, json: #"{"code":"account_deleted"}"#)
+        let images = RecipeImageClient(baseURL: base, session: makeSessionOfThePhone())
+        let before = sessionBefore
+        let upload = Task { _ = try? await images.upload(jpegData: Data([1]), bearer: before) }
+        await requestOnItsWay(with: sessionBefore)
+
+        signIn(with: sessionNow)
+        release.signal()
+        await upload.value
+        await settle()
+
+        XCTAssertTrue(ends.isEmpty,
+                      "A slow request of the session before is answered 410 after the next sign-in: it must not " +
+                          "erase the copy of the new session.")
+    }
+}

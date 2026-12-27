@@ -1,0 +1,110 @@
+import Foundation
+@testable import Caloriest
+
+final nonisolated class MockFoodSearchClient: FoodSearchClientProtocol {
+
+    var searchHandler: ((String, Int) async throws -> [FoodSearchHit])?
+
+    var productHandler: ((String) async throws -> FoodProduct?)?
+    private(set) var productCallCount = 0
+    private(set) var productLastSlug: String?
+
+    var barcodeHandler: ((String) async throws -> FoodProduct?)?
+    private(set) var barcodeCallCount = 0
+    private(set) var barcodeLastEAN: String?
+
+    var aiLookupHandler: ((String) async throws -> FoodProduct?)?
+    private(set) var aiLookupCallCount = 0
+    private(set) var aiLookupLastQuery: String?
+
+    func search(query: String, page: Int) async throws -> FoodSearchPage {
+        if let handler = searchHandler {
+            return try await FoodSearchPage(items: handler(query, page))
+        }
+        return FoodSearchPage(items: [])
+    }
+
+    func product(slug: String) async throws -> FoodProduct? {
+        productCallCount += 1
+        productLastSlug = slug
+        if let handler = productHandler {
+            return try await handler(slug)
+        }
+        return nil
+    }
+
+    func barcode(_ ean: String) async throws -> FoodProduct? {
+        barcodeCallCount += 1
+        barcodeLastEAN = ean
+        if let handler = barcodeHandler {
+            return try await handler(ean)
+        }
+        return nil
+    }
+
+    func aiLookup(query: String) async throws -> FoodProduct? {
+        aiLookupCallCount += 1
+        aiLookupLastQuery = query
+        if let handler = aiLookupHandler {
+            return try await handler(query)
+        }
+        return nil
+    }
+
+    static func makeHit(
+        slug: String = "mock-slug",
+        name: String = "Mock Food",
+        brand: String? = "Mock Brand",
+        kcal100: Double? = 250,
+        protein100: Double? = nil,
+        fat100: Double? = nil,
+        carbs100: Double? = nil,
+        isLiquid: Bool = false,
+        defaultServingG: Double? = nil,
+        source: String? = nil,
+        imageURL: String? = nil
+    ) -> FoodSearchHit {
+        FoodSearchHit(
+            slug: slug,
+            name: name,
+            brand: brand,
+            kcal100: kcal100,
+            protein100: protein100,
+            fat100: fat100,
+            carbs100: carbs100,
+            isLiquid: isLiquid,
+            defaultServingG: defaultServingG,
+            source: source,
+            imageURL: imageURL
+        )
+    }
+
+    static func makeProduct(
+        found: Bool = true,
+        source: String = "zakaz",
+        barcode: String? = nil,
+        slug: String = "mock-slug",
+        name: String = "Mock Food",
+        brand: String? = "Mock Brand",
+        isLiquid: Bool? = nil,
+        defaultServingG: Double? = nil,
+        imageURL: String? = nil,
+        kcal: Double = 250,
+        protein: Double = 10,
+        fat: Double = 8,
+        carbs: Double = 35
+    ) -> FoodProduct {
+        FoodProduct(
+            found: found,
+            source: source,
+            barcode: barcode,
+            slug: slug,
+            name: name,
+            brand: brand,
+            isLiquid: isLiquid,
+            defaultServingG: defaultServingG,
+            imageURL: imageURL,
+            per100g: ProxyMacros(kcal: kcal, protein: protein, fat: fat, carbs: carbs)
+        )
+    }
+}

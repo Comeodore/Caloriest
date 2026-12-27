@@ -1,0 +1,21 @@
+import XCTest
+@testable import Caloriest
+
+@MainActor
+final class ProxyAPITests: BaseTestCase {
+
+    func test_logName_neverHoldsSearchText_barcode_orToken() throws {
+        let paths = [
+            "/v1/search?q=%D0%BC%D0%BE%D0%BB%D0%BE%D0%BA%D0%BE&page=0": "GET /v1/search",
+            "/v1/ai?q=borsch": "GET /v1/ai",
+            "/v1/barcode/04820000000017": "GET /v1/barcode",
+            "/v1/recipe-invite/secret-token": "GET /v1/recipe-invite",
+            "/v1/recipe-image/photo-id": "GET /v1/recipe-image",
+            "/healthz": "GET /healthz"
+        ]
+        for (path, name) in paths {
+            let url = try XCTUnwrap(URL(string: ProxyAPI.productionURL + path))
+            XCTAssertEqual(ProxyRoute.name(of: URLRequest(url: url)), name)
+        }
+    }
+}
