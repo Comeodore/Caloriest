@@ -1,0 +1,95 @@
+import SwiftUI
+import UIKit
+
+struct NumericChipField: View {
+
+    @Binding var text: String
+    var isFocused: Binding<Bool>?
+    let limit: NumericLimit
+    let font: UIFont
+    let unit: String
+    let unitFont: UIFont
+    var isInvalid: Bool = false
+    var selectsTextOnFocus: Bool = false
+    var placeholder: String = "0"
+    var cornerRadius: CGFloat = Radius.recipeGramsChip
+    var horizontalPadding: CGFloat = 8
+    var verticalPadding: CGFloat = 3
+    var unitSpacing: CGFloat = 5
+    var valueColor: Color = AppColor.textPrimary
+    var invalidColor: Color = AppColor.destructive
+    var unitColor: Color = AppColor.textSecondary
+    var focusRingColor: Color = AppColor.accentSystem
+    var backgroundColor: Color = AppColor.bgTint
+    var ringWidth: CGFloat = 1.5
+    var ringAnimation: Animation = AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing)
+    var onChange: (String) -> Void = { _ in }
+    var onCommit: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: unitSpacing) {
+            pill
+            Text(unit)
+                .font(Font(unitFont))
+                .foregroundStyle(unitColor)
+                .lineLimit(1)
+                .frame(width: unitWidth, alignment: .leading)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var pill: some View {
+        NumericTextField(
+            text: $text,
+            isFocused: isFocused,
+            limit: limit,
+            font: font,
+            textColor: UIColor(isInvalid ? invalidColor : valueColor),
+            tintColor: UIColor(focusRingColor),
+            width: fieldWidth,
+            alignment: .right,
+            placeholder: placeholder,
+            contentInsets: UIEdgeInsets(
+                top: verticalPadding,
+                left: horizontalPadding,
+                bottom: verticalPadding,
+                right: horizontalPadding
+            ),
+            selectsTextOnFocus: selectsTextOnFocus,
+            onChange: onChange,
+            onCommit: onCommit
+        )
+        .frame(width: fieldWidth)
+        .background(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(backgroundColor)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(ringColor, lineWidth: ringWidth)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .animation(ringAnimation, value: focused)
+        .animation(ringAnimation, value: isInvalid)
+    }
+
+    private var focused: Bool {
+        isFocused?.wrappedValue ?? false
+    }
+
+    private var ringColor: Color {
+        if focused { return focusRingColor }
+        if isInvalid { return invalidColor }
+        return .clear
+    }
+
+    private var unitWidth: CGFloat {
+        [unit, MacroFormat.unitShort(isLiquid: true), MacroFormat.unitShort(isLiquid: false)]
+            .map { unitFont.width(of: $0) }
+            .max() ?? 0
+    }
+
+    private var fieldWidth: CGFloat {
+        horizontalPadding * 2 + font.width(of: limit)
+    }
+}
