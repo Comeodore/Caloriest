@@ -1,0 +1,37 @@
+{
+  "configurations" : [
+    {
+      "id" : "F29086BE-C2C5-4FC5-A3FD-19AFB5B0917E",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "commandLineArgumentEntries" : [
+
+    ],
+    "environmentVariableEntries" : [
+
+    ],
+    "maximumTestExecutionTimeAllowance" : 600,
+    "testExecutionOrdering" : "random",
+    "preferredScreenCaptureFormat" : "screenRecording",
+    "systemAttachmentLifetime" : "keepAlways",
+    "testTimeoutsEnabled" : true,
+    "userAttachmentLifetime" : "keepAlways"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:Caloriest.xcodeproj",
+        "identifier" : "A1B7770004000000000000A1",
+        "name" : "CaloriestTests"
+      }
+    }
+  ],
+  "version" : 1
+}
