@@ -1,0 +1,41 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0xFD",
+          "green": "0xFC",
+          "red": "0xFC"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0x31",
+          "green": "0x2E",
+          "red": "0x2E"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "description": "Opaque bake of the translucent Liquid Glass surface. Light #FCFCFD = rgba(255,255,255,0.72) composited over bg.base #F5F4F7; dark #2E2E31 unchanged."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0xFB",
+          "green": "0xFA",
+          "red": "0xFA"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0x31",
+          "green": "0x2E",
+          "red": "0x2E"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "description": "Opaque bake of the translucent onboarding card, sampled over the onboarding scenery: was rgba(255,255,255,0.78) / rgba(46,46,49,0.66) + .ultraThinMaterial, now solid #FAFAFB light / #2E2E31 dark."
+  }
+}

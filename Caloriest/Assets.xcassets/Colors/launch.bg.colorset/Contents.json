@@ -1,0 +1,41 @@
+{
+  "colors": [
+    {
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0xF7",
+          "green": "0xF4",
+          "red": "0xF5"
+        }
+      },
+      "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "alpha": "1.000",
+          "blue": "0x19",
+          "green": "0x18",
+          "red": "0x18"
+        }
+      },
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "description": "Named alias for the static LaunchScreen.storyboard background, which cannot reference onb.bg through an accessor. Deliberately the app token (matches onb.bg / bg.base) so the splash hands off seamlessly into Welcome/MainTab."
+  }
+}

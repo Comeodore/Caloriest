@@ -1,0 +1,107 @@
+import SwiftUI
+
+nonisolated enum ShimmerTiming {
+
+    static let period: TimeInterval = 1.3
+    static let bandWidthFraction: CGFloat = 0.6
+    static let overshoot: CGFloat = 1.3
+
+    static func progress(at time: TimeInterval, period: TimeInterval = period) -> Double {
+        guard period > 0 else { return 0 }
+        let wrapped = time.truncatingRemainder(dividingBy: period)
+        let normalized = wrapped < 0 ? wrapped + period : wrapped
+        return normalized / period
+    }
+
+    static func bandOffset(
+        progress: Double,
+        containerWidth: CGFloat,
+        overshoot: CGFloat = overshoot
+    ) -> CGFloat {
+        let phase = progress * 2 - 1
+        return CGFloat(phase) * containerWidth * overshoot
+    }
+
+    static func bandWidth(containerWidth: CGFloat, fraction: CGFloat = bandWidthFraction) -> CGFloat {
+        containerWidth * fraction
+    }
+}
+
+struct Shimmer: ViewModifier {
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        overlaid(content).mask(content)
+    }
+
+    private var gradient: LinearGradient {
+        usesDarkGloss ? darkGlossGradient : darkeningGradient
+    }
+
+    private var darkGlossGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                AppColor.bgTint.opacity(0),
+                AppColor.bgTintStrong.opacity(0.85),
+                AppColor.bgTint.opacity(0)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private var darkeningGradient: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color.black.opacity(0),
+                Color.black.opacity(0.06),
+                Color.black.opacity(0)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private var usesDarkGloss: Bool {
+        colorScheme == .dark
+    }
+
+    private func overlaid(_ content: Content) -> some View {
+        content.overlay {
+            if usesDarkGloss {
+                sweep.allowsHitTesting(false).blendMode(.plusLighter)
+            } else {
+                sweep.allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var sweep: some View {
+        if reduceMotion {
+            Color.clear
+        } else {
+            TimelineView(.animation) { context in
+                band(progress: ShimmerTiming.progress(at: context.date.timeIntervalSinceReferenceDate))
+            }
+        }
+    }
+
+    private func band(progress: Double) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            gradient
+                .frame(width: ShimmerTiming.bandWidth(containerWidth: width))
+                .offset(x: ShimmerTiming.bandOffset(progress: progress, containerWidth: width))
+        }
+    }
+}
+
+extension View {
+
+    func shimmering() -> some View {
+        modifier(Shimmer())
+    }
+}
