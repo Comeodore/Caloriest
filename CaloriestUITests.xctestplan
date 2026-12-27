@@ -1,0 +1,33 @@
+{
+  "configurations" : [
+    {
+      "id" : "7B1D6C0E-3C0B-4C2E-9D55-6B8E2F1A9A02",
+      "name" : "Demo",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "language" : "en",
+    "maximumTestExecutionTimeAllowance" : 180,
+    "region" : "UA",
+    "testTimeoutsEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Caloriest.xcodeproj",
+      "identifier" : "40FAB8C92FB6883B0073CB77",
+      "name" : "Caloriest"
+    },
+    "uiTestingScreenshotsLifetime" : "deleteOnSuccess"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Caloriest.xcodeproj",
+        "identifier" : "CA10590000000000000000A4",
+        "name" : "CaloriestUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
