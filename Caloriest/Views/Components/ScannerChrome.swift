@@ -1,0 +1,39 @@
+import SwiftUI
+
+struct ScannerCornersOverlay: View {
+
+    var body: some View {
+        ZStack {
+            corner(alignment: .topLeading, rotation: 0)
+            corner(alignment: .topTrailing, rotation: 90)
+            corner(alignment: .bottomTrailing, rotation: 180)
+            corner(alignment: .bottomLeading, rotation: 270)
+        }
+        .frame(width: 270, height: 160)
+    }
+
+    private func corner(alignment: Alignment, rotation: Double) -> some View {
+        ScannerCornerShape()
+            .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            .frame(width: 26, height: 26)
+            .rotationEffect(.degrees(rotation))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+    }
+}
+
+struct ScannerCornerShape: Shape {
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius: CGFloat = 8
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
+        path.addArc(
+            tangent1End: CGPoint(x: rect.minX, y: rect.minY),
+            tangent2End: CGPoint(x: rect.minX + radius, y: rect.minY),
+            radius: radius
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return path
+    }
+}

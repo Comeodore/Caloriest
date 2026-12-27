@@ -1,0 +1,250 @@
+import SwiftUI
+
+struct OnlineSearchScreen: View {
+
+    @Bindable var engine: FoodSearchEngine
+    let client: FoodSearchClientProtocol
+    let resolvingSlug: String?
+    let pickFailure: RemotePickFailure?
+    var isOwnProduct: (FoodSearchHit) -> Bool = { _ in false }
+    let onBack: () -> Void
+    let onCreateProduct: (ProductPrefill) -> Void
+    let onPick: (FoodSearchHit) -> Void
+    let onPickEstimate: (SelectedFood) -> Void
+
+    @State private var prefetcher = FoodImagePrefetcher()
+    @State private var skeletonVisible = false
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetHeader(title: String(localized: "Search online"), leading: .back(onTap: goBack))
+            searchField
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+            ScrollView {
+                content
+                    .padding(.horizontal, 16)
+                    .padding(.top, EdgeFade.underHeader)
+                    .padding(.bottom, 28)
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.toastIn), value: phase)
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.geminiPhase), value: engine.aiState)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollIndicators(.hidden)
+            .edgeFade(top: EdgeFade.underHeader)
+            .floatingBar(isShown: searchFocused) { KeyboardBar(isTyping: true) }
+        }
+        .background(
+            SheetBackground()
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { searchFocused = false }
+        )
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            skeletonVisible = engine.loading
+            engine.runSeededSearch(client: client)
+        }
+        .focusAfterPush(focusEmptyField)
+        .task(id: engine.loading) { await updateSkeleton() }
+        .onChange(of: engine.results) { _, hits in
+            prefetcher.prefetch(urls: FoodImagePrefetcher.imageURLs(from: hits))
+        }
+        .onDisappear {
+            prefetcher.stop()
+        }
+    }
+
+    private var searchField: some View {
+        SearchField(
+            placeholder: "Product name",
+            text: $engine.typed,
+            isFocused: $searchFocused,
+            onSubmit: { engine.runSearch(client: client) },
+            onClear: clearTyped
+        )
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if engine.searched {
+            VStack(alignment: .leading, spacing: 12) {
+                if let pickFailure {
+                    OnlineSearchNotice(title: "Couldn't open this product", message: pickFailure.message) {
+                        onPick(pickFailure.hit)
+                    }
+                    .transition(.opacity)
+                }
+                GeminiSuggestionSection(
+                    state: engine.aiState,
+                    onSelect: onPickEstimate,
+                    onAsk: { engine.runAILookup(client: client) },
+                    onCancel: engine.cancelAILookup
+                )
+                shops
+            }
+        } else {
+            ContentUnavailableView(
+                "Search online",
+                systemImage: "globe",
+                description: Text("Type a name, then tap the search key.")
+            )
+            .padding(.top, 40)
+        }
+    }
+
+    @ViewBuilder
+    private var shops: some View {
+        if skeletonVisible, engine.loading {
+            VStack(alignment: .leading, spacing: 8) {
+                shopsHeader
+                OnlineSearchSkeleton()
+            }
+            .transition(.opacity)
+        } else if engine.loading {
+            EmptyView()
+        } else if let error = engine.searchError {
+            OnlineSearchNotice(title: "Couldn't load results", message: error.message, onRetry: retry)
+                .transition(.opacity)
+        } else if engine.results.isEmpty {
+            nothingFound
+                .transition(.opacity)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                shopsHeader
+                if engine.partial {
+                    OnlineSearchNotice(
+                        title: "One shop didn't answer",
+                        message: String(localized: "Some products may be missing."),
+                        onRetry: retry
+                    )
+                }
+                resultList
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private var shopsHeader: some View {
+        Text("Shops")
+            .eyebrowStyle()
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var resultList: some View {
+        GlassSurface(radius: Radius.card, padding: 0) {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(engine.results.enumerated()), id: \.element) { index, hit in
+                    row(hit)
+                        .hairlineBelow(index < engine.results.count - 1)
+                }
+            }
+        }
+    }
+
+    private func row(_ hit: FoodSearchHit) -> some View {
+        let isLiquid = hit.isLiquid ?? false
+        return FoodRowDisplay(
+            name: hit.name,
+            details: ProductFacts.joined(hit.brand, ProductFacts.pack(hit.packageG, isLiquid: isLiquid)),
+            kcalPer100g: hit.kcal100,
+            isLiquid: isLiquid,
+            imageURL: hit.imageURL,
+            isOwnProduct: isOwnProduct(hit),
+            resolving: resolvingSlug == hit.slug
+        ) {
+            pick(hit)
+        }
+        .contextMenuLiftShape()
+        .contextMenu {
+            NutritionBasisMenuPicker(portionGrams: hit.defaultServingG, isLiquid: isLiquid)
+            Button {
+                pick(hit)
+            } label: {
+                Label("Add", systemImage: "plus")
+            }
+        } preview: {
+            RemoteHitPreview(hit: hit, client: client)
+        }
+    }
+
+    private var nothingFound: some View {
+        AddEmptyStateView(
+            title: String(localized: "Nothing found in the shops"),
+            message: engine.partial
+                ? String(localized: "One shop didn't answer, so the product may still be there.")
+                : String(localized: "Try other words, or create the product yourself.")
+        ) {
+            if engine.partial {
+                ActionChip(
+                    label: String(localized: "Try again"),
+                    systemImage: "arrow.clockwise",
+                    tint: AppColor.accentSystem,
+                    onTap: retry
+                )
+            }
+            ActionChip(
+                label: String(localized: "Create product"),
+                systemImage: "pencil",
+                tint: AppColor.accentCarbs,
+                onTap: createTyped
+            )
+        }
+    }
+
+    private var phase: [AnyHashable] {
+        [
+            engine.searched,
+            engine.loading,
+            skeletonVisible,
+            engine.results.count,
+            engine.partial,
+            engine.searchError?.message,
+            pickFailure?.message
+        ]
+    }
+
+    private func focusEmptyField() {
+        guard !engine.searched else { return }
+        searchFocused = true
+    }
+
+    private func updateSkeleton() async {
+        guard engine.loading else {
+            skeletonVisible = false
+            return
+        }
+        guard !skeletonVisible else { return }
+        try? await Task.sleep(for: .seconds(AppMotion.Duration.searchDebounce))
+        guard !Task.isCancelled else { return }
+        skeletonVisible = true
+    }
+
+    private func retry() {
+        engine.retrySearch(client: client)
+    }
+
+    private func pick(_ hit: FoodSearchHit) {
+        guard resolvingSlug == nil else { return }
+        searchFocused = false
+        onPick(hit)
+    }
+
+    private func clearTyped() {
+        engine.clear()
+        searchFocused = true
+    }
+
+    private func createTyped() {
+        searchFocused = false
+        onCreateProduct(ProductPrefill(name: engine.committedQuery.raisedInitial))
+    }
+
+    private func goBack() {
+        searchFocused = false
+        onBack()
+    }
+}
