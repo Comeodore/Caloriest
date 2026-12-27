@@ -1,0 +1,433 @@
+import SwiftUI
+
+struct RecipesTabView: View {
+
+    let uid: String
+    let dishes: [Dish]
+    var prewarm: Bool = false
+
+    var body: some View {
+        if prewarm {
+            RecipesTabPrewarmBody(dishes: dishes)
+        } else {
+            RecipesTabBody(uid: uid, dishes: dishes)
+        }
+    }
+}
+
+private struct RecipesTabPrewarmBody: View {
+
+    let dishes: [Dish]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    RecipeFieldLabel(String(localized: "Your recipes"))
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                    GlassSurface(radius: Radius.card, padding: 0) {
+                        VStack(spacing: 0) {
+                            ForEach(dishes.prefix(3), id: \.id) { dish in
+                                RecipeRow(dish: dish, onOpen: {}, onDelete: {})
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .tabHeader("Recipes") {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("New recipe", systemImage: "plus") {}
+                }
+            }
+        }
+    }
+}
+
+private struct RecipesTabBody: View {
+
+    let uid: String
+    let dishes: [Dish]
+
+    @Stored(.recentIngredients) private var ingredientHistory: [Ingredient]
+    @Stored(.libraryFoods) private var foods: [Food]
+
+    @State private var path: [RecipeRoute] = []
+    @State private var deletionCoordinator = RecipeDeletionCoordinator()
+    @State private var picks = IngredientPicks()
+    @State private var selectionMode: Bool = false
+    @State private var selectedDishIDs: Set<String> = []
+    @State private var shareViewModel: RecipeShareViewModel?
+    @State private var hint: FormHint?
+    @State private var draftKeeper: RecipeDraftKeeper
+    @State private var waitingDraft: RecipeDraftViewModel?
+    @Namespace private var zoomSpace
+
+    private let dishRepository = RepositoryFactory.dishRepository()
+
+    init(uid: String, dishes: [Dish]) {
+        self.uid = uid
+        self.dishes = dishes
+        self._draftKeeper = State(initialValue: RecipeDraftKeeper(store: RecipeDraftStore(uid: uid)))
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            rootContent
+                .navigationDestination(for: RecipeRoute.self) { route in
+                    destination(for: route)
+                }
+        }
+        .hintToast($hint, over: .tabHeader)
+        .toolbar(path.isEmpty ? .visible : .hidden, for: .tabBar)
+        .onAppear { draftKeeper.reload() }
+        .sheetAfterPrevious(item: $shareViewModel) { viewModel in
+            RecipeShareOptionsSheet(viewModel: viewModel) {
+                handleShareCompleted()
+            }
+        }
+        .keepsRecipeDraft(path.lazy.compactMap(\.startedDraft).first, in: draftKeeper)
+        .unfinishedRecipeAlert(keeper: draftKeeper, waiting: $waitingDraft, onOpen: openBuilder)
+    }
+
+    private var visibleDishes: [Dish] {
+        dishes.filter { !isDeleted($0) }
+    }
+
+    private func isDeleted(_ dish: Dish) -> Bool {
+        guard let id = dish.id else { return false }
+        return deletionCoordinator.pending[id] != nil
+    }
+
+    private var rootContent: some View {
+        ScrollView {
+            if !visibleDishes.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    unfinishedRecipe
+                    listContent
+                }
+                .padding(.bottom, 4)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    unfinishedRecipe
+                    emptyState
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .containerRelativeFrame(.vertical, alignment: .top)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+        .tabHeader {
+            Text("Recipes")
+                .opacity(builderCoversList ? 0 : 1)
+                .animation(titleReturn, value: builderCoversList)
+        } actions: {
+            if !builderCoversList {
+                headerActions
+            }
+        }
+        .overlay(alignment: .bottom) {
+            undoToastOverlay
+                .padding(.bottom, 12)
+        }
+        .overlay(alignment: .bottom) {
+            sendBarOverlay
+                .padding(.bottom, 16)
+        }
+    }
+
+    @ViewBuilder
+    private var unfinishedRecipe: some View {
+        if !selectionMode, let draft = draftKeeper.unfinished {
+            UnfinishedRecipeCard(
+                draft: draft,
+                onContinue: handleContinueUnfinished,
+                onDiscard: handleDiscardUnfinished
+            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .transition(.opacity)
+        }
+    }
+
+    private var builderCoversList: Bool {
+        path.first?.startedDraft != nil
+    }
+
+    private var titleReturn: Animation? {
+        guard !builderCoversList else { return nil }
+        return AppMotion.ease(duration: AppMotion.Duration.segmentedThumb).delay(AppMotion.Duration.segmentedThumb)
+    }
+
+    private var headerActions: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if selectionMode {
+                Button("Cancel", action: exitSelectionMode)
+            } else {
+                if !visibleDishes.isEmpty {
+                    Button("Share recipes", systemImage: "square.and.arrow.up", action: enterSelectionMode)
+                }
+                Button("New recipe", systemImage: "plus", action: handleNewRecipe)
+            }
+        }
+    }
+
+    private var listContent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RecipeFieldLabel(selectionMode ? String(localized: "Select to share") : String(localized: "Your recipes"))
+                .contentTransition(.opacity)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
+                .padding(.top, 8)
+            GlassSurface(radius: Radius.card, padding: 0) {
+                VStack(spacing: 0) {
+                    CollapsingRows(items: dishes, isDeleted: isDeleted) { dish in
+                        RecipeRow(
+                            dish: dish,
+                            onOpen: { handleOpen(dish) },
+                            onDelete: { handleDeleteRequest(dish) },
+                            onEdit: { handleEditRequest(dish) },
+                            onShare: { handleShare(dish) },
+                            onToggleSelect: { toggleSelection(dish) },
+                            selectionMode: selectionMode,
+                            selected: isSelected(dish),
+                            zoom: zoomSpace
+                        )
+                    }
+                }
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.rowCollapse),
+                    value: visibleDishes.map(\.id)
+                )
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectionMode)
+                .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: selectedDishIDs)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("No recipes yet", systemImage: "fork.knife")
+        } description: {
+            Text("Cook something once, log it forever.")
+        } actions: {
+            Button(action: handleNewRecipe) {
+                MainButtonLabel(title: String(localized: "New recipe"), systemImage: "plus")
+            }
+            .buttonStyle(.mainCompact)
+        }
+    }
+
+    private var undoToastOverlay: some View {
+        let pending = selectionMode ? nil : deletionCoordinator.visibleToast
+        return UndoToastOverlay(id: pending?.id, name: pending?.dishName ?? "") {
+            pending.map(handleUndoDelete)
+        }
+    }
+
+    private var sendBarOverlay: some View {
+        ZStack {
+            if selectionMode, !selectedDishIDs.isEmpty {
+                CountPill(
+                    title: "Send \(selectedDishIDs.count) recipes",
+                    count: selectedDishIDs.count,
+                    systemImage: "square.and.arrow.up",
+                    onTap: handleSend
+                )
+                .transition(
+                    .offset(y: 24)
+                        .combined(with: .scale(scale: 0.96))
+                        .combined(with: .opacity)
+                )
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(
+            AppMotion.standard(duration: AppMotion.Duration.undoPlateIn),
+            value: selectedDishIDs.isEmpty
+        )
+    }
+
+    private func isSelected(_ dish: Dish) -> Bool {
+        guard let id = dish.id else { return false }
+        return selectedDishIDs.contains(id)
+    }
+
+    @ViewBuilder
+    private func destination(for route: RecipeRoute) -> some View {
+        switch route {
+        case let .detail(dishId):
+            RecipeDetailView(
+                dish: visibleDishes.first { $0.id == dishId },
+                uid: uid,
+                onEdit: { handleEditFromDetail(dishId: dishId) },
+                onShare: { handleShareFromDetail(dishId: dishId) },
+                onMissing: { handleDetailMissing(dishId: dishId) }
+            )
+            .zoomsFrom(id: dishId, in: zoomSpace)
+        default:
+            RecipeBuilderDestination(
+                route: route,
+                uid: uid,
+                history: ingredientHistory,
+                foods: foods,
+                path: $path,
+                picks: $picks,
+                onClose: handleCloseBuilder,
+                onSave: handleSave
+            )
+        }
+    }
+
+    private func push(_ route: RecipeRoute) {
+        path.append(route)
+    }
+
+    private func openBuilder(_ draft: RecipeDraftViewModel) {
+        push(.nameStep(draft))
+    }
+
+    private func startBuilder(_ draft: RecipeDraftViewModel) {
+        draftKeeper.reload()
+        guard draftKeeper.unfinished == nil else {
+            waitingDraft = draft
+            return
+        }
+        openBuilder(draft)
+    }
+
+    private func handleContinueUnfinished() {
+        Task {
+            await draftKeeper.refresh()
+            guard path.isEmpty else { return }
+            guard let draft = draftKeeper.resume() else {
+                hint = .note(String(localized: "This recipe can no longer be edited"))
+                return
+            }
+            openBuilder(draft)
+        }
+    }
+
+    private func handleDiscardUnfinished() {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            _ = draftKeeper.discard()
+        }
+    }
+
+    private func handleNewRecipe() {
+        guard path.isEmpty else { return }
+        startBuilder(RecipeDraftViewModel())
+    }
+
+    private func handleOpen(_ dish: Dish) {
+        guard path.isEmpty, let dishId = dish.id else { return }
+        push(.detail(dishId: dishId))
+    }
+
+    private func handleEditRequest(_ dish: Dish) {
+        guard path.isEmpty else { return }
+        startBuilder(RecipeDraftViewModel(dish: dish))
+    }
+
+    private func handleEditFromDetail(dishId: String) {
+        guard path.count == 1 else { return }
+        guard let dish = visibleDishes.first(where: { $0.id == dishId }) else { return }
+        startBuilder(RecipeDraftViewModel(dish: dish))
+    }
+
+    private func handleDetailMissing(dishId: String) {
+        path.removeAll { $0 == .detail(dishId: dishId) }
+    }
+
+    private func handleCloseBuilder() {
+        path.removeAll()
+    }
+
+    private func handleDeleteRequest(_ dish: Dish) {
+        let window: Duration = .seconds(4)
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            deletionCoordinator.scheduleDeletion(
+                of: dish,
+                repo: dishRepository,
+                uid: uid,
+                window: window
+            )
+        }
+    }
+
+    private func handleUndoDelete(_ pending: RecipeDeletionCoordinator.Pending) {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
+            deletionCoordinator.undo(dishId: pending.dishId)
+        }
+    }
+
+    private func handleSave(draft: RecipeDraftViewModel) {
+        Task {
+            let didSave = await draftKeeper.save(draft, history: ingredientHistory)
+            guard didSave else { return }
+            let outcome = draft.photoSaveOutcome
+            handleCloseBuilder()
+            if let outcome {
+                hint = .note(outcome.message)
+            }
+        }
+    }
+
+    private func enterSelectionMode() {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            selectionMode = true
+        }
+    }
+
+    private func exitSelectionMode() {
+        resetSelection()
+    }
+
+    private func resetSelection() {
+        withAnimation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb)) {
+            selectionMode = false
+            selectedDishIDs.removeAll()
+        }
+    }
+
+    private func toggleSelection(_ dish: Dish) {
+        guard let id = dish.id else { return }
+        if selectedDishIDs.contains(id) {
+            selectedDishIDs.remove(id)
+        } else {
+            guard selectedDishIDs.count < SharedRecipes.mostInOneLink else {
+                hint = .note(String(localized: "Up to \(SharedRecipes.mostInOneLink) recipes at a time"))
+                return
+            }
+            selectedDishIDs.insert(id)
+        }
+    }
+
+    private func handleShare(_ dish: Dish) {
+        shareViewModel = RecipeShareViewModel(dishes: [dish])
+    }
+
+    private func handleShareFromDetail(dishId: String) {
+        guard let dish = visibleDishes.first(where: { $0.id == dishId }) else { return }
+        handleShare(dish)
+    }
+
+    private func handleSend() {
+        let selected = visibleDishes.filter { dish in
+            guard let id = dish.id else { return false }
+            return selectedDishIDs.contains(id)
+        }
+        guard !selected.isEmpty else { return }
+        shareViewModel = RecipeShareViewModel(dishes: selected)
+    }
+
+    private func handleShareCompleted() {
+        shareViewModel = nil
+        resetSelection()
+    }
+}
