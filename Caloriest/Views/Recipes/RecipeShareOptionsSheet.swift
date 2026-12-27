@@ -1,0 +1,180 @@
+import SwiftUI
+
+struct RecipeShareOptionsSheet: View {
+
+    private static let rowInset: CGFloat = 14
+
+    let viewModel: RecipeShareViewModel
+    let onShared: () -> Void
+
+    @State private var qrPresented: Bool = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            content
+                .padding(.horizontal, 16)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(SheetBackground().ignoresSafeArea())
+        .presentationDetents([.height(296)])
+        .presentationDragIndicator(.visible)
+        .sheet(isPresented: $qrPresented, onDismiss: handleQRDismiss) {
+            RecipeQRView(viewModel: viewModel, onRetry: handleRetry)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
+        .task(id: viewModel.id) {
+            await viewModel.publish()
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch viewModel.phase {
+        case .publishing, .ready:
+            readyState
+        case let .failed(error):
+            RecipeShareFailureView(error: error, onRetry: handleRetry)
+        }
+    }
+
+    private var readyState: some View {
+        VStack(spacing: 16) {
+            header
+            optionsCard
+            validityNote
+        }
+    }
+
+    private var header: some View {
+        Text("Share \(viewModel.recipeCount) recipes")
+            .font(AppFont.headline)
+            .kerning(-0.43)
+            .foregroundStyle(AppColor.textPrimary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var validityNote: some View {
+        Text("Whoever adds it sees later changes too. The link works for 30 days.")
+            .font(AppFont.caption1)
+            .kerning(-0.08)
+            .foregroundStyle(AppColor.textTertiary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var optionsCard: some View {
+        GlassSurface(radius: Radius.card, padding: 0) {
+            VStack(spacing: 0) {
+                qrRow
+                HairlineSeparator()
+                    .padding(.leading, Self.rowInset)
+                shareLinkRow
+            }
+        }
+    }
+
+    private var qrRow: some View {
+        Button(action: handleQRTap) {
+            optionRow(
+                icon: AnyView(QRGlyph(size: 22, color: AppColor.accentSystem)),
+                title: String(localized: "QR code"),
+                subtitle: String(localized: "Scan with Camera to open")
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var shareLinkRow: some View {
+        if viewModel.shareURL != nil {
+            Button(action: handleShareLinkTap) {
+                shareLinkLabel
+            }
+            .buttonStyle(.plain)
+        } else {
+            shareLinkLabel
+        }
+    }
+
+    private var shareLinkLabel: some View {
+        optionRow(
+            icon: AnyView(
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(AppColor.accentSystem)
+            ),
+            title: String(localized: "Share link"),
+            subtitle: viewModel.shareURL == nil
+                ? String(localized: "Creating the link…")
+                : String(localized: "Send a link to open")
+        )
+        .opacity(viewModel.shareURL == nil ? 0.5 : 1)
+        .animation(AppMotion.ease, value: viewModel.shareURL == nil)
+    }
+
+    private func optionRow(icon: AnyView, title: String, subtitle: String) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.recipeIconBadge, style: .continuous)
+                    .fill(AppColor.bgTint)
+                    .frame(width: 38, height: 38)
+                icon
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(AppFont.rowTitle)
+                    .kerning(-0.24)
+                    .foregroundStyle(AppColor.textPrimary)
+                Text(subtitle)
+                    .font(AppFont.footnote)
+                    .kerning(-0.08)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(AppColor.textTertiary)
+        }
+        .padding(.horizontal, Self.rowInset)
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+    }
+
+    private func handleRetry() {
+        Task { await viewModel.publish() }
+    }
+
+    private func handleQRTap() {
+        qrPresented = true
+    }
+
+    private func handleShareLinkTap() {
+        guard let shareURL = viewModel.shareURL else { return }
+        ActivitySharePresenter.present(url: shareURL) { completed in
+            guard completed else { return }
+            onShared()
+        }
+    }
+
+    private func handleQRDismiss() {
+        let succeeded = viewModel.phase == .ready
+        guard succeeded else { return }
+        onShared()
+    }
+}
+
+private struct QRGlyph: View {
+
+    let size: CGFloat
+    let color: Color
+
+    var body: some View {
+        Image(systemName: "qrcode")
+            .font(.system(size: size, weight: .regular))
+            .foregroundStyle(color)
+    }
+}
