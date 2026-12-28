@@ -25,6 +25,7 @@ extension PrivateProfile {
             macroSplit: macroSplit,
             manualDailyKcal: nil,
             manualMacrosG: nil,
+            calculatedForKg: nil,
             targetHistory: nil
         )
     }
@@ -47,6 +48,7 @@ extension PrivateProfile {
             macroSplit: .default,
             manualDailyKcal: nil,
             manualMacrosG: nil,
+            calculatedForKg: nil,
             targetHistory: nil
         )
     }

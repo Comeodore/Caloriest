@@ -166,14 +166,16 @@ nonisolated enum DemoSeed {
             targetWeightKg: scenario == .reached ? 85 : 78,
             pacePercent: 15
         )
+        let startKg = weight(daysBack: 39)
         DemoMode.pinStoreClock(to: noon(daysBack: 60))
         try await store.finishOnboarding(
             profile,
-            weightKg: weight(daysBack: 39),
+            weightKg: startKg,
             target: DayTarget.calculated(kcal: 2800).row,
             today: day(daysBack: 39)
         )
-        try await store.recordTarget(DayTarget.calculated(kcal: 2380).row, on: day(daysBack: 3))
+        let calculated = CalculatedTarget(kcal: 2410, forKg: startKg, isRaisedToFloor: false)
+        try await store.setCalculatedTarget(calculated.row, today: day(daysBack: 3))
     }
 
     private static func writeWeights(into store: Store) async throws {

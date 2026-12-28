@@ -34,7 +34,7 @@ struct PlanEditorSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 48)
-                .animation(AppMotion.ease, value: vm.draft.dailyKcal)
+                .animation(AppMotion.ease, value: vm.calculatedKcal)
                 .animation(AppMotion.ease, value: vm.usesCalculatedTarget)
             }
             .scrollIndicators(.hidden)
@@ -43,6 +43,9 @@ struct PlanEditorSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
+        }
+        .onAppear {
+            if section == .goal { vm.acceptShownTarget() }
         }
         .hintToast($hint, over: .navigationBar)
         .animation(AppMotion.ease, value: vm.draft.goal)
@@ -143,7 +146,7 @@ struct PlanEditorSheet: View {
     }
 
     private var newKcal: String {
-        vm.draft.dailyKcal.map { Quantity.kcal($0) } ?? "— kcal"
+        vm.calculatedKcal.map { Quantity.kcal($0) } ?? "— kcal"
     }
 
     private var dailyTarget: some View {
@@ -164,17 +167,44 @@ struct PlanEditorSheet: View {
                         Text("Daily target")
                         Spacer(minLength: 0)
                         Text("\(newKcal)")
-                            .contentTransition(.numericText(value: Double(vm.draft.dailyKcal ?? 0)))
+                            .contentTransition(.numericText(value: Double(vm.calculatedKcal ?? 0)))
                     }
                     .font(AppFont.rowTitle)
                     .monospacedDigit()
                     .foregroundStyle(AppColor.textPrimary)
+                    if let (before, latestKg) = vm.recalculation {
+                        weightCaption(before: before, latestKg: latestKg)
+                    }
                 }
-                if vm.draft.floorEngaged {
+                if vm.isRaisedToFloor {
                     note("Raised to the safe minimum for you.")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func weightCaption(before: CalculatedTarget, latestKg: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(vm.isRecalculated
+                ? "Recalculated for your latest weight, \(Quantity.kilograms(latestKg))"
+                : "Calculated for \(Quantity.kilograms(before.forKg))")
+            Text(vm.isRecalculated
+                ? "Was \(Quantity.kcal(before.kcal)) for \(Quantity.kilograms(before.forKg))"
+                : whatRecalculates(forKg: latestKg))
+        }
+        .font(AppFont.footnote)
+        .foregroundStyle(AppColor.textSecondary)
+        .lineLimit(1)
+        .contentTransition(.opacity)
+    }
+
+    private func whatRecalculates(forKg kg: Double) -> LocalizedStringKey {
+        let weight = Quantity.kilograms(kg)
+        return switch section {
+        case .goal: "A new goal or pace recalculates it for \(weight)"
+        case .activity: "A new activity recalculates it for \(weight)"
+        case .aboutYou: "A change here recalculates it for \(weight)"
         }
     }
 
@@ -186,7 +216,6 @@ struct PlanEditorSheet: View {
     }
 
     private func handleSave() {
-        if section == .goal { vm.acceptShownTarget() }
         if vm.targetNeedsConfirmation {
             confirmsLowTarget = true
         } else {

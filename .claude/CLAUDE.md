@@ -23,7 +23,9 @@ addresses or open weaknesses in code, commits or this file. The file holds only 
 - Comments are rare: only where one is critically needed, for a trap or a reason the code cannot show. Rename
   before you comment; Swift has none. No SwiftUI previews.
 - One text size: Dynamic Type is not followed or tested. No VoiceOver work. Metric units, English interface. A counted
-  text gets its plural in `Localizable.xcstrings`; other texts stay in the code.
+  text gets its plural in `Localizable.xcstrings`; other texts stay in the code. Punctuation as Apple writes it: a
+  button, a label, a title, a caption or a toast ends without a period; the sentences of an alert or an explanation
+  keep theirs.
 - Log through `Logger.caloriest(_:)` with a `[Tag]` prefix. User data is `privacy: .private`; never log a token.
 - No analytics, ads or paywall. Do not build ahead of need.
 
@@ -41,8 +43,12 @@ addresses or open weaknesses in code, commits or this file. The file holds only 
   is saved only when typed.
 - `defaultServingG` is a real serving, `packageG` the pack, `lastLoggedGrams` only the prefill of the amount: never
   write one into another. An untouched serving field is not saved; an empty one means no serving, not 0.
-- A manual target wins over the calculated one and never changes goal or pace. No target goes below `KcalFloor`, and the
-  user is told whenever the floor changed the number.
+- **A daily target changes only by the user's hand.** A manual target wins, never changes goal or pace, and nothing
+  automatic touches it. A calculated target is a stored number, the latest row of `dailyTargets`: only a change of
+  what the formula uses (goal, pace, activity, sex, height, date of birth) or "Recalculate" on the Daily target screen
+  writes a new one, never a new desired weight, a weigh-in, a birthday or a sync. `calculatedForKg` is the weight it
+  was calculated for: always the latest weigh-in at that moment, and the screen says so before the number changes.
+- No target goes below `KcalFloor`, and the user is told whenever the floor changed the number.
 - A product stores its slug and `hasImage`, never a picture address. The server's picture never changes under its slug.
 - Text from outside reaches the path of a request only through its gate: `RecipeImageURL` for a recipe photo,
   `RecipeShareLinkBuilder.parseImportToken` for the token of a link, `CatalogPicture` for a product picture,

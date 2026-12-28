@@ -318,7 +318,7 @@ actor FakeServer {
             .profiles: [
                 "displayName": .text, "sex": .text, "dateOfBirth": .day, "heightCm": .one, "activity": .text, "goal": .text,
                 "targetWeightKg": .one, "pacePercent": .whole, "manualKcal": .whole, "manualProteinG": .three,
-                "manualFatG": .three, "manualCarbsG": .three
+                "manualFatG": .three, "manualCarbsG": .three, "calculatedForKg": .one
             ],
             .dailyTargets: ["firstDay": .day, "kcal": .whole, "proteinG": .three, "fatG": .three, "carbsG": .three],
             .weights: ["day": .day, "kg": .one],

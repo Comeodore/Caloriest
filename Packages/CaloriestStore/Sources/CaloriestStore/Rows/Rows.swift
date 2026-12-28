@@ -22,6 +22,7 @@ public nonisolated struct Profile: SyncedRow {
     public internal(set) var manualProteinG: Double?
     public internal(set) var manualFatG: Double?
     public internal(set) var manualCarbsG: Double?
+    public internal(set) var calculatedForKg: Double?
 
     public init(
         displayName: String?,
@@ -68,6 +69,7 @@ public nonisolated struct Profile: SyncedRow {
         copy.manualProteinG = manualProteinG?.rounded(places: 3)
         copy.manualFatG = manualFatG?.rounded(places: 3)
         copy.manualCarbsG = manualCarbsG?.rounded(places: 3)
+        copy.calculatedForKg = calculatedForKg?.rounded(places: 1)
         return copy
     }
 }
@@ -89,6 +91,17 @@ public nonisolated struct DayTarget: Hashable, Sendable {
             && abs(macros.protein - other.macros.protein) < Self.macroToleranceG
             && abs(macros.fat - other.macros.fat) < Self.macroToleranceG
             && abs(macros.carbs - other.macros.carbs) < Self.macroToleranceG
+    }
+}
+
+public nonisolated struct CalculatedTarget: Equatable, Sendable {
+
+    public let target: DayTarget
+    public let forKg: Double
+
+    public init(target: DayTarget, forKg: Double) {
+        self.target = target
+        self.forKg = forKg
     }
 }
 

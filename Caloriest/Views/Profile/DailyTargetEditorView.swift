@@ -5,12 +5,8 @@ struct DailyTargetEditorView: View {
     let uid: String
 
     @State private var vm: DailyTargetEditorViewModel
-    @State private var kcalText: String
-    @State private var proteinText: String
-    @State private var fatText: String
-    @State private var carbsText: String
     @State private var floorClampCount: Int = 0
-    @State private var editingKcal: Bool = false
+    @State private var focusedField: DailyTargetEditorViewModel.Field?
     @State private var asksBeforeDiscard: Bool = false
     @State private var hint: FormHint?
     @Environment(\.dismiss) private var dismiss
@@ -18,10 +14,6 @@ struct DailyTargetEditorView: View {
     init(uid: String, viewModel: DailyTargetEditorViewModel) {
         self.uid = uid
         self._vm = State(initialValue: viewModel)
-        self._kcalText = State(initialValue: String(viewModel.targetKcal))
-        self._proteinText = State(initialValue: MacroFormat.oneDecimal(viewModel.protein))
-        self._fatText = State(initialValue: MacroFormat.oneDecimal(viewModel.fat))
-        self._carbsText = State(initialValue: MacroFormat.oneDecimal(viewModel.carbs))
     }
 
     var body: some View {
@@ -35,6 +27,7 @@ struct DailyTargetEditorView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 48)
                 .animation(AppMotion.ease, value: vm.isCalculated)
+                .animation(AppMotion.ease, value: vm.calculatedForKg)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -44,25 +37,18 @@ struct DailyTargetEditorView: View {
             .toolbar { toolbarContent }
         }
         .hintToast($hint, over: .navigationBar)
-        .hintOnProblem(problem, in: $hint)
+        .hintOnProblem(limitProblem, in: $hint)
+        .hintOnProblem(vm.saveFailed ? String(localized: "Couldn't save. Try again.") : nil, in: $hint)
         .sensoryFeedback(.warning, trigger: floorClampCount)
-        .onChange(of: vm.targetKcal) { _, newValue in
-            let desired = String(newValue)
-            let isBeingRetyped = kcalText.isEmpty && newValue == 0
-            if kcalText != desired, !isBeingRetyped {
-                kcalText = desired
-            }
-        }
-        .onChange(of: vm.floorClamped) { _, clamped in
-            if clamped {
+        .onChange(of: vm.floorClamped && !asksBeforeDiscard) { _, isToBeTold in
+            if isToBeTold {
                 floorClampCount += 1
                 hint = .note(String(localized: "Raised to your safe minimum"))
                 vm.floorClamped = false
             }
         }
-        .onChange(of: vm.mode) { _, _ in syncMacroTextFromModel() }
         .asksBeforeClosing(vm.hasChanges) { asksBeforeDiscard = true }
-        .discardAlert(message: "Your plan will stay as it was.", isPresented: $asksBeforeDiscard) { dismiss() }
+        .discardAlert(message: "Your plan will stay as it was.", isPresented: $asksBeforeDiscard, onDiscard: close)
     }
 
     @ToolbarContentBuilder
@@ -71,181 +57,185 @@ struct DailyTargetEditorView: View {
             Button("Cancel") { handleCancel() }
         }
         ToolbarItem(placement: .confirmationAction) {
-            SaveToolbarButton(problem: problem, isBusy: vm.saving, onProblem: {}, onSave: handleSave)
+            SaveToolbarButton(
+                problem: limitProblem ?? vm.problem?.text,
+                isBusy: vm.saving,
+                onProblem: focusFieldToFix,
+                onSave: handleSave
+            )
         }
     }
 
+    private static let noValue = "\u{2014}"
     private static let calorieHeaderHeight: CGFloat = 28
-    private static let kcalStep: Int = 10
+    private static let calorieCaptionHeight: CGFloat = 20
+    private static let maintenanceLineHeight: CGFloat = 18
+    private static let kcalKerning: CGFloat = -1.4
+    private static let pencilGap: CGFloat = 9
+    private static let macroInsets = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 0)
 
     private var calorieCard: some View {
         CaloriesCardSurface(padding: 20) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center) {
-                    Text("Daily calorie target")
-                        .eyebrowStyle()
-                    Spacer()
-                    calorieChip
-                }
-                .frame(minHeight: Self.calorieHeaderHeight)
-                kcalRow
-                    .padding(.top, 10)
-                sourceRow
-                    .padding(.top, 10)
-                if vm.maintenanceKcal != nil {
-                    maintenanceBar
+            VStack(spacing: 0) {
+                calorieHeader
+                calorieNumber
+                    .padding(.top, 8)
+                calorieCaption
+                if let maintenanceKcal = vm.maintenanceKcal {
+                    HairlineSeparator()
                         .padding(.top, 16)
+                    maintenanceNote(maintenanceKcal)
+                        .padding(.top, 14)
                 }
             }
         }
     }
 
-    private var calorieChip: some View {
-        Button { handleFromMacros() } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 10, weight: .semibold))
-                Text("From macros")
-                    .font(.system(size: 11, weight: .semibold))
+    private var calorieHeader: some View {
+        HStack(spacing: 0) {
+            Text("Daily calorie target")
+                .eyebrowStyle()
+            Spacer(minLength: 8)
+            if let calculatedKcal = vm.calculatedKcalOnOffer {
+                sourceButton("Use calculated \(Quantity.kcal(calculatedKcal))", action: handleUseCalculated)
+            } else if let recalculationKg = vm.recalculationKg {
+                sourceButton("Recalculate for \(Quantity.kilograms(recalculationKg))", action: handleRecalculate)
+            } else if vm.isRecalculated {
+                Text(vm.kcalBefore == vm.targetKcal ? "Same as before" : "Was \(Quantity.kcal(vm.kcalBefore))")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .transition(.opacity)
             }
-            .foregroundStyle(AppColor.accentSystem)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(AppColor.bgTint))
-            .contentShape(Rectangle().inset(by: -12))
         }
-        .buttonStyle(.plain)
-        .opacity(vm.mode == .custom ? 1 : 0)
-        .scaleEffect(vm.mode == .custom ? 1 : 0.92)
-        .allowsHitTesting(vm.mode == .custom)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(height: Self.calorieHeaderHeight)
+    }
+
+    private func sourceButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(AppFont.inlineBadge)
+                .foregroundStyle(AppColor.textLink)
+                .contentShape(Rectangle().inset(by: -15))
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .tint(nil)
+        .layoutPriority(1)
+        .transition(.opacity)
     }
 
     private var kcalFont: UIFont {
-        AppUIFont.rounded(size: 52, weight: .bold)
-    }
-
-    private var kcalFieldWidth: CGFloat {
-        kcalFont.width(of: .dailyKcal, kerning: -1.4) + 8
+        AppUIFont.measureNumber
     }
 
     private var kcalLineHeight: CGFloat {
         ceil(kcalFont.lineHeight)
     }
 
-    private var kcalRow: some View {
-        HStack(spacing: 10) {
-            StepButton(systemImage: "minus") { step(by: -Self.kcalStep) }
-            VStack(spacing: 2) {
-                ZStack {
-                    AnimatedNumber(
-                        value: Double(vm.targetKcal),
-                        animation: AppMotion.countTween,
-                        font: Font(kcalFont),
-                        color: AppColor.textPrimary,
-                        kerning: -1.4
-                    ) { KcalFormat.plain($0) }
-                        .frame(height: kcalLineHeight)
-                        .opacity(editingKcal ? 0 : 1)
-                        .allowsHitTesting(false)
-                    NumericTextField(
-                        text: $kcalText,
-                        isFocused: $editingKcal,
-                        limit: .dailyKcal,
-                        font: kcalFont,
-                        textColor: UIColor(kcalIsTooLarge ? AppColor.destructive : AppColor.textPrimary),
-                        tintColor: UIColor(AppColor.accentSystem),
-                        width: kcalFieldWidth,
-                        alignment: .center,
-                        placeholder: "0",
-                        kerning: -1.4,
-                        onChange: { vm.setTargetKcal(Int($0) ?? 0) },
-                        onCommit: { vm.commitFloor() }
-                    )
-                    .frame(width: kcalFieldWidth, height: kcalLineHeight)
-                    .opacity(editingKcal ? 1 : 0)
-                    .allowsHitTesting(editingKcal)
-                }
-                .frame(maxWidth: .infinity)
+    private var editingKcal: Bool {
+        focusedField == .calories
+    }
+
+    private var calorieNumber: some View {
+        ZStack {
+            AnimatedNumber(
+                value: Double(vm.targetKcal),
+                animation: AppMotion.countTween,
+                font: Font(kcalFont),
+                color: kcalColor,
+                kerning: Self.kcalKerning
+            ) { vm.targetKcal == 0 ? Self.noValue : KcalFormat.plain($0) }
                 .frame(height: kcalLineHeight)
-                .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: editingKcal)
-                .contentShape(Rectangle())
-                .onTapGesture { editingKcal = true }
-                .unredacted()
-                Text("kcal a day")
-                    .font(AppFont.unitLabel)
-                    .foregroundStyle(AppColor.textSecondary)
-            }
-            StepButton(systemImage: "plus") { step(by: Self.kcalStep) }
-        }
-    }
-
-    private func step(by delta: Int) {
-        let stepped = (vm.targetKcal + delta) / Self.kcalStep * Self.kcalStep
-        vm.setTargetKcal(min(max(stepped, 0), DailyTargetEditorViewModel.maxKcal))
-        vm.commitFloor()
-    }
-
-    private var sourceRow: some View {
-        HStack(spacing: 8) {
-            Text(vm.isCalculated ? "Calculated from your plan and weight" : "Set by you")
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
-            Spacer(minLength: 0)
-            if let calculatedKcal = vm.calculatedKcalOnOffer {
-                Button(action: handleUseCalculated) {
-                    Text("Use calculated \(Quantity.kcal(calculatedKcal))")
-                        .font(AppFont.footnote.weight(.semibold))
+                .overlay(alignment: .trailing) {
+                    PencilIcon()
                         .foregroundStyle(AppColor.textLink)
-                        .contentShape(Rectangle().inset(by: -14))
+                        .alignmentGuide(.trailing) { $0[.leading] - Self.pencilGap }
                 }
-                .buttonStyle(.plain)
-                .transition(.opacity)
-            }
+                .opacity(editingKcal ? 0 : 1)
+                .allowsHitTesting(false)
+            NumericTextField(
+                text: kcalText,
+                isFocused: $focusedField.holds(.calories),
+                limit: .dailyKcal,
+                font: kcalFont,
+                textColor: UIColor(kcalColor),
+                tintColor: UIColor(AppColor.accentSystem),
+                alignment: .center,
+                kerning: Self.kcalKerning,
+                onChange: { _ in },
+                onCommit: { vm.commitCalories() }
+            )
+            .frame(height: kcalLineHeight)
+            .opacity(editingKcal ? 1 : 0)
+            .allowsHitTesting(editingKcal)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .padding(.trailing, Self.pencilGap + PencilIcon.size + kcalFont.leadingInk(of: "0"))
+        .frame(maxWidth: .infinity)
+        .animation(AppMotion.ease(duration: AppMotion.Duration.recipeFocusRing), value: editingKcal)
+        .contentShape(Rectangle())
+        .onTapGesture { focusedField = .calories }
+        .unredacted()
+    }
+
+    private var kcalText: Binding<String> {
+        Binding(
+            get: { vm.targetKcal == 0 ? "" : String(vm.targetKcal) },
+            set: { vm.setTargetKcal(Int($0) ?? 0) }
+        )
+    }
+
+    private var kcalColor: Color {
+        kcalIsTooLarge ? AppColor.destructive : AppColor.textPrimary
+    }
+
+    private var calorieCaption: some View {
+        Text(source)
+            .font(AppFont.unitLabel)
+            .foregroundStyle(AppColor.textSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .contentTransition(.opacity)
+            .frame(height: Self.calorieCaptionHeight)
+    }
+
+    private var source: LocalizedStringKey {
+        guard vm.isCalculated else { return "kcal a day · set by you" }
+        return vm.calculatedForKg.map { "kcal a day · calculated for \(Quantity.kilograms($0))" }
+            ?? "kcal a day · calculated from your plan"
     }
 
     private var kcalIsTooLarge: Bool {
         vm.targetKcal > DailyTargetEditorViewModel.maxKcal
     }
 
-    private var problem: String? {
+    private var limitProblem: String? {
         if kcalIsTooLarge { return NumericLimit.dailyKcal.message }
         return vm.macrosAreTooLarge ? NumericLimit.macroGrams.message : nil
     }
 
-    private var maintenanceBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(AppColor.bgTint)
-                    Capsule()
-                        .fill(AppColor.accentCalories)
-                        .frame(width: proxy.size.width * min((vm.maintenanceProgress ?? 0) / 1.25, 1))
-                        .animation(
-                            AppMotion.ease(duration: AppMotion.Duration.macroBarFill),
-                            value: vm.maintenanceProgress
-                        )
-                }
-            }
-            .frame(height: 4)
-            Text(maintenanceCaption)
-                .font(AppFont.footnote)
-                .foregroundStyle(AppColor.textSecondary)
+    private func maintenanceNote(_ maintenanceKcal: Int) -> some View {
+        VStack(spacing: 2) {
+            Text("Your body uses about \(Quantity.kcal(maintenanceKcal)) a day")
+                .frame(height: Self.maintenanceLineHeight)
+            Text(vm.maintenanceDelta.map(consequence) ?? "")
+                .contentTransition(.opacity)
+                .frame(height: Self.maintenanceLineHeight)
         }
+        .font(AppFont.footnote)
+        .foregroundStyle(AppColor.textSecondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.9)
     }
 
-    private var maintenanceCaption: String {
-        guard let maintenance = vm.maintenanceKcal, let delta = vm.maintenanceDelta else { return "" }
-        let maintenanceText = KcalFormat.plain(maintenance)
+    private func consequence(of delta: Int) -> LocalizedStringKey {
+        if delta == 0 { return "This target is the same, so your weight stays" }
         let difference = Quantity.kcal(abs(delta))
-        if delta == 0 {
-            return String(localized: "As much as you burn, about \(Quantity.kcal(maintenance))")
-        }
         return delta < 0
-            ? String(localized: "\(difference) less than you burn (about \(maintenanceText))")
-            : String(localized: "\(difference) more than you burn (about \(maintenanceText))")
+            ? "This target is \(difference) less, so you lose weight"
+            : "This target is \(difference) more, so you gain weight"
     }
 
     private var macrosSection: some View {
@@ -265,41 +255,12 @@ struct DailyTargetEditorView: View {
         }
     }
 
-    private var macroSpecs: [MacroSpec] {
-        [
-            MacroSpec(
-                label: String(localized: "Protein"),
-                color: AppColor.accentProtein,
-                percent: vm.proteinPercent,
-                kcal: vm.proteinKcal,
-                grams: vm.protein,
-                text: $proteinText
-            ) { vm.setProtein($0) },
-            MacroSpec(
-                label: String(localized: "Fat"),
-                color: AppColor.accentFat,
-                percent: vm.fatPercent,
-                kcal: vm.fatKcal,
-                grams: vm.fat,
-                text: $fatText
-            ) { vm.setFat($0) },
-            MacroSpec(
-                label: String(localized: "Carbs"),
-                color: AppColor.accentCarbs,
-                percent: vm.carbsPercent,
-                kcal: vm.carbsKcal,
-                grams: vm.carbs,
-                text: $carbsText
-            ) { vm.setCarbs($0) }
-        ]
-    }
-
     private var macroCard: some View {
         CaloriesCardSurface(padding: 16) {
-            VStack(spacing: 14) {
+            VStack(spacing: 18) {
                 stackedBar
-                ForEach(macroSpecs) { spec in
-                    macroRow(spec)
+                ForEach(Macro.allCases, id: \.self) { macro in
+                    macroRow(macro)
                 }
             }
         }
@@ -307,50 +268,53 @@ struct DailyTargetEditorView: View {
 
     private var stackedBar: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width
             HStack(spacing: 0) {
-                Rectangle()
-                    .fill(AppColor.accentProtein)
-                    .frame(width: width * vm.proteinShare)
-                Rectangle()
-                    .fill(AppColor.accentFat)
-                    .frame(width: width * vm.fatShare)
-                Rectangle()
-                    .fill(AppColor.accentCarbs)
-                    .frame(width: width * vm.carbsShare)
+                ForEach(Macro.allCases, id: \.self) { macro in
+                    Rectangle()
+                        .fill(macro.color)
+                        .frame(width: proxy.size.width * (vm.share(of: macro) ?? 0))
+                }
             }
-            .clipShape(Capsule(style: .continuous))
-            .animation(AppMotion.ease(duration: AppMotion.Duration.macroBarFill), value: vm.proteinShare)
-            .animation(AppMotion.ease(duration: AppMotion.Duration.macroBarFill), value: vm.fatShare)
+            .animation(AppMotion.ease(duration: AppMotion.Duration.macroBarFill), value: Macro.allCases.map(vm.share))
         }
         .frame(height: 8)
+        .background(AppColor.bgTint)
+        .clipShape(Capsule(style: .continuous))
     }
 
-    private func macroRow(_ spec: MacroSpec) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Circle().fill(spec.color).frame(width: 8, height: 8)
-                Text(spec.label)
-                    .font(AppFont.bodyEmph)
-                    .foregroundStyle(AppColor.textPrimary)
-                Spacer(minLength: 8)
-                macroValue(spec)
+    private func macroRow(_ macro: Macro) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Circle().fill(macro.color).frame(width: 8, height: 8)
+                    Text(macro.title)
+                        .font(AppFont.bodyEmph)
+                        .foregroundStyle(AppColor.textPrimary)
+                }
+                macroBreakdown(macro)
+                    .padding(.leading, 16)
             }
-            macroBreakdown(spec)
-                .padding(.leading, 16)
+            Spacer(minLength: 0)
+            macroValue(macro)
         }
     }
 
-    private func macroBreakdown(_ spec: MacroSpec) -> some View {
-        let percent = (Double(spec.percent) / 100).formatted(.percent.precision(.fractionLength(0)))
-        return Text(verbatim: "\(percent) · \(Quantity.kcal(Double(spec.kcal)))")
+    private func macroBreakdown(_ macro: Macro) -> some View {
+        let breakdown = breakdown(of: macro)
+        return Text(verbatim: breakdown)
             .font(AppFont.footnote)
             .monospacedDigit()
             .foregroundStyle(AppColor.textSecondary)
             .lineLimit(1)
-            .contentTransition(.numericText(value: Double(spec.kcal)))
-            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: [spec.percent, spec.kcal])
-            .frame(height: 18)
+            .contentTransition(.numericText(value: vm.kcal(of: macro) ?? 0))
+            .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: breakdown)
+            .frame(height: 16)
+    }
+
+    private func breakdown(of macro: Macro) -> String {
+        guard let kcal = vm.kcal(of: macro) else { return Self.noValue }
+        guard let share = vm.share(of: macro) else { return Quantity.kcal(kcal) }
+        return "\(share.formatted(.percent.precision(.fractionLength(0)))) · \(Quantity.kcal(kcal))"
     }
 
     private var macroValueWidth: CGFloat {
@@ -361,45 +325,55 @@ struct DailyTargetEditorView: View {
         ceil(max(20, AppUIFont.macroField.lineHeight))
     }
 
-    private func macroValue(_ spec: MacroSpec) -> some View {
+    private func macroValue(_ macro: Macro) -> some View {
         let isCustom = vm.mode == .custom
+        let grams = vm.grams(of: macro)
+        let width = macroValueWidth + Self.macroInsets.left
+        let height = macroValueHeight + Self.macroInsets.top + Self.macroInsets.bottom
         return HStack(spacing: 4) {
             ZStack(alignment: .trailing) {
                 AnimatedNumber(
-                    value: spec.grams,
+                    value: grams ?? 0,
                     animation: AppMotion.countTweenShort,
                     font: Font.system(size: 15, weight: .semibold, design: .rounded),
                     color: AppColor.textPrimary
-                ) { Quantity.number($0) }
-                    .frame(width: macroValueWidth, height: macroValueHeight, alignment: .trailing)
+                ) { grams == nil ? Self.noValue : Quantity.number($0) }
                     .opacity(isCustom ? 0 : 1)
                     .allowsHitTesting(false)
                 NumericTextField(
-                    text: spec.text,
+                    text: Binding(get: { vm.text(of: macro) }, set: { vm.setText($0, of: macro) }),
+                    isFocused: $focusedField.holds(.macro(macro)),
                     limit: .macroGrams,
                     font: AppUIFont.macroField,
                     textColor: UIColor(AppColor.textPrimary),
                     tintColor: UIColor(AppColor.accentSystem),
-                    width: macroValueWidth,
+                    width: width,
                     alignment: .right,
-                    placeholder: "0"
-                ) { spec.onChange(Double($0) ?? 0) }
-                    .frame(width: macroValueWidth, height: macroValueHeight, alignment: .trailing)
-                    .opacity(isCustom ? 1 : 0)
-                    .allowsHitTesting(isCustom)
+                    placeholder: placeholder(of: macro),
+                    placeholderColor: UIColor(AppColor.textSecondary),
+                    contentInsets: Self.macroInsets,
+                    onChange: { _ in },
+                    onCommit: { vm.leave(macro) }
+                )
+                .opacity(isCustom ? 1 : 0)
+                .allowsHitTesting(isCustom)
             }
-            .frame(width: macroValueWidth, height: macroValueHeight)
+            .frame(width: width, height: height, alignment: .trailing)
             Text("g")
                 .font(AppFont.footnote)
                 .foregroundStyle(AppColor.textSecondary)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.trailing, 12)
         .background(
             RoundedRectangle(cornerRadius: Radius.quickAddMacroInput, style: .continuous)
                 .fill(AppColor.bgTint)
                 .opacity(isCustom ? 1 : 0)
         )
+    }
+
+    private func placeholder(of macro: Macro) -> String {
+        guard !vm.isTyped(macro), let grams = vm.grams(of: macro) else { return Self.noValue }
+        return Quantity.number(grams)
     }
 
     private var modeBinding: Binding<DailyTargetEditorViewModel.Mode> {
@@ -414,38 +388,41 @@ struct DailyTargetEditorView: View {
         )
     }
 
-    private func syncMacroTextFromModel() {
-        proteinText = MacroFormat.oneDecimal(vm.protein)
-        fatText = MacroFormat.oneDecimal(vm.fat)
-        carbsText = MacroFormat.oneDecimal(vm.carbs)
+    private func focusFieldToFix() {
+        guard let field = vm.fieldToFix else { return }
+        focusedField = field
     }
 
     private func handleUseCalculated() {
         Keyboard.dismiss()
         vm.useCalculated()
-        syncMacroTextFromModel()
     }
 
-    private func handleFromMacros() {
+    private func handleRecalculate() {
         Keyboard.dismiss()
-        vm.applyFromMacros()
+        vm.recalculate()
     }
 
     private func handleCancel() {
-        Keyboard.dismiss()
         if vm.hasChanges {
             asksBeforeDiscard = true
+            Keyboard.dismiss()
         } else {
-            dismiss()
+            close()
         }
+    }
+
+    private func close() {
+        Keyboard.dismiss()
+        vm.floorClamped = false
+        dismiss()
     }
 
     private func handleSave() {
         guard !vm.saving else { return }
-        let knewTheMinimum = vm.raisedToFloor
         Keyboard.dismiss()
-        vm.commitFloor()
-        guard knewTheMinimum || !vm.raisedToFloor else { return }
+        vm.commitCalories()
+        guard !vm.floorClamped else { return }
         Task {
             let saved = await vm.save(uid: uid)
             if saved {
@@ -455,19 +432,21 @@ struct DailyTargetEditorView: View {
     }
 }
 
-extension DailyTargetEditorView {
+private extension Macro {
 
-    private struct MacroSpec: Identifiable {
-        let label: String
-        let color: Color
-        let percent: Int
-        let kcal: Int
-        let grams: Double
-        let text: Binding<String>
-        let onChange: (Double) -> Void
+    var title: String {
+        switch self {
+        case .protein: String(localized: "Protein")
+        case .fat: String(localized: "Fat")
+        case .carbs: String(localized: "Carbs")
+        }
+    }
 
-        var id: String {
-            label
+    var color: Color {
+        switch self {
+        case .protein: AppColor.accentProtein
+        case .fat: AppColor.accentFat
+        case .carbs: AppColor.accentCarbs
         }
     }
 }

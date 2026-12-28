@@ -7,6 +7,8 @@ final nonisolated class PlanEditorViewModel {
     let manualKcal: Int?
     var usesCalculatedTarget: Bool = false
 
+    private let profile: PrivateProfile
+    private let inForce: CalculatedTarget?
     private let original: UserPlan?
     private let storedTargetKg: Double?
     private let openedTargetKg: Double?
@@ -31,14 +33,46 @@ final nonisolated class PlanEditorViewModel {
         }
         self.draft = draft
         self.manualKcal = profile.manualDailyKcal
+        self.profile = profile
+        self.inForce = profile.calculatedTargetInForce(on: .today())
         self.original = UserPlan(draft: draft, targetKg: profile.targetKg)
         self.storedTargetKg = profile.targetKg
         self.openedTargetKg = draft.targetKg
         self.repository = repository
     }
 
+    static func keepingWeight(
+        _ weightKg: Double,
+        profile: PrivateProfile,
+        repository: ProfileRepositoryProtocol = ProfileRepository()
+    ) -> PlanEditorViewModel {
+        let editor = PlanEditorViewModel(profile: profile, weightKg: weightKg, repository: repository)
+        editor.draft.goal = .maintain
+        editor.usesCalculatedTarget = true
+        return editor
+    }
+
     var hasChanges: Bool {
         editedPlan != original || resetsDailyTarget
+    }
+
+    var calculatedKcal: Int? {
+        isRecalculated ? draft.dailyKcal : profile.currentTarget?.kcal ?? draft.dailyKcal
+    }
+
+    var isRaisedToFloor: Bool {
+        isRecalculated ? draft.floorEngaged : inForce?.isRaisedToFloor ?? draft.floorEngaged
+    }
+
+    var isRecalculated: Bool {
+        guard manualKcal == nil else { return true }
+        guard let planToSave, planToSave != original else { return false }
+        return !profile.hasSameFormulaInputs(as: profile.applying(planToSave))
+    }
+
+    var recalculation: (before: CalculatedTarget, latestKg: Double)? {
+        guard let inForce, let latestKg = draft.currentKg, latestKg != inForce.forKg else { return nil }
+        return (inForce, latestKg)
     }
 
     var targetNeedsConfirmation: Bool {
@@ -76,7 +110,12 @@ final nonisolated class PlanEditorViewModel {
     func save(uid: String) -> Bool {
         guard let planToSave, savesStoredTarget || draft.noTargetText == nil else { return false }
         if planToSave != original || resetsDailyTarget {
-            repository.updatePlan(uid: uid, plan: planToSave, resetsDailyTarget: resetsDailyTarget)
+            repository.updatePlan(
+                uid: uid,
+                plan: planToSave,
+                calculatedForKg: draft.currentKg,
+                resetsDailyTarget: resetsDailyTarget
+            )
         }
         return true
     }

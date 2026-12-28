@@ -16,10 +16,7 @@ struct TargetReachedCard: View {
     }
 
     private var keepingWeight: PlanEditorViewModel {
-        let editor = PlanEditorViewModel(profile: profile, weightKg: weightKg)
-        editor.draft.goal = .maintain
-        editor.usesCalculatedTarget = true
-        return editor
+        .keepingWeight(weightKg, profile: profile)
     }
 
     var body: some View {

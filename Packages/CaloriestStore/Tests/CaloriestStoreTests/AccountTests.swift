@@ -139,7 +139,9 @@ final class AccountTests: ExtraServerTestCase {
         let profile = try await store.read(.profile())
         let weight = try await store.read(.latestWeight())
         let target = try await storedTarget(on: today)
-        XCTAssertEqual(profile, SyntheticData.profile)
+        var onboarded = SyntheticData.profile
+        onboarded.calculatedForKg = 99
+        XCTAssertEqual(profile, onboarded)
         XCTAssertEqual(weight?.kg, 70)
         XCTAssertEqual(target?.kcal, 1111)
         try await assertRowsEqual(session)

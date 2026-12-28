@@ -10,8 +10,8 @@ final nonisolated class MockProfileRepository: ProfileRepositoryProtocol {
     private(set) var updateDailyTargetLastMacrosG: MacroTargetsG?
     private(set) var updateDailyTargetLastMacroSplit: MacroSplit?
 
-    private(set) var resetDailyTargetUids: [String] = []
-    private(set) var updatedPlans: [(uid: String, plan: UserPlan, resetsDailyTarget: Bool)] = []
+    private(set) var calculatedTargets: [(uid: String, forKg: Double)] = []
+    private(set) var updatedPlans: [(uid: String, plan: UserPlan, calculatedForKg: Double?, resetsDailyTarget: Bool)] = []
 
     func updateDailyTarget(
         uid: String,
@@ -29,11 +29,11 @@ final nonisolated class MockProfileRepository: ProfileRepositoryProtocol {
         }
     }
 
-    func resetDailyTarget(uid: String) async throws {
-        resetDailyTargetUids.append(uid)
+    func useCalculatedTarget(uid: String, forKg: Double) async throws {
+        calculatedTargets.append((uid, forKg))
     }
 
-    func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool) {
-        updatedPlans.append((uid, plan, resetsDailyTarget))
+    func updatePlan(uid: String, plan: UserPlan, calculatedForKg: Double?, resetsDailyTarget: Bool) {
+        updatedPlans.append((uid, plan, calculatedForKg, resetsDailyTarget))
     }
 }

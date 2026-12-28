@@ -28,7 +28,7 @@ final class OfflineDayJourneyTests: JourneyTestCase {
         XCTAssertEqual(rows.map(\.name), ["Milk", "Bread"], file: file, line: line)
         XCTAssertEqual(rows.map(\.cachedMacros.kcal), [104, 125], file: file, line: line)
         let remaining = try await remainingKcal(on: today, in: data)
-        XCTAssertEqual(remaining, 2111, "The target of 79.4 kg is 2340, 229 are eaten.", file: file, line: line)
+        XCTAssertEqual(remaining, 2121, "The target of the onboarding is 2350, 229 are eaten.", file: file, line: line)
     }
 
     private func phoneThatLostTheNetwork() async throws -> Phone {

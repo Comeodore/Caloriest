@@ -42,7 +42,7 @@ final class MeasurementsTests: StoreTestCase {
         ])
         try writeFile(ofContract: 3, queue: [queued], knownRevision: 1) { db in
             try milk.insert(in: db)
-            try SyntheticData.profile.insert(in: db)
+            try SyntheticData.insertProfileOfContract3(in: db)
             try sent.insert(in: db)
             try waiting.insert(in: db)
         }

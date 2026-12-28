@@ -37,6 +37,10 @@ final class HintFitTests: BaseTestCase {
         }
     }
 
+    private var dailyTargetProblems: [DailyTargetEditorViewModel.Problem] {
+        [.noCalories, .noMacro, .macrosOverCalories(9999), .macrosBelowMinimum(1500)]
+    }
+
     private func noTarget(_ goal: Goal, _ kg: Double) throws -> String {
         let draft = OnboardingDraftViewModel()
         draft.goal = goal
@@ -51,7 +55,7 @@ final class HintFitTests: BaseTestCase {
             NumericLimit.girth.message, "Enter at least 1 measurement",
             "Couldn't save. Try again.", "Raised to your safe minimum",
             "Enter your weight", "Enter your target weight", "Enter your height"
-        ], width: 104)
+        ] + dailyTargetProblems.map(\.text), width: 104)
     }
 
     func test_everyHint_fitsTheHeadersOfTheFoodScreens() {

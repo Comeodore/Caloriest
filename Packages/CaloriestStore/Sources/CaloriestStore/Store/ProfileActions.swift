@@ -5,9 +5,8 @@ public nonisolated extension Store {
 
     func finishOnboarding(_ profile: Profile, weightKg: Double, target: DayTarget, today: CalendarDay) async throws {
         try await perform(.profile) { change in
-            try change.save(profile)
+            try change.save(profile, with: CalculatedTarget(target: target, forKg: weightKg), on: today)
             try change.save(Weight(day: today, kg: weightKg))
-            try change.recordTarget(target, on: today)
         }
     }
 
@@ -34,12 +33,6 @@ public nonisolated extension Store {
         }
     }
 
-    func recordTarget(_ target: DayTarget, on today: CalendarDay) async throws {
-        try await perform(.dailyTarget) { change in
-            try change.recordTarget(target, on: today)
-        }
-    }
-
     func setManualTarget(_ target: DayTarget, today: CalendarDay) async throws {
         try await perform(.dailyTarget) { change in
             var profile = try change.existing(Profile.self, OnlyRow())
@@ -49,43 +42,66 @@ public nonisolated extension Store {
         }
     }
 
-    func clearManualTarget(calculated: DayTarget, today: CalendarDay) async throws {
+    func setCalculatedTarget(_ calculated: CalculatedTarget, today: CalendarDay) async throws {
         try await perform(.dailyTarget) { change in
-            var profile = try change.existing(Profile.self, OnlyRow())
-            profile.manualTarget = nil
-            try change.save(profile)
-            try change.recordTarget(calculated, on: today)
+            try change.save(change.existing(Profile.self, OnlyRow()), with: calculated, on: today)
         }
     }
 
-    func updatePlan(_ plan: Profile, clearsManualTarget: Bool, target: DayTarget, today: CalendarDay) async throws {
-        try await perform(.plan) { change in
-            var profile = plan
-            profile.manualTarget = try clearsManualTarget ? nil : change.existing(Profile.self, OnlyRow()).manualTarget
+    func fillCalculationWeight(calculate: @escaping @Sendable (Profile, Weight) -> DayTarget?) async throws {
+        try await perform(.dailyTarget) { change in
+            guard try ScreenQuery.lacksCalculationWeight().fetch(change.db) else { return }
+            var profile = try change.existing(Profile.self, OnlyRow())
+            let inForce = try TargetLookup.latest(in: change.db)?.target
+            let weights = try ScreenQuery.weights().fetch(change.db)
+            let ofTheTarget = weights.last { weight in
+                guard let inForce, let calculated = calculate(profile, weight) else { return false }
+                return calculated.isSame(as: inForce)
+            }
+            profile.calculatedForKg = (ofTheTarget ?? weights.last)?.kg
             try change.save(profile)
-            try change.recordTarget(target, on: today)
+        }
+    }
+
+    func updatePlan(_ plan: Profile, calculated: CalculatedTarget?, today: CalendarDay) async throws {
+        try await perform(.plan) { change in
+            if let calculated {
+                try change.save(plan, with: calculated, on: today)
+                return
+            }
+            let old = try change.existing(Profile.self, OnlyRow())
+            var profile = plan
+            profile.manualTarget = old.manualTarget
+            profile.calculatedForKg = old.calculatedForKg
+            try change.save(profile)
         }
     }
 }
 
 private nonisolated extension ChangeBuilder {
 
+    mutating func save(_ profile: Profile, with calculated: CalculatedTarget, on today: CalendarDay) throws {
+        var profile = profile
+        profile.manualTarget = nil
+        profile.calculatedForKg = calculated.forKg
+        try save(profile)
+        try recordTarget(calculated.target, on: today)
+    }
+
     mutating func recordTarget(_ target: DayTarget, on today: CalendarDay) throws {
-        guard let known = try TargetLookup.target(on: today, in: db) else {
+        guard let latest = try TargetLookup.latest(in: db) else {
             try save(DailyTarget(firstDay: today.adding(days: -1), target: target))
             return
         }
-        guard !known.isSame(as: target) else { return }
-        try save(DailyTarget(firstDay: today, target: target))
+        guard !latest.target.isSame(as: target) else { return }
+        // After a flight west, or with the clock set back, the latest row is of a day that has not come here yet.
+        try save(DailyTarget(firstDay: max(today, latest.firstDay), target: target))
     }
 }
 
 nonisolated enum TargetLookup {
 
-    static func target(on day: CalendarDay, in db: Database) throws -> DayTarget? {
-        try DailyTarget.fetchOne(db, sql: """
-        SELECT * FROM dailyTargets WHERE firstDay <= ? ORDER BY firstDay DESC LIMIT 1
-        """, arguments: [day])?.target
-            ?? DailyTarget.fetchOne(db, sql: "SELECT * FROM dailyTargets ORDER BY firstDay LIMIT 1")?.target
+    static func latest(in db: Database) throws -> DailyTarget? {
+        try DailyTarget.fetchOne(db, sql: "SELECT * FROM dailyTargets ORDER BY firstDay DESC LIMIT 1")
     }
 }

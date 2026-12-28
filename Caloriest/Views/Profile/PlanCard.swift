@@ -3,13 +3,12 @@ import SwiftUI
 struct PlanCard: View {
 
     let profile: PrivateProfile?
-    let weightKg: Double?
     let today: CalendarDay
     let onEdit: (PlanEditorSheet.Section) -> Void
     let onEditDailyTarget: () -> Void
 
     private var target: DayTarget? {
-        profile?.target(weightKg: weightKg, on: today)
+        profile?.currentTarget
     }
 
     var body: some View {

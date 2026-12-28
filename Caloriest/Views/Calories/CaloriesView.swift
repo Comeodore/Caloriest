@@ -41,7 +41,6 @@ struct CaloriesView: View {
     let onDiaryReady: () -> Void
 
     @Stored(.profile) private var profile: PrivateProfile?
-    @Stored(.latestWeight) private var latestWeight: WeightEntry?
     @Stored(.libraryFoods) private var libraryFoods: [Food]
     @Stored(.recentDiary) private var recentDiary: [DiaryEntry]
     @Stored(.recipes) private var dishes: [Dish]
@@ -62,7 +61,6 @@ struct CaloriesView: View {
     @State private var dayDrag = DayDrag()
     @State private var prefetcher = FoodImagePrefetcher()
     @State private var foodRefreshTick: Int = 0
-    @State private var recordedChange: TargetHistory.Change?
 
     init(
         uid: String,
@@ -82,23 +80,6 @@ struct CaloriesView: View {
 
     private var todayDay: CalendarDay {
         dayClock.today
-    }
-
-    private var latestWeightKg: Double? {
-        latestWeight?.kg
-    }
-
-    private var currentTarget: DayTarget? {
-        profile?.target(weightKg: latestWeightKg, on: todayDay)
-    }
-
-    private var targetToRecord: TargetHistory.Change? {
-        currentTarget.flatMap { (profile?.targetHistory ?? TargetHistory()).change(to: $0, on: todayDay) }
-    }
-
-    private func target(on day: CalendarDay) -> DayTarget? {
-        guard day < todayDay else { return currentTarget }
-        return profile?.targetHistory?.target(on: day) ?? currentTarget
     }
 
     var body: some View {
@@ -151,9 +132,6 @@ struct CaloriesView: View {
         .onChange(of: todayDay) { _, _ in
             followToday()
         }
-        .onChange(of: targetToRecord, initial: true) { _, change in
-            record(change)
-        }
         .onChange(of: scenePhase) { oldPhase, newPhase in
             handleScenePhase(from: oldPhase, to: newPhase)
         }
@@ -169,12 +147,6 @@ struct CaloriesView: View {
                 onDiaryReady()
             }
         }
-    }
-
-    private func record(_ change: TargetHistory.Change?) {
-        guard let change, change != recordedChange else { return }
-        recordedChange = change
-        ProfileRepository().recordTarget(change.target, on: todayDay)
     }
 
     @ViewBuilder private var dayContent: some View {
@@ -199,7 +171,7 @@ struct CaloriesView: View {
     }
 
     private func dayBody(content: DayContent) -> some View {
-        let known = target(on: displayedDay)
+        let known = profile?.target(on: displayedDay, today: todayDay)
         let target = known ?? .calculated(kcal: CaloriesView.fallbackDailyKcal)
         return ZStack(alignment: .top) {
             switch content {

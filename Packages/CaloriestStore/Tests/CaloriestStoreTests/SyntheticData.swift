@@ -1,5 +1,6 @@
 @testable import CaloriestStore
 import Foundation
+import GRDB
 
 struct SyntheticData {
 
@@ -88,6 +89,19 @@ struct SyntheticData {
         displayName: "Test", sex: .male, dateOfBirth: CalendarDay(year: 1990, month: 2, day: 28), heightCm: 180,
         activity: .light, goal: .lose, targetWeightKg: 75, pacePercent: 15
     )
+
+    static func insertProfileOfContract3(in db: Database) throws {
+        try db.execute(
+            sql: """
+            INSERT INTO profiles (displayName, sex, dateOfBirth, heightCm, activity, goal, targetWeightKg, pacePercent)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            arguments: [
+                profile.displayName, profile.sex.rawValue, profile.dateOfBirth, profile.heightCm, profile.activity.rawValue,
+                profile.goal.rawValue, profile.targetWeightKg, profile.pacePercent
+            ]
+        )
+    }
 }
 
 struct SeededRandom: RandomNumberGenerator {

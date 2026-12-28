@@ -90,6 +90,25 @@ final class PlanPaceTests: BaseTestCase {
         XCTAssertEqual(draft.shareOverMaintenance, -0.15, accuracy: 0.0001)
     }
 
+    func test_thePaceAndTheDifference_agree_whenTheTargetWasCalculatedForAnotherWeight() throws {
+        var profile = try PrivateProfile.makeMock(
+            dateOfBirth: TestDates.dateOfBirth(age: 30), heightCm: 180, targetKg: 65, deficitPct: -0.10
+        )
+        profile.calculatedForKg = 90
+        profile.targetHistory = TargetHistory([.today(): .calculated(kcal: 2620)])
+        let cases: [(latestKg: Double, burned: Int, difference: Int)] = [
+            (80, 2760, -280),
+            (70, 2600, -260)
+        ]
+        for (latestKg, burned, difference) in cases {
+            let draft = PlanEditorViewModel(profile: profile, weightKg: latestKg, repository: MockProfileRepository()).draft
+
+            XCTAssertEqual(draft.maintenanceKcal, burned)
+            XCTAssertEqual(draft.maintenanceDeltaKcal, difference, "10 % less than 2759 and 2604, to the nearest ten")
+            XCTAssertEqual(draft.shareOverMaintenance, -0.10, accuracy: 0.0001)
+        }
+    }
+
     func test_aPaceThatWasNotPossibleForAMoment_comesBack() throws {
         let draft = try makeDraft(heightCm: 165, currentKg: 75, activity: .moderate, targetKg: 65, pace: 0.20)
 

@@ -134,6 +134,7 @@ final class ProfileMappingTests: BaseTestCase {
             macroSplit: .default,
             manualDailyKcal: nil,
             manualMacrosG: nil,
+            calculatedForKg: nil,
             targetHistory: nil
         )
     }

@@ -51,10 +51,10 @@ class JourneyTestCase: LocalStoreTestCase {
         await pollUntil(timeout: 10, file: file, line: line) { await data.value(.unsentChanges) == 0 }
     }
 
-    func onboardAMan(on day: Caloriest.CalendarDay, in data: LocalData) async throws {
+    func onboardAMan(on day: Caloriest.CalendarDay, born birthday: Date? = nil, in data: LocalData) async throws {
         let draft = OnboardingDraftViewModel()
         draft.sex = .male
-        draft.dateOfBirth = try TestDates.dateOfBirth(age: 30)
+        draft.dateOfBirth = try birthday ?? TestDates.dateOfBirth(age: 30)
         draft.heightCm = 180
         draft.currentKg = 80
         draft.activity = .moderate
@@ -133,10 +133,7 @@ class JourneyTestCase: LocalStoreTestCase {
     }
 
     func remainingKcal(on day: Caloriest.CalendarDay, in data: LocalData) async throws -> Double {
-        let profile = try await unwrapped(data.value(.profile))
-        let target = await day < today
-            ? profile.targetHistory?.target(on: day)
-            : profile.target(weightKg: data.value(.latestWeight)?.kg, on: day)
+        let target = try await unwrapped(data.value(.profile)).target(on: day, today: today)
         let eaten = await DailyTotals.from(entries: entries(on: day, in: data)).consumedKcal
         return try DayBalance(eaten: eaten, goal: Double(unwrapped(target).kcal)).remaining
     }

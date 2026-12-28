@@ -58,10 +58,9 @@ struct ProfileView: View {
                 section("My plan") {
                     PlanCard(
                         profile: profile,
-                        weightKg: latestWeightKg,
                         today: dayClock.today,
                         onEdit: editPlan,
-                        onEditDailyTarget: { editor = ProfileEditor(content: .dailyTarget(makeDailyTargetViewModel())) }
+                        onEditDailyTarget: editDailyTarget
                     )
                 }
 
@@ -190,26 +189,16 @@ struct ProfileView: View {
         latestWeight?.kg
     }
 
-    private var dailyTargetInputs: DailyTarget.Inputs? {
-        guard let profile, let latestWeightKg else { return nil }
-        return DailyTarget.Inputs(profile: profile, weightKg: latestWeightKg, today: dayClock.today)
-    }
-
     private func editPlan(_ section: PlanEditorSheet.Section) {
         guard let profile else { return }
         editor = .plan(section, profile: profile, weightKg: latestWeightKg)
     }
 
-    private func makeDailyTargetViewModel() -> DailyTargetEditorViewModel {
-        DailyTargetEditorViewModel(
-            sex: profile?.sex ?? .preferNotToSay,
-            macroSplit: profile?.macroSplit ?? MacroSplit.default,
-            initialKcal: profile?.target(weightKg: latestWeightKg, on: dayClock.today)?.kcal ?? CaloriesView.fallbackDailyKcal,
-            initialMacrosG: profile?.manualMacrosG,
-            maintenanceKcal: dailyTargetInputs.map(DailyTarget.maintenanceKcal),
-            calculatedKcal: dailyTargetInputs.map(DailyTarget.kcal),
-            isManual: profile?.manualDailyKcal != nil
-        )
+    private func editDailyTarget() {
+        guard let profile else { return }
+        editor = ProfileEditor(content: .dailyTarget(
+            DailyTargetEditorViewModel(profile: profile, latestWeightKg: latestWeightKg, today: dayClock.today)
+        ))
     }
 
     private var buttonsDisabled: Bool {

@@ -169,7 +169,8 @@ class StoreTestCase: XCTestCase {
     }
 
     func storedTarget(on day: CalendarDay) async throws -> DayTarget? {
-        try await store.database.read { try TargetLookup.target(on: day, in: $0) }
+        let targets = try await local().dailyTargets
+        return (targets.last { $0.firstDay <= day } ?? targets.first)?.target
     }
 
     func queue() async throws -> [PendingChange] {

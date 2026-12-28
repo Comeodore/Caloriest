@@ -20,6 +20,15 @@ public nonisolated extension ScreenQuery {
         Self { db in try LocalRows.find(OnlyRow(), in: db) }
     }
 
+    static func lacksCalculationWeight() -> Self where Value == Bool {
+        Self { db in
+            guard let state = try SyncState.current(in: db), state.knownRevision != nil, !state.isOutdated,
+                  let profile: Profile = try LocalRows.find(OnlyRow(), in: db) else { return false }
+            let weight = try ScreenQuery<Weight?>.latestWeight().fetch(db)
+            return profile.manualTarget == nil && profile.calculatedForKg == nil && weight != nil
+        }
+    }
+
     static func weights() -> Self where Value == [Weight] {
         Self { db in try Weight.fetchAll(db, sql: "SELECT * FROM weights ORDER BY day") }
     }

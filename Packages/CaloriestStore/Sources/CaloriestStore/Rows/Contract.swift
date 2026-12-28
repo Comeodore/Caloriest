@@ -27,7 +27,13 @@ public nonisolated enum Contract {
             calfLeftCm     REAL,
             calfRightCm    REAL
         ) STRICT
-        """])
+        """], added: [
+            .init(table: .profiles, name: "calculatedForKg", definition: "REAL", value: .null)
+        ]),
+        ContractUpgrade(version: 5, removed: [
+            .init(table: .foods, name: "emoji"),
+            .init(table: .recipes, name: "emoji")
+        ])
     ]
 
     public static var current: Int {

@@ -25,31 +25,8 @@ final class TargetHistoryTests: BaseTestCase {
         XCTAssertNil(TargetHistory().target(on: day(1)))
     }
 
-    func test_anUnchangedTarget_isNotRecordedAgain() {
-        XCTAssertNil(TargetHistory([day(10): losing]).change(to: losing, on: day(22)))
-    }
-
-    func test_aChange_startsToday_andLeavesYesterdayAlone() throws {
-        let change = try XCTUnwrap(TargetHistory([day(10): losing]).change(to: keeping, on: day(22)))
-
-        XCTAssertEqual(change, TargetHistory.Change(firstDay: day(22), target: keeping))
-        XCTAssertEqual(TargetHistory([day(10): losing, change.firstDay: change.target]).target(on: day(21)), losing)
-    }
-
-    func test_theFirstRecord_alsoCoversYesterday_soThatAChangeOnTheSameDayDoesNot() throws {
-        let first = try XCTUnwrap(TargetHistory().change(to: losing, on: day(22)))
-        let history = TargetHistory([first.firstDay: first.target])
-        let second = try XCTUnwrap(history.change(to: keeping, on: day(22)))
-        let both = TargetHistory([first.firstDay: first.target, second.firstDay: second.target])
-
-        XCTAssertEqual(both.target(on: day(21)), losing)
-        XCTAssertEqual(both.target(on: day(5)), losing)
-        XCTAssertEqual(both.target(on: day(22)), keeping)
-    }
-
-    func test_changedMacros_areAChange() {
-        let ownMacros = DayTarget(kcal: 2380, macros: MacroGrams(protein: 200, fat: 80, carbs: 215))
-
-        XCTAssertNotNil(TargetHistory([day(10): losing]).change(to: ownMacros, on: day(22)))
+    func test_theTargetInForce_isTheLastOneRecorded() {
+        XCTAssertEqual(TargetHistory([day(20): keeping, day(10): losing]).latest, keeping)
+        XCTAssertNil(TargetHistory().latest)
     }
 }

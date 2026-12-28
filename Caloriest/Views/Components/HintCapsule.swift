@@ -49,6 +49,7 @@ struct HintCapsule: View {
                         .font(AppFont.footnote.weight(.medium))
                         .lineLimit(2)
                         .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
                 }
             }
             .foregroundStyle(AppColor.textPrimary)

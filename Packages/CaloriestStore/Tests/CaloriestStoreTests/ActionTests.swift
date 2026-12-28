@@ -16,6 +16,7 @@ final class ActionTests: StoreTestCase {
         XCTAssertEqual(queue.count, 1)
         XCTAssertEqual(queue[0].change.inserts.mapValues(\.count), [.profiles: 1, .weights: 1, .dailyTargets: 1])
         XCTAssertEqual(queue[0].change.inserts[.profiles]?[0]["manualKcal"], .null)
+        XCTAssertEqual(queue[0].change.inserts[.profiles]?[0]["calculatedForKg"], .number(81.3))
         XCTAssertEqual(queue[0].change.inserts[.weights]?[0]["kg"], .number(81.3))
         XCTAssertEqual(queue[0].change.inserts[.dailyTargets]?[0]["firstDay"], .text("2026-12-22"))
         try await syncAndCompare()
@@ -169,16 +170,17 @@ final class ActionTests: StoreTestCase {
         let set = try await queue().last?.change
         XCTAssertEqual(set?.updates[.profiles]?[0].keys.sorted(), ["manualCarbsG", "manualFatG", "manualKcal", "manualProteinG"])
         XCTAssertEqual(set?.inserts[.dailyTargets]?.count, 1)
-        try await store.clearManualTarget(calculated: target, today: today)
+        try await store.setCalculatedTarget(CalculatedTarget(target: target, forKg: 79.4), today: today)
         let cleared = try await store.read(.profile())
         XCTAssertNil(cleared?.manualTarget)
-        XCTAssertNotNil(cleared)
+        XCTAssertEqual(cleared?.calculatedForKg, 79.4)
 
         var plan = try XCTUnwrap(cleared)
         plan.goal = .maintain
         plan.targetWeightKg = nil
         plan.pacePercent = nil
-        try await store.updatePlan(plan, clearsManualTarget: false, target: DayTarget(kcal: 2300, macros: target.macros), today: today)
+        let keeping = CalculatedTarget(target: DayTarget(kcal: 2300, macros: target.macros), forKg: 79.4)
+        try await store.updatePlan(plan, calculated: keeping, today: today)
 
         let old = try await storedTarget(on: today.adding(days: -5))
         let new = try await storedTarget(on: today)

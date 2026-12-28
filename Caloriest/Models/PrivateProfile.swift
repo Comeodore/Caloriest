@@ -12,6 +12,7 @@ nonisolated struct PrivateProfile: Equatable {
     var macroSplit: MacroSplit
     var manualDailyKcal: Int?
     var manualMacrosG: MacroTargetsG?
+    var calculatedForKg: Double?
     var targetHistory: TargetHistory?
 }
 
@@ -40,6 +41,7 @@ nonisolated extension PrivateProfile {
             macroSplit: draft.macroSplit,
             manualDailyKcal: nil,
             manualMacrosG: nil,
+            calculatedForKg: draft.currentKg,
             targetHistory: nil
         )
     }
@@ -48,16 +50,40 @@ nonisolated extension PrivateProfile {
         dateOfBirth.date().flatMap { Age.years(bornOn: $0, on: day) }
     }
 
-    func calculatedKcal(weightKg: Double?, on day: CalendarDay) -> Int? {
-        weightKg
-            .flatMap { DailyTarget.Inputs(profile: self, weightKg: $0, today: day) }
-            .map(DailyTarget.kcal)
+    var currentTarget: DayTarget? {
+        guard let manualDailyKcal else { return targetHistory?.latest }
+        let macros = manualMacrosG.map { MacroGrams(protein: $0.protein, fat: $0.fat, carbs: $0.carbs) }
+        return DayTarget(kcal: manualDailyKcal, macros: macros ?? .from(dailyKcal: Double(manualDailyKcal), split: macroSplit))
     }
 
-    func target(weightKg: Double?, on day: CalendarDay) -> DayTarget? {
-        guard let kcal = manualDailyKcal ?? calculatedKcal(weightKg: weightKg, on: day) else { return nil }
-        let macros = manualMacrosG.map { MacroGrams(protein: $0.protein, fat: $0.fat, carbs: $0.carbs) }
-        return DayTarget(kcal: kcal, macros: macros ?? .from(dailyKcal: Double(kcal), split: macroSplit))
+    func target(on day: CalendarDay, today: CalendarDay) -> DayTarget? {
+        guard day < today else { return currentTarget }
+        return targetHistory?.target(on: day) ?? currentTarget
+    }
+
+    func hasSameFormulaInputs(as other: PrivateProfile) -> Bool {
+        sex == other.sex && dateOfBirth == other.dateOfBirth && heightCm == other.heightCm
+            && activity == other.activity && goal == other.goal && deficitPct == other.deficitPct
+    }
+
+    func calculatedTargetInForce(on today: CalendarDay) -> CalculatedTarget? {
+        guard manualDailyKcal == nil, let calculatedForKg, let kcal = currentTarget?.kcal else { return nil }
+        let again = calculatedTarget(forKg: calculatedForKg, on: today)
+        return CalculatedTarget(
+            kcal: kcal,
+            forKg: calculatedForKg,
+            isRaisedToFloor: again?.kcal == kcal && again?.isRaisedToFloor == true
+        )
+    }
+
+    func calculatedTarget(forKg kg: Double, on today: CalendarDay) -> CalculatedTarget? {
+        DailyTarget.Inputs(profile: self, weightKg: kg, today: today).map { inputs in
+            CalculatedTarget(
+                kcal: DailyTarget.kcal(inputs),
+                forKg: kg,
+                isRaisedToFloor: DailyTarget.isRaisedToFloor(inputs)
+            )
+        }
     }
 }
 

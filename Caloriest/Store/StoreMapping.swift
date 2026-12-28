@@ -386,6 +386,12 @@ nonisolated extension DayTarget {
     }
 }
 
+nonisolated extension CalculatedTarget {
+    var row: CaloriestStore.CalculatedTarget {
+        CaloriestStore.CalculatedTarget(target: target.row, forKg: forKg)
+    }
+}
+
 nonisolated extension PrivateProfile {
     init(_ row: Profile, targets: [CaloriestStore.DailyTarget]) {
         let pace = row.pacePercent.map { Double($0) / 100 }
@@ -410,6 +416,7 @@ nonisolated extension PrivateProfile {
             manualMacrosG: manual.map {
                 MacroTargetsG(protein: $0.macros.protein, fat: $0.macros.fat, carbs: $0.macros.carbs)
             },
+            calculatedForKg: row.calculatedForKg,
             targetHistory: history.isEmpty ? nil : TargetHistory(history)
         )
     }

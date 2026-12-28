@@ -21,6 +21,7 @@ final class ProfileStorageTests: LocalStoreTestCase {
             macroSplit: .default,
             manualDailyKcal: nil,
             manualMacrosG: nil,
+            calculatedForKg: nil,
             targetHistory: nil
         )
     }
@@ -60,6 +61,7 @@ final class ProfileStorageTests: LocalStoreTestCase {
         XCTAssertNil(stored.manualDailyKcal, "The onboarding sets no manual target.")
         XCTAssertNil(stored.manualMacrosG)
         XCTAssertEqual(stored.macroSplit, .default, "Macro default 30P/30F/40C.")
+        XCTAssertEqual(stored.calculatedForKg, 82, "The first target is calculated for the weight of the onboarding.")
     }
 
     func test_onboardingCommit_isOneAtomicChange() async throws {
@@ -88,7 +90,7 @@ final class ProfileStorageTests: LocalStoreTestCase {
         let stored = try await storedProfile(in: data)
         XCTAssertEqual(stored.manualDailyKcal, 1800)
         XCTAssertEqual(stored.manualMacrosG, manualMacros, "A manual target carries all four numbers.")
-        XCTAssertEqual(stored.target(weightKg: 82, on: today)?.kcal, 1800,
+        XCTAssertEqual(stored.currentTarget?.kcal, 1800,
                        "manualDailyKcal takes read-path precedence over the computed target.")
         XCTAssertEqual(stored.targetHistory?.target(on: today)?.kcal, 1800, "Today's recorded target is the manual one.")
         XCTAssertEqual(stored.targetHistory?.target(on: today)?.protein ?? 0, 135, accuracy: 0.05)
@@ -104,13 +106,13 @@ final class ProfileStorageTests: LocalStoreTestCase {
         let calculated = try await unwrapped(storedProfile(in: data).targetHistory?.target(on: today)?.kcal)
         try await profiles.updateDailyTarget(uid: uid, dailyKcal: 1800, macrosG: manualMacros, macroSplit: .default)
 
-        try await profiles.resetDailyTarget(uid: uid)
+        try await profiles.useCalculatedTarget(uid: uid, forKg: 82)
 
         let stored = try await storedProfile(in: data)
         XCTAssertNil(stored.manualDailyKcal, "'Back to calculated' removes the manual numbers.")
         XCTAssertNil(stored.manualMacrosG, "All four numbers go together.")
         XCTAssertEqual(stored.macroSplit, .default, "Without manual grams the split is the default 30/30/40 again.")
-        XCTAssertEqual(stored.target(weightKg: 82, on: today)?.kcal, calculated,
+        XCTAssertEqual(stored.currentTarget?.kcal, calculated,
                        "The target is the calculated one of before the manual number.")
         XCTAssertEqual(stored.targetHistory?.target(on: today)?.kcal, calculated, "Today's recorded target is calculated again.")
         let row = try await unwrapped(data.store.read(.profile()))

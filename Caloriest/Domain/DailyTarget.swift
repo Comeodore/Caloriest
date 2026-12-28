@@ -21,6 +21,14 @@ nonisolated enum DailyTarget {
         )
     }
 
+    static func isRaisedToFloor(_ inputs: Inputs) -> Bool {
+        kcal(inputs) != PaceKcal.dailyTargetRawKcal(
+            tdee: tdee(inputs),
+            goal: inputs.goal,
+            paceFraction: abs(inputs.deficitPct ?? 0)
+        )
+    }
+
     static func maintenanceKcal(_ inputs: Inputs) -> Int {
         maintenanceKcal(tdee: tdee(inputs))
     }

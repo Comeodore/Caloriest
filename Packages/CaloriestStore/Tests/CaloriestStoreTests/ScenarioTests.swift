@@ -307,7 +307,7 @@ class ScenarioTests: StoreTestCase {
             if random.next(upTo: 2) == 0 {
                 try await store.setManualTarget(target, today: today)
             } else {
-                try await store.clearManualTarget(calculated: target, today: today)
+                try await store.setCalculatedTarget(CalculatedTarget(target: target, forKg: data.weights.last?.kg ?? 80), today: today)
             }
         }
         return 0

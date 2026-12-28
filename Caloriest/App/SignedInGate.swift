@@ -69,6 +69,7 @@ struct SignedInGate: View {
             Text("Please try again.")
         }
         .task(id: attempt) { await profile.start() }
+        .task { await ProfileRepository().fillCalculationWeight() }
         .onChange(of: profile.stage) { _, stage in handleStage(stage) }
     }
 

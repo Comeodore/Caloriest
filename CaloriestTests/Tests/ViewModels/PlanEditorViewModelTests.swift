@@ -99,6 +99,50 @@ final class PlanEditorViewModelTests: BaseTestCase {
         XCTAssertEqual(repository.updatedPlans.first?.plan.targetKg, 75)
     }
 
+    private func profileCalculated(forKg kg: Double, kcal: Int) throws -> PrivateProfile {
+        var profile = try PrivateProfile.makeMock(dateOfBirth: TestDates.dateOfBirth(age: 30), heightCm: 180, deficitPct: -0.10)
+        profile.calculatedForKg = kg
+        profile.targetHistory = TargetHistory([.today(): .calculated(kcal: kcal)])
+        return profile
+    }
+
+    func test_aNewPace_isCalculatedAndSaved_forTheLatestWeight() throws {
+        let vm = try makeVM(profile: profileCalculated(forKg: 90, kcal: 2620), weightKg: 80)
+        XCTAssertEqual(vm.calculatedKcal, 2620, "Nothing is changed yet.")
+        XCTAssertEqual(vm.recalculation?.before.forKg, 90)
+        XCTAssertEqual(vm.recalculation?.latestKg, 80)
+        XCTAssertFalse(vm.isRecalculated)
+
+        vm.draft.paceFraction = 0.15
+        XCTAssertEqual(vm.calculatedKcal, 2350, "1780 at rest with 80 kg, times 1.55, less 15 %.")
+        XCTAssertTrue(vm.isRecalculated)
+        let saved = vm.save(uid: "user")
+
+        XCTAssertTrue(saved)
+        let written = try XCTUnwrap(repository.updatedPlans.first)
+        XCTAssertEqual(written.calculatedForKg, 80)
+        XCTAssertEqual(try XCTUnwrap(written.plan.deficitPct), -0.15, accuracy: 0.0001)
+    }
+
+    func test_aNewDesiredWeight_keepsShowingTheTargetInForce() throws {
+        let vm = try makeVM(profile: profileCalculated(forKg: 90, kcal: 2620), weightKg: 80)
+
+        vm.draft.targetKg = 72
+
+        XCTAssertTrue(vm.hasChanges)
+        XCTAssertEqual(vm.calculatedKcal, 2620)
+        XCTAssertFalse(vm.isRecalculated)
+    }
+
+    func test_theWeightOfTheTarget_isNamedOnlyWhenItIsNotTheLatestOne_andTheTargetIsCalculated() throws {
+        let profile = try profileCalculated(forKg: 80, kcal: 2480)
+        XCTAssertNil(makeVM(profile: profile, weightKg: 80).recalculation)
+
+        var manual = profile
+        manual.manualDailyKcal = 2000
+        XCTAssertNil(makeVM(profile: manual, weightKg: 78).recalculation)
+    }
+
     func test_aTargetBelowTheHealthyRange_isAskedAboutOnce() {
         let vm = makeVM()
         vm.draft.targetKg = 50

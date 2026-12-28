@@ -76,7 +76,8 @@ private struct PlanMethodText: View {
             if let floorKcal = draft.floorKcal {
                 Text("The target never goes below \(Quantity.kcal(floorKcal)), the safe minimum for you.")
             }
-            Text("It is an estimate. Watch your weight for a few weeks and change the plan if it does not fit.")
+            Text("The target is an estimate. If it does not fit after a few weeks, change the plan.")
+            Text("It does not follow your weight by itself. It is recalculated for your latest weigh-in when you change your goal, pace, activity or body data, or tap “Recalculate” in Profile.")
         }
         .font(AppFont.subhead)
         .foregroundStyle(AppColor.textPrimary)

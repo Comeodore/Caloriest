@@ -9,8 +9,8 @@ protocol ProfileRepositoryProtocol {
         macrosG: MacroTargetsG,
         macroSplit: MacroSplit
     ) async throws
-    func resetDailyTarget(uid: String) async throws
-    func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool)
+    func useCalculatedTarget(uid: String, forKg: Double) async throws
+    func updatePlan(uid: String, plan: UserPlan, calculatedForKg: Double?, resetsDailyTarget: Bool)
 }
 
 nonisolated enum ProfileAnswer: Equatable {
@@ -37,12 +37,12 @@ struct ProfileRepository: ProfileRepositoryProtocol {
     ) async throws {
         var named = profile
         named.displayName = displayName?.trimmedNonEmpty
-        guard let target = named.target(weightKg: currentWeightKg, on: today) else {
+        guard let calculated = named.calculatedTarget(forKg: currentWeightKg, on: today) else {
             throw ProfileError.noTarget
         }
         let row = named.row
         try await data.write(.profile) { store in
-            try await store.finishOnboarding(row, weightKg: currentWeightKg, target: target.row, today: today.row)
+            try await store.finishOnboarding(row, weightKg: currentWeightKg, target: calculated.target.row, today: today.row)
         }
     }
 
@@ -60,35 +60,32 @@ struct ProfileRepository: ProfileRepositoryProtocol {
         try await data.write(.dailyTarget) { try await $0.setManualTarget(target.row, today: today.row) }
     }
 
-    func resetDailyTarget(uid: String) async throws {
-        guard var profile = await data.value(.profile) else { return }
+    func useCalculatedTarget(uid: String, forKg: Double) async throws {
         let today = CalendarDay.today()
-        let known = profile.target(weightKg: nil, on: today)
-        profile.manualDailyKcal = nil
-        profile.manualMacrosG = nil
-        profile.macroSplit = .default
-        guard let calculated = await calculatedTarget(of: profile, on: today) ?? known else { return }
-        try await data.write(.dailyTarget) { try await $0.clearManualTarget(calculated: calculated.row, today: today.row) }
+        guard let calculated = await data.value(.profile)?.calculatedTarget(forKg: forKg, on: today) else {
+            throw ProfileError.noTarget
+        }
+        try await data.write(.dailyTarget) { try await $0.setCalculatedTarget(calculated.row, today: today.row) }
     }
 
-    func updatePlan(uid: String, plan: UserPlan, resetsDailyTarget: Bool) {
+    func updatePlan(uid: String, plan: UserPlan, calculatedForKg: Double?, resetsDailyTarget: Bool) {
         Task {
             do {
-                guard var profile = await data.value(.profile)?.applying(plan) else { return }
+                guard let old = await data.value(.profile) else { return }
+                let profile = old.applying(plan)
                 let today = CalendarDay.today()
-                if resetsDailyTarget {
-                    profile.manualDailyKcal = nil
-                    profile.manualMacrosG = nil
-                    profile.macroSplit = .default
-                }
-                guard let target = await calculatedTarget(of: profile, on: today) else {
-                    Self.logger.error("[Profile] updatePlan stopped: no weight to calculate the target from")
+                let keepsTarget = !resetsDailyTarget && (old.manualDailyKcal != nil || old.hasSameFormulaInputs(as: profile))
+                let calculated = keepsTarget
+                    ? nil
+                    : calculatedForKg.flatMap { profile.calculatedTarget(forKg: $0, on: today) }
+                guard keepsTarget || calculated != nil else {
+                    Self.logger.error("[Profile] updatePlan stopped: no weight to calculate the target for")
                     WriteFailureCenter.shared.report(.plan)
                     return
                 }
                 let row = profile.row
                 try await data.write(.plan) { store in
-                    try await store.updatePlan(row, clearsManualTarget: resetsDailyTarget, target: target.row, today: today.row)
+                    try await store.updatePlan(row, calculated: calculated?.row, today: today.row)
                 }
             } catch {
                 Self.logger.error("[Profile] updatePlan failed: \(String(describing: error), privacy: .public)")
@@ -97,13 +94,19 @@ struct ProfileRepository: ProfileRepositoryProtocol {
         }
     }
 
-    func recordTarget(_ target: DayTarget, on today: CalendarDay) {
-        Task {
+    func fillCalculationWeight() async {
+        for await isMissing in data.store.stream(.lacksCalculationWeight()) where isMissing {
+            let today = CalendarDay.today()
             do {
-                try await data.write(.dailyTarget) { try await $0.recordTarget(target.row, on: today.row) }
+                try await data.write(.dailyTarget) { store in
+                    try await store.fillCalculationWeight { profile, weight in
+                        PrivateProfile(profile, targets: []).calculatedTarget(forKg: weight.kg, on: today)?.target.row
+                    }
+                }
             } catch {
-                Self.logger.error("[Profile] recordTarget failed: \(String(describing: error), privacy: .public)")
+                Self.logger.error("[Profile] fillCalculationWeight failed: \(String(describing: error), privacy: .public)")
             }
+            return
         }
     }
 
@@ -115,11 +118,6 @@ struct ProfileRepository: ProfileRepositoryProtocol {
             case .diary: ProfileAnswer.found
             }
         })
-    }
-
-    private func calculatedTarget(of profile: PrivateProfile, on day: CalendarDay) async -> DayTarget? {
-        let weight = await data.value(.latestWeight)?.kg
-        return profile.target(weightKg: weight, on: day)
     }
 }
 
