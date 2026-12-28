@@ -16,7 +16,7 @@ final class ProxyContractHeaderTests: BaseTestCase {
         super.tearDown()
     }
 
-    func test_everyRequestToTheServer_namesContract3() async throws {
+    func test_everyRequestToTheServer_namesContract5() async throws {
         URLProtocolStub.respond(404, json: "{}")
         let session = URLProtocolStub.makeStubbedSession()
         let food = FoodSearchClient(baseURL: base, session: session, tokenProvider: { "token" })
@@ -36,7 +36,7 @@ final class ProxyContractHeaderTests: BaseTestCase {
         let requests = URLProtocolStub.captured()
         XCTAssertEqual(requests.count, 9)
         for request in requests {
-            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Caloriest-Contract"), "3", "\(String(describing: request.url))")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Caloriest-Contract"), "5", "\(String(describing: request.url))")
         }
     }
 
@@ -47,7 +47,7 @@ final class ProxyContractHeaderTests: BaseTestCase {
         let ownRequest = FoodImagePipeline.request(for: own).urlRequest
         let shopRequest = FoodImagePipeline.request(for: shop).urlRequest
 
-        XCTAssertEqual(ownRequest?.value(forHTTPHeaderField: "X-Caloriest-Contract"), "3")
+        XCTAssertEqual(ownRequest?.value(forHTTPHeaderField: "X-Caloriest-Contract"), "5")
         XCTAssertNil(shopRequest?.value(forHTTPHeaderField: "X-Caloriest-Contract"))
     }
 }

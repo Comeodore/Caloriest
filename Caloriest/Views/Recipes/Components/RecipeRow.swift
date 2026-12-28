@@ -13,7 +13,7 @@ struct RecipeRow: View {
     var zoom: Namespace.ID?
 
     var body: some View {
-        RecipeSwipeDeleteRow(
+        SwipeDeleteRow(
             onDelete: onDelete,
             onTap: selectionMode ? onToggleSelect : onOpen,
             swipeEnabled: !selectionMode,

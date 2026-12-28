@@ -147,6 +147,69 @@ public nonisolated struct Weight: SyncedRow {
     }
 }
 
+public nonisolated struct Measurements: SyncedRow {
+
+    public enum Field: String, CaseIterable, CodingKey, Sendable {
+        case neckCm
+        case shouldersCm
+        case chestCm
+        case waistCm
+        case hipsCm
+        case bicepsLeftCm
+        case bicepsRightCm
+        case forearmLeftCm
+        case forearmRightCm
+        case wristLeftCm
+        case wristRightCm
+        case thighLeftCm
+        case thighRightCm
+        case calfLeftCm
+        case calfRightCm
+    }
+
+    private enum KeyField: CodingKey {
+        case day
+    }
+
+    public static let table = SyncedTable.measurements
+    public static let keyColumn = "day"
+    public static let isSentWhole = true
+
+    public let day: CalendarDay
+    public var values: [Field: Double]
+
+    public init(day: CalendarDay, values: [Field: Double]) {
+        self.day = day
+        self.values = values
+    }
+
+    public var key: CalendarDay {
+        day
+    }
+
+    public func rounded() -> Measurements {
+        Measurements(day: day, values: values.mapValues { $0.rounded(places: 1) })
+    }
+
+    public init(from decoder: Decoder) throws {
+        day = try decoder.container(keyedBy: KeyField.self).decode(CalendarDay.self, forKey: .day)
+        values = [:]
+        let fields = try decoder.container(keyedBy: Field.self)
+        for field in Field.allCases {
+            values[field] = try fields.decodeIfPresent(Double.self, forKey: field)
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var key = encoder.container(keyedBy: KeyField.self)
+        try key.encode(day, forKey: .day)
+        var fields = encoder.container(keyedBy: Field.self)
+        for field in Field.allCases {
+            try fields.encodeIfPresent(values[field], forKey: field)
+        }
+    }
+}
+
 public nonisolated struct Food: SyncedRow, Identifiable {
 
     public static let table = SyncedTable.foods

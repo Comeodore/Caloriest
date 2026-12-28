@@ -336,7 +336,9 @@ struct SentChange: Decodable, Equatable {
 extension [SyncedTable: [WireObject]] {
 
     func sortedByKey() -> Self {
-        let keys: [SyncedTable: String] = [.foods: "id", .recipes: "id", .diaryEntries: "id", .weights: "day", .dailyTargets: "firstDay"]
+        let keys: [SyncedTable: String] = [
+            .foods: "id", .recipes: "id", .diaryEntries: "id", .weights: "day", .measurements: "day", .dailyTargets: "firstDay"
+        ]
         return Dictionary(uniqueKeysWithValues: SyncedTable.allCases.map { table in
             (table, (self[table] ?? []).sorted { left, right in
                 keys[table].map { left[$0]?.text ?? "" < right[$0]?.text ?? "" } ?? false
@@ -351,6 +353,7 @@ extension Dataset {
         var copy = self
         copy.dailyTargets.sort { $0.firstDay < $1.firstDay }
         copy.weights.sort { $0.day < $1.day }
+        copy.measurements.sort { $0.day < $1.day }
         copy.foods.sort { $0.id.uuidString < $1.id.uuidString }
         copy.recipes.sort { $0.id.uuidString < $1.id.uuidString }
         copy.diaryEntries.sort { $0.id.uuidString < $1.id.uuidString }

@@ -45,6 +45,7 @@ extension View {
                 .animation(AppMotion.ease(duration: AppMotion.Duration.sectionContentTranslate), value: collapsed)
         }
         .clipped()
+        .disabled(collapsed)
         .animation(AppMotion.ease(duration: duration), value: collapsed)
     }
 }

@@ -136,7 +136,7 @@ public nonisolated extension Store {
 
     private func eraseRows(in db: Database) throws {
         for table in ["pendingChanges", "syncState", "diaryEntries", "recipeIngredients", "recipes", "foods", "weights",
-                      "dailyTargets", "profiles"] {
+                      "measurements", "dailyTargets", "profiles"] {
             try db.execute(sql: "DELETE FROM \(table)")
         }
     }

@@ -114,8 +114,8 @@ struct CaloriesView: View {
         .scrollIndicators(.hidden)
         .tabHeader { dayTitle } actions: { headerActions }
         .overlay(alignment: .bottom) {
-            UndoToastOverlay(id: deletions.visibleToast?.id, name: deletions.visibleToast?.foodName ?? "") {
-                deletions.visibleToast.map { deletions.undo(entryId: $0.entryId) }
+            UndoToastOverlay(id: deletions.visibleToast?.id, name: deletions.visibleToast?.name ?? "") {
+                deletions.visibleToast.map { deletions.undo(entryId: $0.itemId) }
             }
                 .padding(.bottom, 12)
         }

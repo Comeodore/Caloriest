@@ -94,6 +94,7 @@ enum AppMotion {
     static let ease: Animation = .smooth(duration: 0.28, extraBounce: 0)
     static let dayPage: Animation = .smooth(duration: Duration.dayPageSlide, extraBounce: 0)
     static let weightChart: Animation = .smooth(duration: Duration.weightChart, extraBounce: 0)
+    static let saveReveal: Animation = ease(duration: Duration.weightRangeSwitch).delay(Duration.sheetClears)
     static let dayPageFromFinger: Animation = .snappy(duration: Duration.dayPageFromFinger, extraBounce: 0)
     static let countTween: Animation = .timingCurve(0.215, 0.61, 0.355, 1, duration: Duration.countTween)
     static let countTweenShort: Animation = .timingCurve(0.215, 0.61, 0.355, 1, duration: Duration.countTweenShort)

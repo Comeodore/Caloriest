@@ -13,6 +13,7 @@ final class SwipeToDeleteTests: BaseTestCase {
     final nonisolated class Model {
         var swipe = RowSwipe()
         var isDeleted = false
+        var isSectionClosed = false
     }
 
     private struct Screen: View {
@@ -25,6 +26,7 @@ final class SwipeToDeleteTests: BaseTestCase {
                         .frame(height: 60)
                         .swipeToDelete($model.swipe) { model.isDeleted = true }
                 }
+                .sectionCollapse(collapsed: model.isSectionClosed)
             }
             .frame(width: 300, height: 400)
         }
@@ -67,6 +69,21 @@ final class SwipeToDeleteTests: BaseTestCase {
         XCTAssertTrue(model.isDeleted)
 
         try await assertComesBackWhole(model)
+    }
+
+    func test_rowOfAClosedSection_takesNoSwipe() async {
+        let (model, _) = await showRow()
+        func takesSwipe() -> Bool {
+            let lists = window.descendants(of: UIScrollView.self)
+            return lists.contains { $0.gestureRecognizers?.contains { $0 is SidewaysPanRecognizer } == true }
+        }
+        XCTAssertTrue(takesSwipe())
+
+        model.isSectionClosed = true
+        await pollUntil(timeout: 5) { !takesSwipe() }
+
+        model.isSectionClosed = false
+        await pollUntil(timeout: 5) { takesSwipe() }
     }
 
     func test_tapOnARow_actsOnlyWhenTheRowIsClosed() {

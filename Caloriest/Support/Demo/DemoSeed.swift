@@ -110,6 +110,26 @@ nonisolated enum DemoSeed {
         Component("Олія", grams: 40, kcal: 884, protein: 0, fat: 100, carbs: 0)
     ]
 
+    private static let measurements: [(daysBack: Int, values: [MeasurementKind: Double])] = [
+        (118, [
+            .neck: 40.2, .shoulders: 122.5, .chest: 107, .waist: 98.5, .hips: 106,
+            .bicepsLeft: 35.2, .bicepsRight: 35.8, .forearmLeft: 29.4, .forearmRight: 29.9, .wristLeft: 17.4, .wristRight: 17.6,
+            .thighLeft: 60.5, .thighRight: 61.2, .calfLeft: 39.1, .calfRight: 39.4
+        ]),
+        (89, [.chest: 106.2, .waist: 96.8, .hips: 105.1]),
+        (61, [.neck: 39.6, .chest: 105.4, .waist: 95.1, .hips: 104.3, .bicepsRight: 35.9, .thighRight: 60.1]),
+        (40, [.waist: 93.9]),
+        (26, [
+            .shoulders: 121.6, .chest: 104.5, .waist: 92.6, .hips: 103.2,
+            .bicepsLeft: 35.3, .bicepsRight: 36.1, .thighLeft: 59, .thighRight: 59.6, .calfRight: 39
+        ]),
+        (9, [.neck: 39.1, .waist: 91.2, .hips: 102.4]),
+        (2, [
+            .chest: 103.8, .waist: 90.7, .hips: 102.1, .bicepsLeft: 35.6, .bicepsRight: 36.3,
+            .forearmRight: 30.1, .thighLeft: 58.4, .thighRight: 58.9, .calfLeft: 38.6, .calfRight: 38.8
+        ])
+    ]
+
     private static let potTotals = CachedMacros(kcal: 3542.0, p: 212.0, f: 92.1, c: 457.0)
 
     static func write(_ scenario: DemoMode.Scenario, into store: Store) async throws {
@@ -117,6 +137,7 @@ nonisolated enum DemoSeed {
         defer { DemoMode.pinStoreClock(to: nil) }
         try await writeProfile(scenario, into: store)
         try await writeWeights(into: store)
+        try await writeMeasurements(into: store)
         let library = scenario == .long ? products + longProducts : products
         DemoMode.pinStoreClock(to: noon(daysBack: 50))
         var ids: [String: UUID] = [:]
@@ -159,6 +180,14 @@ nonisolated enum DemoSeed {
         for daysBack in 1..<120 where daysBack % 3 != 1 {
             DemoMode.pinStoreClock(to: noon(daysBack: daysBack))
             try await store.saveWeight(weight(daysBack: daysBack), on: day(daysBack: daysBack))
+        }
+    }
+
+    private static func writeMeasurements(into store: Store) async throws {
+        for (daysBack, values) in measurements {
+            DemoMode.pinStoreClock(to: noon(daysBack: daysBack))
+            let record = BodyMeasurements(day: CalendarDay.today().adding(days: -daysBack), values: values)
+            try await store.saveMeasurements(record.row)
         }
     }
 

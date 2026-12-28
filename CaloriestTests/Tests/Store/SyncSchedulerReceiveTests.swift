@@ -12,6 +12,7 @@ final class SyncSchedulerReceiveTests: BaseTestCase {
         (.product, .product),
         (.recipe, .recipe),
         (.weight, .weight),
+        (.measurements, .measurements),
         (.dailyTarget, .dailyTarget),
         (.plan, .plan),
         (.profile, .profile)

@@ -71,9 +71,8 @@ struct PlanCard: View {
 
     private var aboutYou: String {
         guard let profile else { return "00 years · 000 cm" }
-        let height = String(localized: "\(Quantity.number(profile.heightCm))\u{00A0}cm")
         let age = profile.age(on: today).map { String(localized: "\($0) years") }
-        return [age, height].compactMap(\.self).joined(separator: " · ")
+        return [age, Quantity.centimeters(profile.heightCm)].compactMap(\.self).joined(separator: " · ")
     }
 
     private var dailyTarget: String {

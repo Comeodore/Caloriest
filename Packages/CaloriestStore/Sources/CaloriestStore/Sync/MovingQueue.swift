@@ -8,8 +8,8 @@ nonisolated struct MovingQueue {
         let profile = ChangeFit.Reference(table: .profiles, key: OnlyRow().wire)
         let hasProfile = try !broughtByQueue.contains(profile) && LocalRows.find(.profiles, profile.key, in: db) != nil
         var kept = change
-        for table in [SyncedTable.profiles, .dailyTargets, .weights] {
-            if hasProfile, table != .weights {
+        for table in [SyncedTable.profiles, .dailyTargets, .weights, .measurements] {
+            if hasProfile, table == .profiles || table == .dailyTargets {
                 kept.inserts[table] = nil
                 kept.updates[table] = nil
                 kept.deletes[table] = nil

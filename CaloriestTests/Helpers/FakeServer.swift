@@ -29,7 +29,7 @@ final nonisolated class FakeServer: Sendable {
     }
 
     private static let keys: [SyncedTable: String] = [
-        .dailyTargets: "firstDay", .weights: "day", .foods: "id", .recipes: "id", .diaryEntries: "id"
+        .dailyTargets: "firstDay", .weights: "day", .measurements: "day", .foods: "id", .recipes: "id", .diaryEntries: "id"
     ]
 
     private static let refusal = Data(#"{"code":"refused","reason":"content"}"#.utf8)

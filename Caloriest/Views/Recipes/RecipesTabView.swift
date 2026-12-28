@@ -225,7 +225,7 @@ private struct RecipesTabBody: View {
 
     private var undoToastOverlay: some View {
         let pending = selectionMode ? nil : deletionCoordinator.visibleToast
-        return UndoToastOverlay(id: pending?.id, name: pending?.dishName ?? "") {
+        return UndoToastOverlay(id: pending?.id, name: pending?.name ?? "") {
             pending.map(handleUndoDelete)
         }
     }
@@ -360,9 +360,9 @@ private struct RecipesTabBody: View {
         }
     }
 
-    private func handleUndoDelete(_ pending: RecipeDeletionCoordinator.Pending) {
+    private func handleUndoDelete(_ pending: UndoableDeletions.Pending) {
         withAnimation(AppMotion.ease(duration: AppMotion.Duration.rowCollapse)) {
-            deletionCoordinator.undo(dishId: pending.dishId)
+            deletionCoordinator.undo(dishId: pending.itemId)
         }
     }
 

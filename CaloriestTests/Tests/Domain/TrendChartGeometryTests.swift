@@ -2,7 +2,7 @@ import XCTest
 @testable import Caloriest
 
 @MainActor
-final class WeightChartGeometryTests: BaseTestCase {
+final class TrendChartGeometryTests: BaseTestCase {
 
     private static let day: TimeInterval = 86400
 
@@ -10,42 +10,42 @@ final class WeightChartGeometryTests: BaseTestCase {
         TestDates.fixedNow.addingTimeInterval(days * Self.day + seconds)
     }
 
-    private func points(_ kg: [Double], from firstDay: Int = 0) -> [WeightChartGeometry.Point] {
-        kg.enumerated().map { index, kg in
-            WeightChartGeometry.Point(id: "day \(firstDay + index)", date: date(Double(firstDay + index)), kg: kg)
+    private func points(_ value: [Double], from firstDay: Int = 0) -> [TrendChartGeometry.Point] {
+        value.enumerated().map { index, value in
+            TrendChartGeometry.Point(id: "day \(firstDay + index)", date: date(Double(firstDay + index)), value: value)
         }
     }
 
-    private func ticks(_ kg: [Double]) -> [WeightChartGeometry.Tick] {
-        kg.map { WeightChartGeometry.Tick(kg: $0, text: "\(Int($0))", opacity: 1) }
+    private func ticks(_ value: [Double]) -> [TrendChartGeometry.Tick] {
+        value.map { TrendChartGeometry.Tick(value: $0, text: "\(Int($0))", opacity: 1) }
     }
 
-    private func labels(_ days: [Double]) -> [WeightChartGeometry.DateLabel] {
-        days.map { WeightChartGeometry.DateLabel(date: date($0), text: "\(Int($0))", opacity: 1) }
+    private func labels(_ days: [Double]) -> [TrendChartGeometry.DateLabel] {
+        days.map { TrendChartGeometry.DateLabel(date: date($0), text: "\(Int($0))", opacity: 1) }
     }
 
     private func makeGeometry(
-        points: [WeightChartGeometry.Point],
+        points: [TrendChartGeometry.Point],
         yDomain: ClosedRange<Double> = 80...90,
         days: ClosedRange<Double> = 0...10,
-        peakKg: Double = 88,
-        ticks: [WeightChartGeometry.Tick] = [],
+        peak: Double = 88,
+        ticks: [TrendChartGeometry.Tick] = [],
         tickWidth: Double = 14,
-        dateLabels: [WeightChartGeometry.DateLabel] = [],
-        targetKg: Double? = nil,
+        dateLabels: [TrendChartGeometry.DateLabel] = [],
+        target: Double? = nil,
         targetOpacity: Double = 0,
         symbolOpacity: Double = 1,
         latestOpacity: Double = 1
-    ) -> WeightChartGeometry {
-        WeightChartGeometry(
+    ) -> TrendChartGeometry {
+        TrendChartGeometry(
             points: points,
             yDomain: yDomain,
             xDomain: date(days.lowerBound)...date(days.upperBound),
-            peakKg: peakKg,
+            peak: peak,
             ticks: ticks,
             tickWidth: tickWidth,
             dateLabels: dateLabels,
-            targetKg: targetKg,
+            target: target,
             targetOpacity: targetOpacity,
             symbolOpacity: symbolOpacity,
             latestOpacity: latestOpacity
@@ -53,9 +53,9 @@ final class WeightChartGeometryTests: BaseTestCase {
     }
 
     private func movement(
-        from shown: WeightChartGeometry,
-        to target: WeightChartGeometry
-    ) -> (start: WeightChartGeometry, end: WeightChartGeometry) {
+        from shown: TrendChartGeometry,
+        to target: TrendChartGeometry
+    ) -> (start: TrendChartGeometry, end: TrendChartGeometry) {
         let start = shown.start(towards: target)
         return (start, target.end(from: start))
     }
@@ -119,7 +119,7 @@ final class WeightChartGeometryTests: BaseTestCase {
         let shown = makeGeometry(points: points([86, 85, 84]), yDomain: 83...87, ticks: ticks([83, 84, 85, 86, 87]))
         let target = makeGeometry(points: points([86, 85, 88]), yDomain: 84...89, ticks: ticks([84, 86, 88]))
         let (start, end) = movement(from: shown, to: target)
-        let expected: [(fraction: Double, kg: Double, lowest: Double, highest: Double)] = [
+        let expected: [(fraction: Double, value: Double, lowest: Double, highest: Double)] = [
             (0, 84, 83, 87),
             (0.25, 85, 83.25, 87.5),
             (0.5, 86, 83.5, 88),
@@ -127,9 +127,9 @@ final class WeightChartGeometryTests: BaseTestCase {
             (1, 88, 84, 89)
         ]
 
-        for (fraction, kg, lowest, highest) in expected {
+        for (fraction, value, lowest, highest) in expected {
             let moved = start.moved(towards: end, by: fraction)
-            assertNumbers(moved.points.map(\.kg), [86, 85, kg], "at \(fraction)")
+            assertNumbers(moved.points.map(\.value), [86, 85, value], "at \(fraction)")
             XCTAssertEqual(moved.points.map(\.date), shown.points.map(\.date), "at \(fraction)")
             assertNumbers([moved.yDomain.lowerBound, moved.yDomain.upperBound], [lowest, highest], "at \(fraction)")
         }
@@ -144,11 +144,11 @@ final class WeightChartGeometryTests: BaseTestCase {
         let (start, end) = movement(from: shown, to: target)
 
         let first = start.moved(towards: end, by: 0)
-        assertNumbers(first.points.map(\.kg), [86, 85, 84, 84])
+        assertNumbers(first.points.map(\.value), [86, 85, 84, 84])
         try assertDate(first.points.last?.date, date(2, plus: 60))
 
         let half = start.moved(towards: end, by: 0.5)
-        assertNumbers(half.points.map(\.kg), [86, 85, 84, 86])
+        assertNumbers(half.points.map(\.value), [86, 85, 84, 86])
         try assertDate(half.points.last?.date, date(2, plus: 43230))
 
         XCTAssertEqual(start.moved(towards: end, by: 1).points, target.points)

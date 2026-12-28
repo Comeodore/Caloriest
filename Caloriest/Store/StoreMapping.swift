@@ -338,6 +338,41 @@ nonisolated extension WeightEntry {
     }
 }
 
+nonisolated extension MeasurementKind {
+    var row: Measurements.Field {
+        switch self {
+        case .neck: .neckCm
+        case .shoulders: .shouldersCm
+        case .chest: .chestCm
+        case .waist: .waistCm
+        case .hips: .hipsCm
+        case .bicepsLeft: .bicepsLeftCm
+        case .bicepsRight: .bicepsRightCm
+        case .forearmLeft: .forearmLeftCm
+        case .forearmRight: .forearmRightCm
+        case .wristLeft: .wristLeftCm
+        case .wristRight: .wristRightCm
+        case .thighLeft: .thighLeftCm
+        case .thighRight: .thighRightCm
+        case .calfLeft: .calfLeftCm
+        case .calfRight: .calfRightCm
+        }
+    }
+}
+
+nonisolated extension BodyMeasurements {
+    init(_ row: Measurements) {
+        self.init(day: CalendarDay(row.day))
+        for kind in MeasurementKind.allCases {
+            self[kind] = row.values[kind.row]
+        }
+    }
+
+    var row: Measurements {
+        Measurements(day: day.row, values: Dictionary(uniqueKeysWithValues: values.map { ($0.row, $1) }))
+    }
+}
+
 nonisolated extension DayTarget {
     init(_ row: CaloriestStore.DayTarget) {
         self.init(
@@ -412,6 +447,7 @@ nonisolated extension WriteSubject {
         case .product: self = .product
         case .recipe: self = .recipe
         case .weight: self = .weight
+        case .measurements: self = .measurements
         case .dailyTarget: self = .dailyTarget
         case .plan: self = .plan
         case .profile: self = .profile

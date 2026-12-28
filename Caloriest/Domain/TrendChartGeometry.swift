@@ -1,15 +1,15 @@
 import Foundation
 
-nonisolated struct WeightChartGeometry: Equatable {
+nonisolated struct TrendChartGeometry: Equatable {
 
     struct Point: Equatable, Identifiable {
         let id: String
         var date: Date
-        var kg: Double
+        var value: Double
     }
 
     struct Tick: Equatable, Identifiable {
-        var kg: Double
+        var value: Double
         let text: String
         var opacity: Double
 
@@ -36,11 +36,11 @@ nonisolated struct WeightChartGeometry: Equatable {
     var points: [Point]
     var yDomain: ClosedRange<Double>
     var xDomain: ClosedRange<Date>
-    var peakKg: Double
+    var peak: Double
     var ticks: [Tick]
     var tickWidth: Double
     var dateLabels: [DateLabel]
-    var targetKg: Double?
+    var target: Double?
     var targetOpacity: Double
     var symbolOpacity: Double
     var latestOpacity: Double
@@ -49,8 +49,8 @@ nonisolated struct WeightChartGeometry: Equatable {
         let reach = (yDomain.upperBound - yDomain.lowerBound) * Self.edgeFade
         return ticks.compactMap { tick in
             var shown = tick
-            shown.kg = min(max(tick.kg, yDomain.lowerBound), yDomain.upperBound)
-            shown.opacity *= max(0, 1 - abs(tick.kg - shown.kg) / reach)
+            shown.value = min(max(tick.value, yDomain.lowerBound), yDomain.upperBound)
+            shown.opacity *= max(0, 1 - abs(tick.value - shown.value) / reach)
             return shown.opacity > 0 ? shown : nil
         }
     }
@@ -59,7 +59,7 @@ nonisolated struct WeightChartGeometry: Equatable {
         dateLabels.filter { xDomain.contains($0.date) && $0.opacity > 0 }
     }
 
-    func start(towards end: WeightChartGeometry) -> WeightChartGeometry {
+    func start(towards end: TrendChartGeometry) -> TrendChartGeometry {
         guard !points.isEmpty else { return end }
         var start = self
         let known = Dictionary(points.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -71,19 +71,19 @@ nonisolated struct WeightChartGeometry: Equatable {
         }
         start.ticks = Self.joined(ticks, with: end.ticks, opacity: \.opacity)
         start.dateLabels = Self.joined(dateLabels, with: end.dateLabels, opacity: \.opacity)
-        start.targetKg = targetOpacity > 0 ? targetKg : end.targetKg
+        start.target = targetOpacity > 0 ? target : end.target
         return start
     }
 
-    func end(from start: WeightChartGeometry) -> WeightChartGeometry {
+    func end(from start: TrendChartGeometry) -> TrendChartGeometry {
         var end = self
         end.ticks = Self.matched(ticks, to: start.ticks, opacity: \.opacity)
         end.dateLabels = Self.matched(dateLabels, to: start.dateLabels, opacity: \.opacity)
-        end.targetKg = targetKg ?? start.targetKg
+        end.target = target ?? start.target
         return end
     }
 
-    func moved(towards end: WeightChartGeometry, by fraction: Double) -> WeightChartGeometry {
+    func moved(towards end: TrendChartGeometry, by fraction: Double) -> TrendChartGeometry {
         guard fraction < 1, points.count == end.points.count else { return end }
         func mix(_ from: Double, _ to: Double) -> Double {
             from + (to - from) * fraction
@@ -97,11 +97,11 @@ nonisolated struct WeightChartGeometry: Equatable {
         }
         var moved = end
         moved.points = zip(points, end.points).map { from, to in
-            Point(id: to.id, date: mix(from.date, to.date), kg: mix(from.kg, to.kg))
+            Point(id: to.id, date: mix(from.date, to.date), value: mix(from.value, to.value))
         }
         moved.yDomain = mix(yDomain.lowerBound, end.yDomain.lowerBound)...mix(yDomain.upperBound, end.yDomain.upperBound)
         moved.xDomain = mix(xDomain.lowerBound, end.xDomain.lowerBound)...mix(xDomain.upperBound, end.xDomain.upperBound)
-        moved.peakKg = mix(peakKg, end.peakKg)
+        moved.peak = mix(peak, end.peak)
         moved.tickWidth = mix(tickWidth, end.tickWidth)
         for index in moved.ticks.indices {
             moved.ticks[index].opacity = fade(ticks[index].opacity, end.ticks[index].opacity)
@@ -109,8 +109,8 @@ nonisolated struct WeightChartGeometry: Equatable {
         for index in moved.dateLabels.indices {
             moved.dateLabels[index].opacity = fade(dateLabels[index].opacity, end.dateLabels[index].opacity)
         }
-        if let from = targetKg, let to = end.targetKg {
-            moved.targetKg = mix(from, to)
+        if let from = target, let to = end.target {
+            moved.target = mix(from, to)
         }
         moved.targetOpacity = mix(targetOpacity, end.targetOpacity)
         moved.symbolOpacity = mix(symbolOpacity, end.symbolOpacity)
@@ -118,7 +118,7 @@ nonisolated struct WeightChartGeometry: Equatable {
         return moved
     }
 
-    func trimmed(to dates: ClosedRange<Date>) -> WeightChartGeometry {
+    func trimmed(to dates: ClosedRange<Date>) -> TrendChartGeometry {
         guard let first = points.firstIndex(where: { $0.date >= dates.lowerBound }) else {
             var trimmed = self
             trimmed.points = Array(points.suffix(Self.neighbours))
@@ -134,10 +134,10 @@ nonisolated struct WeightChartGeometry: Equatable {
 
     private static func bud(of point: Point, after previous: Point?, in points: [Point]) -> Point {
         if let previous {
-            return Point(id: point.id, date: previous.date.addingTimeInterval(growthOffset), kg: previous.kg)
+            return Point(id: point.id, date: previous.date.addingTimeInterval(growthOffset), value: previous.value)
         }
         guard let next = points.first else { return point }
-        return Point(id: point.id, date: next.date.addingTimeInterval(-growthOffset), kg: next.kg)
+        return Point(id: point.id, date: next.date.addingTimeInterval(-growthOffset), value: next.value)
     }
 
     private static func joined<Mark: Identifiable>(

@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated struct WeightChartAxis: Equatable {
+nonisolated struct TrendChartAxis: Equatable {
 
     enum Unit: Equatable {
         case day

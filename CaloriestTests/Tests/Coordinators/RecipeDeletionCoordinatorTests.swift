@@ -17,7 +17,7 @@ final class RecipeDeletionCoordinatorTests: BaseTestCase {
         coordinator.scheduleDeletion(of: makeDish(id: "dish-2", name: "second"),
                                      repo: repo, uid: "alice", window: .seconds(60))
 
-        XCTAssertEqual(coordinator.visibleToast?.dishName, "second",
+        XCTAssertEqual(coordinator.visibleToast?.name, "second",
                        "Single visible toast at a time — the most recently scheduled deletion owns it; the earlier " +
                            "one still commits when its own timer fires.")
         XCTAssertEqual(coordinator.pending.count, 2,

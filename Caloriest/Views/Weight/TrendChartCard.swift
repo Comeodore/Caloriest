@@ -1,38 +1,38 @@
 import SwiftUI
 import UIKit
 
-struct WeightChartCard: View {
+struct TrendChartCard: View {
 
     struct Plot {
 
         private static let symbolLimit: Int = 32
 
-        let samples: [WeightSample]
-        let visible: [WeightSample]
-        let axis: WeightChartAxis
-        let scale: WeightChartScale
+        let samples: [DaySample]
+        let visible: [DaySample]
+        let axis: TrendChartAxis
+        let scale: TrendChartScale
         let xDomain: ClosedRange<Date>
-        let targetLineKg: Double?
+        let targetLine: Double?
         let showsSymbols: Bool
 
         static func make(
-            samples: [WeightSample],
-            visible: [WeightSample],
-            range: WeightRange,
-            targetKg: Double?,
+            samples: [DaySample],
+            visible: [DaySample],
+            range: TrendRange,
+            target: Double?,
             now: Date
         ) -> Plot {
-            let scale = WeightChartScale.make(visibleKg: visible.map(\.kg), targetKg: targetKg)
-                ?? WeightChartScale.make(visibleKg: samples.map(\.kg), targetKg: nil)
+            let scale = TrendChartScale.make(visible: visible.map(\.value), target: target)
+                ?? TrendChartScale.make(visible: samples.map(\.value), target: nil)
                 ?? .fallback
             let xDomain = range.domain(visible: visible, now: now)
             return Plot(
                 samples: samples,
                 visible: visible,
-                axis: WeightChartAxis(domain: xDomain),
+                axis: TrendChartAxis(domain: xDomain),
                 scale: scale,
                 xDomain: xDomain,
-                targetLineKg: scale.showsTargetLine ? targetKg : nil,
+                targetLine: scale.showsTargetLine ? target : nil,
                 showsSymbols: !visible.isEmpty && visible.count <= symbolLimit
             )
         }
@@ -43,7 +43,9 @@ struct WeightChartCard: View {
     static let calloutBandHeight: CGFloat = 46
 
     let plot: Plot
+    let unit: MeasureUnit
     var plotHeight: CGFloat = Self.regularHeight
+    var onlyEntryHint: LocalizedStringKey?
 
     @State private var rawSelection: Date?
 
@@ -57,7 +59,7 @@ struct WeightChartCard: View {
                             hintLabel(hint)
                         }
                     }
-                WeightTrendChart(geometry: plot.geometry, selected: selected, rawSelection: $rawSelection)
+                TrendChart(geometry: plot.geometry, unit: unit, selected: selected, rawSelection: $rawSelection)
                     .frame(height: plotHeight)
                     .overlay {
                         if plot.visible.isEmpty {
@@ -69,7 +71,7 @@ struct WeightChartCard: View {
         .geometryGroup()
     }
 
-    private var selected: WeightSample? {
+    private var selected: DaySample? {
         guard let rawSelection else { return nil }
         return plot.samples
             .lazy
@@ -79,9 +81,7 @@ struct WeightChartCard: View {
 
     private var hint: LocalizedStringKey? {
         guard plot.visible.count == 1 else { return nil }
-        return plot.samples.count == 1
-            ? "Weigh in for a few days to see a trend"
-            : "Only one entry in this period"
+        return plot.samples.count == 1 ? onlyEntryHint : "Only one entry in this period"
     }
 
     private func hintLabel(_ text: LocalizedStringKey) -> some View {
@@ -94,28 +94,28 @@ struct WeightChartCard: View {
     }
 }
 
-private extension WeightChartCard.Plot {
+private extension TrendChartCard.Plot {
 
     private static let axisFont = UIFont.systemFont(ofSize: 11, weight: .medium)
 
-    var geometry: WeightChartGeometry {
-        let ticks = scale.ticksKg.map { kg in
-            WeightChartGeometry.Tick(
-                kg: kg,
-                text: DecimalText.shown(MacroFormat.decimal(kg, precision: scale.tickPrecision)),
+    var geometry: TrendChartGeometry {
+        let ticks = scale.ticks.map { value in
+            TrendChartGeometry.Tick(
+                value: value,
+                text: DecimalText.shown(MacroFormat.decimal(value, precision: scale.tickPrecision)),
                 opacity: 1
             )
         }
-        return WeightChartGeometry(
-            points: samples.map { .init(id: $0.id, date: $0.date, kg: $0.kg) },
+        return TrendChartGeometry(
+            points: samples.map { .init(id: $0.id, date: $0.date, value: $0.value) },
             yDomain: scale.domain,
             xDomain: xDomain,
-            peakKg: samples.map(\.kg).max() ?? scale.upperKg,
+            peak: samples.map(\.value).max() ?? scale.upper,
             ticks: ticks,
             tickWidth: ticks.map { Self.axisFont.width(of: $0.text) }.max() ?? 0,
             dateLabels: axis.labels.map { .init(date: $0, text: dateLabel($0), opacity: 1) },
-            targetKg: targetLineKg,
-            targetOpacity: targetLineKg == nil ? 0 : 1,
+            target: targetLine,
+            targetOpacity: targetLine == nil ? 0 : 1,
             symbolOpacity: showsSymbols ? 1 : 0,
             latestOpacity: visible.isEmpty ? 0 : 1
         )

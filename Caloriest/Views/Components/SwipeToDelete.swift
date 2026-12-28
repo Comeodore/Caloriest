@@ -61,6 +61,7 @@ private struct SwipeToDelete: ViewModifier {
     let onDelete: () -> Void
 
     @Environment(\.isRowDeleted) private var isDeleted
+    @Environment(\.isEnabled) private var takesTouches
 
     func body(content: Content) -> some View {
         content
@@ -77,7 +78,7 @@ private struct SwipeToDelete: ViewModifier {
             }
             .clipped()
             .overlay {
-                if isEnabled, !isDeleted {
+                if isEnabled, takesTouches, !isDeleted {
                     PassthroughRowSwipeRecognizer(
                         onChanged: $swipe.follow,
                         onEnded: { $swipe.settle($0, speed: $1, onDelete: onDelete) }

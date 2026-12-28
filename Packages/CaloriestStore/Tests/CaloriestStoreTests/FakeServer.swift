@@ -67,7 +67,7 @@ actor FakeServer {
     private static let userId = "00000000-0000-4000-8000-000000000001"
     private static let token = "cal_\(userId.replacingOccurrences(of: "-", with: ""))_" + String(repeating: "A", count: 43)
     private static let keys: [SyncedTable: String] = [
-        .dailyTargets: "firstDay", .weights: "day", .foods: "id", .recipes: "id", .diaryEntries: "id"
+        .dailyTargets: "firstDay", .weights: "day", .measurements: "day", .foods: "id", .recipes: "id", .diaryEntries: "id"
     ]
 
     struct Backup {
@@ -234,7 +234,7 @@ actor FakeServer {
 
     private func written(_ change: Change) throws -> Tables {
         var next = tables
-        for table in [SyncedTable.diaryEntries, .recipes, .foods, .weights, .dailyTargets] {
+        for table in [SyncedTable.diaryEntries, .recipes, .foods, .weights, .measurements, .dailyTargets] {
             for key in change.deletes[table] ?? [] {
                 next[table]?[key] = nil
             }
@@ -252,7 +252,7 @@ actor FakeServer {
             for row in rows {
                 let key = try key(of: row, in: table)
                 try WireRules.check(row, in: table, isWhole: true)
-                guard next[table]?[key] == nil || [.profiles, .dailyTargets, .weights].contains(table) else {
+                guard next[table]?[key] == nil || [.profiles, .dailyTargets, .weights, .measurements].contains(table) else {
                     throw Refusal.content("\(table)_pkey")
                 }
                 next[table, default: [:]][key] = row
@@ -300,7 +300,7 @@ actor FakeServer {
     private enum WireRules {
 
         enum Kind {
-            case id, flag, text, one, three, whole, day, time, ingredients
+            case id, flag, text, one, three, whole, day, time, ingredients, centimeters
         }
 
         static let columns: [SyncedTable: [String: Kind]] = [
@@ -322,6 +322,13 @@ actor FakeServer {
             ],
             .dailyTargets: ["firstDay": .day, "kcal": .whole, "proteinG": .three, "fatG": .three, "carbsG": .three],
             .weights: ["day": .day, "kg": .one],
+            .measurements: [
+                "day": .day, "neckCm": .centimeters, "shouldersCm": .centimeters, "chestCm": .centimeters,
+                "waistCm": .centimeters, "hipsCm": .centimeters, "bicepsLeftCm": .centimeters, "bicepsRightCm": .centimeters,
+                "forearmLeftCm": .centimeters, "forearmRightCm": .centimeters, "wristLeftCm": .centimeters,
+                "wristRightCm": .centimeters, "thighLeftCm": .centimeters, "thighRightCm": .centimeters,
+                "calfLeftCm": .centimeters, "calfRightCm": .centimeters
+            ],
             .diaryEntries: [
                 "id": .id, "day": .day, "meal": .text, "foodId": .id, "recipeId": .id, "grams": .one, "kcal": .three,
                 "proteinG": .three, "fatG": .three, "carbsG": .three, "createdAt": .time
@@ -345,6 +352,7 @@ actor FakeServer {
                 throw Refusal.content("\(table)_incomplete_group")
             }
             if let name = row["name"], name.text?.trimmedNonEmpty == nil { throw Refusal.content("\(table)_name_check") }
+            if table == .measurements, isWhole, fields.allSatisfy({ row[$0] == .null }) { throw Refusal.content("measurements_empty_check") }
             for (field, value) in row where value != .null {
                 guard let kind = known[field], isRight(value, kind) else { throw Refusal.content("\(table)_\(field)") }
             }
@@ -355,6 +363,7 @@ actor FakeServer {
             case let (.id, .text(text)): UUID(uuidString: text)?.uuidString.lowercased() == text
             case (.flag, .bool), (.text, .text): true
             case let (.one, .number(number)): (number * 10).rounded() / 10 == number
+            case let (.centimeters, .number(number)): (5...300).contains(number) && isRight(value, .one)
             case let (.three, .number(number)): (number * 1000).rounded() / 1000 == number
             case let (.whole, .number(number)): number.rounded() == number
             case let (.day, .text(text)): CalendarDay(iso: text) != nil

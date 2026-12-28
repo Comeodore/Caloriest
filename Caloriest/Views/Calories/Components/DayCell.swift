@@ -12,7 +12,7 @@ struct DayCell: View {
     let day: CalendarDay
     let selected: CalendarDay
     let today: CalendarDay
-    let hasFood: Bool
+    let isMarked: Bool
     let onSelect: (CalendarDay) -> Void
 
     private var isSelected: Bool {
@@ -46,9 +46,9 @@ struct DayCell: View {
                     .background(Circle().fill(isSelected ? AppColor.accentCta : Color.clear))
                     .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isSelected)
                 Circle()
-                    .fill(hasFood ? AppColor.accentSystem : Color.clear)
+                    .fill(isMarked ? AppColor.accentSystem : Color.clear)
                     .frame(width: Self.dotSize, height: Self.dotSize)
-                    .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: hasFood)
+                    .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: isMarked)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())

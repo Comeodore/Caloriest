@@ -12,19 +12,24 @@ struct MonthCalendar: View {
     @Binding var month: CalendarDay?
     let selected: CalendarDay
     let today: CalendarDay
-    let loggedDays: Set<CalendarDay>
+    let lastDay: CalendarDay?
+    let markedDays: Set<CalendarDay>
     let onSelect: (CalendarDay) -> Void
 
     @State private var isChoosingMonth = false
 
     private var years: ClosedRange<Int> {
-        (today.year - Self.yearsBack)...(today.year + Self.yearsAhead)
+        (today.year - Self.yearsBack)...(lastDay?.year ?? today.year + Self.yearsAhead)
     }
 
     private var months: [CalendarDay] {
-        years.flatMap { year in
-            (1...12).map { CalendarDay(year: year, month: $0, day: 1) }
-        }
+        years
+            .flatMap { year in (1...12).map { CalendarDay(year: year, month: $0, day: 1) } }
+            .filter(isOffered)
+    }
+
+    private func isOffered(_ day: CalendarDay) -> Bool {
+        lastDay.map { day <= $0 } ?? true
     }
 
     private var shownMonth: CalendarDay {
@@ -41,7 +46,7 @@ struct MonthCalendar: View {
                     .opacity(isChoosingMonth ? 0 : 1)
                     .allowsHitTesting(!isChoosingMonth)
                 if isChoosingMonth {
-                    MonthWheel(month: Binding(get: { shownMonth }, set: { month = $0 }), years: years)
+                    MonthWheel(month: wheelMonth, years: years)
                         .padding(.horizontal, 24)
                         .transition(.opacity)
                 }
@@ -49,17 +54,31 @@ struct MonthCalendar: View {
         }
     }
 
+    private var wheelMonth: Binding<CalendarDay> {
+        Binding(
+            get: { shownMonth },
+            set: { month = isOffered($0) ? $0 : lastDay?.firstOfMonth() }
+        )
+    }
+
     private var monthBar: some View {
         HStack(spacing: 16) {
             monthButton
             Spacer(minLength: 0)
             HStack(spacing: 16) {
-                StepButton(systemImage: "chevron.left", kind: .page) { turnPage(by: -1) }
-                StepButton(systemImage: "chevron.right", kind: .page) { turnPage(by: 1) }
+                pageButton("chevron.left", offset: -1)
+                pageButton("chevron.right", offset: 1)
             }
             .opacity(isChoosingMonth ? 0 : 1)
             .allowsHitTesting(!isChoosingMonth)
         }
+    }
+
+    private func pageButton(_ systemImage: String, offset: Int) -> some View {
+        let hasPage = months.contains(shownMonth.firstOfMonth(shiftedBy: offset))
+        return StepButton(systemImage: systemImage, kind: .page) { turnPage(by: offset) }
+            .opacity(hasPage ? 1 : 0.4)
+            .disabled(!hasPage)
     }
 
     private var monthButton: some View {
@@ -118,9 +137,10 @@ struct MonthCalendar: View {
                             day: day,
                             selected: selected,
                             today: today,
-                            hasFood: loggedDays.contains(day),
+                            isMarked: markedDays.contains(day),
                             onSelect: onSelect
                         )
+                        .disabled(!isOffered(day))
                         .opacity(days.contains(day) ? 1 : 0)
                         .allowsHitTesting(days.contains(day))
                     }

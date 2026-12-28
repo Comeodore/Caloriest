@@ -65,7 +65,7 @@ final class DiaryDeletionCoordinatorTests: BaseTestCase {
         coordinator.scheduleDeletion(of: makeEntry(id: "diary-2"), foodName: "second",
                                      repo: repo, uid: "alice", window: .seconds(60))
 
-        XCTAssertEqual(coordinator.visibleToast?.foodName, "second",
+        XCTAssertEqual(coordinator.visibleToast?.name, "second",
                        "The toast shows the most recent deletion (a single toast at a time). The earlier one still " +
                            "commits when its timer fires; the user just doesn't see a second toast.")
         XCTAssertEqual(coordinator.pending.count, 2,

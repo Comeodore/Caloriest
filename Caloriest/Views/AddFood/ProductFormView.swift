@@ -169,7 +169,7 @@ struct ProductFormView: View {
                 QuickAddNameField(
                     text: $vm.details.name,
                     placeholder: String(localized: "Name"),
-                    isFocused: focus(.name),
+                    isFocused: $focusedField.holds(.name),
                     returnKey: .next,
                     onReturn: focusNext
                 )
@@ -179,7 +179,7 @@ struct ProductFormView: View {
                 QuickAddNameField(
                     text: $vm.details.brand,
                     placeholder: String(localized: "Brand (optional)"),
-                    isFocused: focus(.brand),
+                    isFocused: $focusedField.holds(.brand),
                     returnKey: vm.isEditing ? .done : .next,
                     onReturn: handleBrandReturn
                 )
@@ -256,7 +256,7 @@ struct ProductFormView: View {
                         tint: nil,
                         label: "Serving size",
                         text: Binding(get: { vm.details.servingSize }, set: vm.setServingSize),
-                        isFocused: focus(.servingSize),
+                        isFocused: $focusedField.holds(.servingSize),
                         limit: .amount(isLiquid: vm.details.isLiquid),
                         unit: LocalizedStringKey(MacroFormat.unitShort(isLiquid: vm.details.isLiquid)),
                         placeholder: "—"
@@ -268,7 +268,7 @@ struct ProductFormView: View {
                     tint: AppColor.accentCalories,
                     label: "Calories",
                     text: $vm.numbers.kcal,
-                    isFocused: focus(.kcal),
+                    isFocused: $focusedField.holds(.kcal),
                     limit: .productKcal,
                     unit: "kcal",
                     placeholder: "—"
@@ -284,26 +284,19 @@ struct ProductFormView: View {
     }
 
     private func macroRow(tint: Color, label: LocalizedStringKey, text: Binding<String>, field: Field) -> some View {
-        ProductNumberRow(tint: tint, label: label, text: text, isFocused: focus(field), limit: .macroGrams, unit: "g", placeholder: "—")
+        ProductNumberRow(
+            tint: tint,
+            label: label,
+            text: text,
+            isFocused: $focusedField.holds(field),
+            limit: .macroGrams,
+            unit: "g",
+            placeholder: "—"
+        )
     }
 
     private var keyboardBar: some View {
-        KeyboardBar(isTyping: true, onHideKeyboard: dismissKeyboard) {
-            if showsNext {
-                Button(action: focusNext) {
-                    Text("Next")
-                        .font(AppFont.headline)
-                        .foregroundStyle(AppColor.textPrimary)
-                        .padding(.horizontal, 24)
-                        .frame(height: 48)
-                        .floatingSurface(Capsule())
-                }
-                .buttonStyle(.plain)
-                .transition(.opacity)
-            }
-            Spacer(minLength: 0)
-        }
-        .animation(AppMotion.ease(duration: AppMotion.Duration.segmentedThumb), value: showsNext)
+        FieldsKeyboardBar(onNext: showsNext ? { focusNext() } : nil, onHideKeyboard: dismissKeyboard)
     }
 
     private var showsNext: Bool {
@@ -346,19 +339,6 @@ struct ProductFormView: View {
             .padding(.horizontal, 4)
             .padding(.top, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func focus(_ field: Field) -> Binding<Bool> {
-        Binding(
-            get: { focusedField == field },
-            set: { isFocused in
-                if isFocused {
-                    focusedField = field
-                } else if focusedField == field {
-                    focusedField = nil
-                }
-            }
-        )
     }
 
     private func next(after field: Field) -> Field? {

@@ -84,6 +84,7 @@ nonisolated extension LocalRows {
         let recipes = try Difference(to: fresh.recipes, in: db)
         let foods = try Difference(to: fresh.foods, in: db)
         let weights = try Difference(to: fresh.weights, in: db)
+        let measurements = try Difference(to: fresh.measurements, in: db)
         let targets = try Difference(to: fresh.dailyTargets, in: db)
         let profiles = try Difference(to: fresh.profiles, in: db)
 
@@ -91,6 +92,7 @@ nonisolated extension LocalRows {
         try recipes.delete(in: db)
         try foods.delete(in: db)
         try weights.delete(in: db)
+        try measurements.delete(in: db)
         try targets.delete(in: db)
         try profiles.delete(in: db)
 
@@ -100,6 +102,7 @@ nonisolated extension LocalRows {
         try profiles.write(in: db)
         try targets.write(in: db)
         try weights.write(in: db)
+        try measurements.write(in: db)
         try entries.write(in: db)
     }
 

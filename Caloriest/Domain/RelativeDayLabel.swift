@@ -39,4 +39,17 @@ nonisolated extension CalendarDay {
     func title(relativeTo today: CalendarDay, format: String = "EEE, d MMMM") -> String {
         RelativeDayLabel.of(self, relativeTo: today)?.title ?? AppCalendar.formatted(self, format: format)
     }
+
+    func shortDateFormat(relativeTo today: CalendarDay) -> String {
+        year == today.year ? "d MMM" : "d MMM yyyy"
+    }
+
+    func rowTitle(relativeTo today: CalendarDay) -> String {
+        title(relativeTo: today, format: year == today.year ? "EEE, d MMM" : "d MMM yyyy")
+    }
+
+    func titleWithDate(relativeTo today: CalendarDay) -> String {
+        let date = AppCalendar.formatted(self, format: shortDateFormat(relativeTo: today))
+        return RelativeDayLabel.of(self, relativeTo: today).map { "\($0.title) · \(date)" } ?? date
+    }
 }

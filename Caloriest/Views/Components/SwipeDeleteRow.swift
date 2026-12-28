@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RecipeSwipeDeleteRow<Content: View>: View {
+struct SwipeDeleteRow<Content: View>: View {
 
     let onDelete: () -> Void
     let onTap: () -> Void

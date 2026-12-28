@@ -87,6 +87,28 @@ class StoreTestCase: XCTestCase {
         try open()
     }
 
+    func writeFile(
+        ofContract contract: Int,
+        queue: [PendingChange],
+        knownRevision: Int,
+        rows: (Database) throws -> Void
+    ) throws {
+        try close()
+        try Scratch.remove(directory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = try DatabasePool(path: Store.file(in: directory).path)
+        try Migrations.all.migrate(file, upTo: contract == Contract.first ? "0001_store" : "contract_\(contract)")
+        try file.write { db in
+            try rows(db)
+            try SyncState.start(userId: account.userId, appleSub: "test", in: db)
+            try db.execute(sql: "UPDATE syncState SET epoch = ?, knownRevision = ?, isOutdated = 0", arguments: [account.epoch, knownRevision])
+            for pending in queue {
+                try pending.append(in: db)
+            }
+        }
+        try file.close()
+    }
+
     func copyOfTheFile() throws -> URL {
         let copy = oldFile
         try Scratch.remove(copy)

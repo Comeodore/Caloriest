@@ -3,15 +3,16 @@ import SwiftUI
 struct WeightView: View {
 
     private struct Frame {
-        let samples: [WeightSample]
-        let visible: [WeightSample]
-        let latest: WeightSample?
+        let samples: [DaySample]
+        let visible: [DaySample]
+        let latest: DaySample?
         let targetKg: Double?
         let progress: WeightProgress
         let journey: WeightJourney?
-        let plot: WeightChartCard.Plot
+        let plot: TrendChartCard.Plot
     }
 
+    private static let emptyStateShare: CGFloat = 0.6
     private static let logSheetHeight: CGFloat = 320
     private static let reminderOffSheetHeight: CGFloat = 220
     private static let reminderScheduleSheetHeight: CGFloat = 544
@@ -24,9 +25,6 @@ struct WeightView: View {
         reminderScheduleDetent,
         reminderScheduleTallDetent
     ]
-    private static let saveRevealAnimation: Animation = AppMotion
-        .ease(duration: AppMotion.Duration.weightRangeSwitch)
-        .delay(AppMotion.Duration.sheetClears)
 
     let uid: String
     var prewarm: Bool = false
@@ -39,13 +37,13 @@ struct WeightView: View {
     @Stored(.profile) private var profile: PrivateProfile?
     @AppStorage(WeighInReminder.storageKey) private var reminder: WeighInReminder = .default
 
-    @State private var range: WeightRange = .month
-    @State private var weighIn: Presented<WeightLogViewModel>?
-    @State private var pendingWeighInLog: Bool = false
-    @State private var pendingLogDeadlinePassed: Bool = false
+    @State private var range: TrendRange = .month
+    @State private var isHistoryOpen: Bool = false
+    @State private var route = WeighInRouteCoordinator()
     @State private var editingReminder: Bool = false
     @State private var reminderDetent: PresentationDetent = reminderCompactDetent
     @State private var authorized: Bool = true
+    @State private var measurementDeletions = MeasurementsDeletionCoordinator()
 
     private let scheduler = WeighInReminderScheduler()
 
@@ -57,20 +55,30 @@ struct WeightView: View {
     var body: some View {
         let frame = makeFrame()
         return ScrollView {
-            if frame.samples.isEmpty {
-                if queriesResolved {
-                    emptyState
-                        .containerRelativeFrame(.vertical)
-                }
-            } else {
-                trackedContent(frame)
-                    .animation(Self.saveRevealAnimation, value: frame.latest)
-                    .animation(
-                        AppMotion.ease(duration: AppMotion.Duration.disclosureGrid),
-                        value: frame.progress.target == .reached
+            if queriesResolved {
+                VStack(alignment: .leading, spacing: 0) {
+                    if frame.samples.isEmpty {
+                        emptyState
+                            .containerRelativeFrame(.vertical) { height, _ in height * Self.emptyStateShare }
+                    } else {
+                        trackedContent(frame)
+                    }
+                    MeasurementsSection(
+                        uid: uid,
+                        deletions: measurementDeletions,
+                        openedDay: $route.openedMeasurementsDay,
+                        openedKind: $route.openedMeasurement,
+                        isSheetOpen: $route.isMeasuring
                     )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, 46)
+                    .padding(.horizontal, 16)
+                }
+                .animation(AppMotion.saveReveal, value: frame.latest)
+                .animation(
+                    AppMotion.ease(duration: AppMotion.Duration.disclosureGrid),
+                    value: frame.progress.target == .reached
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 46)
             }
         }
         .scrollIndicators(.hidden)
@@ -84,17 +92,30 @@ struct WeightView: View {
                 Button("Log weight", systemImage: "plus", action: logWeight)
             }
         }
-        .sheetAfterPrevious(item: $weighIn) { weighIn in
+        .overlay(alignment: .bottom) {
+            UndoToastOverlay(
+                id: measurementDeletions.visibleToast?.id,
+                name: measurementDeletions.visibleToast?.name ?? ""
+            ) {
+                measurementDeletions.visibleToast.map { measurementDeletions.undo(recordId: $0.itemId) }
+            }
+            .padding(.bottom, 12)
+        }
+        .sheetAfterPrevious(item: $route.weighIn) { weighIn in
             WeightLogSheet(uid: uid, viewModel: weighIn.value)
                 .presentationDetents([.height(Self.logSheetHeight)])
         }
         .sheet(isPresented: $editingReminder, onDismiss: handleReminderSheetDismiss) { reminderSheet }
         .task { await refreshAuthorization() }
-        .task(id: pendingWeighInLog) { await runPendingLogDeadline() }
+        .task(id: route.isRequested) {
+            await route.passDeadline()
+            openRequestedLog()
+        }
         .onAppear { consumeWeighInRequest() }
         .onChange(of: notifications.weighInRequested) { _, _ in consumeWeighInRequest() }
-        .onChange(of: launch.overlayDismissed) { _, _ in presentPendingLogIfReady() }
-        .onChange(of: weights.isEmpty) { _, _ in presentPendingLogIfReady() }
+        .onChange(of: launch.overlayDismissed) { _, _ in openRequestedLog() }
+        .onChange(of: weights.isEmpty) { _, _ in openRequestedLog() }
+        .onChange(of: route.isMeasuring) { _, _ in openRequestedLog() }
         .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
         .onChange(of: reminder) { _, _ in handleReminderShapeChange() }
         .onChange(of: loggedToday) { _, _ in handleLoggedTodayChange() }
@@ -102,12 +123,22 @@ struct WeightView: View {
 
     private func trackedContent(_ frame: Frame) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            statsBlock(frame)
+            if let latest = frame.latest {
+                TrendHeader(
+                    latest: latest,
+                    first: frame.visible.first,
+                    change: frame.progress.deltaKg,
+                    range: range,
+                    unit: .kilograms,
+                    today: dayClock.today,
+                    note: frame.journey == nil ? targetText(frame) : nil
+                )
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
+            }
 
             if let profile, let latest = frame.latest {
-                TargetReachedCard(uid: uid, profile: profile, weightKg: latest.kg)
+                TargetReachedCard(uid: uid, profile: profile, weightKg: latest.value)
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
             }
@@ -119,23 +150,26 @@ struct WeightView: View {
                     .transition(.opacity)
             }
 
-            rangePicker
+            TrendRangePicker(range: $range)
                 .padding(.horizontal, 16)
                 .padding(.top, 18)
 
-            WeightChartCard(
+            TrendChartCard(
                 plot: frame.plot,
+                unit: .kilograms,
                 plotHeight: frame.progress.target == .reached
-                    ? WeightChartCard.compactHeight
-                    : WeightChartCard.regularHeight
+                    ? TrendChartCard.compactHeight
+                    : TrendChartCard.regularHeight,
+                onlyEntryHint: "Weigh in for a few days to see a trend"
             )
             .padding(.horizontal, 16)
             .padding(.top, 12)
 
             if frame.samples.count > 1 {
-                WeightHistoryList(samples: frame.samples, today: dayClock.today) { edit($0) }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                CollapsibleSection(title: "History", isOpen: $isHistoryOpen) {
+                    ValueHistoryList(samples: frame.samples, unit: .kilograms, today: dayClock.today, onEdit: route.edit)
+                }
+                .padding(.horizontal, 16)
             }
         }
     }
@@ -152,74 +186,18 @@ struct WeightView: View {
         guard !prewarm, notifications.weighInRequested else { return }
         notifications.clearWeighIn()
         editingReminder = false
-        pendingLogDeadlinePassed = false
-        pendingWeighInLog = true
-        presentPendingLogIfReady()
+        route.request()
+        openRequestedLog()
     }
 
-    private func presentPendingLogIfReady() {
-        guard pendingWeighInLog, launch.overlayDismissed else { return }
-        guard !weights.isEmpty || pendingLogDeadlinePassed else { return }
-        pendingWeighInLog = false
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(AppMotion.Duration.weighInRoutePresent))
-            logWeight()
+    private func openRequestedLog() {
+        Task {
+            await route.openRequested(isAppShown: launch.overlayDismissed) { makeFrame().latest?.value }
         }
-    }
-
-    private func runPendingLogDeadline() async {
-        guard pendingWeighInLog else { return }
-        try? await Task.sleep(for: .seconds(AppMotion.Duration.weighInRouteDataDeadline))
-        guard pendingWeighInLog else { return }
-        pendingLogDeadlinePassed = true
-        presentPendingLogIfReady()
     }
 
     private var remindersDeliver: Bool {
         reminder.enabled && authorized
-    }
-
-    @ViewBuilder
-    private func statsBlock(_ frame: Frame) -> some View {
-        if let latest = frame.latest {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Current")
-                    .eyebrowStyle()
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    AnimatedNumber(
-                        value: latest.kg,
-                        animation: AppMotion.countTweenShort.delay(AppMotion.Duration.sheetClears),
-                        font: AppFont.heroRemaining,
-                        color: AppColor.textPrimary,
-                        kerning: -0.6,
-                        opticalFont: AppUIFont.heroNumber
-                    ) { Quantity.tenths($0) }
-                    Text("kg")
-                        .font(AppFont.unitLabel)
-                        .foregroundStyle(AppColor.textSecondary)
-                    Spacer(minLength: 12)
-                    if let deltaText = deltaText(frame) {
-                        Text(deltaText)
-                            .font(AppFont.footnote)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .monospacedDigit()
-                            .contentTransition(.numericText(value: frame.progress.deltaKg ?? 0))
-                    }
-                }
-                Text(dayCaption(latest.day))
-                    .font(AppFont.footnote)
-                    .foregroundStyle(AppColor.textSecondary)
-                if frame.journey == nil, let targetText = targetText(frame) {
-                    Text(targetText)
-                        .font(AppFont.footnote)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
     }
 
     private var emptyState: some View {
@@ -235,35 +213,13 @@ struct WeightView: View {
         }
     }
 
-    private var rangePicker: some View {
-        SegmentedControl(
-            WeightRange.allCases.map { (value: $0, label: $0.title) },
-            selection: rangeBinding
-        )
-    }
-
     private var reminderSheet: some View {
         WeightReminderSheet(reminder: $reminder, loggedToday: loggedToday, scheduler: scheduler)
             .presentationDetents(Self.reminderDetents, selection: $reminderDetent)
     }
 
-    private var rangeBinding: Binding<WeightRange> {
-        Binding(
-            get: { range },
-            set: { newRange in
-                withAnimation(AppMotion.ease(duration: AppMotion.Duration.weightRangeSwitch)) {
-                    range = newRange
-                }
-            }
-        )
-    }
-
     private func logWeight() {
-        weighIn = Presented(WeightLogViewModel(initialKg: makeFrame().latest?.kg))
-    }
-
-    private func edit(_ sample: WeightSample) {
-        weighIn = Presented(WeightLogViewModel(initialKg: sample.kg, day: sample.day))
+        route.log(latestKg: makeFrame().latest?.value)
     }
 
     private func handleReminderTap() {
@@ -314,9 +270,9 @@ struct WeightView: View {
         let calendar = AppCalendar.shared
         let now = dayClock.today.date(in: calendar) ?? AppClock.now()
         let samples = weights
-            .compactMap { entry -> WeightSample? in
+            .compactMap { entry -> DaySample? in
                 guard let id = entry.id, let day = CalendarDay(iso: id), entry.kg > 0 else { return nil }
-                return WeightSample(day: day, kg: entry.kg, calendar: calendar)
+                return DaySample(day: day, value: entry.kg, calendar: calendar)
             }
             .sorted { $0.day < $1.day }
         let visible = range.visible(in: samples, now: now)
@@ -329,37 +285,24 @@ struct WeightView: View {
             targetKg: targetKg,
             progress: WeightProgress.make(
                 visible: visible,
-                currentKg: latest?.kg,
+                currentKg: latest?.value,
                 goal: profile?.goal,
                 targetKg: profile?.targetKg
             ),
             journey: WeightJourney(
-                startKg: samples.first?.kg,
-                currentKg: latest?.kg,
+                startKg: samples.first?.value,
+                currentKg: latest?.value,
                 goal: profile?.goal,
                 targetKg: profile?.targetKg
             ),
-            plot: WeightChartCard.Plot.make(
+            plot: TrendChartCard.Plot.make(
                 samples: samples,
                 visible: visible,
                 range: range,
-                targetKg: targetKg,
+                target: targetKg,
                 now: now
             )
         )
-    }
-
-    private func deltaText(_ frame: Frame) -> String? {
-        guard let delta = frame.progress.deltaKg, let first = frame.visible.first else { return nil }
-        let now = dayClock.today.date() ?? AppClock.now()
-        let since = range.isCovered(from: first.date, now: now)
-            ? nil
-            : AppCalendar.formatted(first.day, format: dateFormat(for: first.day))
-        guard Quantity.number(abs(delta)) != Quantity.number(0) else {
-            return since.map { String(localized: "No change since \($0)") } ?? range.noChangeText
-        }
-        let change = (delta > 0 ? "+" : "−") + Quantity.kilograms(abs(delta))
-        return since.map { String(localized: "\(change) since \($0)") } ?? range.changeText(change)
     }
 
     private func targetText(_ frame: Frame) -> String? {
@@ -370,13 +313,5 @@ struct WeightView: View {
             guard let target = frame.targetKg else { return nil }
             return String(localized: "Target \(Quantity.kilograms(target)), \(Quantity.kilograms(kg)) to go")
         }
-    }
-
-    private func dayCaption(_ day: CalendarDay) -> String {
-        day.title(relativeTo: dayClock.today, format: dateFormat(for: day))
-    }
-
-    private func dateFormat(for day: CalendarDay) -> String {
-        day.year == dayClock.today.year ? "d MMM" : "d MMM yyyy"
     }
 }

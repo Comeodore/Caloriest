@@ -173,7 +173,7 @@ class ScenarioTests: StoreTestCase {
             copy.data[table]?.randomElement(using: &random)
         }
         var change = Change()
-        switch random.next(upTo: 8) {
+        switch random.next(upTo: 9) {
         case 0:
             guard let id = pick(.foods)?["id"] else { return false }
             change.updates[.foods] = [["id": id, "name": .text("Server \(random.next(upTo: 99))")]]
@@ -197,6 +197,12 @@ class ScenarioTests: StoreTestCase {
                 id: UUID(uuidString: randomID(&random)) ?? UUID(), inLibrary: true, createdAt: Instant(clock.next())
             )
             change.inserts[.foods] = try [food.rounded().wire()]
+        case 7:
+            guard random.next(upTo: 2) == 0, let day = pick(.measurements)?["day"]?.text else {
+                change.inserts[.measurements] = try [Measurements(day: today, values: [.hipsCm: 90 + Double(random.next(upTo: 9))]).wire()]
+                break
+            }
+            change.deletes[.measurements] = [day]
         default:
             change.inserts[.weights] = [["day": .text(today.iso), "kg": .number(60 + Double(random.next(upTo: 9)))]]
         }
@@ -236,7 +242,7 @@ class ScenarioTests: StoreTestCase {
             try await store.saveProduct(fresh)
             return 0
         }
-        switch random.next(upTo: 14) {
+        switch random.next(upTo: 16) {
         case 0, 1:
             var lines = [
                 CartLine(item: .product(food.id), grams: 33.33, nutrition: value),
@@ -287,6 +293,15 @@ class ScenarioTests: StoreTestCase {
             return 1
         case 12:
             try await store.saveWeight(70 + Double(random.next(upTo: 100)) / 7, on: day)
+        case 13:
+            let isRefused = refusable && random.next(upTo: 6) == 0
+            let taken = Measurements.Field.allCases.filter { _ in random.next(upTo: 3) == 0 }
+            let values = Dictionary((taken + [.waistCm]).map { ($0, 30 + Double(random.next(upTo: 300)) / 7) }) { $1 }
+            try await store.saveMeasurements(Measurements(day: day, values: isRefused ? [.waistCm: 300.1] : values))
+        case 14:
+            guard let record = data.measurements.randomElement(using: &random) else { return 0 }
+            try await store.deleteMeasurements(record)
+            return 1
         default:
             let target = DayTarget(kcal: 1500 + random.next(upTo: 900), macros: Macros(protein: 100.0 / 3, fat: 50, carbs: 100))
             if random.next(upTo: 2) == 0 {

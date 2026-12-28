@@ -7,7 +7,27 @@ public nonisolated enum Contract {
         ContractUpgrade(version: 3, added: [
             .init(table: .recipes, name: "isReceived", definition: "INTEGER NOT NULL DEFAULT 0", value: .bool(false)),
             .init(table: .recipes, name: "authorName", definition: "TEXT", value: .null)
-        ])
+        ]),
+        ContractUpgrade(version: 4, newTables: ["""
+        CREATE TABLE measurements (
+            day            TEXT NOT NULL PRIMARY KEY,
+            neckCm         REAL,
+            shouldersCm    REAL,
+            chestCm        REAL,
+            waistCm        REAL,
+            hipsCm         REAL,
+            bicepsLeftCm   REAL,
+            bicepsRightCm  REAL,
+            forearmLeftCm  REAL,
+            forearmRightCm REAL,
+            wristLeftCm    REAL,
+            wristRightCm   REAL,
+            thighLeftCm    REAL,
+            thighRightCm   REAL,
+            calfLeftCm     REAL,
+            calfRightCm    REAL
+        ) STRICT
+        """])
     ]
 
     public static var current: Int {

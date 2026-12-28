@@ -14,22 +14,15 @@ nonisolated struct WeightProgress: Equatable {
     let target: Target
 
     static func make(
-        visible sortedVisible: [WeightSample],
+        visible sortedVisible: [DaySample],
         currentKg: Double?,
         goal: Goal?,
         targetKg: Double?
     ) -> WeightProgress {
         WeightProgress(
-            deltaKg: delta(in: sortedVisible),
+            deltaKg: sortedVisible.change,
             target: targetState(currentKg: currentKg, goal: goal, targetKg: targetKg)
         )
-    }
-
-    private static func delta(in sortedVisible: [WeightSample]) -> Double? {
-        guard sortedVisible.count >= 2, let first = sortedVisible.first, let last = sortedVisible.last else {
-            return nil
-        }
-        return last.kg - first.kg
     }
 
     private static func targetState(currentKg: Double?, goal: Goal?, targetKg: Double?) -> Target {

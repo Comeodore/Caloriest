@@ -5,6 +5,7 @@ nonisolated enum WriteSubject: String {
     case product
     case recipe
     case weight
+    case measurements
     case dailyTarget
     case plan
     case profile
@@ -19,6 +20,8 @@ nonisolated enum WriteSubject: String {
             String(localized: "A change to a recipe was not accepted, so it was undone. Please make it again.")
         case .weight:
             String(localized: "Your weight was not accepted, so it was undone. Please log it again.")
+        case .measurements:
+            String(localized: "Your measurements were not accepted, so they were undone. Please enter them again.")
         case .dailyTarget:
             String(localized: "Your new daily target was not accepted, so it was undone. Please set it again.")
         case .plan:

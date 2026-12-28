@@ -36,6 +36,10 @@ nonisolated extension LiveRead {
         LiveRead<WeightEntry?>(query: ScreenQuery.latestWeight().map { $0.map(WeightEntry.init) }, empty: nil)
     }
 
+    static var measurements: LiveRead<[BodyMeasurements]> {
+        LiveRead<[BodyMeasurements]>(query: ScreenQuery.measurements().map { $0.map(BodyMeasurements.init) }, empty: [])
+    }
+
     static var profile: LiveRead<PrivateProfile?> {
         LiveRead<PrivateProfile?>(
             query: ScreenQuery.profile().with(.dailyTargets()).map { pair in

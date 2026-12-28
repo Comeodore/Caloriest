@@ -66,7 +66,7 @@ struct NumericTextField: UIViewRepresentable {
         if uiView.text != shown {
             uiView.text = shown
         }
-        if uiView.textColor != textColor {
+        if uiView.textColor != textColor || (uiView.idlePlaceholder?.string ?? "") != placeholder {
             applyTypography(to: uiView)
         }
         context.coordinator.scheduleReconcileIfNeeded()

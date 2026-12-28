@@ -5,6 +5,8 @@ struct DayPickerSheet: View {
     static let height: CGFloat = 400
 
     let selected: CalendarDay
+    let lastDay: CalendarDay?
+    let markedDays: Set<CalendarDay>?
     let onSelect: (CalendarDay) -> Void
 
     @Environment(DayClock.self) private var dayClock
@@ -12,8 +14,15 @@ struct DayPickerSheet: View {
     @State private var month: CalendarDay?
     @State private var loggedDays: Set<CalendarDay> = []
 
-    init(selected: CalendarDay, onSelect: @escaping (CalendarDay) -> Void) {
+    init(
+        selected: CalendarDay,
+        lastDay: CalendarDay? = nil,
+        markedDays: Set<CalendarDay>? = nil,
+        onSelect: @escaping (CalendarDay) -> Void
+    ) {
         self.selected = selected
+        self.lastDay = lastDay
+        self.markedDays = markedDays
         self.onSelect = onSelect
         _month = State(initialValue: selected.firstOfMonth())
     }
@@ -26,7 +35,8 @@ struct DayPickerSheet: View {
                 month: $month,
                 selected: selected,
                 today: dayClock.today,
-                loggedDays: loggedDays,
+                lastDay: lastDay,
+                markedDays: markedDays ?? loggedDays,
                 onSelect: choose
             )
             .padding(.bottom, 6)
@@ -45,7 +55,7 @@ struct DayPickerSheet: View {
     }
 
     private func followLoggedDays() async {
-        guard let days = month?.wholeMonth else { return }
+        guard markedDays == nil, let days = month?.wholeMonth else { return }
         for await logged in DiaryRepository().observeLoggedDays(from: days.lowerBound, through: days.upperBound) {
             loggedDays = loggedDays.filter { !days.contains($0) }.union(logged)
         }

@@ -124,7 +124,7 @@ struct RecipeIngredientsStepView: View {
     }
 
     private func ingredientRow(_ row: RecipeDraftViewModel.Row) -> some View {
-        RecipeSwipeDeleteRow(
+        SwipeDeleteRow(
             onDelete: { handleDeleteRow(row) },
             onTap: { focusedRowId = row.rowId },
             content: { ingredientRowContent(row) }
@@ -285,7 +285,7 @@ private struct RecipeGramsChipField: View {
     var body: some View {
         NumericChipField(
             text: gramsBinding,
-            isFocused: focusBinding,
+            isFocused: $focusedRowId.holds(row.rowId),
             limit: .ingredient(isLiquid: row.isLiquid),
             font: AppUIFont.amountField,
             unit: unit,
@@ -303,19 +303,6 @@ private struct RecipeGramsChipField: View {
         Binding(
             get: { row.gramsText },
             set: { onGramsChange($0) }
-        )
-    }
-
-    private var focusBinding: Binding<Bool> {
-        Binding(
-            get: { focusedRowId == row.rowId },
-            set: {
-                if $0 {
-                    focusedRowId = row.rowId
-                } else if focusedRowId == row.rowId {
-                    focusedRowId = nil
-                }
-            }
         )
     }
 

@@ -1,17 +1,19 @@
 import Charts
 import SwiftUI
 
-struct WeightTrendChart: View {
+struct TrendChart: View {
 
-    let geometry: WeightChartGeometry
-    let selected: WeightSample?
+    let geometry: TrendChartGeometry
+    let unit: MeasureUnit
+    let selected: DaySample?
     @Binding var rawSelection: Date?
 
     @State private var stage: Stage
     @State private var onScreen = OnScreen()
 
-    init(geometry: WeightChartGeometry, selected: WeightSample?, rawSelection: Binding<Date?>) {
+    init(geometry: TrendChartGeometry, unit: MeasureUnit, selected: DaySample?, rawSelection: Binding<Date?>) {
         self.geometry = geometry
+        self.unit = unit
         self.selected = selected
         self._rawSelection = rawSelection
         self._stage = State(initialValue: Stage(settledOn: geometry))
@@ -22,6 +24,7 @@ struct WeightTrendChart: View {
             stage: stage,
             step: stage.step,
             onScreen: onScreen,
+            unit: unit,
             selected: selected,
             rawSelection: $rawSelection
         )
@@ -36,31 +39,31 @@ struct WeightTrendChart: View {
 
 private struct Stage {
 
-    let start: WeightChartGeometry
-    let end: WeightChartGeometry
+    let start: TrendChartGeometry
+    let end: TrendChartGeometry
     let startStep: Double
     let step: Double
 
-    init(settledOn geometry: WeightChartGeometry) {
+    init(settledOn geometry: TrendChartGeometry) {
         start = geometry
         end = geometry
         startStep = 0
         step = 0
     }
 
-    private init(start: WeightChartGeometry, end: WeightChartGeometry, startStep: Double, step: Double) {
+    private init(start: TrendChartGeometry, end: TrendChartGeometry, startStep: Double, step: Double) {
         self.start = start
         self.end = end
         self.startStep = startStep
         self.step = step
     }
 
-    func next(to target: WeightChartGeometry, from shown: WeightChartGeometry, at shownStep: Double) -> Stage {
+    func next(to target: TrendChartGeometry, from shown: TrendChartGeometry, at shownStep: Double) -> Stage {
         let start = shown.start(towards: target)
         return Stage(start: start, end: target.end(from: start), startStep: shownStep, step: step + 1)
     }
 
-    func geometry(at shownStep: Double) -> WeightChartGeometry {
+    func geometry(at shownStep: Double) -> TrendChartGeometry {
         guard step > startStep else { return end }
         let fraction = (shownStep - startStep) / (step - startStep)
         return start.moved(towards: end, by: min(max(fraction, 0), 1))
@@ -74,10 +77,10 @@ private struct Stage {
 @MainActor
 private final class OnScreen {
 
-    var geometry: WeightChartGeometry?
+    var geometry: TrendChartGeometry?
     var step: Double = 0
 
-    func show(_ geometry: WeightChartGeometry, at step: Double) -> WeightChartGeometry {
+    func show(_ geometry: TrendChartGeometry, at step: Double) -> TrendChartGeometry {
         self.geometry = geometry
         self.step = step
         return geometry
@@ -95,7 +98,8 @@ private struct MovingChart: View, Animatable {
     let stage: Stage
     var step: Double
     let onScreen: OnScreen
-    let selected: WeightSample?
+    let unit: MeasureUnit
+    let selected: DaySample?
     @Binding var rawSelection: Date?
 
     var animatableData: Double {
@@ -108,14 +112,14 @@ private struct MovingChart: View, Animatable {
             .transaction { $0.animation = nil }
     }
 
-    private func chart(_ shown: WeightChartGeometry) -> some View {
+    private func chart(_ shown: TrendChartGeometry) -> some View {
         let points = shown.trimmed(to: stage.dates).points
         return Chart {
             ForEach(points) { point in
                 AreaMark(
                     x: .value("Day", point.date),
-                    yStart: .value("Weight", shown.yDomain.lowerBound),
-                    yEnd: .value("Weight", point.kg)
+                    yStart: .value("Value", shown.yDomain.lowerBound),
+                    yEnd: .value("Value", point.value)
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(areaGradient(shown))
@@ -124,7 +128,7 @@ private struct MovingChart: View, Animatable {
 
                 LineMark(
                     x: .value("Day", point.date),
-                    y: .value("Weight", point.kg)
+                    y: .value("Value", point.value)
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(AppColor.accentSystem)
@@ -139,8 +143,8 @@ private struct MovingChart: View, Animatable {
                 }
             }
 
-            if let targetKg = shown.targetKg, shown.targetOpacity > 0 {
-                targetMark(targetKg, opacity: shown.targetOpacity)
+            if let target = shown.target, shown.targetOpacity > 0 {
+                targetMark(target, opacity: shown.targetOpacity)
             }
 
             if let latest = points.last, shown.latestOpacity > 0, selected == nil {
@@ -163,31 +167,31 @@ private struct MovingChart: View, Animatable {
         .chartXAxis { xAxis(shown.shownDateLabels) }
         .chartYAxis { yAxis(shown.shownTicks, width: shown.tickWidth) }
         .chartOverlay { proxy in
-            WeightChartCallout(proxy: proxy, sample: selected)
+            TrendChartCallout(proxy: proxy, unit: unit, sample: selected)
         }
         .sensoryFeedback(.selection, trigger: selected?.id)
     }
 
-    private func mark(_ point: WeightChartGeometry.Point, size: CGFloat) -> some ChartContent {
+    private func mark(_ point: TrendChartGeometry.Point, size: CGFloat) -> some ChartContent {
         PointMark(
             x: .value("Day", point.date),
-            y: .value("Weight", point.kg)
+            y: .value("Value", point.value)
         )
         .foregroundStyle(AppColor.accentSystem)
         .symbolSize(size)
     }
 
-    private func areaGradient(_ shown: WeightChartGeometry) -> LinearGradient {
+    private func areaGradient(_ shown: TrendChartGeometry) -> LinearGradient {
         let span = shown.yDomain.upperBound - shown.yDomain.lowerBound
         return LinearGradient(
             colors: [AppColor.chartWeightFill, AppColor.chartWeightFill.opacity(0)],
-            startPoint: UnitPoint(x: 0.5, y: (shown.yDomain.upperBound - shown.peakKg) / span),
+            startPoint: UnitPoint(x: 0.5, y: (shown.yDomain.upperBound - shown.peak) / span),
             endPoint: .bottom
         )
     }
 
-    private func targetMark(_ kg: Double, opacity: Double) -> some ChartContent {
-        RuleMark(y: .value("Target", kg))
+    private func targetMark(_ value: Double, opacity: Double) -> some ChartContent {
+        RuleMark(y: .value("Target", value))
             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             .foregroundStyle(AppColor.textTertiary.opacity(opacity))
             .annotation(
@@ -205,7 +209,7 @@ private struct MovingChart: View, Animatable {
     }
 
     @ChartContentBuilder
-    private func selectionMarks(_ sample: WeightSample) -> some ChartContent {
+    private func selectionMarks(_ sample: DaySample) -> some ChartContent {
         RuleMark(x: .value("Selected", sample.date))
             .lineStyle(StrokeStyle(lineWidth: 1))
             .foregroundStyle(AppColor.separator)
@@ -213,13 +217,13 @@ private struct MovingChart: View, Animatable {
 
         PointMark(
             x: .value("Day", sample.date),
-            y: .value("Weight", sample.kg)
+            y: .value("Value", sample.value)
         )
         .foregroundStyle(AppColor.accentSystem)
         .symbolSize(Self.selectionSymbolSize)
     }
 
-    private func xAxis(_ labels: [WeightChartGeometry.DateLabel]) -> some AxisContent {
+    private func xAxis(_ labels: [TrendChartGeometry.DateLabel]) -> some AxisContent {
         AxisMarks(values: labels.map(\.date)) { value in
             AxisValueLabel(collisionResolution: .disabled) {
                 if labels.indices.contains(value.index) {
@@ -229,8 +233,8 @@ private struct MovingChart: View, Animatable {
         }
     }
 
-    private func yAxis(_ ticks: [WeightChartGeometry.Tick], width: Double) -> some AxisContent {
-        AxisMarks(position: .trailing, values: ticks.map(\.kg)) { value in
+    private func yAxis(_ ticks: [TrendChartGeometry.Tick], width: Double) -> some AxisContent {
+        AxisMarks(position: .trailing, values: ticks.map(\.value)) { value in
             let tick = ticks.indices.contains(value.index) ? ticks[value.index] : nil
             AxisGridLine()
                 .foregroundStyle(AppColor.separator.opacity(tick?.opacity ?? 0))
@@ -259,14 +263,15 @@ private struct PlotWithHaloRoom: Shape {
     }
 }
 
-private struct WeightChartCallout: View {
+private struct TrendChartCallout: View {
 
     private static let width: CGFloat = 96
     private static let height: CGFloat = 42
     private static let topInset: CGFloat = 2
 
     let proxy: ChartProxy
-    let sample: WeightSample?
+    let unit: MeasureUnit
+    let sample: DaySample?
 
     var body: some View {
         GeometryReader { geometry in
@@ -275,19 +280,19 @@ private struct WeightChartCallout: View {
                 callout(sample)
                     .position(
                         x: centerX(for: sample, plot: plot),
-                        y: plot.minY - WeightChartCard.calloutBandHeight + Self.topInset + Self.height / 2
+                        y: plot.minY - TrendChartCard.calloutBandHeight + Self.topInset + Self.height / 2
                     )
             }
         }
         .allowsHitTesting(false)
     }
 
-    private func callout(_ sample: WeightSample) -> some View {
+    private func callout(_ sample: DaySample) -> some View {
         VStack(alignment: .center, spacing: 1) {
             Text(AppCalendar.formatted(sample.day, format: "d MMM"))
                 .font(AppFont.caption2)
                 .foregroundStyle(AppColor.textSecondary)
-            Text(Quantity.kilograms(sample.kg))
+            Text(unit.text(sample.value))
                 .font(AppFont.rowTitle)
                 .foregroundStyle(AppColor.textPrimary)
         }
@@ -299,7 +304,7 @@ private struct WeightChartCallout: View {
         )
     }
 
-    private func centerX(for sample: WeightSample, plot: CGRect) -> CGFloat {
+    private func centerX(for sample: DaySample, plot: CGRect) -> CGFloat {
         let half = Self.width / 2
         let anchored = plot.minX + (proxy.position(forX: sample.date) ?? plot.width / 2)
         guard plot.width > Self.width else { return plot.midX }

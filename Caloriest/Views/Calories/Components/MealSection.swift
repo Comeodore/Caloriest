@@ -98,23 +98,7 @@ struct MealSection: View {
     }
 
     private var title: some View {
-        HStack(alignment: .center, spacing: 6) {
-            Text(meal.displayName)
-                .font(AppFont.title2)
-                .kerning(0.35)
-                .foregroundStyle(AppColor.textPrimary)
-                .lineLimit(1)
-            if hasItems {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(AppColor.textSecondary)
-                    .rotationEffect(.degrees(open ? 0 : -90))
-                    .animation(
-                        AppMotion.ease(duration: AppMotion.Duration.chevronRotate),
-                        value: open
-                    )
-            }
-        }
+        DisclosureTitle(title: Text(meal.displayName), isOpen: open, isCollapsible: hasItems)
     }
 
     private func toggleOpen() {

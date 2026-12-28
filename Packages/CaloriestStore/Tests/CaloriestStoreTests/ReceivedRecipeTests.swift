@@ -122,12 +122,7 @@ final class ReceivedRecipeTests: StoreTestCase {
     }
 
     private func writeFileOfContract2(foods: [Food], recipes: [Recipe], queue: [PendingChange], knownRevision: Int) throws {
-        try close()
-        try Scratch.remove(directory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let file = try DatabasePool(path: Store.file(in: directory).path)
-        try Migrations.all.migrate(file, upTo: "0001_store")
-        try file.write { db in
+        try writeFile(ofContract: 2, queue: queue, knownRevision: knownRevision) { db in
             for food in foods {
                 try food.insert(in: db)
             }
@@ -143,12 +138,6 @@ final class ReceivedRecipeTests: StoreTestCase {
                     )
                 }
             }
-            try SyncState.start(userId: account.userId, appleSub: "test", in: db)
-            try db.execute(sql: "UPDATE syncState SET epoch = ?, knownRevision = ?", arguments: [account.epoch, knownRevision])
-            for pending in queue {
-                try pending.append(in: db)
-            }
         }
-        try file.close()
     }
 }

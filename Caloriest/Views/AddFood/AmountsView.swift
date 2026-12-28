@@ -48,7 +48,7 @@ struct AmountsView: View {
                                 AmountRow(
                                     item: item,
                                     text: bindingFor(item),
-                                    focused: focusBinding(item),
+                                    focused: $focusedItemId.holds(item.id),
                                     isInvalid: !vm.isValid(item),
                                     kcal: vm.scaledKcal(for: item)
                                 )
@@ -94,19 +94,6 @@ struct AmountsView: View {
         Binding(
             get: { vm.gramsText[item.id] ?? "" },
             set: { vm.setGramsText(item, raw: $0) }
-        )
-    }
-
-    private func focusBinding(_ item: CartItem) -> Binding<Bool> {
-        Binding(
-            get: { focusedItemId == item.id },
-            set: {
-                if $0 {
-                    focusedItemId = item.id
-                } else if focusedItemId == item.id {
-                    focusedItemId = nil
-                }
-            }
         )
     }
 

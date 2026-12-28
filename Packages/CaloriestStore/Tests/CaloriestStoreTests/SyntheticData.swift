@@ -69,6 +69,10 @@ struct SyntheticData {
         }
         for offset in 0..<(days / 12) {
             data.weights.append(Weight(day: lastDay.adding(days: -7 * offset), kg: 80 + Double(offset % 10) / 10))
+            data.measurements.append(Measurements(
+                day: lastDay.adding(days: -7 * offset),
+                values: [.waistCm: 90 + Double(offset % 10) / 10, .bicepsLeftCm: 35.5]
+            ))
         }
         data.dailyTargets = (0..<5).map {
             DailyTarget(

@@ -4,9 +4,9 @@ import XCTest
 @MainActor
 final class WeightProgressTests: BaseTestCase {
 
-    private func sample(_ day: String, kg: Double) throws -> WeightSample {
+    private func sample(_ day: String, kg: Double) throws -> DaySample {
         let parsed = try XCTUnwrap(CalendarDay(iso: day))
-        return try XCTUnwrap(WeightSample(day: parsed, kg: kg))
+        return try XCTUnwrap(DaySample(day: parsed, value: kg))
     }
 
     func test_delta_ofOneWeight_isMissing() throws {

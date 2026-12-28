@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated enum WeightRange: String, CaseIterable, Identifiable {
+nonisolated enum TrendRange: String, CaseIterable, Identifiable {
 
     case week
     case month
@@ -67,12 +67,12 @@ nonisolated enum WeightRange: String, CaseIterable, Identifiable {
         return gap <= max(Self.coveredGapDays, window * Self.coveredGapFraction)
     }
 
-    func visible(in sortedSamples: [WeightSample], now: Date) -> [WeightSample] {
+    func visible(in sortedSamples: [DaySample], now: Date) -> [DaySample] {
         guard let start = start(from: now) else { return sortedSamples }
         return sortedSamples.filter { $0.date >= start }
     }
 
-    func domain(visible sortedVisible: [WeightSample], now: Date) -> ClosedRange<Date> {
+    func domain(visible sortedVisible: [DaySample], now: Date) -> ClosedRange<Date> {
         let calendar = AppCalendar.shared
         let today = calendar.startOfDay(for: now)
         let lower = sortedVisible.first?.date ?? start(from: now) ?? today

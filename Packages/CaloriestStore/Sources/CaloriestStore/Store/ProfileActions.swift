@@ -17,6 +17,23 @@ public nonisolated extension Store {
         }
     }
 
+    func saveMeasurements(_ measurements: Measurements) async throws {
+        try await perform(.measurements) { change in
+            if measurements.values.isEmpty {
+                change.delete(Measurements.self, measurements.day)
+            } else {
+                try change.save(measurements)
+            }
+        }
+    }
+
+    func deleteMeasurements(_ measurements: Measurements) async throws {
+        try await perform(.measurements) { change in
+            guard try LocalRows.find(measurements.day, in: change.db) == measurements.rounded() else { return }
+            change.delete(Measurements.self, measurements.day)
+        }
+    }
+
     func recordTarget(_ target: DayTarget, on today: CalendarDay) async throws {
         try await perform(.dailyTarget) { change in
             try change.recordTarget(target, on: today)

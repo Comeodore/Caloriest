@@ -79,6 +79,15 @@ final class StoreMappingTests: BaseTestCase {
         }
     }
 
+    func test_measurements_haveTheNamesAndTheLimitOfTheServer() {
+        XCTAssertEqual(MeasurementKind.allCases.map(\.row.rawValue), [
+            "neckCm", "shouldersCm", "chestCm", "waistCm", "hipsCm", "bicepsLeftCm", "bicepsRightCm", "forearmLeftCm",
+            "forearmRightCm", "wristLeftCm", "wristRightCm", "thighLeftCm", "thighRightCm", "calfLeftCm", "calfRightCm"
+        ], "A swapped side would be a wrong number.")
+        XCTAssertEqual(NumericLimit.girth.range, 5...300)
+        XCTAssertEqual(NumericLimit.girth.message, "Enter 5 to 300\(nbsp)cm")
+    }
+
     func test_bodyAnswers_readBackAsThemselves() {
         for sex in Sex.allCases {
             XCTAssertEqual(Sex(sex.row), sex, "\(sex) must come back from the store as itself.")

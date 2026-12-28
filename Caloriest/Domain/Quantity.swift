@@ -26,6 +26,11 @@ nonisolated enum Quantity {
         return String(localized: "\(number)\u{00A0}kg")
     }
 
+    static func centimeters(_ cm: Double) -> String {
+        let number = number(cm)
+        return String(localized: "\(number)\u{00A0}cm")
+    }
+
     static func kcal(_ kcal: Double) -> String {
         let number = KcalFormat.plain(kcal)
         return String(localized: "\(number)\u{00A0}kcal")

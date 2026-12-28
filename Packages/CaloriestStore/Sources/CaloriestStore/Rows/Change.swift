@@ -18,6 +18,7 @@ public nonisolated enum ChangeSubject: String, Codable, Sendable {
     case product
     case recipe
     case weight
+    case measurements
     case dailyTarget
     case plan
     case profile

@@ -60,7 +60,7 @@ struct WeightLogSheet: View {
     }
 
     private var dayText: some View {
-        Text(dayCaption)
+        Text(vm.day.titleWithDate(relativeTo: dayClock.today))
             .font(AppFont.footnote)
             .foregroundStyle(AppColor.textSecondary)
     }
@@ -68,12 +68,6 @@ struct WeightLogSheet: View {
     private var problem: String? {
         if vm.saveFailed { return String(localized: "Couldn't save. Try again.") }
         return nil
-    }
-
-    private var dayCaption: String {
-        let absolute = AppCalendar.formatted(vm.day, format: "d MMM")
-        guard let relative = RelativeDayLabel.of(vm.day, relativeTo: dayClock.today) else { return absolute }
-        return "\(relative.title) · \(absolute)"
     }
 
     private var confirmTitle: LocalizedStringKey {

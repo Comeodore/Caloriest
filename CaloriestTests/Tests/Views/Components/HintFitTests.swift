@@ -48,6 +48,7 @@ final class HintFitTests: BaseTestCase {
         assertFits([
             try noTarget(.lose, 30), try noTarget(.gain, 220),
             NumericLimit.dailyKcal.message, NumericLimit.macroGrams.message,
+            NumericLimit.girth.message, "Enter at least 1 measurement",
             "Couldn't save. Try again.", "Raised to your safe minimum",
             "Enter your weight", "Enter your target weight", "Enter your height"
         ], width: 104)
@@ -79,6 +80,19 @@ final class HintFitTests: BaseTestCase {
             ],
             width: 168
         )
+    }
+
+    func test_theDayOfDeletedMeasurements_fitsTheUndoToastOfTheNarrowestPhone() {
+        let today = CalendarDay(year: 2026, month: 12, day: 30)
+        let days = [today, today.adding(days: -1)] + [2025, 2026].flatMap { year in
+            (1...12).map { CalendarDay(year: year, month: $0, day: 23) }
+        }
+        for day in days {
+            let name = day.rowTitle(relativeTo: today)
+            let toast = UndoToastOverlay(id: UUID(), name: name, onUndo: {}).fixedSize()
+            let width = UIHostingController(rootView: toast).sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity)).width
+            XCTAssertLessThanOrEqual(width, 375, "\"\(name)\" is cut")
+        }
     }
 
     func test_everyHint_fitsTheHeaderOfTheOnboarding() throws {

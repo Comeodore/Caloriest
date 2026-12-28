@@ -32,6 +32,10 @@ public nonisolated extension ScreenQuery {
         Self { db in try LocalRows.find(day, in: db) }
     }
 
+    static func measurements() -> Self where Value == [Measurements] {
+        Self { db in try Measurements.read(nil, in: db) }
+    }
+
     static func unsentChanges() -> Self where Value == Int {
         Self { db in try PendingChange.count(in: db) }
     }

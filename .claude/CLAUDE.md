@@ -12,7 +12,9 @@ addresses or open weaknesses in code, commits or this file. The file holds only 
 
 - **Reuse first.** One problem has one solution in the whole app: extend what exists, and merge two ways when you find
   them. Look first at `NumericTextField`, `NumericLimit`, `Quantity`, `MainButtonStyle`, `KeyboardBar`, `hintToast`,
-  `focusAfterPush`, `SheetHeader`, `tabHeader`, `SearchField`, `swipeToDelete`, `CollapsingRows`, `discardAlert`.
+  `focusAfterPush`, `SheetHeader`, `tabHeader`, `SearchField`, `swipeToDelete`, `CollapsingRows`, `discardAlert`,
+  `NumberRow`, `FieldsKeyboardBar`, `SwipeDeleteRow`, `TrendChartCard`, `ValueHistoryList`, `UndoableDeletions`,
+  `CollapsibleSection`.
 - **Native Apple design**, system controls first, bold decisions; the owner judges look and feel on his device. Colours
   come from the asset catalog in light and dark, animations from `AppMotion`. A filled button is `accentCta` with
   `textOnAccent`. `GlassSurface` is a plain card; Liquid Glass (`floatingSurface`) is for controls over content.
@@ -35,6 +37,8 @@ addresses or open weaknesses in code, commits or this file. The file holds only 
 - Unknown macros are absent in the store and on the server, all three or none. The screens' models carry them as three
   zeros with calories above 0 (`areMacrosUnknown`). One such ingredient makes a recipe's macros unknown, not its kcal.
 - Barcodes are GTIN-14: pad with `BarcodeFormat.gtin14` before comparing, or a scan never matches the library.
+- A body measurement that was not taken is absent, never 0. The grey number in an empty field is the last value and
+  is saved only when typed.
 - `defaultServingG` is a real serving, `packageG` the pack, `lastLoggedGrams` only the prefill of the amount: never
   write one into another. An untouched serving field is not saved; an empty one means no serving, not 0.
 - A manual target wins over the calculated one and never changes goal or pace. No target goes below `KcalFloor`, and the

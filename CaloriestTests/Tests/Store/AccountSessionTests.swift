@@ -97,7 +97,7 @@ final class AccountSessionTests: LocalStoreTestCase {
         XCTAssertEqual(session.signedInUid, uidOfUser, "A relaunch finds the same user signed in.")
     }
 
-    func test_signIn_sendsTheIdentityTokenTheCodeAndTheRawNonce_underContract3() async throws {
+    func test_signIn_sendsTheIdentityTokenTheCodeAndTheRawNonce_underContract5() async throws {
         let data = try await makeData(started: false)
         let json = sessionJSON
         serve { _, _ in (200, json) }
@@ -108,7 +108,7 @@ final class AccountSessionTests: LocalStoreTestCase {
         XCTAssertEqual(recorded.count, 1, "One sign-in is one request.")
         XCTAssertEqual(call.method, "POST")
         XCTAssertEqual(call.path, "/v1/session", "POST /v1/session {identityToken, code, nonce, localUser}.")
-        XCTAssertEqual(call.headers["X-Caloriest-Contract"], "3", "The new build speaks contract 3.")
+        XCTAssertEqual(call.headers["X-Caloriest-Contract"], "5", "The new build speaks contract 5.")
         XCTAssertEqual(call.json["identityToken"] as? String, "apple-identity-token")
         XCTAssertEqual(call.json["code"] as? String, "apple-authorization-code")
         XCTAssertEqual(call.json["nonce"] as? String, "the-raw-nonce-of-this-sign-in",
@@ -175,7 +175,7 @@ final class AccountSessionTests: LocalStoreTestCase {
         XCTAssertEqual(call.method, "DELETE")
         XCTAssertEqual(call.path, "/v1/session", "Sign-out is DELETE /v1/session.")
         XCTAssertEqual(call.headers["Authorization"], "Bearer \(token)", "The server ends the session this token names.")
-        XCTAssertEqual(call.headers["X-Caloriest-Contract"], "3")
+        XCTAssertEqual(call.headers["X-Caloriest-Contract"], "5")
     }
 
     func test_signOut_emptiesTheVault_andErasesTheCopy() async throws {

@@ -7,6 +7,7 @@ public nonisolated struct Dataset: Codable, Equatable, Sendable {
     public var profiles: [Profile] = []
     public var dailyTargets: [DailyTarget] = []
     public var weights: [Weight] = []
+    public var measurements: [Measurements] = []
     public var diaryEntries: [DiaryEntry] = []
 
     public init() {}
@@ -17,6 +18,7 @@ public nonisolated struct Dataset: Codable, Equatable, Sendable {
         profiles = try Profile.read(nil, in: db)
         dailyTargets = try DailyTarget.read(nil, in: db)
         weights = try Weight.read(nil, in: db)
+        measurements = try Measurements.read(nil, in: db)
         diaryEntries = try DiaryEntry.read(nil, in: db)
     }
 
@@ -27,6 +29,7 @@ public nonisolated struct Dataset: Codable, Equatable, Sendable {
             .profiles: profiles.map { try $0.wire() },
             .dailyTargets: dailyTargets.map { try $0.wire() },
             .weights: weights.map { try $0.wire() },
+            .measurements: measurements.map { try $0.wire() },
             .diaryEntries: diaryEntries.map { try $0.wire() }
         ]
     }

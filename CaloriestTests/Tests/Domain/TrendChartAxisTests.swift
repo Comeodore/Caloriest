@@ -2,7 +2,7 @@ import XCTest
 @testable import Caloriest
 
 @MainActor
-final class WeightChartAxisTests: BaseTestCase {
+final class TrendChartAxisTests: BaseTestCase {
 
     private let calendar = AppCalendar.shared
 
@@ -10,21 +10,21 @@ final class WeightChartAxisTests: BaseTestCase {
         try XCTUnwrap(XCTUnwrap(CalendarDay(iso: iso)).date(in: calendar))
     }
 
-    private func sample(_ iso: String, kg: Double = 80) throws -> WeightSample {
-        try XCTUnwrap(WeightSample(day: XCTUnwrap(CalendarDay(iso: iso)), kg: kg, calendar: calendar))
+    private func sample(_ iso: String, value: Double = 80) throws -> DaySample {
+        try XCTUnwrap(DaySample(day: XCTUnwrap(CalendarDay(iso: iso)), value: value, calendar: calendar))
     }
 
-    private func labels(of axis: WeightChartAxis) -> [String] {
+    private func labels(of axis: TrendChartAxis) -> [String] {
         axis.labels.map { CalendarDay(date: $0, timeZone: calendar.timeZone).iso }
     }
 
-    private func axis(_ range: WeightRange, _ days: [String], now: String = "2026-12-22") throws -> WeightChartAxis {
+    private func axis(_ range: TrendRange, _ days: [String], now: String = "2026-12-22") throws -> TrendChartAxis {
         let samples = try days.map { try sample($0) }
-        return try WeightChartAxis(domain: range.domain(visible: samples, now: date(now)), calendar: calendar)
+        return try TrendChartAxis(domain: range.domain(visible: samples, now: date(now)), calendar: calendar)
     }
 
     func test_oneMeasurement_showsThreeDifferentDays_inEveryRange() throws {
-        for range in WeightRange.allCases {
+        for range in TrendRange.allCases {
             let axis = try axis(range, ["2026-12-22"])
             XCTAssertEqual(axis.unit, .day)
             XCTAssertEqual(labels(of: axis), ["2026-12-21", "2026-12-22", "2026-12-23"])
@@ -50,7 +50,7 @@ final class WeightChartAxisTests: BaseTestCase {
         let start = try date("2024-01-31")
         for days in 1...1100 {
             let end = try XCTUnwrap(calendar.date(byAdding: .day, value: days, to: start))
-            let axis = WeightChartAxis(domain: start...end, calendar: calendar)
+            let axis = TrendChartAxis(domain: start...end, calendar: calendar)
             let names = axis.labels.map { date in
                 axis.unit == .day
                     ? calendar.dateComponents([.month, .day], from: date)
@@ -64,10 +64,10 @@ final class WeightChartAxisTests: BaseTestCase {
     func test_theChangeIsOnlyCalledPastMonth_whenTheMonthIsCovered() throws {
         let now = try date("2026-12-22")
 
-        XCTAssertTrue(try WeightRange.month.isCovered(from: date("2026-11-24"), now: now))
-        XCTAssertFalse(try WeightRange.month.isCovered(from: date("2026-12-19"), now: now))
-        XCTAssertTrue(try WeightRange.week.isCovered(from: date("2026-12-17"), now: now))
-        XCTAssertFalse(try WeightRange.week.isCovered(from: date("2026-12-18"), now: now))
-        XCTAssertTrue(try WeightRange.all.isCovered(from: date("2026-12-22"), now: now))
+        XCTAssertTrue(try TrendRange.month.isCovered(from: date("2026-11-24"), now: now))
+        XCTAssertFalse(try TrendRange.month.isCovered(from: date("2026-12-19"), now: now))
+        XCTAssertTrue(try TrendRange.week.isCovered(from: date("2026-12-17"), now: now))
+        XCTAssertFalse(try TrendRange.week.isCovered(from: date("2026-12-18"), now: now))
+        XCTAssertTrue(try TrendRange.all.isCovered(from: date("2026-12-22"), now: now))
     }
 }

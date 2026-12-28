@@ -65,6 +65,10 @@ nonisolated extension NumericLimit {
         )
     }
 
+    static var girth: NumericLimit {
+        NumericLimit(range: 5...300, precision: 1, message: String(localized: "Enter 5 to \(Quantity.centimeters(300))"))
+    }
+
     static var reminderCount: NumericLimit {
         let range = WeighInReminder.customCountRange
         return NumericLimit(
